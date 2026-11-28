@@ -1,11 +1,19 @@
 package net.sbo.mod.diana.guide
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.profileviewer.BuiltItem
 import net.sbo.mod.profileviewer.DisplayItemStacks
+import net.sbo.mod.utils.data.LocalStore
+import net.sbo.mod.utils.http.SboApi
 
 /** Who wrote the guide the window is built from. Shown under every tab. */
 @Serializable
@@ -312,20 +320,38 @@ internal data class GuideItemLook(
 )
 
 /**
- * The guide content from assets/sbo/guide/diana.json and the item icons from assets/sbo/guide/items.json.
+ * The guide content and the item icons. The SBO backend serves them from its `guide` folder (GET /guide) so texts and
+ * steps can change without a new mod. The last copy from the backend is kept in .sbo/guide-data.json for the next
+ * start. Without it the copy in assets/sbo/guide is used. A copy this mod can not read is skipped and the one in use stays.
  *
  * The advice lives in the JSON and not in code. A guide update is a data change. The icons come from the Hypixel item
  * list (api.hypixel.net/v2/resources/skyblock/items). The `hypixel_skyblock:item/...` models only show with the Hypixel
  * resource pack. Without it the plain item is drawn.
  */
 internal object GuideData {
-    val guide: DianaGuide by lazy { read("/assets/sbo/guide/diana.json") }
+    private const val CHECK_EVERY_MS = 5 * 60 * 1000L
+    private const val STORE_KEY = "data"
+    private val store = LocalStore("guide-data.json")
 
-    private val looks: Map<String, GuideItemLook> by lazy {
-        runCatching { read<Map<String, GuideItemLook>>("/assets/sbo/guide/items.json") }
-            .onFailure { SBOKotlin.logger.warn("[SBO] Could not read the Diana guide icons", it) }
-            .getOrDefault(emptyMap())
-    }
+    /**
+     * One full set of guide data.
+     *
+     * @property version the backend version. Null for the bundled copy
+     */
+    private class Loaded(val guide: DianaGuide, val looks: Map<String, GuideItemLook>, val version: String?)
+
+    @Volatile
+    private var loaded: Loaded? = null
+
+    @Volatile
+    private var checkedAt = 0L
+
+    @Volatile
+    private var fetching = false
+
+    val guide: DianaGuide get() = current().guide
+
+    private val looks: Map<String, GuideItemLook> get() = current().looks
 
     private val built = HashMap<String, BuiltItem>()
 
@@ -337,6 +363,58 @@ internal object GuideData {
         built[key] = item
         return item.stack()
     }
+
+    /**
+     * Asks the backend for a newer guide. Runs on start and when the guide opens, at most every few minutes unless
+     * [force]. An unchanged guide only costs the version.
+     */
+    fun fetch(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (fetching || (!force && now - checkedAt < CHECK_EVERY_MS)) return
+        fetching = true
+        checkedAt = now
+        SboApi.guide(current().version)
+            .toJsonObject { body ->
+                fetching = false
+                if (body["Success"]?.jsonPrimitive?.booleanOrNull != true) return@toJsonObject
+                if (body["unchanged"]?.jsonPrimitive?.booleanOrNull == true) return@toJsonObject
+                val next = parse(body) ?: return@toJsonObject
+                loaded = next
+                mc.execute { built.clear() }
+                runCatching { store[STORE_KEY] = body.toString() }
+                    .onFailure { SBOKotlin.logger.warn("[SBO] Could not save the Diana guide data", it) }
+                SBOKotlin.logger.info("[SBO] Diana guide data ${next.version} loaded from the backend")
+            }
+            .error {
+                fetching = false
+                SBOKotlin.logger.debug("[SBO] Diana guide data not loaded: ${it.message}")
+            }
+    }
+
+    private fun current(): Loaded = loaded ?: synchronized(this) {
+        loaded ?: (saved() ?: bundled()).also { loaded = it }
+    }
+
+    /** The last copy from the backend. */
+    private fun saved(): Loaded? {
+        val text = runCatching { store[STORE_KEY] }.getOrNull() ?: return null
+        val body = runCatching { PartyFinderApi.json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
+        return parse(body)
+    }
+
+    private fun bundled(): Loaded {
+        val looks = runCatching { read<Map<String, GuideItemLook>>("/assets/sbo/guide/items.json") }
+            .onFailure { SBOKotlin.logger.warn("[SBO] Could not read the Diana guide icons", it) }
+            .getOrDefault(emptyMap())
+        return Loaded(read("/assets/sbo/guide/diana.json"), looks, null)
+    }
+
+    /** The guide from an answer of GET /guide. Null when this mod can not read it. */
+    private fun parse(body: JsonObject): Loaded? = runCatching {
+        val guide = PartyFinderApi.json.decodeFromJsonElement<DianaGuide>(body["diana"]!!)
+        val looks = PartyFinderApi.json.decodeFromJsonElement<Map<String, GuideItemLook>>(body["items"]!!)
+        Loaded(guide, looks, body["version"]?.jsonPrimitive?.content)
+    }.onFailure { SBOKotlin.logger.warn("[SBO] Could not read the Diana guide data from the backend", it) }.getOrNull()
 
     private inline fun <reified T> read(path: String): T {
         val text = GuideData::class.java.getResourceAsStream(path)!!.use { it.readBytes().decodeToString() }

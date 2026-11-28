@@ -120,6 +120,10 @@ object SboApi {
 
     fun ahItems(): HttpRequestHandle = get("/ahItems")
 
+    /** The Diana guide data. With the version the mod has, an unchanged guide answers only `unchanged`. */
+    fun guide(knownVersion: String?): HttpRequestHandle =
+        get("/guide" + knownVersion?.let { "?v=${encode(it)}" }.orEmpty())
+
     fun customizers(knownVersion: String?): HttpRequestHandle =
         get("/badges" + knownVersion?.let { "?v=${encode(it)}" }.orEmpty())
 

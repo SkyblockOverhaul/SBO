@@ -72,6 +72,7 @@ object GuideGui {
             return
         }
         startTab = tab
+        GuideData.fetch()
         GuiLib.open(App, STYLES, title = "SBO Diana Guide")
     }
 
@@ -80,6 +81,7 @@ object GuideGui {
         AttributeMenuReader.register()
         AttributeShopping.register()
         EquipmentReader.register()
+        GuideData.fetch()
     }
 
     private val App = component("DianaGuide") {
