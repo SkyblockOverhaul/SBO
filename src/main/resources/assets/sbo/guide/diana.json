@@ -38,7 +38,10 @@
           { "text": "Get a second Mythic Griffin with a Hephaestus Relic and swap to it when you enter combat. The rules are in Pet Rules.", "slots": ["petCombat"] },
           { "text": "Reach 1800 Magical Power.", "magicalPower": 1800 },
           { "text": "Reforge your armor Ancient and recombobulate every piece.", "reforge": ["helmet", "chestplate", "leggings", "boots"], "recomb": ["helmet", "chestplate", "leggings", "boots"] },
-          { "text": "Reforge your Mythos belt Bloodshot.", "reforge": ["belt"] }
+          { "text": "Reforge your Mythos belt Bloodshot.", "reforge": ["belt"] },
+          { "text": "Reforge your necklace, cloak and bracelet Strengthened or Menacing. Pick so your Strength and Crit Damage end up as close to equal as you can.", "reforge": ["necklace", "cloak", "bracelet"] },
+          { "text": "Recombobulate all four equipment pieces.", "recomb": ["necklace", "cloak", "belt", "bracelet"] },
+          { "text": "Recombobulate your Daedalus Blade.", "recomb": ["weapon"] }
         ]
       },
       {
@@ -114,30 +117,30 @@
       ]
     },
     {
-      "key": "necklace", "group": "Equipment", "type": "Necklace", "name": "Mythos Necklace", "rarity": "legendary",
+      "key": "necklace", "group": "Equipment", "type": "Necklace", "name": "Mythos Necklace", "rarity": "mythic", "reforge": "Strengthened|Menacing", "reforgeHint": "Pick Strengthened or Menacing so your Strength and Crit Damage end up as close to equal as you can.", "recomb": true,
       "ids": ["MYTHOS_NECKLACE"], "icon": "MYTHOS_NECKLACE",
-      "gains": ["2x stats at Diana"],
+      "gains": ["2x stats during Diana"],
       "why": "Mythos equipment doubles its stats in the Hub during Diana's Mythological Ritual.",
       "enchants": [
         { "id": "ultimate_the_one", "name": "The One", "level": 5, "ultimate": true }
       ]
     },
     {
-      "key": "cloak", "group": "Equipment", "type": "Cloak", "name": "Golden Fleece", "rarity": "legendary",
+      "key": "cloak", "group": "Equipment", "type": "Cloak", "name": "Golden Fleece", "rarity": "mythic", "reforge": "Strengthened|Menacing", "reforgeHint": "Pick Strengthened or Menacing so your Strength and Crit Damage end up as close to equal as you can.", "recomb": true,
       "ids": ["GOLDEN_FLEECE"], "icon": "GOLDEN_FLEECE",
       "gains": ["+5 Mythological MF", "+15 Tracking"],
       "why": "The cloak of the guide setup. Its MF only counts on Mythological mobs, so /stats does not show it."
     },
     {
-      "key": "belt", "group": "Equipment", "type": "Belt", "name": "Mythos Belt", "rarity": "legendary", "reforge": "Bloodshot",
+      "key": "belt", "group": "Equipment", "type": "Belt", "name": "Mythos Belt", "rarity": "mythic", "reforge": "Bloodshot", "recomb": true,
       "ids": ["MYTHOS_BELT"], "icon": "MYTHOS_BELT",
-      "gains": ["2x stats at Diana"],
+      "gains": ["2x stats during Diana"],
       "why": "Mythos equipment doubles its stats during the ritual."
     },
     {
-      "key": "bracelet", "group": "Equipment", "type": "Bracelet", "name": "Mythos Bracelet", "rarity": "legendary",
+      "key": "bracelet", "group": "Equipment", "type": "Bracelet", "name": "Mythos Bracelet", "rarity": "mythic", "reforge": "Strengthened|Menacing", "reforgeHint": "Pick Strengthened or Menacing so your Strength and Crit Damage end up as close to equal as you can.", "recomb": true,
       "ids": ["MYTHOS_BRACELET"], "icon": "MYTHOS_BRACELET",
-      "gains": ["2x stats at Diana"],
+      "gains": ["2x stats during Diana"],
       "why": "Mythos equipment doubles its stats during the ritual."
     },
     {
@@ -153,7 +156,7 @@
       "why": "Swap to it on enter combat. Relic or Remedies give the same stats; the relic balances strength and crit damage easier."
     },
     {
-      "key": "weapon", "group": "Hotbar", "type": "Weapon", "name": "Daedalus Blade", "rarity": "legendary",
+      "key": "weapon", "group": "Hotbar", "type": "Weapon", "name": "Daedalus Blade", "rarity": "mythic", "recomb": true,
       "ids": ["DAEDALUS_AXE", "STARRED_DAEDALUS_AXE"], "icon": "DAEDALUS_AXE", "price": "STARRED_DAEDALUS_AXE", "buy": "Daedalus Blade", "loreMagicFind": true,
       "gains": ["+0.2 MF per Mythological bestiary tier", "Looting VII +25 MF"],
       "why": "Withered beats Fabled near hit breakpoints. Prosecute beats Execute on normal mobs.",

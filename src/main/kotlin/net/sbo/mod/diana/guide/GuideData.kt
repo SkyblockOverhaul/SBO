@@ -88,7 +88,9 @@ internal data class GuidePet(val type: String, val tier: String, val heldItem: S
  * @property price the Skyblock id that is priced when missing. The first id when null
  * @property buy what to search on the bazaar or the auction house when the slot name is not the item name
  * @property loreMagicFind the lore of the owned item says how much Magic Find it gives. Shown instead of the first gain
- * @property reforge the reforge the item should have like "Ancient". Null when any is fine
+ * @property reforge the reforge the item should have like "Ancient". Several split by "|" when any of them is fine.
+ * Null when any reforge is fine
+ * @property reforgeHint how to pick between the reforges
  * @property recomb true when the item should be recombobulated
  * @property scroll the power scroll id the item should have like "SAPPHIRE_POWER_SCROLL"
  */
@@ -110,6 +112,7 @@ internal data class GuideSlot(
     val why: String,
     val enchants: List<GuideEnchant> = emptyList(),
     val reforge: String? = null,
+    val reforgeHint: String? = null,
     val recomb: Boolean = false,
     val scroll: String? = null
 ) {

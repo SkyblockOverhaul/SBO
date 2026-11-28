@@ -14,6 +14,7 @@ import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideApi
 import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.GuideGui
+import net.sbo.mod.diana.guide.GuideSlot
 import net.sbo.mod.diana.guide.PathDetail
 import net.sbo.mod.diana.guide.ScannedSlot
 import net.sbo.mod.diana.guide.SlotState
@@ -228,14 +229,19 @@ private fun upgradeList(s: ScannedSlot): List<Upgrade> {
     val slot = s.slot
     val has = s.upgrades
     return listOfNotNull(
-        slot.reforge?.let { name ->
-            val now = has?.reforge?.takeIf { it != name.lowercase() }?.replaceFirstChar(Char::uppercase)
-            Upgrade("$name reforge", has?.reforge == name.lowercase(), now)
+        reforgeLabel(slot)?.let { label ->
+            val names = slot.reforge.orEmpty().split("|").map { it.trim().lowercase() }
+            val now = has?.reforge?.takeIf { it !in names }?.replaceFirstChar(Char::uppercase)
+            Upgrade(label, has?.reforge in names, now)
         },
         Upgrade("Recombobulated", has?.recomb == true).takeIf { slot.recomb },
         slot.scroll?.let { id -> Upgrade(itemName(id), has?.scroll == id, has?.scroll?.takeIf { it != id }?.let(::itemName)) }
     )
 }
+
+/** The reforge the slot wants like "Ancient reforge" or "Strengthened or Menacing reforge". Null when any is fine. */
+private fun reforgeLabel(slot: GuideSlot): String? =
+    slot.reforge?.split("|")?.joinToString(" or ") { it.trim() }?.let { "$it reforge" }
 
 /** An item id like "SAPPHIRE_POWER_SCROLL" as "Sapphire Power Scroll". */
 private fun itemName(id: String): String = id.lowercase().split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
@@ -271,10 +277,11 @@ private fun NodeBuilder.upgrades(s: ScannedSlot) {
                     "missing" -> span(className = "dg-ench-mark missing") { +"+" }
                 }
                 +u.name
-                u.now?.takeIf { owned }?.let { span(className = "dg-ench-level") { +" (now $it)" } }
+                u.now?.takeIf { owned }?.let { span(className = "dg-ench-level") { +" (rn $it)" } }
             }
         }
     }
+    s.slot.reforgeHint?.let { div(className = "dg-hint") { +it } }
 }
 
 private fun NodeBuilder.chip(state: SlotState) {
@@ -362,7 +369,7 @@ private fun detailDone(guide: DianaGuide, line: PathDetail, scanned: List<Scanne
         (enchant == null || (scanned.firstOrNull { it.slot.key == enchant[0] }?.enchants?.get(enchant[1]) ?: 0) >= (enchant[2].toIntOrNull() ?: 1)) &&
         (line.attributes == null || attrRows(guide, AttributeShopping.profileLevels).all { it.maxed }) &&
         (!line.magicFind || magicFindDone(guide, scanned, owned)) &&
-        line.reforge.all { key -> upgrade(key) { s -> s.slot.reforge?.let { "$it reforge" } } } &&
+        line.reforge.all { key -> upgrade(key) { s -> reforgeLabel(s.slot) } } &&
         line.recomb.all { key -> upgrade(key) { s -> "Recombobulated".takeIf { s.slot.recomb } } } &&
         line.scroll.all { key -> upgrade(key) { s -> s.slot.scroll?.let(::itemName) } }
 }
