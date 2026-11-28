@@ -47,7 +47,7 @@ internal object ShardStock {
     private const val MENU_TITLE = "Hunting Box"
     private const val READ_EVERY_TICKS = 10
     private const val INVENTORY_CACHE_MS = 500L
-    private val TITLE_PAGE = Regex("\\((\\d+)/(\\d+)\\)")
+    private val TITLE_PAGE = Regex("""\((\d+)/(\d+)\)""")
     private val ARROW_PAGE = Regex("[Pp]age (\\d+)")
     private val OWNED = Regex("^Owned: ([0-9,]+) Shards?")
     private val SENT = Regex("^You sent (an?|[0-9,]+) (.+?) Shards? to your Hunting Box")
@@ -148,7 +148,7 @@ internal object ShardStock {
         }
         val next = HuntingBoxState(
             box = before.box - covered + found.filterValues { it > 0 },
-            pages = before.pages - covered + (page?.let { p -> found.keys.associateWith { p } } ?: emptyMap()),
+            pages = before.pages - covered + page?.let { p -> found.keys.associateWith { p } }.orEmpty(),
             readAt = System.currentTimeMillis(),
             sent = before.sent - covered
         )
@@ -195,7 +195,7 @@ internal object ShardStock {
             if (!name.endsWith(" Shard", ignoreCase = true)) continue
             val shard = name.removeSuffix(" Shard").removeSuffix(" shard")
             val id = ItemLookup(stack).sbId
-            val attr = attributes.firstOrNull { it.name.equals(shard, ignoreCase = true) || (it.bazaar != null && it.bazaar == id) }
+            val attr = attributes.firstOrNull { it.name.equals(shard, ignoreCase = true) || it.bazaar != null && it.bazaar == id }
                 ?: continue
             counts[attr.key] = (counts[attr.key] ?: 0) + stack.count
         }

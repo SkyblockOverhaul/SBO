@@ -217,7 +217,7 @@ internal object GearScan {
         return lore.firstNotNullOfOrNull { LORE_MAGIC_FIND.find(it.trim())?.groupValues?.get(1) }
     }
 
-    private val LORE_MAGIC_FIND = Regex("^\\+([0-9]*\\.?[0-9]+)\\S* Magic Find")
+    private val LORE_MAGIC_FIND = Regex("""^\+([0-9]*\.?[0-9]+)\S* Magic Find""")
 
     private fun fromRoman(text: String): Int? {
         val values = mapOf('I' to 1, 'V' to 5, 'X' to 10, 'L' to 50)
@@ -256,7 +256,7 @@ internal object GearScan {
 
     private fun upgrades(item: DisplayItem): ItemUpgrades = ItemUpgrades(
         item.extraAttributes.text("modifier")?.lowercase(),
-        (item.extraAttributes.text("rarity_upgrades")?.toIntOrNull() ?: 0) > 0,
+        item.extraAttributes.text("rarity_upgrades")?.toIntOrNull()?.let { it > 0 } == true,
         item.extraAttributes.text("power_ability_scroll"),
         item.name.removeFormatting().trim()
     )

@@ -85,7 +85,7 @@ internal object StatsMenuReader {
     private const val EQUIPMENT = "Stats & Equipment"
     private const val FLAT_BONUSES = "Flat Bonuses"
     private val VALUE = Regex("^Value: \\+([0-9][0-9.,]*)")
-    private val SOURCE = Regex("^\\+([0-9][0-9.,]*)\\S*\\s+(.+)$")
+    private val SOURCE = Regex("""^\+([0-9][0-9.,]*)\S*\s+(.+)$""")
 
     val magicFind = StatRead("Magic Find", "magic-find.json") { GuideData.guide.magicFind.sources }
     val tracking = StatRead("Tracking", "tracking.json") { GuideData.guide.tracking.sources }

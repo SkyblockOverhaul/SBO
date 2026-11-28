@@ -182,7 +182,7 @@ private fun NodeBuilder.attrCard(row: AttrRow) {
         className = "dg-attr $state" + if (buyable) " buy" else "",
         key = row.attr.key,
         title = if (buyable) "Search the bazaar for ${row.attr.name} Shards" else row.attr.attribute,
-        onClick = if (buyable) ({ AttributeShopping.start(row.attr) }) else null
+        onClick = row.attr.takeIf { buyable }?.let { attr -> { AttributeShopping.start(attr) } }
     ) {
         div(className = "dg-attr-head") {
             span(className = "dg-attr-name dg-r-${row.attr.rarity}") { +row.attr.name }
@@ -211,7 +211,7 @@ private fun NodeBuilder.attrCard(row: AttrRow) {
                     row.shards == null -> ""
                     row.shards == 0 -> "Enough, syphon"
                     row.attr.bazaar == null -> "${need(row)} · not on bazaar"
-                    else -> need(row) + (row.coins?.let { " · ${shortCoins(it.toDouble())}" } ?: "")
+                    else -> need(row) + row.coins?.let { " · ${shortCoins(it.toDouble())}" }.orEmpty()
                 }
             }
             if (buyable) span(className = "dg-attr-buy") { +"Buy ›" }
@@ -229,7 +229,7 @@ private fun need(row: AttrRow): String =
  */
 private fun menuNewer(): Boolean {
     val at = AttributeMenuReader.levelsAt ?: return false
-    return GuideApi.dataAt?.let { at > it } ?: true
+    return GuideApi.dataAt?.let { at > it } != false
 }
 
 /**

@@ -175,7 +175,7 @@ object GuideGui {
         }
 
         val stillLoading = startedEmpty &&
-            (System.currentTimeMillis() - openedAt < MIN_LOADING_MS || (viewed == null && error == null))
+            (System.currentTimeMillis() - openedAt < MIN_LOADING_MS || viewed == null && error == null)
         useEffect(stillLoading) { waiting.set(stillLoading) }
 
         val scanned = useMemo(profile, stacksBuilt, reload) { GearScan.scan(guide.slots, profile) }

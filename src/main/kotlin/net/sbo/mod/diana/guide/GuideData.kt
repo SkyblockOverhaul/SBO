@@ -404,7 +404,7 @@ internal object GuideData {
     fun fetch(force: Boolean = false) {
         if (DEV) return
         val now = System.currentTimeMillis()
-        if (fetching || (!force && now - checkedAt < CHECK_EVERY_MS)) return
+        if (fetching || !force && now - checkedAt < CHECK_EVERY_MS) return
         fetching = true
         checkedAt = now
         SboApi.guide(current().version)

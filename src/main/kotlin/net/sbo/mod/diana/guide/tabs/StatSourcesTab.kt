@@ -191,7 +191,7 @@ private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, 
     var sourcesOpen by useState(sections.sources)
 
     div(className = "dg-toolbar") {
-        val totalParts = if (fromProfile || config.rowTotal) counted.filter { !config.rowTotal || it.group != OTHER_GROUP }.sortedByDescending { it.value }.map { it.name to it.value }
+        val totalParts = if (fromProfile || config.rowTotal) counted.asSequence().filter { !config.rowTotal || it.group != OTHER_GROUP }.sortedByDescending { it.value }.map { it.name to it.value }.toList()
         else reader.sources.orEmpty().toList().sortedByDescending { it.second }
             .map { it.first to it.second } + counted.filter { it.extra }.map { "${it.name} (not in /stats)" to it.value }
         breakdown("${config.label} from " + if (config.rowTotal) "your sources" else if (fromProfile) "your profile" else "/stats", totalParts.map { it.first to "+${number(it.second)}" }, number(total)) {
@@ -237,7 +237,7 @@ private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, 
         div(className = "dg-mf-row head") {
             MfSort.entries.forEach { key ->
                 val active = sort == key
-                button(className = "dg-sort" + (if (key.numeric) " num" else "") + (if (active) " on" else ""), key = key.name, onClick = {
+                button(className = "dg-sort" + (if (key.numeric) " num" else "") + if (active) " on" else "", key = key.name, onClick = {
                     when {
                         sort != key -> {
                             sort = key
@@ -309,7 +309,7 @@ private fun slotState(source: MfSource, scanned: List<ScannedSlot>): MfState {
     return when {
         slot == null || slot.state == SlotState.UNKNOWN -> MfState.UNKNOWN
         slot.state == SlotState.MISSING -> MfState.MISSING
-        source.enchant != null -> if ((slot.enchants?.get(source.enchant) ?: 0) >= (source.level ?: 1)) MfState.HAVE else MfState.MISSING
+        source.enchant != null -> if (slot.enchants?.get(source.enchant) ?: 0 >= source.level ?: 1) MfState.HAVE else MfState.MISSING
         else -> MfState.HAVE
     }
 }
@@ -326,7 +326,7 @@ private fun NodeBuilder.perMob(guide: DianaGuide, all: List<MfRow>, total: Doubl
         val tier = apiTiers[mob.key] ?: 0
         mob.name to BestiaryMob(tier, tier * mob.magicFindPerTier, mob.maxTier * mob.magicFindPerTier, mob.types)
     } else BestiaryReader.mobs
-    val fortunes = attrRows(guide, AttributeShopping.profileLevels).filter { it.attr.magicFindAgainst != null && (it.level ?: 0) > 0 }
+    val fortunes = attrRows(guide, AttributeShopping.profileLevels).filter { it.attr.magicFindAgainst != null && it.level ?: 0 > 0 }
     val readAt = BestiaryReader.readAt
     div(className = "dg-toolbar dg-part-bar") {
         span(className = "dg-hint dg-grow") {
@@ -364,7 +364,7 @@ private fun NodeBuilder.perMob(guide: DianaGuide, all: List<MfRow>, total: Doubl
                 mob.maxMagicFind?.let { "At the highest tier" to "+${number(it)}" }
             )
             breakdown("$name Bestiary", bestiaryParts, null) {
-                span(className = "dg-value") { +("+${number(mob.magicFind)}" + (max?.let { " of ${number(it)}" } ?: "")) }
+                span(className = "dg-value") { +("+${number(mob.magicFind)}" + max?.let { " of ${number(it)}" }.orEmpty()) }
             }
             breakdown("Only against $name", scoped.map { it.first to "+${number(it.second)}" }, number(extras)) {
                 span(className = "dg-value") { +"+${number(extras)}" }
@@ -427,7 +427,7 @@ private fun NodeBuilder.mfRow(row: MfRow, config: StatConfig) {
         className = "dg-mf-row" + if (buy != null) " buy" else "",
         key = "${row.group}:${row.name}",
         title = buy?.let { if (it.startsWith("bz ")) "Search it on the bazaar" else "Search it on the auction house" },
-        onClick = if (buy != null) ({ MenuGuide.follow(buy) { GuideGui.open(config.tab) } }) else null
+        onClick = buy?.let { search -> { MenuGuide.follow(search) { GuideGui.open(config.tab) } } }
     ) {
         div(className = "dg-mf-name") {
             span(className = "dg-name") { +row.name }
@@ -479,7 +479,7 @@ internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<Scanned
                 names.any { if (source.exact) name.equals(it, ignoreCase = true) else name.contains(it, ignoreCase = true) }
             }?.let { used += it }
         }
-        val profileState = if (source.sometimes || (source.stats != null && statsNewer)) null else when {
+        val profileState = if (source.sometimes || source.stats != null && statsNewer) null else when {
             source.item != null && owned != null -> if (source.item in owned) MfState.HAVE else MfState.MISSING
             source.pet != null -> GuideApi.pets?.let { pets ->
                 val min = PET_TIERS.indexOf(source.petTier ?: "COMMON")
@@ -489,7 +489,7 @@ internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<Scanned
                 if (pets.any { it.heldItem?.contains(source.petHeld) == true }) MfState.HAVE else MfState.MISSING
             }
             source.skill != null -> GuideApi.skills?.get(source.skill)?.let { level ->
-                if (level >= (source.skillLevel ?: 0)) MfState.HAVE else MfState.MISSING
+                if (level >= source.skillLevel ?: 0) MfState.HAVE else MfState.MISSING
             }
             else -> null
         }

@@ -34,7 +34,7 @@ internal object EventTasksReader {
     private const val MENU_ITEMS_DELAY_MS = 500L
     private const val MENU_TITLE = "Tasks"
     private const val MENU_PART = "Event"
-    private val LINE = Regex("^([✔✓✖✗])\\s*(.+?)(?:\\s+\\((\\d+)/(\\d+)\\))?$")
+    private val LINE = Regex("""^([✔✓✖✗])\s*(.+?)(?:\s+\((\d+)/(\d+)\))?$""")
     private val DONE = setOf('✔', '✓')
 
     private val saved = ProfileSaved("event-tasks.json", EventTasksState.serializer(), "event tasks")

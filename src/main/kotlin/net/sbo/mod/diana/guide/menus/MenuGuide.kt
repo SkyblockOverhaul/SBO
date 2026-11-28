@@ -106,7 +106,7 @@ internal object MenuGuide {
     private const val FIRST_MENU_WAIT_MS = 5000L
     private const val GO_BACK = "Go Back"
     private const val PAGE_SWITCH_MS = 500L
-    private val PAGE = Regex("\\((\\d+)/(\\d+)\\)")
+    private val PAGE = Regex("""\((\d+)/(\d+)\)""")
 
     private var active: MenuPath? = null
     private var onLeave: (() -> Unit)? = null
@@ -253,7 +253,7 @@ internal object MenuGuide {
         val ctx = event.context
         val pulse = (sin(System.currentTimeMillis() / PULSE_MS * 2 * PI) + 1) / 2
         val alpha = (FILL_MIN_ALPHA + pulse * (FILL_MAX_ALPHA - FILL_MIN_ALPHA)).toInt()
-        ctx.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, (alpha shl 24) or FILL_RGB)
+        ctx.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, alpha shl 24 or FILL_RGB)
         ctx.fill(x0 - 1, y0 - 1, x1 + 1, y0 + 1, OUTLINE)
         ctx.fill(x0 - 1, y1 - 1, x1 + 1, y1 + 1, OUTLINE)
         ctx.fill(x0 - 1, y0 - 1, x0 + 1, y1 + 1, OUTLINE)

@@ -154,7 +154,7 @@ private fun NodeBuilder.setupSummary(scanned: List<ScannedSlot>, next: ScannedSl
     val have = scanned.count { it.state == SlotState.HAVE }
     val wanted = scanned.flatMap { s -> s.slot.enchants.map { s to it } }
     val enchanted = wanted.count { (s, enchant) ->
-        s.state == SlotState.HAVE && (s.enchants?.get(enchant.id) ?: 0) >= (enchant.level ?: 1)
+        s.state == SlotState.HAVE && s.enchants?.get(enchant.id) ?: 0 >= enchant.level ?: 1
     }
     div(className = "dg-inv-summary") {
         div(className = "dg-inv-stat") {
@@ -162,7 +162,7 @@ private fun NodeBuilder.setupSummary(scanned: List<ScannedSlot>, next: ScannedSl
             span(className = "dg-inv-stat-value" + if (have == scanned.size) " done" else "") { +"$have of ${scanned.size}" }
         }
         val enchantsLeft = wanted.filter { (s, enchant) ->
-            s.state != SlotState.HAVE || (s.enchants?.get(enchant.id) ?: 0) < (enchant.level ?: 1)
+            s.state != SlotState.HAVE || s.enchants?.get(enchant.id) ?: 0 < enchant.level ?: 1
         }.map { it.first }
         if (wanted.isNotEmpty()) missingHover("enchants", enchantsLeft) {
             div(className = "dg-inv-stat") {
@@ -366,7 +366,7 @@ private fun NodeBuilder.enchants(s: ScannedSlot) {
         states.forEach { (e, has, state) ->
             val buyable = state != "have" && GearScan.onSkyblock()
             val className = "dg-ench-chip" + (if (e.ultimate) " ult" else "") + (if (state.isNotEmpty()) " $state" else "") +
-                (if (buyable) " buy" else "")
+                if (buyable) " buy" else ""
             val level = when {
                 state == "low" && has != null && e.level != null -> "${roman(has)} → ${roman(e.level)}"
                 e.level != null -> roman(e.level)
@@ -376,7 +376,7 @@ private fun NodeBuilder.enchants(s: ScannedSlot) {
                 className = className,
                 key = e.id,
                 title = if (buyable) "Search the bazaar for ${e.buy ?: e.name}" else null,
-                onClick = if (buyable) ({ buyEnchant(e) }) else null
+                onClick = e.takeIf { buyable }?.let { wanted -> { buyEnchant(wanted) } }
             ) {
                 when (state) {
                     "have" -> span(className = "dg-ench-mark have") { +"✓" }
@@ -407,8 +407,8 @@ private fun detailDone(guide: DianaGuide, line: PathDetail, scanned: List<Scanne
     val enchant = line.enchant?.split(":")?.takeIf { it.size == 3 }
     return line.slots.all(::has) &&
         (line.items.isEmpty() || owned?.let { ids -> line.items.any { it in ids } } == true) &&
-        (line.magicalPower == null || (GuideApi.magicalPower ?: 0) >= line.magicalPower) &&
-        (enchant == null || (scanned.firstOrNull { it.slot.key == enchant[0] }?.enchants?.get(enchant[1]) ?: 0) >= (enchant[2].toIntOrNull() ?: 1)) &&
+        (line.magicalPower == null || GuideApi.magicalPower ?: 0 >= line.magicalPower) &&
+        (enchant == null || scanned.firstOrNull { it.slot.key == enchant[0] }?.enchants?.get(enchant[1]) ?: 0 >= enchant[2].toIntOrNull() ?: 1) &&
         (line.attributes == null || attrRows(guide, AttributeShopping.profileLevels).all { it.maxed }) &&
         (!line.magicFind || magicFindDone(guide, scanned, owned)) &&
         line.reforge.all { key -> upgrade(key) { s -> reforgeLabel(s.slot) } } &&
@@ -417,7 +417,7 @@ private fun detailDone(guide: DianaGuide, line: PathDetail, scanned: List<Scanne
         line.fragged.all { key -> upgrade(key) { s -> FRAGGED.takeIf { s.slot.fragged != null } } } &&
         line.enchants.all { key ->
             val s = scanned.firstOrNull { it.slot.key == key } ?: return@all true
-            s.state == SlotState.HAVE && s.slot.enchants.all { e -> (s.enchants?.get(e.id) ?: 0) >= (e.level ?: 1) }
+            s.state == SlotState.HAVE && s.slot.enchants.all { e -> s.enchants?.get(e.id) ?: 0 >= e.level ?: 1 }
         }
 }
 
@@ -434,11 +434,11 @@ private fun magicFindDone(guide: DianaGuide, scanned: List<ScannedSlot>, owned: 
 private fun pathStep(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<String>?): Int {
     val steps = guide.path.steps
     val enchanted = scanned.all { s ->
-        s.state == SlotState.HAVE && s.slot.enchants.all { (s.enchants?.get(it.id) ?: 0) >= (it.level ?: 1) }
+        s.state == SlotState.HAVE && s.slot.enchants.all { s.enchants?.get(it.id) ?: 0 >= it.level ?: 1 }
     }
     val open = steps.indexOfFirst { step ->
         val lines = step.details.filter { it.checked }.all { detailDone(guide, it, scanned, owned) }
-        !lines || (step === steps.last() && !enchanted)
+        !lines || step === steps.last() && !enchanted
     }
     return if (open < 0) steps.size else open
 }

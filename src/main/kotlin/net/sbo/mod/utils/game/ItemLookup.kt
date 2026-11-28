@@ -67,7 +67,7 @@ class ItemLookup(private val stack: ItemStack) {
 
     /** True when a Recombobulator 3000 raised the rarity. */
     val recombobulated: Boolean
-        get() = (nbt?.getInt("rarity_upgrades")?.orElse(0) ?: 0) > 0
+        get() = nbt?.getInt("rarity_upgrades")?.orElse(0)?.let { it > 0 } == true
 
     /** The power ability scroll id like "SAPPHIRE_POWER_SCROLL". Empty without a scroll. */
     val powerScroll: String

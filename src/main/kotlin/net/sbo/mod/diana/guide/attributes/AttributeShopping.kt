@@ -139,18 +139,19 @@ internal object AttributeShopping {
      */
     private fun needed(): List<AttrRow> {
         val levels = profileLevels ?: GuideGui.cachedAttributeLevels()
-        return attrRows(GuideData.guide, levels)
+        return attrRows(GuideData.guide, levels).asSequence()
             .filter { it.attr.bazaar != null && it.level != null && !it.maxed }
             .map { row ->
                 val extra = notCountedYet(row.attr.key)
                 if (extra == 0) row
                 else row.copy(next = row.next?.let { (it - extra).coerceAtLeast(0) }, shards = row.shards?.let { (it - extra).coerceAtLeast(0) })
             }
-            .filter { (it.shards ?: 0) > 0 && (filter == "all" || it.attr.priority == filter) }
+            .filter { it.shards ?: 0 > 0 && (filter == "all" || it.attr.priority == filter) }
             .sortedWith(
                 if (byPriority) compareBy<AttrRow>({ PRIORITY.indexOf(it.attr.priority) }, { it.coins ?: Long.MAX_VALUE })
                 else compareBy { it.coins ?: Long.MAX_VALUE }
             )
+            .toList()
     }
 
     /**
@@ -167,7 +168,7 @@ internal object AttributeShopping {
             shownFor = screen
             rows = needed()
             perPage = ((menuHeight(screen) - PANEL_EXTRA_HEIGHT) / LINE_HEIGHT).coerceAtLeast(1)
-            if (page < 0) page = (rows.indexOfFirst { it.attr.key == focus }.coerceAtLeast(0)) / perPage
+            if (page < 0) page = rows.indexOfFirst { it.attr.key == focus }.coerceAtLeast(0) / perPage
             hovered = null
             dirty = true
         }
@@ -241,7 +242,7 @@ internal object AttributeShopping {
             div(className = "shop-controls") {
                 FILTERS.forEach { key ->
                     val id = "filter:$key"
-                    span(className = "shop-chip" + (if (filter == key) " on" else "") + (if (hovered == id) " hover" else ""), id = id, key = key) {
+                    span(className = "shop-chip" + (if (filter == key) " on" else "") + if (hovered == id) " hover" else "", id = id, key = key) {
                         +key.replaceFirstChar(Char::uppercase)
                     }
                 }
@@ -259,9 +260,9 @@ internal object AttributeShopping {
                 }
             }
             if (count > 1) div(className = "shop-pages") {
-                span(className = "shop-page" + (if (current == 0) " off" else "") + (if (hovered == "page:prev") " hover" else ""), id = "page:prev") { +"‹" }
+                span(className = "shop-page" + (if (current == 0) " off" else "") + if (hovered == "page:prev") " hover" else "", id = "page:prev") { +"‹" }
                 span(className = "shop-page-text") { +"${current + 1} / $count" }
-                span(className = "shop-page" + (if (current == count - 1) " off" else "") + (if (hovered == "page:next") " hover" else ""), id = "page:next") { +"›" }
+                span(className = "shop-page" + (if (current == count - 1) " off" else "") + if (hovered == "page:next") " hover" else "", id = "page:next") { +"›" }
             }
             div(className = "shop-hint") {
                 +if (sign) "Click Next or Max to type it in." else "Click a shard to search it."
@@ -272,7 +273,7 @@ internal object AttributeShopping {
     private fun NodeBuilder.line(row: AttrRow, sign: Boolean) {
         val key = row.attr.key
         val rowId = "row:$key"
-        val classes = "shop-row" + (if (key == focus) " focus" else "") + (if (!sign && hovered == rowId) " hover" else "")
+        val classes = "shop-row" + (if (key == focus) " focus" else "") + if (!sign && hovered == rowId) " hover" else ""
         div(className = classes, id = if (sign) null else rowId, key = key) {
             span(className = "shop-name r-${row.attr.rarity}") { +((if (key == focus) "▶ " else "") + row.attr.name) }
             number("next:$key", row.next, sign)
@@ -283,7 +284,7 @@ internal object AttributeShopping {
 
     /** On the sign the numbers are the click targets, so they get an id and a frame. */
     private fun NodeBuilder.number(id: String, value: Int?, sign: Boolean) {
-        val classes = "shop-col" + (if (sign) " pick" else "") + (if (sign && hovered == id) " hover" else "")
+        val classes = "shop-col" + (if (sign) " pick" else "") + if (sign && hovered == id) " hover" else ""
         span(className = classes, id = if (sign) id else null) { +(value?.toString() ?: "-") }
     }
 

@@ -38,7 +38,7 @@ internal object BestiaryReader {
     private const val MENU_ITEMS_DELAY_MS = 500L
     private const val MENU_TITLE = "Mythological Creatur"
     private val TIER = Regex("\\s([IVXLC]+)$")
-    private val MAGIC_FIND = Regex("^\\+([0-9][0-9.,]*)\\s+\\S\\s+Magic Find$")
+    private val MAGIC_FIND = Regex("""^\+([0-9][0-9.,]*)\s+\S\s+Magic Find$""")
     private val CAP = Regex("Capped at Tier (\\d+)")
     private const val TYPES = "Mob Types:"
     private const val MAXED = "(MAX!)"

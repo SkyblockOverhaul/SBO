@@ -127,7 +127,7 @@ internal object MenuGuidePanel {
         val done = lines.count { it.done }
         val now = System.currentTimeMillis()
         if (doneBefore in 0 until done) {
-            note = lines.filter { it.done }.lastOrNull()?.text
+            note = lines.lastOrNull { it.done }?.text
             noteUntil = now + NOTE_MS
         }
         doneBefore = done
@@ -137,7 +137,7 @@ internal object MenuGuidePanel {
             noting -> "✓ ${note}"
             progress.offWay -> "This page is off the way. Click Go Back."
             progress.reached >= path.steps.size && !progress.settled -> "Click the outlined buttons."
-            else -> lines.firstOrNull { !it.done }?.let { "Next: ${it.text}" } ?: ""
+            else -> lines.firstOrNull { !it.done }?.let { "Next: ${it.text}" }.orEmpty()
         }
         val key = "${path.name}|${lines.joinToString { "${it.text}:${it.done}" }}|$hint|${progress.complete}"
         val hud = hud ?: GuiLibHud(listOf("sbo:ui/dianaguide/menuguide.css")).also { hud = it }

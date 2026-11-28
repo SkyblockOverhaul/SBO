@@ -2,7 +2,6 @@ package net.sbo.mod.diana.guide.attributes
 
 import kotlinx.serialization.Serializable
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.ProfileSaved
@@ -57,7 +56,7 @@ internal data class AttributeMenuState(
 internal object AttributeMenuReader {
     private const val MENU_ITEMS_DELAY_MS = 500L
     private const val MENU_TITLE = "Attribute Menu"
-    private val PAGE = Regex("\\((\\d+)/(\\d+)\\)")
+    private val PAGE = Regex("""\((\d+)/(\d+)\)""")
     private const val MAX_LEVEL = ATTRIBUTE_MAX_LEVEL
     private val MORE = Regex("^and (\\d+) more\\.*$")
     private const val MORE_AFTER_SYPHON_MS = 3000L
@@ -65,7 +64,7 @@ internal object AttributeMenuReader {
     /** When the last syphon line came. "and 21 more..." only counts right after one. */
     @Volatile
     private var lastSyphonLine = 0L
-    private val SYPHONED = Regex("^\\+\\d+ (.+?) Attribute \\(Level (\\d+)\\)(?: - (\\d+) more to upgrade!)?")
+    private val SYPHONED = Regex("""^\+\d+ (.+?) Attribute \(Level (\d+)\)(?: - (\d+) more to upgrade!)?""")
     private val SYPHON = Regex("Syphon (\\d+) shards? to (level up|unlock)!")
     private val LEVEL_LINE = Regex("Level:? (\\d+)")
     private val NAME_LEVEL = Regex("\\s([IVX]+|\\d+)$")

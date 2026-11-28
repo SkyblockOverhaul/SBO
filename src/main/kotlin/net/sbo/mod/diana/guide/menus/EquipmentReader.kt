@@ -88,11 +88,9 @@ internal object EquipmentReader {
         val profileAt = GuideApi.dataAt ?: 0L
         val equip = state.equips.lastOrNull { it.piece.id in ids }?.takeIf { it.at > profileAt }
         val menuAt = state.menuAt?.takeIf { it > profileAt && state.menu != null }
-        val piece = when {
-            equip != null && (menuAt == null || equip.at > menuAt) -> equip.piece
-            menuAt != null -> state.menu?.firstOrNull { it.id in ids }
-            else -> return null
-        }
+        if (equip == null && menuAt == null) return null
+        val piece = if (equip != null && (menuAt == null || equip.at > menuAt)) equip.piece
+        else state.menu?.firstOrNull { it.id in ids }
         return WornSlot(piece, piece?.let { stacks[it.id] })
     }
 
