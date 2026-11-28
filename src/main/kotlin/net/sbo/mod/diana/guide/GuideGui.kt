@@ -39,6 +39,7 @@ import net.sbo.mod.profileviewer.PlayerItems
 import net.sbo.mod.profileviewer.ProfileViewerApi
 import net.sbo.mod.profileviewer.ViewedProfile
 import net.sbo.mod.utils.Player
+import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 
 /**
@@ -61,8 +62,15 @@ object GuideGui {
     /** The tab the next open starts on. */
     private var startTab = "loadout"
 
-    /** Opens the window on [tab]. Must run on the client thread. */
+    /**
+     * Opens the window on [tab]. Must run on the client thread. Outside SkyBlock the live gear means nothing, so it does
+     * not open and says so in chat.
+     */
     fun open(tab: String = "loadout") {
+        if (!GearScan.onSkyblock()) {
+            Chat.chat("§6[SBO] §cThe Diana Guide only opens on SkyBlock.")
+            return
+        }
         startTab = tab
         GuiLib.open(App, STYLES, title = "SBO Diana Guide")
     }
