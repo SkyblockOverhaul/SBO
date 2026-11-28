@@ -9,6 +9,7 @@ import net.sbo.guilib.core.dsl.span
 import net.sbo.mod.diana.guide.DianaGuide
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideAttribute
+import net.sbo.mod.diana.guide.GuideApi
 import net.sbo.mod.diana.guide.GuideGui
 import net.sbo.mod.diana.guide.ago
 import net.sbo.mod.diana.guide.menus.MenuGuide
@@ -187,9 +188,21 @@ private fun NodeBuilder.attrCard(row: AttrRow) {
 private fun need(row: AttrRow): String =
     if (row.next == row.shards) "${row.shards} shards" else "${row.next} next · ${row.shards} max"
 
-/** The guide attributes with the level from the Attribute Menu when it was read and the profile level otherwise. */
+/**
+ * True when the Attribute Menu or a syphon in chat was read after the SBO profile was fetched, or there is no profile.
+ * Then its levels count, otherwise the profile levels.
+ */
+private fun menuNewer(): Boolean {
+    val at = AttributeMenuReader.readAt ?: return false
+    return GuideApi.dataAt?.let { at > it } ?: true
+}
+
+/**
+ * The guide attributes with the level from the Attribute Menu when that read is newer than the profile, otherwise the
+ * profile level. An attribute the menu read does not have keeps its profile level.
+ */
 internal fun attrRows(guide: DianaGuide, profileLevels: Map<String, Int>?): List<AttrRow> {
-    val menu = AttributeMenuReader.levels
+    val menu = AttributeMenuReader.levels?.takeIf { menuNewer() }
     return guide.attributes.flatMap { group -> group.list.map { group.title to it } }.map { (group, attr) ->
         val read = menu?.get(attr.key)
         val profile = profileLevels?.get(attr.key)

@@ -57,16 +57,19 @@ internal object GearScan {
     private val PROFILE_GROUPS = setOf("Equipment", "Pets")
 
     /**
-     * Equipment is found in the worn set, every equipment set and the storage.
+     * Equipment is found in the worn set, every equipment set and the storage. The worn set comes from /stats when that
+     * was read after the profile, otherwise from the profile.
      * On SkyBlock armor and inventory are only read live. The profile copy of them can be minutes old and would still
      * have an item the player just put away. Off SkyBlock the lobby items mean nothing so the profile copy is used instead.
      */
     fun scan(slots: List<GuideSlot>, profile: PlayerItems?): List<ScannedSlot> {
         val onSkyblock = onSkyblock()
         val live = if (onSkyblock) liveItems() else emptyList()
+        val menuEquipment = EquipmentReader.newer()
         val stored = profile?.let { items ->
             val carried = if (onSkyblock) emptyList() else items.armor + items.inventory
-            carried + items.equipment + items.equipmentSets.flatMap { it.orEmpty() } + items.enderChest +
+            val worn = if (menuEquipment) emptyList() else items.equipment
+            carried + worn + items.equipmentSets.flatMap { it.orEmpty() } + items.enderChest +
                 items.wardrobe.flatMap { it.orEmpty() } + items.backpacks.flatMap { it.items }
         }.orEmpty().filterNotNull()
         val pets = petSlots(slots.filter { it.pet != null }, profile)
@@ -207,7 +210,8 @@ internal object GearScan {
         val player = mc.player ?: return emptyList()
         val armor = listOf(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET).map { player.getItemBySlot(it) }
         val inventory = (0 until 36).map { player.inventory.getItem(it) }
-        return (armor + inventory + EquipmentReader.items).filter { !it.isEmpty }
+        val equipment = if (EquipmentReader.newer()) EquipmentReader.items else emptyList()
+        return (armor + inventory + equipment).filter { !it.isEmpty }
     }
 
     private fun sbId(item: DisplayItem): String? = (item.extraAttributes["id"] as? JsonPrimitive)?.content

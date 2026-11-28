@@ -77,27 +77,35 @@ object GuideGui {
         var attributeLevels by useState<Map<String, Int>?>(null)
         var loading by useState(true)
         var error by useState<String?>(null)
-        var loadedAt by useState<Long?>(null)
+        var viewed by useState<ViewedProfile?>(null)
         var reload by useState(0)
+        var fromHypixel by useState(false)
         var stacksBuilt by useState(0)
         val now = useState(System.currentTimeMillis())
         useSboScale()
         useSboTheme("dianaguide")
-        useInterval(30_000) { now.set(System.currentTimeMillis()) }
+        useInterval(1000) { now.set(System.currentTimeMillis()) }
+
+        fun show(loaded: ViewedProfile) {
+            viewed = loaded
+            profile = loaded.items
+            attributeLevels = readAttributeLevels(loaded)
+            AttributeShopping.profileLevels = attributeLevels
+            GuideApi.update(loaded)
+        }
 
         useEffect(reload) {
+            val refresh = fromHypixel
+            fromHypixel = false
             loading = true
             error = null
             val name = Player.getName() ?: Player.accountName()
-            ProfileViewerApi.player(name, refresh = false, fromCache = reload == 0, onError = { e ->
+            if (!refresh) ProfileViewerApi.cached(name)?.let(::show)
+            ProfileViewerApi.player(name, refresh, onError = { e ->
                 error = ProblemText.error(e)
                 loading = false
             }) { loaded ->
-                profile = loaded.items
-                attributeLevels = readAttributeLevels(loaded)
-                AttributeShopping.profileLevels = attributeLevels
-                GuideApi.update(loaded)
-                loadedAt = System.currentTimeMillis()
+                show(loaded)
                 loading = false
             }
         }
@@ -114,13 +122,18 @@ object GuideGui {
                 div(className = "dg-head-row") {
                     span(className = "dg-title") { +"Diana Guide" }
                     div(className = "dg-spacer")
-                    span(className = "dg-read") { +readText(loading, loadedAt, now.value) }
+                    val wait = ((viewed?.refreshAt ?: 0L) - now.value).coerceAtLeast(0)
+                    span(className = "dg-read", title = "When SBO last loaded your data from Hypixel") { +readText(loading, viewed?.dataAt, now.value) }
                     button(
                         className = if (loading) "dg-icon-button loading" else "dg-icon-button",
-                        disabled = loading,
-                        title = "Read your gear and SBO profile again",
-                        onClick = { reload++ }
+                        disabled = loading || wait > 0,
+                        title = if (wait > 0) "You can load your data again in ${minutesSeconds(wait)}" else "Load the newest data from Hypixel",
+                        onClick = {
+                            fromHypixel = true
+                            reload++
+                        }
                     ) { img(src = "${StatView.ICONS}/refresh.svg", className = "dg-icon") }
+                    if (wait > 0) span(className = "dg-read") { +minutesSeconds(wait) }
                     button(className = "dg-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
                 }
                 tabs(value = chapter, onChange = { chapter = it }, className = "dg-tabs") {
@@ -170,10 +183,15 @@ object GuideGui {
         return levels.mapNotNull { (key, value) -> (value as? JsonPrimitive)?.intOrNull?.let { key to it } }.toMap()
     }
 
-    private fun readText(loading: Boolean, loadedAt: Long?, now: Long): String = when {
-        loading -> "Reading..."
-        loadedAt == null -> "Profile not read"
-        else -> "Read ${ago(now - loadedAt)}"
+    private fun readText(loading: Boolean, dataAt: Long?, now: Long): String = when {
+        dataAt != null -> "Updated ${ago(now - dataAt)}" + if (loading) ", loading..." else ""
+        loading -> "Loading..."
+        else -> "Profile not loaded"
+    }
+
+    private fun minutesSeconds(ms: Long): String {
+        val seconds = ms / 1000
+        return if (seconds >= 60) "${seconds / 60}m ${seconds % 60}s" else "${seconds}s"
     }
 }
 
