@@ -76,6 +76,10 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
                     else "you are at step ${step + 1} of ${guide.path.steps.size}, click a step for what to do"
                 }
             }
+            div(className = "dg-goal") {
+                span(className = "dg-goal-label") { +"Overall goal " }
+                +guide.path.goal
+            }
             div(className = "dg-track") {
                 guide.path.steps.forEachIndexed { i, entry ->
                     val state = when {
@@ -93,16 +97,25 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
             guide.path.steps.getOrNull(openStep)?.let { entry ->
                 div(className = "dg-step-detail", key = "detail$openStep") {
                     div(className = "dg-step-title") { +"Step ${openStep + 1}: ${entry.title}" }
-                    entry.details.forEach { line ->
-                        val done = line.checked && detailDone(guide, line, scanned, owned)
+                    val (tasks, tips) = entry.details.partition { it.checked }
+                    tasks.forEach { line ->
+                        val done = detailDone(guide, line, scanned, owned)
                         div(className = "dg-step-item" + if (done) " done" else "", key = line.text) {
-                            span(className = "dg-step-dot") { +if (done) "✓" else "•" }
+                            span(className = "dg-step-dot") { +if (done) "✓" else "○" }
                             span(className = "dg-step-text") { +line.text }
+                        }
+                    }
+                    if (tips.isNotEmpty()) {
+                        div(className = "dg-step-tips", key = "tips") { +"Tips, not needed for the step" }
+                        tips.forEach { line ->
+                            div(className = "dg-step-item tip", key = line.text) {
+                                span(className = "dg-step-dot") { +"-" }
+                                span(className = "dg-step-text") { +line.text }
+                            }
                         }
                     }
                 }
             }
-            div(className = "dg-hint") { +guide.path.goal }
         }
     }
 }
@@ -284,24 +297,18 @@ private fun magicFindDone(guide: DianaGuide, scanned: List<ScannedSlot>, owned: 
         .all { it.state == MfState.HAVE }
 
 /**
- * The first step of the progression that is not done. Every step is checked on its own and the magical power of the
- * steps is not read. Step 1 needs the Mythos necklace, belt and bracelet. Step 2 needs the Crown of Avarice. Step 3
- * needs the Infernal Crimson pieces, the Golden Fleece and the second Griffin with a Hephaestus Relic. Step 4 needs every item with its guide enchants, every
- * attribute maxed and every Magic Find source of the guide that always counts. When all are done it is the number of
- * steps.
+ * The first step of the progression that is not done. A step is done when every line with a check passes, the same
+ * checks that strike the lines through. The steps go in order, so a later step never counts before an earlier one.
+ * The last step also needs every item with its guide enchants. When all are done it is the number of steps.
  */
 private fun pathStep(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<String>?): Int {
-    fun has(vararg keys: String) = keys.all { key -> scanned.firstOrNull { it.slot.key == key }?.state == SlotState.HAVE }
+    val steps = guide.path.steps
     val enchanted = scanned.all { s ->
         s.state == SlotState.HAVE && s.slot.enchants.all { (s.enchants?.get(it.id) ?: 0) >= (it.level ?: 1) }
     }
-    val attributesMaxed = attrRows(guide, AttributeShopping.profileLevels).all { it.maxed }
-    val magicFindMaxed = magicFindDone(guide, scanned, owned)
-    return when {
-        !has("necklace", "belt", "bracelet") -> 0
-        !has("helmet") -> 1
-        !has("chestplate", "leggings", "boots", "cloak", "petCombat") -> 2
-        !enchanted || !attributesMaxed || !magicFindMaxed -> 3
-        else -> 4
+    val open = steps.indexOfFirst { step ->
+        val lines = step.details.filter { it.checked }.all { detailDone(guide, it, scanned, owned) }
+        !lines || (step === steps.last() && !enchanted)
     }
+    return if (open < 0) steps.size else open
 }

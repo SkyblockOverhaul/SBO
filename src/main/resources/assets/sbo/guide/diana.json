@@ -47,7 +47,7 @@
         ]
       }
     ],
-    "goal": "Damage goal: 2 hits on Minotaurs, 3 on Minos Champions."
+    "goal": "Once every step is done, kill Minotaurs in 2 hits and Minos Champions in 3."
   },
   "slots": [
     {
