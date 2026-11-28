@@ -278,7 +278,7 @@ body {
 .dg-detail-why { color: var(--text-soft); margin: 2px 0 0 0; }
 .dg-detail-note { margin: 3px 0; padding: 2px 4px; border-left: 2px solid var(--bad-border); color: var(--text-soft); }
 .dg-gains { display: flex; flex-wrap: wrap; gap: 2px; margin: 3px 0; }
-.dg-gain { padding: 0 3px; border-radius: 2px; background-color: var(--ok-soft); color: var(--ok); font-size: 7px; }
+.dg-gain { padding: 0 3px; border-radius: 2px; border: 1px solid var(--border); background-color: var(--panel-2); color: var(--ok); font-size: 7px; white-space: nowrap; }
 .dg-gain.cost { background-color: var(--panel-2); color: var(--text-soft); }
 
 /* Enchants, colored like item lore: blue, pink and bold for ultimates */

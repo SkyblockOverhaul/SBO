@@ -140,11 +140,16 @@ private fun icon(s: ScannedSlot): ItemStack? {
     return s.stack ?: GuideData.icon(s.slot.icon)
 }
 
-/** How much of the guide setup the player has: items, enchants and the next missing item. */
+/**
+ * How much of the guide setup the player has: items, enchants, upgrades and the next missing item. Enchants and upgrades
+ * count over every slot. Those of a missing item count as not done yet.
+ */
 private fun NodeBuilder.setupSummary(scanned: List<ScannedSlot>, next: ScannedSlot?) {
     val have = scanned.count { it.state == SlotState.HAVE }
-    val wanted = scanned.filter { it.state == SlotState.HAVE }.flatMap { s -> s.slot.enchants.map { s to it } }
-    val enchanted = wanted.count { (s, enchant) -> (s.enchants?.get(enchant.id) ?: 0) >= (enchant.level ?: 1) }
+    val wanted = scanned.flatMap { s -> s.slot.enchants.map { s to it } }
+    val enchanted = wanted.count { (s, enchant) ->
+        s.state == SlotState.HAVE && (s.enchants?.get(enchant.id) ?: 0) >= (enchant.level ?: 1)
+    }
     div(className = "dg-inv-summary") {
         div(className = "dg-inv-stat") {
             span(className = "dg-inv-stat-name") { +"Items" }
@@ -154,9 +159,9 @@ private fun NodeBuilder.setupSummary(scanned: List<ScannedSlot>, next: ScannedSl
             span(className = "dg-inv-stat-name") { +"Enchants" }
             span(className = "dg-inv-stat-value" + if (enchanted == wanted.size) " done" else "") { +"$enchanted of ${wanted.size}" }
         }
-        val upgrades = scanned.filter { it.state == SlotState.HAVE }.flatMap(::upgradeList)
+        val upgrades = scanned.flatMap { s -> upgradeList(s).map { s to it } }
         if (upgrades.isNotEmpty()) div(className = "dg-inv-stat") {
-            val done = upgrades.count { it.done }
+            val done = upgrades.count { (s, u) -> s.state == SlotState.HAVE && u.done }
             span(className = "dg-inv-stat-name") { +"Upgrades" }
             span(className = "dg-inv-stat-value" + if (done == upgrades.size) " done" else "") { +"$done of ${upgrades.size}" }
         }

@@ -17,7 +17,7 @@
           { "text": "Build your accessory bag up to about 1500 Magical Power.", "magicalPower": 1500 },
           { "text": "Get a Griffin pet and swap to it with a Four-Eyed Fish on dig and on kill. The setup is in Pet Rules.", "slots": ["petDig"] },
           { "text": "Get a Daedalus Blade. Its Magic Find grows with your Mythological Bestiary tiers.", "slots": ["weapon"] },
-          { "text": "Upgrade your spade to Deific and reforge it Erudite. Every upgrade adds 2 burrows per chain, up to 10.", "slots": ["spade"] }
+          { "text": "Upgrade your spade to Deific and reforge it Erudite. Every upgrade adds 2 burrows per chain, up to 10.", "slots": ["spade"], "reforge": ["spade"] }
         ]
       },
       {
@@ -175,7 +175,7 @@
       ]
     },
     {
-      "key": "spade", "buy": "Deific Spade", "group": "Hotbar", "type": "Spade", "name": "Erudite Deific Spade", "rarity": "legendary", "scroll": "SAPPHIRE_POWER_SCROLL",
+      "key": "spade", "buy": "Deific Spade", "group": "Hotbar", "type": "Spade", "name": "Erudite Deific Spade", "rarity": "legendary", "reforge": "Erudite", "scroll": "SAPPHIRE_POWER_SCROLL",
       "ids": ["DEIFIC_SPADE"], "icon": "DEIFIC_SPADE",
       "gains": ["10 burrows per chain"],
       "why": "Each spade upgrade and the Erudite reforge add 2 burrows per chain."
