@@ -98,6 +98,7 @@ internal object MenuGuide {
     )
 
     private const val FIRST_MENU_WAIT_MS = 5000L
+    private const val GO_BACK = "Go Back"
     private const val PAGE_SWITCH_MS = 500L
 
     private var active: MenuPath? = null
@@ -171,6 +172,8 @@ internal object MenuGuide {
      * otherwise an empty page would look done and end the way. A way with [MenuPath.nextPage] never ends here. A page
      * without the next page item can be the last one or one that is still loading, and the player can turn back.
      * It ends when the player leaves the menus.
+     * After a wrong click the page is not on the way or lacks the item to click. Then the "Go Back" arrow of the menu is
+     * outlined until the way goes on.
      */
     @SboEvent
     fun onRender(event: GuiPostRenderEvent) {
@@ -197,8 +200,10 @@ internal object MenuGuide {
             (on + wrong + listOfNotNull(next)).forEach { highlight(event, screen, it) }
             return
         }
-        val name = path.steps.lastOrNull { title.contains(it.first) }?.second ?: return
-        named(name).firstOrNull()?.let { highlight(event, screen, it) }
+        if (items.isEmpty()) return
+        val name = path.steps.lastOrNull { title.contains(it.first) }?.second
+        val next = name?.let { named(it).firstOrNull() } ?: named(GO_BACK).firstOrNull()
+        next?.let { highlight(event, screen, it) }
     }
 
     private fun highlight(event: GuiPostRenderEvent, screen: AbstractContainerScreen<*>, slot: Slot) {

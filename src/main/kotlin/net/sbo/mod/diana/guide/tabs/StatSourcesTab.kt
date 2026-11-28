@@ -50,6 +50,7 @@ private const val SOMETIMES_GROUP = "Only sometimes"
  * @property buy the command that searches the missing item like "bz Booster Cookie" or "ahs Golden Fleece"
  * @property priceNote where a price that is not from the bazaar or the auction house comes from
  * @property obtain a short word for how to get a source without a price like "Brew"
+ * @property guideValue the value the guide gives the source
  * @property extra the source is on an item but not in the /stats read, like a weapon that was not held. It is added to
  * the /stats total
  */
@@ -65,7 +66,8 @@ internal data class MfRow(
     val extra: Boolean = false,
     val buy: String? = null,
     val priceNote: String? = null,
-    val obtain: String? = null
+    val obtain: String? = null,
+    val guideValue: Double = 0.0
 ) {
     val perMf: Double? get() = price?.takeIf { value > 0 }?.let { it / value }
 }
@@ -97,8 +99,9 @@ internal class StatMenu(val path: MenuPath, val label: String, val command: Stri
  * @property tab the tab the guide opens on again after a menu was closed
  * @property perMob the Magic Find per mob part is shown
  * @property scopeTags every row has a tag of the mobs it counts against
- * @property rowTotal the total is the sum of the rows and the max the sum of their guide values, without the sources
- * that only count some of the time. For Tracking, where /stats leaves out parts like the Sphinx tracker
+ * @property rowTotal the total is the sum of the guide rows the player has and the max the sum of their guide values,
+ * without the sources that only count some of the time or against some mobs and without other /stats sources. So the
+ * total never goes over the max. A row read higher than the guide value counts with the read value in both
  */
 internal class StatConfig(
     val label: String,
@@ -120,7 +123,8 @@ internal val MAGIC_FIND = StatConfig(
         StatMenu(MenuGuide.EVENT_TASKS, "Update Event Tasks", "/sblevel", "until the Event Tasks for the Carnival perk and the stews")
     ),
     perMob = true,
-    scopeTags = true
+    scopeTags = true,
+    rowTotal = true
 )
 
 internal val TRACKING = StatConfig(
@@ -176,7 +180,9 @@ private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, 
     val total = if (config.rowTotal) counted.filter { it.group != OTHER_GROUP }.sumOf { it.value }
     else reader.total?.takeIf { !fromProfile }?.let { it + counted.filter { row -> row.extra }.sumOf { row -> row.value } }
         ?: counted.sumOf { it.value }
-    val max = if (config.rowTotal) config.sources(guide).filter { !it.sometimes && it.scope == null }.sumOf { it.value }
+    val liveTotal = reader.total?.let { it + counted.filter { row -> row.extra }.sumOf { row -> row.value } } ?: total
+    val max = if (config.rowTotal) all.filter { it.scope == null && it.group != SOMETIMES_GROUP && it.group != OTHER_GROUP }
+        .sumOf { maxOf(it.guideValue, if (it.state == MfState.HAVE) it.value else 0.0) }
     else config.max(guide)
     val readAt = reader.readAt
     val sections = MfSections.of(config.tab)
@@ -198,6 +204,7 @@ private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, 
             +when {
                 config.rowTotal -> "Your sources below added up, without the ones that only count sometimes."
                 fromProfile -> "From your SBO profile. Update ${config.label} reads /stats right away."
+                readAt == null && reader.sources != null -> "Only partly read. Open Flat Bonuses for every source."
                 readAt == null -> "Not read yet. Open Flat Bonuses in /stats once with Group By Category and Flatten Stats Menu off."
                 !reader.complete -> "Read ${ago(now - readAt)}. Open Flat Bonuses too for every source."
                 else -> "Read from /stats ${ago(now - readAt)}."
@@ -210,7 +217,7 @@ private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, 
             perMobOpen = it
             sections.perMob = it
         }, className = "dg-article dg-mf-part", key = "permob") {
-            perMob(guide, all, total, now)
+            perMob(guide, all, liveTotal, now)
         }
     }
 
@@ -565,7 +572,7 @@ internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<Scanned
                 if (ItemPrices.onBazaar(id)) "bz $term" else "ahs $term"
             }
         }
-        MfRow(source.name, source.group, from, value, state, price, source.grind, source.scope, extra, buy, source.priceNote, source.obtain)
+        MfRow(source.name, source.group, from, value, state, price, source.grind, source.scope, extra, buy, source.priceNote, source.obtain, source.value)
     }
     val others = read.orEmpty().filterKeys { it !in used }.map { (name, value) ->
         MfRow(name, OTHER_GROUP, "/stats", value, MfState.HAVE, null, false)

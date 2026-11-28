@@ -50,8 +50,13 @@ internal class StatRead(val stat: String, fileName: String, private val guideSou
 
     val readAt: Long? get() = state.readAt
 
-    internal fun update(change: (StatState) -> StatState) {
-        val next = change(state).copy(readAt = System.currentTimeMillis())
+    /**
+     * Applies [change] and saves it. Only a [full] read of the Flat Bonuses page with every source sets [readAt], a
+     * total or the biggest sources alone do not count as read.
+     */
+    internal fun update(full: Boolean = false, change: (StatState) -> StatState) {
+        val before = state
+        val next = change(before).copy(readAt = if (full) System.currentTimeMillis() else before.readAt)
         val sometimes = next.sources.orEmpty().filterKeys(::sometimes)
         val lasting = next.copy(
             sources = next.sources?.filterKeys { it !in sometimes },
@@ -148,7 +153,7 @@ internal object StatsMenuReader {
             found[if (category != null && category != name) "$name · $category" else name] = number(value)
         }
         if (found.isEmpty()) return
-        stat.update { it.copy(sources = found, complete = true, total = found.values.sum()) }
+        stat.update(full = true) { it.copy(sources = found, complete = true, total = found.values.sum()) }
     }
 
     private fun source(line: String): Pair<String, Double>? =

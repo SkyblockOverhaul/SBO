@@ -9,6 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.diana.guide.menus.EquipmentReader
 import net.sbo.mod.profileviewer.DisplayItem
 import net.sbo.mod.profileviewer.PlayerItems
 import net.sbo.mod.utils.HypixelModApi
@@ -198,12 +199,15 @@ internal object GearScan {
      */
     fun onSkyblock(): Boolean = if (HypixelModApi.isOnHypixel) HypixelModApi.isOnSkyblock else World.isInSkyblock()
 
-    /** Worn armor first and then hotbar and inventory. That way the enchants of the worn piece are shown. */
+    /**
+     * Worn armor first and then hotbar, inventory and the equipment read from /stats. That way the enchants of the worn
+     * piece are shown.
+     */
     private fun liveItems(): List<ItemStack> {
         val player = mc.player ?: return emptyList()
         val armor = listOf(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET).map { player.getItemBySlot(it) }
         val inventory = (0 until 36).map { player.inventory.getItem(it) }
-        return (armor + inventory).filter { !it.isEmpty }
+        return (armor + inventory + EquipmentReader.items).filter { !it.isEmpty }
     }
 
     private fun sbId(item: DisplayItem): String? = (item.extraAttributes["id"] as? JsonPrimitive)?.content
