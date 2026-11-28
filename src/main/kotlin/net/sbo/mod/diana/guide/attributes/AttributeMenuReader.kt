@@ -114,6 +114,7 @@ internal object AttributeMenuReader {
                     syphonedAt = System.currentTimeMillis()
                 )
             )
+            match.value.removePrefix("+").substringBefore(' ').replace(",", "").toIntOrNull()?.let { ShardStock.syphoned(attr.key, it) }
         }
         Register.onChatMessage(MORE, noFormatting = true) { _, _ ->
             if (System.currentTimeMillis() - lastSyphonLine > MORE_AFTER_SYPHON_MS) return@onChatMessage

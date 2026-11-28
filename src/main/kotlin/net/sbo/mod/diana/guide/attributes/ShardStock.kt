@@ -80,6 +80,22 @@ internal object ShardStock {
     }
 
     /**
+     * [amount] shards of [key] were syphoned like with a mass syphon ("You used Syphon on 12 Shards!"). They come from the
+     * Hunting Box, so they are taken from the shards sent since the last read first and then from the box. While the box
+     * is open its next read shows it anyway.
+     */
+    fun syphoned(key: String, amount: Int) {
+        if (openScreen != null) return
+        val state = huntingBox.get() ?: HuntingBoxState()
+        val sent = state.sent[key] ?: 0
+        val fromSent = minOf(sent, amount)
+        val fromBox = minOf(state.box[key] ?: 0, amount - fromSent)
+        if (fromSent == 0 && fromBox == 0) return
+        huntingBox.set(state.copy(sent = add(state.sent, key, -fromSent), box = add(state.box, key, -fromBox)))
+        changed()
+    }
+
+    /**
      * Reads the open Hunting Box every few ticks. The first read waits a moment so the items are there. When it closes it
      * is read one last time.
      */
