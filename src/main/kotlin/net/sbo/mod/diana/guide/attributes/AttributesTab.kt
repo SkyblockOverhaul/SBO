@@ -104,8 +104,8 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
     if (toSyphon.isNotEmpty()) {
         div(className = "dg-banner") {
             span(className = "dg-banner-text") {
-                +("Shards to syphon: " + toSyphon.joinToString(", ") { "${it.stock}x ${it.attr.name}" } +
-                    ". Syphon them in /huntingbox. They already count as had below.")
+                +("Shards to syphon: " + toSyphon.joinToString(", ") { "${it.attr.name} (${ShardStock.where(it.attr.key)})" } +
+                    ". They already count as had below.")
             }
         }
     }
@@ -195,7 +195,7 @@ private fun NodeBuilder.attrCard(row: AttrRow) {
             }
         }
         div(className = "dg-attr-effect") { +row.attr.effect }
-        if (row.stock > 0 && !row.maxed) div(className = "dg-attr-stock") { +"${row.stock} in Hunting Box, not syphoned" }
+        if (row.stock > 0 && !row.maxed) div(className = "dg-attr-stock") { +"${ShardStock.where(row.attr.key)}, not syphoned" }
         div(className = "dg-attr-foot") {
             span(className = "dg-attr-lvl") {
                 +when {

@@ -69,6 +69,17 @@ internal object ShardStock {
         return (state.box[key] ?: 0) + (state.sent[key] ?: 0) + items
     }
 
+    /** Where the shards of [key] are like "2 in Hunting Box, 1 in inventory". Empty when there are none. */
+    fun where(key: String): String {
+        val state = huntingBox.get() ?: HuntingBoxState()
+        val box = (state.box[key] ?: 0) + (state.sent[key] ?: 0)
+        val items = inventoryShards()[key] ?: 0
+        return listOfNotNull(
+            box.takeIf { it > 0 }?.let { "$it in Hunting Box" },
+            items.takeIf { it > 0 }?.let { "$it in inventory" }
+        ).joinToString(", ")
+    }
+
     fun register() {
         Register.onChatMessage(SENT, noFormatting = true) { _, match ->
             val attr = byName(match.groupValues[2]) ?: return@onChatMessage
