@@ -54,11 +54,12 @@ internal val PET_TIERS = listOf("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY
  * That way a stored item is not shown as missing. Island chests are not in the profile so an item in one counts as missing.
  */
 internal object GearScan {
-    private val PROFILE_GROUPS = setOf("Equipment", "Pets")
+    private const val EQUIPMENT = "Equipment"
+    private val PROFILE_GROUPS = setOf(EQUIPMENT, "Pets")
 
     /**
-     * Equipment is found in the worn set, every equipment set and the storage. The worn set comes from /stats when that
-     * was read after the profile, otherwise from the profile.
+     * Equipment only counts while it is worn. Worn means put on by a right click, shown in /stats when that was read
+     * after the profile, or else worn in the profile. Equipment in the inventory, the equipment sets or the storage does not count.
      * On SkyBlock armor and inventory are only read live. The profile copy of them can be minutes old and would still
      * have an item the player just put away. Off SkyBlock the lobby items mean nothing so the profile copy is used instead.
      */
@@ -68,12 +69,15 @@ internal object GearScan {
         val menuEquipment = EquipmentReader.newer()
         val stored = profile?.let { items ->
             val carried = if (onSkyblock) emptyList() else items.armor + items.inventory
-            val worn = if (menuEquipment) emptyList() else items.equipment
-            carried + worn + items.equipmentSets.flatMap { it.orEmpty() } + items.enderChest +
+            carried + items.enderChest +
                 items.wardrobe.flatMap { it.orEmpty() } + items.backpacks.flatMap { it.items }
         }.orEmpty().filterNotNull()
         val pets = petSlots(slots.filter { it.pet != null }, profile)
-        return slots.map { slot -> pets[slot.key] ?: item(slot, live, stored, profile) }
+        val wornLive = EquipmentReader.equipped() + if (menuEquipment) EquipmentReader.items else emptyList()
+        val wornStored = if (menuEquipment) emptyList() else profile?.equipment.orEmpty().filterNotNull()
+        return slots.map { slot ->
+            pets[slot.key] ?: if (slot.group == EQUIPMENT) item(slot, wornLive, wornStored, profile) else item(slot, live, stored, profile)
+        }
     }
 
     /**
@@ -203,15 +207,13 @@ internal object GearScan {
     fun onSkyblock(): Boolean = if (HypixelModApi.isOnHypixel) HypixelModApi.isOnSkyblock else World.isInSkyblock()
 
     /**
-     * Worn armor first and then hotbar, inventory, the pieces put on by a right click and the equipment read from /stats.
-     * That way the enchants of the worn piece are shown.
+     * Worn armor first and then hotbar and inventory. That way the enchants of the worn piece are shown.
      */
     private fun liveItems(): List<ItemStack> {
         val player = mc.player ?: return emptyList()
         val armor = listOf(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET).map { player.getItemBySlot(it) }
         val inventory = (0 until 36).map { player.inventory.getItem(it) }
-        val equipment = if (EquipmentReader.newer()) EquipmentReader.items else emptyList()
-        return (armor + inventory + EquipmentReader.equipped() + equipment).filter { !it.isEmpty }
+        return (armor + inventory).filter { !it.isEmpty }
     }
 
     private fun sbId(item: DisplayItem): String? = (item.extraAttributes["id"] as? JsonPrimitive)?.content
