@@ -143,6 +143,7 @@ object GuideGui {
                     div(className = "dg-spacer")
                     val wait = ((viewed?.refreshAt ?: 0L) - System.currentTimeMillis()).takeIf { it >= 1000 } ?: 0
                     span(className = "dg-read", title = "When SBO last loaded your data from Hypixel") { +readText(loading, viewed?.dataAt, now.value) }
+                    if (wait > 0) span(className = "dg-read dg-wait") { +minutesSeconds(wait) }
                     button(
                         className = if (loading) "dg-icon-button loading" else "dg-icon-button",
                         disabled = loading || wait > 0,
@@ -152,7 +153,6 @@ object GuideGui {
                             reload++
                         }
                     ) { img(src = "${StatView.ICONS}/refresh.svg", className = "dg-icon") }
-                    span(className = "dg-read dg-wait") { +if (wait > 0) minutesSeconds(wait) else "" }
                     button(className = "dg-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
                 }
                 tabs(value = chapter, onChange = { chapter = it }, className = "dg-tabs") {

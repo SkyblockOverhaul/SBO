@@ -44,14 +44,15 @@ internal class WornSlot(val piece: WornPiece?, val stack: ItemStack?)
 
 /**
  * Reads the worn equipment (necklace, cloak, belt and bracelet) from "Stats & Equipment" (/stats) and "Your Equipment
- * and Stats" (/equipment). The menu is read again every second while it is open, so taking a piece off counts at once.
+ * and Stats" (/equipment). The menu is read again every few ticks while it is open and once more when it closes, so
+ * taking a piece off counts at once.
  * A right click on an equipment piece puts it on with "You equipped a Mythos Necklace!" in chat. That piece is found
  * among the items held shortly before.
  * Both are saved per profile in .sbo so they still count after a restart. For every slot the newest of menu read,
  * right click and SBO profile wins, see [worn].
  */
 internal object EquipmentReader {
-    private const val READ_EVERY_TICKS = 20
+    private const val READ_EVERY_TICKS = 2
     private const val HELD_KEEP_MS = 5000L
     private const val MAX_EQUIPS = 20
     private val TITLES = listOf("Stats & Equipment", "Your Equipment")
@@ -67,6 +68,7 @@ internal object EquipmentReader {
 
     private var ticks = 0
     private var readScreen: AbstractContainerScreen<*>? = null
+    private var openScreen: AbstractContainerScreen<*>? = null
 
     /**
      * The newest state of the slot with the item [ids]. Null when the SBO profile is newer than every menu read and
@@ -98,7 +100,8 @@ internal object EquipmentReader {
 
     /**
      * Keeps a copy of the main hand item so the piece is still known after it left the hand. Reads an open equipment
-     * menu once a second. The items arrive a moment after the menu opens so the first read waits a second too.
+     * menu every few ticks. When the menu closes its items are read one last time, a piece taken off right before the
+     * close still counts.
      */
     @SboEvent
     fun onTick(event: TickEvent) {
@@ -111,10 +114,14 @@ internal object EquipmentReader {
         val screen = mc.screen as? AbstractContainerScreen<*>
         val title = screen?.title?.string?.removeFormatting()
         if (screen == null || title == null || TITLES.none { title.startsWith(it) }) {
+            openScreen?.let(::read)
+            openScreen = null
             readScreen = null
             ticks = 0
             return
         }
+        if (openScreen !== screen) openScreen?.let(::read)
+        openScreen = screen
         if (++ticks % READ_EVERY_TICKS == 0) read(screen)
     }
 
@@ -123,10 +130,11 @@ internal object EquipmentReader {
         val own = mc.player?.inventory
         val items = screen.menu.slots.filter { it.container !== own && !it.item.isEmpty }.map { it.item }
         if (items.isEmpty()) return
-        val pieces = items.mapNotNull(::piece)
         val state = saved.get() ?: WornState()
-        if (readScreen === screen && state.menu?.map { it.id } == pieces.map { it.id }) return
+        val ids = items.mapNotNull { ItemLookup(it).sbId.takeIf(String::isNotEmpty) }
+        if (readScreen === screen && state.menu?.map { it.id } == ids) return
         readScreen = screen
+        val pieces = items.mapNotNull(::piece)
         saved.set(state.copy(menu = pieces, menuAt = System.currentTimeMillis()))
     }
 
