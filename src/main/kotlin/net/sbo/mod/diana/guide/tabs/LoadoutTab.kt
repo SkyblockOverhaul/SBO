@@ -225,9 +225,7 @@ private fun NodeBuilder.gainsLine(s: ScannedSlot) {
 
 /** The hover text of a summary line with what is still missing, one per line. */
 private fun missingText(left: List<String>): String =
-    if (left.isEmpty()) "Everything done" else "Still missing:
-" + left.joinToString("
-")
+    if (left.isEmpty()) "Everything done" else "Still missing:\n" + left.joinToString("\n")
 
 /**
  * One upgrade the guide wants on the item of a slot besides the enchants.
