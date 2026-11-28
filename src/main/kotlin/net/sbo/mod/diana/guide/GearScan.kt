@@ -47,8 +47,14 @@ internal class ScannedSlot(
  * @property reforge the reforge id in lower case like "ancient". Null without one
  * @property recomb true when the item is recombobulated
  * @property scroll the power ability scroll id like "SAPPHIRE_POWER_SCROLL". Null without one
+ * @property name the item name without colors like "Bloodshot Mythos Belt". Some reforge ids differ from the reforge
+ * name, the name starts with the reforge name in any case
  */
-internal data class ItemUpgrades(val reforge: String?, val recomb: Boolean, val scroll: String?)
+internal data class ItemUpgrades(val reforge: String?, val recomb: Boolean, val scroll: String?, val name: String = "") {
+    /** True when the item carries the reforge [wanted] by its id or by the start of its name. */
+    fun hasReforge(wanted: String): Boolean =
+        reforge == wanted.lowercase() || name.startsWith("$wanted ", ignoreCase = true)
+}
 
 /** A pet of the player from the profile. */
 internal data class OwnedPet(val type: String, val tier: String, val heldItem: String?)
@@ -112,7 +118,7 @@ internal object GearScan {
     private fun worn(slot: GuideSlot, worn: WornSlot, profile: PlayerItems?): ScannedSlot {
         val piece = worn.piece ?: return ScannedSlot(slot, SlotState.MISSING, null, null)
         val stack = worn.stack ?: profile?.let { items -> (items.all() + items.stored()).firstOrNull { sbId(it) == piece.id }?.built?.stack() }
-        val upgrades = ItemUpgrades(piece.reforge, piece.recomb, piece.scroll)
+        val upgrades = ItemUpgrades(piece.reforge, piece.recomb, piece.scroll, piece.name)
         return ScannedSlot(slot, SlotState.HAVE, stack, levels(slot, piece.lore, piece.enchants), magicFind = magicFind(slot, piece.lore), upgrades = upgrades)
     }
 
@@ -244,13 +250,15 @@ internal object GearScan {
     fun upgrades(lookup: ItemLookup): ItemUpgrades = ItemUpgrades(
         lookup.modifier.takeIf { it.isNotEmpty() }?.lowercase(),
         lookup.recombobulated,
-        lookup.powerScroll.takeIf { it.isNotEmpty() }
+        lookup.powerScroll.takeIf { it.isNotEmpty() },
+        lookup.displayName.removeFormatting().trim()
     )
 
     private fun upgrades(item: DisplayItem): ItemUpgrades = ItemUpgrades(
         item.extraAttributes.text("modifier")?.lowercase(),
         (item.extraAttributes.text("rarity_upgrades")?.toIntOrNull() ?: 0) > 0,
-        item.extraAttributes.text("power_ability_scroll")
+        item.extraAttributes.text("power_ability_scroll"),
+        item.name.removeFormatting().trim()
     )
 
     private fun sbId(item: DisplayItem): String? = (item.extraAttributes["id"] as? JsonPrimitive)?.content

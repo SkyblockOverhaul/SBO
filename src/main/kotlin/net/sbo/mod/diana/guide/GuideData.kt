@@ -329,7 +329,7 @@ internal data class GuideItemLook(
  * resource pack. Without it the plain item is drawn.
  */
 internal object GuideData {
-    private const val CHECK_EVERY_MS = 5 * 60 * 1000L
+    private const val CHECK_EVERY_MS = 30 * 60 * 1000L
     private const val STORE_KEY = "data"
     private val store = LocalStore("guide-data.json")
 

@@ -21,7 +21,8 @@ internal data class WornPiece(
     val enchants: Map<String, Int> = emptyMap(),
     val reforge: String? = null,
     val recomb: Boolean = false,
-    val scroll: String? = null
+    val scroll: String? = null,
+    val name: String = ""
 )
 
 /** A piece put on by a right click at [at]. */
@@ -151,7 +152,7 @@ internal object EquipmentReader {
         val id = lookup.sbId.takeIf { it.isNotEmpty() } ?: return null
         stacks[id] = stack.copy()
         val upgrades = GearScan.upgrades(lookup)
-        return WornPiece(id, lookup.cleanLoreList, lookup.enchantments, upgrades.reforge, upgrades.recomb, upgrades.scroll)
+        return WornPiece(id, lookup.cleanLoreList, lookup.enchantments, upgrades.reforge, upgrades.recomb, upgrades.scroll, upgrades.name)
     }
 
     private fun name(stack: ItemStack): String = stack.hoverName.string.removeFormatting().trim()
