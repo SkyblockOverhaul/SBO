@@ -274,9 +274,9 @@ body {
 .dg-detail-icon { position: relative; width: 24px; height: 24px; flex-shrink: 0; }
 .dg-detail-item { width: 20px; height: 20px; margin: 2px; }
 .dg-detail-name { font-size: 10px; font-weight: bold; }
-.dg-detail-type { display: flex; align-items: center; gap: 3px; margin-top: 3px; color: var(--muted); font-size: 7px; }
+.dg-detail-type { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 2px; color: var(--muted); font-size: 7px; }
 .dg-buy-button { padding: 0 4px; font-size: 7px; color: var(--title); }
-.dg-detail-why { color: var(--text-soft); margin: 3px 0; }
+.dg-detail-why { color: var(--text-soft); margin: 2px 0 0 0; }
 .dg-detail-note { margin: 3px 0; padding: 2px 4px; border-left: 2px solid var(--bad-border); color: var(--text-soft); }
 .dg-gains { display: flex; flex-wrap: wrap; gap: 2px; margin: 3px 0; }
 .dg-gain { padding: 0 3px; border-radius: 2px; background-color: var(--ok-soft); color: var(--ok); font-size: 7px; }
@@ -285,7 +285,9 @@ body {
 /* Enchants, colored like item lore: blue, pink and bold for ultimates */
 .dg-ench-head { display: flex; align-items: baseline; gap: 4px; margin: 4px 0 2px 0; font-size: 7px; color: var(--muted); }
 .dg-ench-head b { color: var(--text-soft); }
-.dg-ench { display: flex; flex-wrap: wrap; gap: 2px; }
+.dg-ench { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 3px; }
+.dg-ench-label { margin-right: 1px; color: var(--text-soft); font-size: 7px; }
+.dg-ench-count { margin-right: 2px; color: var(--muted); font-size: 7px; }
 .dg-ench-chip { padding: 0 3px; border-radius: 2px; font-size: 7px; border: 1px solid transparent; background-color: var(--panel-2); color: var(--mc-blue); white-space: nowrap; }
 .dg-ench-chip.ult { color: var(--mc-light-purple); font-weight: bold; }
 .dg-ench-chip.have { border-color: var(--ok-border); }
@@ -296,7 +298,7 @@ body {
 .dg-ench-mark.missing, .dg-ench-mark.low { color: var(--bad); }
 
 /* Guide path: a line of steps, done ones green, the current one in the accent */
-.dg-track { display: flex; margin: 2px 0 4px 0; }
+.dg-track { display: flex; flex-shrink: 0; margin: 5px 0 2px 0; }
 .dg-track-step { flex: 1 1 0; min-width: 0; padding-right: 3px; font-size: 6px; color: var(--muted); border-top: 2px solid var(--border); padding-top: 2px; }
 .dg-track-step b { display: block; font-size: 6px; }
 .dg-track-step.done { border-top-color: var(--ok); }
@@ -432,7 +434,7 @@ body {
     .dg-step-detail { flex: none; }
     .dg-attr-grid { grid-template-columns: minmax(0, 1fr); }
 }
-.dg-goal { margin-bottom: 4px; color: var(--muted); font-size: 7px; }
+.dg-goal { flex-shrink: 0; margin-top: 3px; padding-top: 2px; border-top: 1px solid var(--border); color: var(--muted); font-size: 6px; }
 .dg-goal-label { color: var(--text-soft); font-weight: bold; }
 .dg-step-tips { margin-top: 4px; color: var(--text-soft); font-size: 6px; font-weight: bold; }
 .dg-step-item.tip .dg-step-text { color: var(--muted); }

@@ -71,17 +71,6 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
 
         div(className = "dg-side") {
             detail(shown)
-            div(className = "dg-section") {
-                +"Progression"
-                span(className = "dg-hint") {
-                    +if (step >= guide.path.steps.size) "every step done, click a step to read it again"
-                    else "you are at step ${step + 1} of ${guide.path.steps.size}, click a step for what to do"
-                }
-            }
-            div(className = "dg-goal") {
-                span(className = "dg-goal-label") { +"Overall goal " }
-                +guide.path.goal
-            }
             div(className = "dg-track") {
                 guide.path.steps.forEachIndexed { i, entry ->
                     val state = when {
@@ -98,7 +87,6 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
             }
             guide.path.steps.getOrNull(openStep)?.let { entry ->
                 scroll(className = "dg-step-detail guilib-autohide", key = "detail$openStep") {
-                    div(className = "dg-step-title") { +"Step ${openStep + 1}: ${entry.title}" }
                     val (tasks, tips) = entry.details.partition { it.checked }
                     tasks.forEach { line ->
                         val done = detailDone(guide, line, scanned, owned)
@@ -108,7 +96,7 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
                         }
                     }
                     if (tips.isNotEmpty()) {
-                        div(className = "dg-step-tips", key = "tips") { +"Tips, not needed for the step" }
+                        div(className = "dg-step-tips", key = "tips") { +"Tips" }
                         tips.forEach { line ->
                             div(className = "dg-step-item tip", key = line.text) {
                                 span(className = "dg-step-dot") { +"-" }
@@ -117,6 +105,10 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
                         }
                     }
                 }
+            }
+            div(className = "dg-goal", title = "The goal once every step is done") {
+                span(className = "dg-goal-label") { +"Goal " }
+                +guide.path.goal
             }
         }
     }
@@ -187,34 +179,38 @@ private fun NodeBuilder.detail(s: ScannedSlot) {
             }
             div {
                 div(className = "dg-detail-name dg-r-${rarity(s)}") { +slot.name }
-                div(className = "dg-detail-type") {
-                    +"${slot.type} · "
-                    chip(s.state)
-                }
-            }
-        }
-        val price = slot.priceId?.takeIf { s.state == SlotState.MISSING }?.let { id ->
-            ItemPrices.getItemPrice(id).takeIf { it > 0 }?.let { ItemPrices.getItemPriceFormatted(id) }
-        }
-        val gains = slot.gains.mapIndexed { i, gain -> if (i == 0 && s.magicFind != null) "+${s.magicFind} MF" else gain }
-        val buyId = slot.priceId?.takeIf { s.state == SlotState.MISSING && GearScan.onSkyblock() }
-        if (gains.isNotEmpty() || price != null || buyId != null) div(className = "dg-gains") {
-            gains.forEach { span(className = "dg-gain", key = it) { +it } }
-            price?.let { span(className = "dg-gain cost") { +"$it coins" } }
-            buyId?.let { id ->
-                val term = slot.buy ?: slot.name
-                val command = if (ItemPrices.onBazaar(id)) "bz $term" else "ahs $term"
-                button(
-                    className = "dg-buy-button",
-                    title = if (command.startsWith("bz ")) "Search it on the bazaar" else "Search it on the auction house",
-                    onClick = { MenuGuide.follow(command) { GuideGui.open("loadout") } }
-                ) { +"Buy ›" }
+                gainsLine(s)
             }
         }
         s.note?.let { div(className = "dg-detail-note") { +it } }
-        div(className = "dg-detail-why") { +slot.why }
+        slot.why?.let { div(className = "dg-detail-why") { +it } }
         enchants(s)
         upgrades(s)
+    }
+}
+
+/** Type, state, what the item gives, its price and the Buy button in one line under the name. */
+private fun NodeBuilder.gainsLine(s: ScannedSlot) {
+    val slot = s.slot
+    val price = slot.priceId?.takeIf { s.state == SlotState.MISSING }?.let { id ->
+        ItemPrices.getItemPrice(id).takeIf { it > 0 }?.let { ItemPrices.getItemPriceFormatted(id) }
+    }
+    val gains = slot.gains.mapIndexed { i, gain -> if (i == 0 && s.magicFind != null) "+${s.magicFind} MF" else gain }
+    val buyId = slot.priceId?.takeIf { s.state == SlotState.MISSING && GearScan.onSkyblock() }
+    div(className = "dg-detail-type") {
+        +slot.type
+        chip(s.state)
+        gains.forEach { span(className = "dg-gain", key = it) { +it } }
+        price?.let { span(className = "dg-gain cost") { +"$it coins" } }
+        buyId?.let { id ->
+            val term = slot.buy ?: slot.name
+            val command = if (ItemPrices.onBazaar(id)) "bz $term" else "ahs $term"
+            button(
+                className = "dg-buy-button",
+                title = if (command.startsWith("bz ")) "Search it on the bazaar" else "Search it on the auction house",
+                onClick = { MenuGuide.follow(command) { GuideGui.open("loadout") } }
+            ) { +"Buy ›" }
+        }
     }
 }
 
@@ -222,8 +218,9 @@ private fun NodeBuilder.detail(s: ScannedSlot) {
  * One upgrade the guide wants on the item of a slot besides the enchants.
  *
  * @property now what the owned item has instead like its other reforge. Null when it has nothing
+ * @property hint how to pick, shown on hover
  */
-private class Upgrade(val name: String, val done: Boolean, val now: String? = null)
+private class Upgrade(val name: String, val done: Boolean, val now: String? = null, val hint: String? = null)
 
 /** The reforge, recombobulator and power scroll the guide wants on the item of [s]. */
 private fun upgradeList(s: ScannedSlot): List<Upgrade> {
@@ -233,7 +230,7 @@ private fun upgradeList(s: ScannedSlot): List<Upgrade> {
         reforgeLabel(slot)?.let { label ->
             val names = slot.reforge.orEmpty().split("|").map { it.trim().lowercase() }
             val now = has?.reforge?.takeIf { it !in names }?.replaceFirstChar(Char::uppercase)
-            Upgrade(label, has?.reforge in names, now)
+            Upgrade(label, has?.reforge in names, now, slot.reforgeHint)
         },
         Upgrade("Recombobulated", has?.recomb == true).takeIf { slot.recomb },
         slot.scroll?.let { id -> Upgrade(itemName(id), has?.scroll == id, has?.scroll?.takeIf { it != id }?.let(::itemName)) }
@@ -261,27 +258,15 @@ private fun NodeBuilder.upgrades(s: ScannedSlot) {
     val list = upgradeList(s)
     if (list.isEmpty()) return
     val owned = s.state == SlotState.HAVE && s.upgrades != null
-    div(className = "dg-ench-head") {
-        when {
-            owned -> {
-                b { +"Upgrades" }
-                span { +"${list.count { it.done }} of ${list.size} as in the guide" }
-            }
-            s.state == SlotState.UNKNOWN -> {
-                b { +"Upgrades" }
-                span { +"unknown until the item is read" }
-            }
-            else -> b { +"Upgrades to apply" }
-        }
-    }
     div(className = "dg-ench") {
+        listHead("Upgrades", s, if (owned) "${list.count { it.done }}/${list.size}" else null)
         list.forEach { u ->
             val state = when {
                 !owned -> ""
                 u.done -> "have"
                 else -> "missing"
             }
-            span(className = "dg-ench-chip" + if (state.isNotEmpty()) " $state" else "", key = u.name) {
+            span(className = "dg-ench-chip" + if (state.isNotEmpty()) " $state" else "", key = u.name, title = u.hint) {
                 when (state) {
                     "have" -> span(className = "dg-ench-mark have") { +"✓" }
                     "missing" -> span(className = "dg-ench-mark missing") { +"+" }
@@ -291,7 +276,14 @@ private fun NodeBuilder.upgrades(s: ScannedSlot) {
             }
         }
     }
-    s.slot.reforgeHint?.let { div(className = "dg-hint") { +it } }
+}
+
+/** The label in front of the enchant or upgrade chips with how many are done, "?" while unknown or "to apply". */
+private fun NodeBuilder.listHead(label: String, s: ScannedSlot, count: String?) {
+    b(className = "dg-ench-label") { +label }
+    span(className = "dg-ench-count", title = if (s.state == SlotState.UNKNOWN) "Unknown until the item is read" else null) {
+        +(count ?: if (s.state == SlotState.UNKNOWN) "?" else "to apply")
+    }
 }
 
 private fun NodeBuilder.chip(state: SlotState) {
@@ -330,20 +322,8 @@ private fun NodeBuilder.enchants(s: ScannedSlot) {
         if (state == "have") done++
         Triple(e, has, state)
     }
-    div(className = "dg-ench-head") {
-        when {
-            owned -> {
-                b { +"Enchants" }
-                span { +"$done of ${list.size} as in the guide" }
-            }
-            s.state == SlotState.UNKNOWN -> {
-                b { +"Enchants" }
-                span { +"unknown until the item is read" }
-            }
-            else -> b { +"Enchants to apply" }
-        }
-    }
     div(className = "dg-ench") {
+        listHead("Enchants", s, if (owned) "$done/${list.size}" else null)
         states.forEach { (e, has, state) ->
             val className = "dg-ench-chip" + (if (e.ultimate) " ult" else "") + (if (state.isNotEmpty()) " $state" else "")
             val level = when {

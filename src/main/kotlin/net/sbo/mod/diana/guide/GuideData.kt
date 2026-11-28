@@ -109,7 +109,7 @@ internal data class GuideSlot(
     val buy: String? = null,
     val loreMagicFind: Boolean = false,
     val gains: List<String> = emptyList(),
-    val why: String,
+    val why: String? = null,
     val enchants: List<GuideEnchant> = emptyList(),
     val reforge: String? = null,
     val reforgeHint: String? = null,

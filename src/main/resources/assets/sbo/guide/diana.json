@@ -55,7 +55,7 @@
         ]
       }
     ],
-    "goal": "Once every step is done, kill Minotaurs in 2 hits and Minos Champions in 3."
+    "goal": "Minotaurs in 2 hits, Minos Champions in 3"
   },
   "slots": [
     {
@@ -120,7 +120,6 @@
       "key": "necklace", "group": "Equipment", "type": "Necklace", "name": "Mythos Necklace", "rarity": "legendary", "reforge": "Strengthened|Menacing", "reforgeHint": "Pick one to balance your Strength and Crit Damage.", "recomb": true,
       "ids": ["MYTHOS_NECKLACE"], "icon": "MYTHOS_NECKLACE",
       "gains": ["2x stats during Diana"],
-      "why": "Mythos equipment doubles its stats in the Hub during Diana's Mythological Ritual.",
       "enchants": [
         { "id": "ultimate_the_one", "name": "The One", "level": 5, "ultimate": true }
       ]
@@ -129,19 +128,17 @@
       "key": "cloak", "group": "Equipment", "type": "Cloak", "name": "Golden Fleece", "rarity": "legendary", "reforge": "Strengthened|Menacing", "reforgeHint": "Pick one to balance your Strength and Crit Damage.", "recomb": true,
       "ids": ["GOLDEN_FLEECE"], "icon": "GOLDEN_FLEECE",
       "gains": ["+5 Mythological MF", "+15 Tracking"],
-      "why": "The cloak of the guide setup. Its MF only counts on Mythological mobs, so /stats does not show it."
+      "why": "Its MF only counts on Mythological mobs, so /stats does not show it."
     },
     {
       "key": "belt", "group": "Equipment", "type": "Belt", "name": "Mythos Belt", "rarity": "legendary", "reforge": "Bloodshot", "recomb": true,
       "ids": ["MYTHOS_BELT"], "icon": "MYTHOS_BELT",
-      "gains": ["2x stats during Diana"],
-      "why": "Mythos equipment doubles its stats during the ritual."
+      "gains": ["2x stats during Diana"]
     },
     {
       "key": "bracelet", "group": "Equipment", "type": "Bracelet", "name": "Mythos Bracelet", "rarity": "legendary", "reforge": "Strengthened|Menacing", "reforgeHint": "Pick one to balance your Strength and Crit Damage.", "recomb": true,
       "ids": ["MYTHOS_BRACELET"], "icon": "MYTHOS_BRACELET",
-      "gains": ["2x stats during Diana"],
-      "why": "Mythos equipment doubles its stats during the ritual."
+      "gains": ["2x stats during Diana"]
     },
     {
       "key": "petDig", "buy": "Four-Eyed Fish", "group": "Pets", "type": "Dig and kill pet", "name": "Griffin + Four-Eyed Fish", "rarity": "mythic",
