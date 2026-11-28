@@ -21,6 +21,7 @@ import net.sbo.mod.SBOKotlin
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.attributes.AttributeMenuReader
 import net.sbo.mod.diana.guide.attributes.AttributeShopping
+import net.sbo.mod.diana.guide.attributes.ShardStock
 import net.sbo.mod.diana.guide.attributes.attributesTab
 import net.sbo.mod.diana.guide.menus.EquipmentReader
 import net.sbo.mod.diana.guide.tabs.loadoutTab
@@ -113,7 +114,7 @@ object GuideGui {
     fun register() {
         Register.command("sboguide") { mc.schedule { open() } }
         AttributeMenuReader.register()
-        AttributeShopping.register()
+        ShardStock.register()
         EquipmentReader.register()
         GuideData.fetch()
     }
@@ -252,6 +253,10 @@ object GuideGui {
     }
 
     /** The `dianaAttributes` breakdown of the Diana stats. Null when the backend did not send it. */
+    /** The attribute levels of the own SBO profile in the cache. Null before it was loaded. */
+    internal fun cachedAttributeLevels(): Map<String, Int>? =
+        ProfileViewerApi.cached(Player.getName() ?: Player.accountName())?.let(::readAttributeLevels)
+
     private fun readAttributeLevels(loaded: ViewedProfile): Map<String, Int>? {
         val levels = loaded.stats["diana"]?.get("")?.get("dianaAttributes") as? JsonObject ?: return null
         return levels.mapNotNull { (key, value) -> (value as? JsonPrimitive)?.intOrNull?.let { key to it } }.toMap()

@@ -36,10 +36,11 @@ internal val ATTRIBUTE_SHARDS: Map<String, List<Int>> = mapOf(
  * @property group the title of the guide group the attribute is in
  * @property level the level from 0 to 10. Null when neither the profile nor the Attribute Menu has it
  * @property from "Menu" when read live from the Attribute Menu and "Profile" when it comes from the SBO profile
- * @property next the shards still needed for the next level. 0 when maxed
- * @property shards the shards still needed for level 10. Exact after a menu read. From the profile it assumes no
- * shards were syphoned into the next level yet
+ * @property next the shards still to get for the next level after [stock]. 0 when maxed
+ * @property shards the shards still to get for level 10 after [stock]. Exact after a menu read. From the profile it
+ * assumes no shards were syphoned into the next level yet
  * @property price the bazaar price of one shard. Null without a price
+ * @property stock the shards the player has and did not syphon yet, see [ShardStock]
  */
 internal data class AttrRow(
     val group: String,
@@ -48,7 +49,8 @@ internal data class AttrRow(
     val from: String?,
     val next: Int?,
     val shards: Int?,
-    val price: Long?
+    val price: Long?,
+    val stock: Int = 0
 ) {
     val maxed: Boolean get() = level == ATTRIBUTE_MAX_LEVEL
     val coins: Long? get() = if (shards != null && price != null) shards * price else null
@@ -80,12 +82,22 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
     }
     val known = all.any { it.level != null }
     val readAt = AttributeMenuReader.readAt
+    val boxAt = ShardStock.readAt
+    val toSyphon = all.filter { it.stock > 0 && it.level != null && !it.maxed }
     val coins = rows.mapNotNull { it.coins }.sum()
 
     if (!known) {
         div(className = "dg-banner") {
             span(className = "dg-banner-text") {
                 +"Attribute levels are not loaded. They come from your SBO profile. For a live read go through every page of /attributemenu."
+            }
+        }
+    }
+    if (toSyphon.isNotEmpty()) {
+        div(className = "dg-banner") {
+            span(className = "dg-banner-text") {
+                +("Shards to syphon: " + toSyphon.joinToString(", ") { "${it.stock}x ${it.attr.name}" } +
+                    ". Syphon them in /huntingbox. They already count as had below.")
             }
         }
     }
@@ -104,13 +116,21 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
             title = if (GearScan.onSkyblock()) "Opens /attributemenu and outlines Advanced Mode and Next Page until every page was read" else "Join SkyBlock to open the Attribute Menu",
             onClick = { MenuGuide.start(MenuGuide.ATTRIBUTES) { GuideGui.open("attributes") } }
         ) { +"Update Attributes" }
+        button(
+            disabled = !GearScan.onSkyblock(),
+            title = if (GearScan.onSkyblock()) "Opens /huntingbox and reads the shards you did not syphon yet" else "Join SkyBlock to open the Hunting Box",
+            onClick = { MenuGuide.follow("huntingbox") { GuideGui.open("attributes") } }
+        ) { +"Check Hunting Box" }
     }
     div(className = "dg-toolbar") {
         AttrFilter.entries.forEach { entry ->
             button(className = if (filter == entry) "dg-filter on" else "dg-filter", key = entry.name, onClick = { filter = entry }) { +entry.label }
         }
         div(className = "dg-grow")
-        span(className = "dg-hint dg-source") { +if (readAt == null) "Levels from your SBO profile" else menuReadText(now - readAt) }
+        span(className = "dg-hint dg-source") {
+            +((if (readAt == null) "Levels from your SBO profile" else menuReadText(now - readAt)) +
+                " · " + (boxAt?.let { "Hunting Box read ${ago(now - it)}" } ?: "Hunting Box not read"))
+        }
     }
     val notes = guide.attributes.associate { it.title to it.note }
     rows.groupBy { it.group }.forEach { (group, list) ->
@@ -162,6 +182,7 @@ private fun NodeBuilder.attrCard(row: AttrRow) {
             }
         }
         div(className = "dg-attr-effect") { +row.attr.effect }
+        if (row.stock > 0 && !row.maxed) div(className = "dg-attr-stock") { +"${row.stock} in Hunting Box, not syphoned" }
         div(className = "dg-attr-foot") {
             span(className = "dg-attr-lvl") {
                 +when {
@@ -175,6 +196,7 @@ private fun NodeBuilder.attrCard(row: AttrRow) {
                 +when {
                     row.maxed -> "✓"
                     row.shards == null -> ""
+                    row.shards == 0 -> "Enough, syphon"
                     row.attr.bazaar == null -> "${need(row)} · not on bazaar"
                     else -> need(row) + (row.coins?.let { " · ${shortCoins(it.toDouble())}" } ?: "")
                 }
@@ -199,7 +221,8 @@ private fun menuNewer(): Boolean {
 
 /**
  * The guide attributes with the level from the Attribute Menu when that read is newer than the profile, otherwise the
- * profile level. An attribute the menu read does not have keeps its profile level.
+ * profile level. An attribute the menu read does not have keeps its profile level. The shards the player has and did
+ * not syphon are taken off what is still needed.
  */
 internal fun attrRows(guide: DianaGuide, profileLevels: Map<String, Int>?): List<AttrRow> {
     val menu = AttributeMenuReader.levels?.takeIf { menuNewer() }
@@ -218,7 +241,13 @@ internal fun attrRows(guide: DianaGuide, profileLevels: Map<String, Int>?): List
         }
         val shards = level?.let { lvl -> (next ?: 0) + steps.drop(lvl + 1).sum() }
         val price = attr.bazaar?.let { ItemPrices.getItemPrice(it) }?.takeIf { it > 0 }
-        AttrRow(group, attr, level, from, next, shards, price)
+        val stock = ShardStock.have(attr.key)
+        AttrRow(
+            group, attr, level, from,
+            next?.let { (it - stock).coerceAtLeast(0) },
+            shards?.let { (it - stock).coerceAtLeast(0) },
+            price, stock
+        )
     }
 }
 

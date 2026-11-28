@@ -94,7 +94,6 @@ internal object AttributeMenuReader {
                     readAt = System.currentTimeMillis()
                 )
             )
-            match.value.removePrefix("+").substringBefore(' ').toIntOrNull()?.let { AttributeShopping.syphoned(attr.key, it) }
         }
     }
 

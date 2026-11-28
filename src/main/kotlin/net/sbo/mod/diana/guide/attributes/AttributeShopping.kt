@@ -1,6 +1,5 @@
 package net.sbo.mod.diana.guide.attributes
 
-import kotlinx.serialization.Serializable
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
@@ -16,17 +15,11 @@ import net.sbo.guilib.fabric.GuiLibHud
 import net.sbo.mod.diana.guide.GuideAttribute
 import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.GuideGui
-import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.diana.guide.menus.MenuGuide
 import net.sbo.mod.utils.chat.Chat
-import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiContentRenderEvent
 import net.sbo.mod.utils.events.impl.guis.GuiMouseClickBefore
-
-/** Shards bought on the bazaar and not syphoned yet, by guide attribute key. */
-@Serializable
-internal data class BoughtShards(val shards: Map<String, Int> = emptyMap())
 
 /**
  * Buying attribute shards on the bazaar. A click on an attribute card searches the bazaar for its shard with /bz.
@@ -35,8 +28,7 @@ internal data class BoughtShards(val shards: Map<String, Int> = emptyMap())
  * or the max number types it into the sign. Closing the bazaar opens the guide on the Attributes tab again.
  *
  * The panel can show only Must, Should or Can shards and sorts by the coins to max, cheapest first, or by priority.
- * Shards bought on the bazaar ("[Bazaar] Bought 3x Grove Shard for ...") count as had until they are syphoned. They are
- * saved per profile in .sbo/shards-bought.json.
+ * Shards the player has and did not syphon count as had, see [ShardStock].
  *
  * The panel is drawn with GuiLib in the look of the tracker overlays. It gets no input of its own, so the hovered and
  * clicked line is found by the element ids of the last drawn frame.
@@ -55,9 +47,6 @@ internal object AttributeShopping {
     private const val SIGN_MENU_ROWS = 6
     private val PRIORITY = listOf("must", "should", "can")
     private val FILTERS = listOf("all", "must", "should", "can")
-    private val BOUGHT = Regex("^\\[Bazaar] (?:Bought|Claimed) ([0-9,]+)x (.+?) Shard\\b")
-
-    private val saved = ProfileSaved("shards-bought.json", BoughtShards.serializer(), "bought shards")
 
     /** Which priority the panel shows. "all" for every one. */
     private var filter = "all"
@@ -65,7 +54,10 @@ internal object AttributeShopping {
     /** Sorted by priority first instead of by the coins to max. */
     private var byPriority = false
 
-    /** The attribute levels from the SBO profile. The guide window sets them when it loads the profile. */
+    /**
+     * The attribute levels from the SBO profile. The guide window sets them when it loads the profile. Until then the
+     * levels of the cached profile are used.
+     */
     @Volatile
     var profileLevels: Map<String, Int>? = null
 
@@ -101,39 +93,19 @@ internal object AttributeShopping {
     /** With "Shard" after the name the bazaar shows only the shard and not other items with that name. */
     private fun search(attr: GuideAttribute) = "bz ${attr.name} Shard"
 
-    /** Counts the shards bought on the bazaar. */
-    fun register() {
-        Register.onChatMessage(BOUGHT, noFormatting = true) { _, match ->
-            val amount = match.groupValues[1].replace(",", "").toIntOrNull() ?: return@onChatMessage
-            val name = match.groupValues[2].trim()
-            val attr = GuideData.guide.attributes.flatMap { it.list }.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                ?: return@onChatMessage
-            changeBought(attr.key, amount)
-        }
-    }
-
-    /** Syphoned shards are in the level now, so they no longer count as bought. */
-    fun syphoned(key: String, amount: Int) = changeBought(key, -amount)
-
-    private fun changeBought(key: String, amount: Int) {
-        val before = saved.get()?.shards.orEmpty()
-        val count = ((before[key] ?: 0) + amount).coerceAtLeast(0)
-        saved.set(BoughtShards(if (count > 0) before + (key to count) else before - key))
+    /** The shards the player has changed. The panel reads its lines again on the next frame. */
+    fun stockChanged() {
         shownFor = null
     }
 
     /**
-     * Every guide shard that can be bought and is not maxed, without the ones already bought. Cheapest to max first, or
-     * Must then Should then Can.
+     * Every guide shard that can be bought and is not maxed, without the shards the player already has. Cheapest to max
+     * first, or Must then Should then Can.
      */
     private fun needed(): List<AttrRow> {
-        val bought = saved.get()?.shards.orEmpty()
-        return attrRows(GuideData.guide, profileLevels)
+        val levels = profileLevels ?: GuideGui.cachedAttributeLevels()
+        return attrRows(GuideData.guide, levels)
             .filter { it.attr.bazaar != null && it.level != null && !it.maxed }
-            .map { row ->
-                val have = bought[row.attr.key] ?: 0
-                row.copy(next = row.next?.let { (it - have).coerceAtLeast(0) }, shards = row.shards?.let { it - have })
-            }
             .filter { (it.shards ?: 0) > 0 && (filter == "all" || it.attr.priority == filter) }
             .sortedWith(
                 if (byPriority) compareBy<AttrRow>({ PRIORITY.indexOf(it.attr.priority) }, { it.coins ?: Long.MAX_VALUE })
