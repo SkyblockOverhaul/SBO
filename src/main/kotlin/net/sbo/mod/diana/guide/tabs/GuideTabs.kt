@@ -1,10 +1,11 @@
 package net.sbo.mod.diana.guide.tabs
 
 import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.b
+import net.sbo.guilib.core.dsl.a
 import net.sbo.guilib.core.dsl.button
 import net.sbo.guilib.core.dsl.details
 import net.sbo.guilib.core.dsl.div
+import net.sbo.guilib.core.dsl.img
 import net.sbo.guilib.core.dsl.item
 import net.sbo.guilib.core.dsl.li
 import net.sbo.guilib.core.dsl.p
@@ -74,21 +75,24 @@ private fun NodeBuilder.ruleChip(state: RuleState) {
 }
 
 
-/** The Technique tab. The written guide chapter with one collapsible section per topic and the credit at both ends. */
-internal fun NodeBuilder.techniqueTab(guide: DianaGuide) {
+/**
+ * The Technique tab. The written guide chapter with one collapsible section per topic. Where to ask about the guide
+ * shows at both ends. The full guide credit is already at the bottom of every tab.
+ */
+internal fun NodeBuilder.techniqueTab(guide: DianaGuide, onSetting: (String) -> Unit) {
     val credit = guide.credit
     div(className = "dg-credit") {
-        +"From the "
-        b { +credit.guide }
-        +" by "
-        b { +credit.author }
-        +", with support from "
-        b { +credit.support }
-        +". "
-        link("Full guide", credit.url)
+        +"${credit.questions} "
+        link("SBO Discord", credit.discord)
     }
     guide.technique.forEachIndexed { i, section ->
-        details(section.title, defaultOpen = i == 0, className = "dg-article", key = section.title) {
+        details(
+            section.title,
+            defaultOpen = GuideGui.openSections?.contains(section.title) ?: (i == 0),
+            onToggle = { open -> GuideGui.toggleSection(guide, section.title, open) },
+            className = "dg-article",
+            key = section.title
+        ) {
             section.parts.forEachIndexed { j, part ->
                 div(className = "dg-part", key = "$i:$j") {
                     part.heading?.let { div(className = "dg-part-heading") { +it } }
@@ -97,6 +101,19 @@ internal fun NodeBuilder.techniqueTab(guide: DianaGuide) {
                         part.bullets.forEach { li(key = it) { +it } }
                     }
                     part.link?.let { link(it.label, it.url) }
+                    if (part.settings.isNotEmpty()) div(className = "dg-part-settings") {
+                        part.settings.forEach { setting ->
+                            a(
+                                className = "dg-link dg-setting-link",
+                                key = setting.id,
+                                title = "Opens this SBO setting. Escape comes back here.",
+                                onClick = { onSetting(setting.id) }
+                            ) {
+                                img(src = "sbo:ui/dianaguide/settings.svg", className = "dg-setting-icon")
+                                +setting.label
+                            }
+                        }
+                    }
                 }
             }
         }

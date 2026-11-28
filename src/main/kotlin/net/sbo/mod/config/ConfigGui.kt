@@ -44,16 +44,41 @@ object ConfigGui {
      * @param whatsNew the What's New page, opened first when it asks for that and there is no [page] or [query]
      * @param page the category to open on, the home page when null
      * @param query typed into the search
+     * @param focus the setting to scroll to and mark. Its category opens unless [page] is given
+     * @param escapeBack Escape runs [onBack] instead of closing the screen
      */
-    fun open(config: Config, title: String, onBack: (() -> Unit)? = null, whatsNew: WhatsNew? = null, page: Category? = null, query: String = "") {
-        GuiLib.open(app(config, title, onBack, whatsNew, page, query), STYLES, title)
+    fun open(
+        config: Config,
+        title: String,
+        onBack: (() -> Unit)? = null,
+        whatsNew: WhatsNew? = null,
+        page: Category? = null,
+        query: String = "",
+        focus: ConfigElement? = null,
+        escapeBack: Boolean = false,
+    ) {
+        val start = page ?: focus?.let { categoryOf(config, it) }
+        GuiLib.open(app(config, title, onBack, whatsNew, start, query, focus, escapeBack), STYLES, title)
     }
+
+    /** The setting with the id [id] anywhere in [config]. Null when there is none. */
+    fun find(config: Category, id: String): ConfigEntry<*>? =
+        config.elements.firstOrNull { it is ConfigEntry<*> && it.id == id } as ConfigEntry<*>?
+            ?: config.children.firstNotNullOfOrNull { find(it, id) }
 
     fun screen(config: Config, title: String, onBack: (() -> Unit)? = null, whatsNew: WhatsNew? = null): GuiLibScreen =
         GuiLib.screen(app(config, title, onBack, whatsNew), STYLES, title)
 
-    private fun app(config: Config, title: String, onBack: (() -> Unit)?, whatsNew: WhatsNew?, page: Category? = null, query: String = "") =
-        component(title) { App(AppProps(config, onBack, whatsNew?.takeIf { it.hits.isNotEmpty() }, page, query)) }
+    private fun app(
+        config: Config,
+        title: String,
+        onBack: (() -> Unit)?,
+        whatsNew: WhatsNew?,
+        page: Category? = null,
+        query: String = "",
+        focus: ConfigElement? = null,
+        escapeBack: Boolean = false,
+    ) = component(title) { App(AppProps(config, onBack, whatsNew?.takeIf { it.hits.isNotEmpty() }, page, query, focus, escapeBack)) }
 }
 
 private class Ui(
@@ -76,10 +101,20 @@ private val UiContext = createContext<Ui?>(null, "ConfigUi")
 /**
  * @property startPage the category shown first, the home page when null
  * @property startQuery typed into the search when the screen opens
+ * @property focus the setting scrolled to and marked when the screen opens
+ * @property escapeBack Escape runs onBack instead of closing the screen
  */
-private data class AppProps(val config: Config, val onBack: (() -> Unit)?, val whatsNew: WhatsNew?, val startPage: Category?, val startQuery: String)
+private data class AppProps(
+    val config: Config,
+    val onBack: (() -> Unit)?,
+    val whatsNew: WhatsNew?,
+    val startPage: Category?,
+    val startQuery: String,
+    val focus: ConfigElement? = null,
+    val escapeBack: Boolean = false,
+)
 
-private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, startPage, startQuery) ->
+private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, startPage, startQuery, focus, escapeBack) ->
     val hasGeneral = config.elements.isNotEmpty()
     // null is the home page with every category below each other
     var page by useState(startPage)
@@ -139,6 +174,8 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
     // Typing and dragging only save when the screen closes
     useEffect { onCleanup { config.save() } }
     useEscapeBack(searching) { query = "" }
+    useEscapeBack(escapeBack && onBack != null && !searching) { onBack?.invoke() }
+    useEffect { focus?.let(ui.jump) }
     useEffect(page, searching, showNew) { body.current?.scrollTop = 0f }
     useEffect(showNew) {
         if (!showNew) return@useEffect
@@ -453,6 +490,12 @@ private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, h
             }
             val text = rowDescription(element)
             if (text.isNotEmpty()) description(text, "cfg-row-description")
+            (element as? ConfigEntry<*>)?.caution?.let { caution ->
+                div(className = "cfg-row-caution") {
+                    img(src = "sbo:ui/config/caution.svg", className = "cfg-row-caution-icon")
+                    span { +caution }
+                }
+            }
             // Only while it can't be used, otherwise it's just noise
             if (locked) needs(element, ui)
         }

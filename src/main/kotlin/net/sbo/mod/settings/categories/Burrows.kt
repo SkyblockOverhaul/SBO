@@ -121,9 +121,10 @@ object Burrows : Category("Burrows") {
     }
 
     var spadeGuessOptimizer by boolean(false) {
-        this.name = literal("Spade Guess Optimizer")
+        this.name = literal("Spade Guess Optimizer (WIP)")
         this.since = "0.8.0"
         this.description = literal("When you finish a chain and using your spade there finds no new chain, shows the best place within Optimizer Detour of your last burrow to use it again. Works with any number of chains. The guess line goes to this place before any burrow. It can be up to 5 blocks farther for every chain you have under 7.")
+        this.caution = "Work in progress: it can currently hurt your rates. Only use it if you want to test it and give feedback."
     }
 
     var optimizerDetour by int(35) {

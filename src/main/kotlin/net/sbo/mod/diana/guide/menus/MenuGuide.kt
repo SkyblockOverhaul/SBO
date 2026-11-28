@@ -65,7 +65,7 @@ internal object MenuGuide {
     val MAGIC_FIND = MenuPath(
         "stats",
         listOf("Stats & Equipment" to "Miscellaneous Stats", "Your Stats Breakdown" to "Magic Find", "Magic Find" to "Flat Bonuses"),
-        "Flat Bonuses",
+        "Magic Find ➜ Flat Bonuses",
         listOf("Group By Category", "Flatten Stats Menu")
     )
 
@@ -169,9 +169,8 @@ internal object MenuGuide {
 
     /**
      * The items of a page arrive a moment after it opens. Until they and every fix button are there nothing is decided,
-     * otherwise an empty page would look done and end the way. A way with [MenuPath.nextPage] never ends here. A page
-     * without the next page item can be the last one or one that is still loading, and the player can turn back.
-     * It ends when the player leaves the menus.
+     * otherwise an empty page would look done. The way never ends on the target page, the player can still click
+     * somewhere else and needs the way back. It ends when the player leaves the menus.
      * After a wrong click the page is not on the way or lacks the item to click. Then the "Go Back" arrow of the menu is
      * outlined until the way goes on.
      */
@@ -196,7 +195,6 @@ internal object MenuGuide {
                 named(fix.item).filter { slot -> fix.wrong(ItemLookup(slot.item).cleanLoreList.map { it.trim() }) }
             }
             val next = if (on.isEmpty() && wrong.isEmpty()) path.nextPage?.let { named(it).firstOrNull() } else null
-            if (on.isEmpty() && wrong.isEmpty() && path.nextPage == null) active = null
             (on + wrong + listOfNotNull(next)).forEach { highlight(event, screen, it) }
             return
         }

@@ -72,6 +72,16 @@ object HubGui {
         ConfigGui.open(Settings, "SBO Settings", onBack = onBack, whatsNew = SettingsChanges.whatsNew(), page = page)
     }
 
+    /**
+     * Opens the settings on the setting with the id [id] and marks it. Back and Escape run [onBack].
+     * False when no setting has that id.
+     */
+    fun openSetting(id: String, onBack: () -> Unit): Boolean {
+        val entry = ConfigGui.find(Settings, id) ?: return false
+        ConfigGui.open(Settings, "SBO Settings", onBack = onBack, whatsNew = SettingsChanges.whatsNew(), focus = entry, escapeBack = true)
+        return true
+    }
+
     fun settingsScreen(): GuiLibScreen = ConfigGui.screen(Settings, "SBO Settings", onBack = ::open, whatsNew = SettingsChanges.whatsNew())
 
     private class Tile(

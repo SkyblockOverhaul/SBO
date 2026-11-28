@@ -424,6 +424,9 @@ body {
 .dg-part { margin-bottom: 4px; }
 .dg-part-heading { color: var(--title); font-weight: bold; margin-bottom: 1px; }
 .dg-part-text { margin: 0 0 1px 0; color: var(--text-soft); line-height: 11px; }
+.dg-part-settings { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.dg-setting-link { display: flex; align-items: center; gap: 3px; }
+.dg-setting-icon { width: 8px; height: 8px; color: var(--title); }
 .dg-part-list { margin: 0; padding-left: 10px; color: var(--text-soft); line-height: 11px; }
 
 /* Narrow windows: the slots go above the details */

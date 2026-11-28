@@ -28,6 +28,7 @@ import net.sbo.mod.diana.guide.tabs.magicFindTab
 import net.sbo.mod.diana.guide.tabs.petRulesTab
 import net.sbo.mod.diana.guide.tabs.techniqueTab
 import net.sbo.mod.diana.guide.tabs.trackingTab
+import net.sbo.mod.guis.HubGui
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
@@ -59,12 +60,41 @@ object GuideGui {
         "technique" to "Technique",
     )
 
-    /** The loading screen stays at least this long so the window does not flash while the data comes in. */
+    /**
+     * The loading screen only shows when no profile is cached yet. Then it stays at least this long so the window does
+     * not flash while the data comes in.
+     */
     private const val MIN_LOADING_MS = 1500L
     private const val LOADING_TICK_MS = 250L
 
     /** The tab the next open starts on. */
     private var startTab = "loadout"
+
+    /** The scroll position the next open starts at. Set when a setting link left the guide. */
+    private var startScroll: Float? = null
+
+    /** The open Technique sections by title. Null until the player opens or closes one. */
+    internal var openSections: Set<String>? = null
+        private set
+
+    /** Remembers that the Technique section [title] is [open] so the next open shows the same sections. */
+    internal fun toggleSection(guide: DianaGuide, title: String, open: Boolean) {
+        val now = openSections ?: setOfNotNull(guide.technique.firstOrNull()?.title)
+        openSections = if (open) now + title else now - title
+    }
+
+    /**
+     * Opens the SBO setting [id]. Back and Escape there open the guide again on [tab] at [scrollTop]. Off SkyBlock
+     * they close the settings instead because the guide does not open there.
+     */
+    private fun openSetting(id: String, tab: String, scrollTop: Float) {
+        val opened = HubGui.openSetting(id) {
+            if (!GearScan.onSkyblock()) return@openSetting GuiLib.close()
+            startScroll = scrollTop
+            open(tab)
+        }
+        if (!opened) Chat.chat("§6[SBO] §cThat setting is not in this SBO version.")
+    }
 
     /**
      * Opens the window on [tab]. Must run on the client thread. Outside SkyBlock the live gear means nothing, so it does
@@ -101,11 +131,18 @@ object GuideGui {
         var stacksBuilt by useState(0)
         val now = useState(System.currentTimeMillis())
         val openedAt = useState(System.currentTimeMillis()).value
-        val waiting = useState(true)
+        val startedEmpty = useState(ProfileViewerApi.cached(Player.getName() ?: Player.accountName()) == null).value
+        val waiting = useState(startedEmpty)
+        val main = useElementRef()
         useSboScale()
         useSboTheme("dianaguide")
         useInterval(1000) { now.set(System.currentTimeMillis()) }
         useInterval(LOADING_TICK_MS) { if (waiting.value) now.set(System.currentTimeMillis()) }
+        useEffect {
+            val top = startScroll ?: return@useEffect
+            startScroll = null
+            setTimeout(60) { main.current?.scrollTop = top }
+        }
 
         fun show(loaded: ViewedProfile) {
             viewed = loaded
@@ -135,7 +172,8 @@ object GuideGui {
             DisplayItemStacks.prepare(items.all(), items.stored()) { stacksBuilt++ }
         }
 
-        val stillLoading = System.currentTimeMillis() - openedAt < MIN_LOADING_MS || (viewed == null && error == null)
+        val stillLoading = startedEmpty &&
+            (System.currentTimeMillis() - openedAt < MIN_LOADING_MS || (viewed == null && error == null))
         useEffect(stillLoading) { waiting.set(stillLoading) }
 
         val scanned = useMemo(profile, stacksBuilt, reload) { GearScan.scan(guide.slots, profile) }
@@ -177,7 +215,7 @@ object GuideGui {
                     img(src = "${StatView.ICONS}/refresh.svg", className = "dg-loading-icon")
                     span { +"Loading your gear and SBO profile..." }
                 }
-            } else scroll(className = "dg-main guilib-autohide") {
+            } else scroll(className = "dg-main guilib-autohide", ref = main) {
                 if (!GearScan.onSkyblock()) banner("You are not on SkyBlock. Armor and inventory come from your SBO profile and can be a few minutes old.")
                 error?.let { message ->
                     div(className = "dg-banner bad") {
@@ -191,7 +229,7 @@ object GuideGui {
                     "attributes" -> attributesTab(guide, attributeLevels, now.value)
                     "pets" -> petRulesTab(guide, now.value)
                     "tracking" -> trackingTab(guide, scanned, owned, now.value)
-                    else -> techniqueTab(guide)
+                    else -> techniqueTab(guide) { id -> openSetting(id, chapter, main.current?.scrollTop ?: 0f) }
                 }
             }
 

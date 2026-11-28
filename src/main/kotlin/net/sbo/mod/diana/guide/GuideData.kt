@@ -174,13 +174,22 @@ internal data class PetRuleGroup(val title: String, val hint: String? = null, va
 @Serializable
 internal data class GuideLink(val label: String, val url: String)
 
-/** A paragraph of the Technique tab with an optional heading bullet list and video link. */
+/**
+ * An SBO setting the text of a guide part talks about. A click opens the settings on it.
+ *
+ * @property id the id of the setting like "chainEndTitleDistance"
+ */
+@Serializable
+internal data class GuideSettingLink(val label: String, val id: String)
+
+/** A paragraph of the Technique tab with an optional heading bullet list video link and setting links. */
 @Serializable
 internal data class TechniquePart(
     val heading: String? = null,
     val text: String? = null,
     val bullets: List<String> = emptyList(),
-    val link: GuideLink? = null
+    val link: GuideLink? = null,
+    val settings: List<GuideSettingLink> = emptyList()
 )
 
 @Serializable
