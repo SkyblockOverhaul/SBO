@@ -17,6 +17,7 @@ import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.GuideGui
 import net.sbo.mod.diana.guide.menus.MenuGuide
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiContentRenderEvent
 import net.sbo.mod.utils.events.impl.guis.GuiMouseClickBefore
@@ -47,6 +48,7 @@ internal object AttributeShopping {
     private const val SIGN_MENU_ROWS = 6
     private val PRIORITY = listOf("must", "should", "can")
     private val FILTERS = listOf("all", "must", "should", "can")
+    private val BOUGHT = Regex("^\\[Bazaar] (?:Bought|Claimed) ([0-9,]+)x (.+?) Shard\\b")
 
     /** Which priority the panel shows. "all" for every one. */
     private var filter = "all"
@@ -76,18 +78,51 @@ internal object AttributeShopping {
     private var dirty = true
     private var drawnAt: Pair<Int, Int>? = null
 
+    /** Shards bought on the bazaar during this shopping trip by guide attribute key. */
+    private var boughtNow: Map<String, Int> = emptyMap()
+
+    /** What [ShardStock] counted for each guide attribute when the trip started. */
+    private var stockAtStart: Map<String, Int> = emptyMap()
+
     /** Closes the guide and searches the bazaar for the shard of [attr]. */
     fun start(attr: GuideAttribute) {
         shopping = true
         focus = attr.key
         shownFor = null
         page = -1
+        boughtNow = emptyMap()
+        stockAtStart = GuideData.guide.attributes.flatMap { it.list }.associate { it.key to ShardStock.have(it.key) }
         MenuGuide.follow(search(attr)) {
             shopping = false
             shownFor = null
             drawnAt = null
+            boughtNow = emptyMap()
             GuideGui.open("attributes")
         }
+    }
+
+    /**
+     * A bazaar buy ("[Bazaar] Bought 23x Spike Shard for ...") counts right away while shopping. The shards reach the
+     * Hunting Box or the inventory a moment later. [ShardStock] counts them from there. Only the part it does not count
+     * yet is taken off so nothing counts twice. After the trip only [ShardStock] counts.
+     */
+    fun register() {
+        Register.onChatMessage(BOUGHT, noFormatting = true) { _, match ->
+            if (!shopping) return@onChatMessage
+            val amount = match.groupValues[1].replace(",", "").toIntOrNull() ?: return@onChatMessage
+            val name = match.groupValues[2].trim()
+            val attr = GuideData.guide.attributes.flatMap { it.list }.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?: return@onChatMessage
+            boughtNow = boughtNow + (attr.key to (boughtNow[attr.key] ?: 0) + amount)
+            shownFor = null
+        }
+    }
+
+    /** Bought during this trip and not counted by [ShardStock] yet. */
+    private fun notCountedYet(key: String): Int {
+        val bought = boughtNow[key] ?: return 0
+        val counted = ShardStock.have(key) - (stockAtStart[key] ?: 0)
+        return (bought - counted.coerceAtLeast(0)).coerceAtLeast(0)
     }
 
     /** With "Shard" after the name the bazaar shows only the shard and not other items with that name. */
@@ -106,6 +141,11 @@ internal object AttributeShopping {
         val levels = profileLevels ?: GuideGui.cachedAttributeLevels()
         return attrRows(GuideData.guide, levels)
             .filter { it.attr.bazaar != null && it.level != null && !it.maxed }
+            .map { row ->
+                val extra = notCountedYet(row.attr.key)
+                if (extra == 0) row
+                else row.copy(next = row.next?.let { (it - extra).coerceAtLeast(0) }, shards = row.shards?.let { (it - extra).coerceAtLeast(0) })
+            }
             .filter { (it.shards ?: 0) > 0 && (filter == "all" || it.attr.priority == filter) }
             .sortedWith(
                 if (byPriority) compareBy<AttrRow>({ PRIORITY.indexOf(it.attr.priority) }, { it.coins ?: Long.MAX_VALUE })

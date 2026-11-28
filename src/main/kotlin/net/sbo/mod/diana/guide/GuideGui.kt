@@ -115,6 +115,7 @@ object GuideGui {
         Register.command("sboguide") { mc.schedule { open() } }
         AttributeMenuReader.register()
         ShardStock.register()
+        AttributeShopping.register()
         EquipmentReader.register()
         GuideData.fetch()
     }
