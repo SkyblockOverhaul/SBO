@@ -203,15 +203,15 @@ internal object GearScan {
     fun onSkyblock(): Boolean = if (HypixelModApi.isOnHypixel) HypixelModApi.isOnSkyblock else World.isInSkyblock()
 
     /**
-     * Worn armor first and then hotbar, inventory and the equipment read from /stats. That way the enchants of the worn
-     * piece are shown.
+     * Worn armor first and then hotbar, inventory, the pieces put on by a right click and the equipment read from /stats.
+     * That way the enchants of the worn piece are shown.
      */
     private fun liveItems(): List<ItemStack> {
         val player = mc.player ?: return emptyList()
         val armor = listOf(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET).map { player.getItemBySlot(it) }
         val inventory = (0 until 36).map { player.inventory.getItem(it) }
         val equipment = if (EquipmentReader.newer()) EquipmentReader.items else emptyList()
-        return (armor + inventory + equipment).filter { !it.isEmpty }
+        return (armor + inventory + EquipmentReader.equipped() + equipment).filter { !it.isEmpty }
     }
 
     private fun sbId(item: DisplayItem): String? = (item.extraAttributes["id"] as? JsonPrimitive)?.content

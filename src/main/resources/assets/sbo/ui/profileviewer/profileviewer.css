@@ -24,7 +24,7 @@
 .pv-head { width: 14px; height: 14px; flex-shrink: 0; }
 .pv-name { color: var(--text-strong); font-size: 10px; }
 .pv-age { display: flex; align-items: center; gap: 3px; color: var(--muted); font-size: 7px; white-space: nowrap; }
-.pv-wait { color: var(--dim); }
+.pv-wait { width: 32px; flex-shrink: 0; color: var(--dim); }
 
 /* ---- general part: the bigger half, stats left, items right ---- */
 .pv-top {

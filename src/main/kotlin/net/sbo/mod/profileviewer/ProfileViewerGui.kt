@@ -460,7 +460,7 @@ object ProfileViewerGui {
                 ) {
                     img(src = "${StatView.ICONS}/refresh.svg", className = "pf-icon")
                 }
-                if (wait > 0) span(className = "pv-wait") { +minutesSeconds(wait) }
+                span(className = "pv-wait") { +if (wait > 0) minutesSeconds(wait) else "" }
             }
         }
     }

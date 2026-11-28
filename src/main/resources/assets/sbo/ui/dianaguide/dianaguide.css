@@ -117,7 +117,12 @@ body {
 .dg-head-row { display: flex; align-items: center; gap: 6px; }
 .dg-title { font-weight: bold; color: var(--title); white-space: nowrap; }
 .dg-spacer { flex-grow: 1; }
+.dg-who { display: flex; align-items: center; gap: 4px; padding-left: 6px; border-left: 1px solid var(--border); white-space: nowrap; }
+.dg-head { width: 10px; height: 10px; flex-shrink: 0; }
+.dg-who-name { color: var(--text-strong); }
+.dg-profile { padding: 1px 4px; border-radius: 3px; background-color: var(--accent-soft); color: var(--muted); font-size: 7px; }
 .dg-read { min-width: 0; overflow: hidden; color: var(--muted); font-size: 7px; white-space: nowrap; }
+.dg-wait { width: 32px; flex-shrink: 0; }
 .dg-icon-button { padding: 2px 3px; }
 .dg-icon { width: 8px; height: 8px; color: var(--text-soft); }
 .dg-icon-button:hover .dg-icon { color: var(--text-strong); }

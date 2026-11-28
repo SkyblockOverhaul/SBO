@@ -12,6 +12,7 @@ import net.sbo.guilib.core.dsl.div
 import net.sbo.guilib.core.dsl.footer
 import net.sbo.guilib.core.dsl.header
 import net.sbo.guilib.core.dsl.img
+import net.sbo.guilib.core.dsl.playerHead
 import net.sbo.guilib.core.dsl.scroll
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.tabs
@@ -21,6 +22,7 @@ import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.attributes.AttributeMenuReader
 import net.sbo.mod.diana.guide.attributes.AttributeShopping
 import net.sbo.mod.diana.guide.attributes.attributesTab
+import net.sbo.mod.diana.guide.menus.EquipmentReader
 import net.sbo.mod.diana.guide.tabs.loadoutTab
 import net.sbo.mod.diana.guide.tabs.magicFindTab
 import net.sbo.mod.diana.guide.tabs.petRulesTab
@@ -31,6 +33,7 @@ import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
 import net.sbo.mod.partyfinder.ProblemText
 import net.sbo.mod.partyfinder.gui.StatView
+import net.sbo.mod.partyfinder.gui.uuidOf
 import net.sbo.mod.profileviewer.DisplayItemStacks
 import net.sbo.mod.profileviewer.PlayerItems
 import net.sbo.mod.profileviewer.ProfileViewerApi
@@ -68,6 +71,7 @@ object GuideGui {
         Register.command("sboguide") { mc.schedule { open() } }
         AttributeMenuReader.register()
         AttributeShopping.register()
+        EquipmentReader.register()
     }
 
     private val App = component("DianaGuide") {
@@ -121,6 +125,13 @@ object GuideGui {
             header(className = "dg-header") {
                 div(className = "dg-head-row") {
                     span(className = "dg-title") { +"Diana Guide" }
+                    viewed?.let { shown ->
+                        div(className = "dg-who") {
+                            playerHead(uuidOf(shown.uuid), className = "dg-head")
+                            span(className = "dg-who-name") { +shown.name }
+                            shown.profile?.let { span(className = "dg-profile", title = "The SkyBlock profile the guide reads") { +it } }
+                        }
+                    }
                     div(className = "dg-spacer")
                     val wait = ((viewed?.refreshAt ?: 0L) - System.currentTimeMillis()).takeIf { it >= 1000 } ?: 0
                     span(className = "dg-read", title = "When SBO last loaded your data from Hypixel") { +readText(loading, viewed?.dataAt, now.value) }
@@ -133,7 +144,7 @@ object GuideGui {
                             reload++
                         }
                     ) { img(src = "${StatView.ICONS}/refresh.svg", className = "dg-icon") }
-                    if (wait > 0) span(className = "dg-read") { +minutesSeconds(wait) }
+                    span(className = "dg-read dg-wait") { +if (wait > 0) minutesSeconds(wait) else "" }
                     button(className = "dg-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
                 }
                 tabs(value = chapter, onChange = { chapter = it }, className = "dg-tabs") {
