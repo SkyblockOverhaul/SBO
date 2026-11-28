@@ -449,7 +449,7 @@ object ProfileViewerGui {
             profile.profile?.let { span(className = "pf-tag", title = PROFILE_INFO) { +it } }
             if (profile.ironman) span(className = "pf-tag", title = "This profile is an Ironman profile") { +"Ironman" }
             div(className = "pf-spacer")
-            val wait = (profile.refreshAt - now).coerceAtLeast(0)
+            val wait = (profile.refreshAt - System.currentTimeMillis()).takeIf { it >= 1000 } ?: 0
             div(className = "pv-age") {
                 profile.dataAt?.let { span(title = "When SBO last loaded this player's data from Hypixel") { +"Updated ${ago(it, now)}" } }
                 button(

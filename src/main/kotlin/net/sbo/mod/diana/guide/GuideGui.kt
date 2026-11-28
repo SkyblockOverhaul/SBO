@@ -122,7 +122,7 @@ object GuideGui {
                 div(className = "dg-head-row") {
                     span(className = "dg-title") { +"Diana Guide" }
                     div(className = "dg-spacer")
-                    val wait = ((viewed?.refreshAt ?: 0L) - now.value).coerceAtLeast(0)
+                    val wait = ((viewed?.refreshAt ?: 0L) - System.currentTimeMillis()).takeIf { it >= 1000 } ?: 0
                     span(className = "dg-read", title = "When SBO last loaded your data from Hypixel") { +readText(loading, viewed?.dataAt, now.value) }
                     button(
                         className = if (loading) "dg-icon-button loading" else "dg-icon-button",
