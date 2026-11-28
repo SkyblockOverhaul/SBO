@@ -46,7 +46,7 @@
         "details": [
           { "text": "Star your armor and keep raising your Magical Power." },
           { "text": "Put Looting VII on your Daedalus Blade for +25 Magic Find.", "enchant": "weapon:looting:7" },
-          { "text": "Put The One on your Mythos necklace.", "enchant": "necklace:ultimate_the_one:1" },
+          { "text": "Put The One V on your Mythos necklace. It is expensive, so it only matters for the max setup.", "enchant": "necklace:ultimate_the_one:5" },
           { "text": "Max every attribute in the Attributes tab: the Must ones first, then Should, then Can.", "attributes": "all" },
           { "text": "Get every Magic Find source in the Magic Find tab, then the Tracking ones, cheapest per point first. The step is done when all items, enchants, attributes and Magic Find sources are there.", "magicFind": true }
         ]
@@ -119,7 +119,7 @@
       "gains": ["2x stats at Diana"],
       "why": "Mythos equipment doubles its stats in the Hub during Diana's Mythological Ritual.",
       "enchants": [
-        { "id": "ultimate_the_one", "name": "The One", "ultimate": true }
+        { "id": "ultimate_the_one", "name": "The One", "level": 5, "ultimate": true }
       ]
     },
     {
