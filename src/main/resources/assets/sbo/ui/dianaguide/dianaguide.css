@@ -98,7 +98,7 @@ body {
     flex-direction: column;
     /* min() instead of max-height: children are laid out against the capped height */
     width: min(94vw, 460px);
-    height: min(92vh, 300px);
+    height: min(92vh, 360px);
     animation: dg-fade 150ms ease-out;
 }
 /* The window draws no border or background itself. GuiLib rounds the edges of a box and of its children separately
@@ -184,6 +184,7 @@ body {
 .dg-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; margin-bottom: 3px; }
 .dg-stat { padding: 0 3px; border-radius: 2px; background-color: var(--panel-2); font-size: 7px; white-space: nowrap; }
 .dg-stat-name { color: var(--muted); }
+.dg-stat.done { color: var(--ok); }
 
 .dg-chip { padding: 0 3px; border-radius: 2px; font-size: 7px; border: 1px solid transparent; background-color: var(--panel-2); white-space: nowrap; }
 .dg-chip.have { color: var(--ok); border-color: var(--ok-border); }
@@ -204,12 +205,14 @@ body {
 .dg-inv {
     display: grid;
     grid-template-columns: auto auto;
-    gap: 6px 10px;
+    gap: 9px 12px;
     flex-shrink: 0;
     padding: 5px 6px;
     border-radius: 4px;
     background-color: var(--panel);
     border: 1px solid var(--border);
+    height: 285px;
+    grid-template-rows: auto auto auto 1fr auto;
 }
 .dg-inv-group { display: flex; flex-direction: column; gap: 2px; }
 .dg-inv-group.wide { grid-column: 1 / 3; }
@@ -218,8 +221,8 @@ body {
 .dg-slots.col { flex-direction: column; }
 .dg-slot {
     position: relative;
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     padding: 0;
     display: flex;
     align-items: center;
@@ -250,7 +253,12 @@ body {
 .dg-slot-mark.have { background-color: var(--ok); }
 .dg-slot-mark.missing { background-color: var(--bad); }
 .dg-slot-mark.unknown { background-color: var(--muted); }
-.dg-inv-legend { grid-column: 1 / 3; font-size: 6px; color: var(--muted); }
+.dg-inv-summary { grid-column: 1 / 3; align-self: end; display: flex; flex-direction: column; gap: 2px; padding-top: 4px; border-top: 1px solid var(--border); font-size: 7px; }
+.dg-inv-stat { display: flex; gap: 4px; min-width: 0; }
+.dg-inv-stat-name { color: var(--muted); }
+.dg-inv-stat-value { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); }
+.dg-inv-stat-value.done { color: var(--ok); }
+.dg-inv-legend { grid-column: 1 / 3; align-self: end; font-size: 6px; color: var(--muted); }
 
 .dg-side { flex-grow: 1; min-width: 0; }
 .dg-detail { padding: 5px 7px; border: 1px solid var(--border); border-radius: 4px; background-color: var(--card); }
@@ -261,6 +269,7 @@ body {
 .dg-detail-name { font-size: 10px; font-weight: bold; }
 .dg-detail-type { display: flex; align-items: center; gap: 3px; margin-top: 3px; color: var(--muted); font-size: 7px; }
 .dg-detail-why { color: var(--text-soft); margin: 3px 0; }
+.dg-detail-note { margin: 3px 0; padding: 2px 4px; border-left: 2px solid var(--bad-border); color: var(--text-soft); }
 .dg-gains { display: flex; flex-wrap: wrap; gap: 2px; margin: 3px 0; }
 .dg-gain { padding: 0 3px; border-radius: 2px; background-color: var(--ok-soft); color: var(--ok); font-size: 7px; }
 .dg-gain.cost { background-color: var(--panel-2); color: var(--text-soft); }
@@ -285,6 +294,13 @@ body {
 .dg-track-step.done { border-top-color: var(--ok); }
 .dg-track-step.done b { color: var(--ok); }
 .dg-track-step.now { border-top-color: var(--accent); color: var(--text-strong); }
+.dg-track-step:hover { color: var(--text-soft); }
+.dg-track-step.open b, .dg-track-step.open { color: var(--title); }
+.dg-step-detail { min-height: 76px; margin: 4px 0; font-size: 7px; line-height: 9px; }
+.dg-step-title { margin-bottom: 2px; font-size: 7px; color: var(--title); font-weight: bold; }
+.dg-step-item { display: flex; gap: 3px; margin-bottom: 1px; }
+.dg-step-dot { flex-shrink: 0; color: var(--muted); }
+.dg-step-text { min-width: 0; color: var(--text-soft); }
 /* ---- Pet Rules, Tracking ---- */
 .dg-grow { flex-grow: 1; flex-basis: 0; min-width: 0; }
 /* Same column widths in every rule so the arrows and pets line up from row to row */
@@ -402,6 +418,6 @@ body {
 /* Narrow windows: the slots go above the details */
 @media (max-width: 380px) {
     .dg-loadout { flex-direction: column; }
-    .dg-inv { align-self: center; }
+    .dg-inv { align-self: center; height: auto; }
     .dg-attr-grid { grid-template-columns: minmax(0, 1fr); }
 }

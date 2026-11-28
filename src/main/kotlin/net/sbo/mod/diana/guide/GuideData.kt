@@ -18,8 +18,17 @@ internal data class GuideCredit(
     val questions: String
 )
 
+/**
+ * One step of the guide path.
+ *
+ * @property title the short name in the step bar
+ * @property details what to get or do in this step, one sentence per line for players who just start with Diana
+ */
 @Serializable
-internal data class GuidePath(val steps: List<String>, val goal: String)
+internal data class PathStep(val title: String, val details: List<String> = emptyList())
+
+@Serializable
+internal data class GuidePath(val steps: List<PathStep>, val goal: String)
 
 /**
  * An enchant the guide wants on the item of a slot.
@@ -68,13 +77,16 @@ internal data class GuideSlot(
 }
 
 @Serializable
-internal data class TrackingSource(val name: String, val value: String, val sometimes: Boolean = false)
-
-@Serializable
 internal data class TrackingScenario(val name: String, val value: String)
 
+/**
+ * The Tracking part of the guide. Its sources have the same fields as the Magic Find sources, [MfSource.mf] holds the
+ * guide value as text.
+ *
+ * @property max the Tracking the guide reaches without the sources that only count some of the time
+ */
 @Serializable
-internal data class GuideTracking(val sources: List<TrackingSource>, val scenarios: List<TrackingScenario>)
+internal data class GuideTracking(val max: Double, val sources: List<MfSource>, val scenarios: List<TrackingScenario>)
 
 /**
  * How a guide pet rule is found in the Autopet menu. Every text only has to be part of the line in the menu.
@@ -134,10 +146,18 @@ internal data class TechniqueSection(val title: String, val parts: List<Techniqu
  * @property task part of an event task in /sblevel like "Diana's Favor". A perk with levels counts its part of [value]
  * @property scope the mob type the source only counts against like "Mythological" or "Elusive". Such a source is not in
  * the /stats total. It is added per mob in the Magic Find per mob part
- * @property item a Skyblock id. The source is there when the player has that item anywhere
+ * @property item a Skyblock id. The source is there when the player has that item anywhere. It is read from the
+ * profile with the accessory bag unless /stats was read later
  * @property price the Skyblock id that is priced when the source is missing
  * @property fixedPrice coins for a source that is not on the bazaar or the auction house like Divine Gift from Shen
  * @property priceNote where [fixedPrice] comes from, shown on hover
+ * @property obtain a short word for how to get a source that has no price like "Brew" or "Carnival"
+ * @property profileFirst the [api] value counts even when /stats was read later, because /stats shows only part of it
+ * @property api the ids of the backend tracking sources like "goldenFleece" split by "|". Their values add up
+ * @property pet a pet type like "GRIFFIN". The source is there when the player has it at [petTier] or higher
+ * @property petHeld part of a held item id like "FOUR_EYED_FISH". The source is there when any pet holds it
+ * @property skill a skill like "combat". With [skillLevel] the source is there from that level, read from the profile
+ * @property maxLevel the highest level of a [task] perk. With it the perk level also comes from the SBO profile
  * @property attribute the key of a guide attribute like "cinderbat". Its price is the coins to max that attribute
  * @property buy what to search on the bazaar or the auction house when the name of the source is not the item name
  * @property grind the source is earned by playing and not bought
@@ -160,8 +180,17 @@ internal data class MfSource(
     val price: String? = null,
     val fixedPrice: Long? = null,
     val priceNote: String? = null,
+    val obtain: String? = null,
     val buy: String? = null,
     val attribute: String? = null,
+    val api: String? = null,
+    val profileFirst: Boolean = false,
+    val skill: String? = null,
+    val pet: String? = null,
+    val petTier: String? = null,
+    val petHeld: String? = null,
+    val skillLevel: Int? = null,
+    val maxLevel: Int? = null,
     val grind: Boolean = false,
     val sometimes: Boolean = false
 )
@@ -199,6 +228,23 @@ internal data class GuideAttribute(
 @Serializable
 internal data class GuideAttributeGroup(val title: String, val note: String? = null, val list: List<GuideAttribute>)
 
+/**
+ * A Diana mob of the Mythological Creatures Bestiary.
+ *
+ * @property key the mob as the backend sends it in `dianaBestiary` like "minos_hunter"
+ * @property name the mob name in the Bestiary menu
+ * @property types the mob types like "Mythological" and "Elusive"
+ * @property maxTier the highest Bestiary tier. Every tier gives [magicFindPerTier]
+ */
+@Serializable
+internal data class GuideBestiaryMob(
+    val key: String,
+    val name: String,
+    val types: List<String>,
+    val maxTier: Int = 20,
+    val magicFindPerTier: Double = 3.0
+)
+
 @Serializable
 internal data class DianaGuide(
     val credit: GuideCredit,
@@ -206,6 +252,7 @@ internal data class DianaGuide(
     val slots: List<GuideSlot>,
     val magicFind: GuideMagicFind,
     val attributes: List<GuideAttributeGroup> = emptyList(),
+    val bestiary: List<GuideBestiaryMob> = emptyList(),
     val tracking: GuideTracking,
     val petRules: List<PetRuleGroup>,
     val technique: List<TechniqueSection>

@@ -67,6 +67,7 @@ object GuideGui {
     fun register() {
         Register.command("sboguide") { mc.schedule { open() } }
         AttributeMenuReader.register()
+        AttributeShopping.register()
     }
 
     private val App = component("DianaGuide") {
@@ -95,6 +96,7 @@ object GuideGui {
                 profile = loaded.items
                 attributeLevels = readAttributeLevels(loaded)
                 AttributeShopping.profileLevels = attributeLevels
+                GuideApi.update(loaded)
                 loadedAt = System.currentTimeMillis()
                 loading = false
             }
@@ -135,11 +137,11 @@ object GuideGui {
                     }
                 }
                 when (chapter) {
-                    "loadout" -> loadoutTab(guide, scanned)
+                    "loadout" -> loadoutTab(guide, scanned, owned)
                     "mf" -> magicFindTab(guide, scanned, owned, now.value)
                     "attributes" -> attributesTab(guide, attributeLevels, now.value)
                     "pets" -> petRulesTab(guide, now.value)
-                    "tracking" -> trackingTab(guide)
+                    "tracking" -> trackingTab(guide, scanned, owned, now.value)
                     else -> techniqueTab(guide)
                 }
             }

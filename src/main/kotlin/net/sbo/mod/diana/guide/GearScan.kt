@@ -26,6 +26,7 @@ internal enum class SlotState { HAVE, MISSING, UNKNOWN }
  * @property enchants the levels of the guide enchants on the item by enchant id. Null when the item is missing or unknown
  * @property heldItem the Skyblock id of the held item of the found pet
  * @property magicFind the Magic Find the item lore says it gives. Only for slots with [GuideSlot.loreMagicFind]
+ * @property note what the closest owned item is missing for the guide like a lower pet rarity
  */
 internal class ScannedSlot(
     val slot: GuideSlot,
@@ -33,8 +34,15 @@ internal class ScannedSlot(
     val stack: ItemStack?,
     val enchants: Map<String, Int>?,
     val heldItem: String? = null,
-    val magicFind: String? = null
+    val magicFind: String? = null,
+    val note: String? = null
 )
+
+/** A pet of the player from the profile. */
+internal data class OwnedPet(val type: String, val tier: String, val heldItem: String?)
+
+/** Pet rarities from lowest to highest. */
+internal val PET_TIERS = listOf("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC")
 
 /**
  * Finds the guide items on the player.
@@ -48,6 +56,7 @@ internal object GearScan {
     private val PROFILE_GROUPS = setOf("Equipment", "Pets")
 
     /**
+     * Equipment is found in the worn set, every equipment set and the storage.
      * On SkyBlock armor and inventory are only read live. The profile copy of them can be minutes old and would still
      * have an item the player just put away. Off SkyBlock the lobby items mean nothing so the profile copy is used instead.
      */
@@ -56,24 +65,21 @@ internal object GearScan {
         val live = if (onSkyblock) liveItems() else emptyList()
         val stored = profile?.let { items ->
             val carried = if (onSkyblock) emptyList() else items.armor + items.inventory
-            carried + items.equipment + items.enderChest + items.wardrobe.flatMap { it.orEmpty() } +
-                items.backpacks.flatMap { it.items }
+            carried + items.equipment + items.equipmentSets.flatMap { it.orEmpty() } + items.enderChest +
+                items.wardrobe.flatMap { it.orEmpty() } + items.backpacks.flatMap { it.items }
         }.orEmpty().filterNotNull()
         return slots.map { slot -> if (slot.pet != null) pet(slot, profile) else item(slot, live, stored, profile) }
     }
 
     /**
-     * The Skyblock ids of every item the player has, live and from the profile storage. Null off SkyBlock without a
+     * The Skyblock ids of every item the player has, live and from the profile with storage, accessory bag and pets. Null off SkyBlock without a
      * profile, then nothing is known.
      */
     fun ownedIds(profile: PlayerItems?): Set<String>? {
         val onSkyblock = onSkyblock()
         if (!onSkyblock && profile == null) return null
         val live = if (onSkyblock) liveItems().mapNotNull { ItemLookup(it).sbId } else emptyList()
-        val stored = profile?.let { items ->
-            items.armor + items.inventory + items.equipment + items.enderChest + items.wardrobe.flatMap { it.orEmpty() } +
-                items.backpacks.flatMap { it.items }
-        }.orEmpty().filterNotNull().mapNotNull(::sbId)
+        val stored = profile?.let { items -> items.all() + items.stored() }.orEmpty().mapNotNull(::sbId)
         return (live + stored).toSet()
     }
 
@@ -91,17 +97,41 @@ internal object GearScan {
         return ScannedSlot(slot, if (unknown) SlotState.UNKNOWN else SlotState.MISSING, null, null)
     }
 
+    /** Every pet of the player with rarity and held item. Null without a profile. */
+    fun pets(profile: PlayerItems?): List<OwnedPet>? = profile?.let { items ->
+        (listOfNotNull(items.pet) + items.pets).mapNotNull { item ->
+            val info = petInfo(item) ?: return@mapNotNull null
+            OwnedPet(info.text("type") ?: return@mapNotNull null, info.text("tier") ?: "COMMON", info.text("heldItem"))
+        }
+    }
+
+    /**
+     * The pet of the slot with its rarity and held item. When the player only has the pet with a lower rarity or another
+     * held item the slot is missing and [ScannedSlot.note] says what is wrong.
+     */
     private fun pet(slot: GuideSlot, profile: PlayerItems?): ScannedSlot {
         val want = slot.pet ?: return ScannedSlot(slot, SlotState.UNKNOWN, null, null)
         profile ?: return ScannedSlot(slot, SlotState.UNKNOWN, null, null)
-        val found = (listOfNotNull(profile.pet) + profile.pets).firstNotNullOfOrNull { item ->
-            val info = petInfo(item) ?: return@firstNotNullOfOrNull null
-            val held = info.text("heldItem")
-            if (info.text("type") == want.type && info.text("tier") == want.tier && held?.contains(want.heldItem) == true) item to held else null
-        }
-        return if (found != null) ScannedSlot(slot, SlotState.HAVE, found.first.built?.stack(), null, found.second)
-        else ScannedSlot(slot, SlotState.MISSING, null, null)
+        val all = (listOfNotNull(profile.pet) + profile.pets).mapNotNull { item ->
+            petInfo(item)?.let { info -> Triple(item, info, info.text("heldItem")) }
+        }.filter { (_, info, _) -> info.text("type") == want.type }
+        val found = all.firstOrNull { (_, info, held) -> info.text("tier") == want.tier && held?.contains(want.heldItem) == true }
+        if (found != null) return ScannedSlot(slot, SlotState.HAVE, found.first.built?.stack(), null, found.third)
+        val best = all.maxByOrNull { (_, info, held) ->
+            PET_TIERS.indexOf(info.text("tier")) * 2 + if (held?.contains(want.heldItem) == true) 1 else 0
+        } ?: return ScannedSlot(slot, SlotState.MISSING, null, null, note = "You have no ${title(want.type)} pet.")
+        val tier = best.second.text("tier") ?: "COMMON"
+        val held = best.third
+        val wrong = listOfNotNull(
+            "it is ${title(tier)} and the guide wants ${title(want.tier)}".takeIf { tier != want.tier },
+            (if (held == null) "it holds no item" else "it holds ${title(held)}")
+                .takeIf { held?.contains(want.heldItem) != true }?.let { "$it and the guide wants ${title(want.heldItem)}" }
+        )
+        return ScannedSlot(slot, SlotState.MISSING, best.first.built?.stack(), null, held, note = "Your ${title(want.type)}: ${wrong.joinToString(", ")}.")
     }
+
+    /** "FOUR_EYED_FISH" to "Four Eyed Fish". */
+    private fun title(id: String): String = id.lowercase().split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
 
     /**
      * The level of each guide enchant of the slot. The lore is read first because it is what the player sees.

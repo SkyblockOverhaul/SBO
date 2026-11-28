@@ -1,5 +1,7 @@
 package net.sbo.mod.diana.guide.attributes
 
+import kotlinx.serialization.Serializable
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen
@@ -14,18 +16,27 @@ import net.sbo.guilib.fabric.GuiLibHud
 import net.sbo.mod.diana.guide.GuideAttribute
 import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.GuideGui
+import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.diana.guide.menus.MenuGuide
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiContentRenderEvent
 import net.sbo.mod.utils.events.impl.guis.GuiMouseClickBefore
-import org.lwjgl.glfw.GLFW
+
+/** Shards bought on the bazaar and not syphoned yet, by guide attribute key. */
+@Serializable
+internal data class BoughtShards(val shards: Map<String, Int> = emptyMap())
 
 /**
  * Buying attribute shards on the bazaar. A click on an attribute card searches the bazaar for its shard with /bz.
  * While the bazaar is open a panel next to the menu lists every shard the guide still needs with the shards to the next
  * level and to level 10. A click on a line searches that shard. Next to the sign of Custom Amount a click on the next
  * or the max number types it into the sign. Closing the bazaar opens the guide on the Attributes tab again.
+ *
+ * The panel can show only Must, Should or Can shards and sorts by the coins to max, cheapest first, or by priority.
+ * Shards bought on the bazaar ("[Bazaar] Bought 3x Grove Shard for ...") count as had until they are syphoned. They are
+ * saved per profile in .sbo/shards-bought.json.
  *
  * The panel is drawn with GuiLib in the look of the tracker overlays. It gets no input of its own, so the hovered and
  * clicked line is found by the element ids of the last drawn frame.
@@ -38,11 +49,21 @@ internal object AttributeShopping {
     private const val SIGN_HALF_WIDTH = 52
     private const val SIGN_TOP = 40
     private const val CLEAR_PRESSES = 16
-    private const val PANEL_WIDTH = 170
+    private const val PANEL_WIDTH = 190
     private const val LINE_HEIGHT = 12
-    private const val PANEL_EXTRA_HEIGHT = 56
+    private const val PANEL_EXTRA_HEIGHT = 68
     private const val SIGN_MENU_ROWS = 6
     private val PRIORITY = listOf("must", "should", "can")
+    private val FILTERS = listOf("all", "must", "should", "can")
+    private val BOUGHT = Regex("^\\[Bazaar] (?:Bought|Claimed) ([0-9,]+)x (.+?) Shard\\b")
+
+    private val saved = ProfileSaved("shards-bought.json", BoughtShards.serializer(), "bought shards")
+
+    /** Which priority the panel shows. "all" for every one. */
+    private var filter = "all"
+
+    /** Sorted by priority first instead of by the coins to max. */
+    private var byPriority = false
 
     /** The attribute levels from the SBO profile. The guide window sets them when it loads the profile. */
     @Volatile
@@ -80,10 +101,45 @@ internal object AttributeShopping {
     /** With "Shard" after the name the bazaar shows only the shard and not other items with that name. */
     private fun search(attr: GuideAttribute) = "bz ${attr.name} Shard"
 
-    /** Every guide shard that can be bought and is not maxed. Must first then Should then Can. */
-    private fun needed(): List<AttrRow> = attrRows(GuideData.guide, profileLevels)
-        .filter { it.attr.bazaar != null && it.level != null && !it.maxed && (it.shards ?: 0) > 0 }
-        .sortedBy { PRIORITY.indexOf(it.attr.priority) }
+    /** Counts the shards bought on the bazaar. */
+    fun register() {
+        Register.onChatMessage(BOUGHT, noFormatting = true) { _, match ->
+            val amount = match.groupValues[1].replace(",", "").toIntOrNull() ?: return@onChatMessage
+            val name = match.groupValues[2].trim()
+            val attr = GuideData.guide.attributes.flatMap { it.list }.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                ?: return@onChatMessage
+            changeBought(attr.key, amount)
+        }
+    }
+
+    /** Syphoned shards are in the level now, so they no longer count as bought. */
+    fun syphoned(key: String, amount: Int) = changeBought(key, -amount)
+
+    private fun changeBought(key: String, amount: Int) {
+        val before = saved.get()?.shards.orEmpty()
+        val count = ((before[key] ?: 0) + amount).coerceAtLeast(0)
+        saved.set(BoughtShards(if (count > 0) before + (key to count) else before - key))
+        shownFor = null
+    }
+
+    /**
+     * Every guide shard that can be bought and is not maxed, without the ones already bought. Cheapest to max first, or
+     * Must then Should then Can.
+     */
+    private fun needed(): List<AttrRow> {
+        val bought = saved.get()?.shards.orEmpty()
+        return attrRows(GuideData.guide, profileLevels)
+            .filter { it.attr.bazaar != null && it.level != null && !it.maxed }
+            .map { row ->
+                val have = bought[row.attr.key] ?: 0
+                row.copy(next = row.next?.let { (it - have).coerceAtLeast(0) }, shards = row.shards?.let { it - have })
+            }
+            .filter { (it.shards ?: 0) > 0 && (filter == "all" || it.attr.priority == filter) }
+            .sortedWith(
+                if (byPriority) compareBy<AttrRow>({ PRIORITY.indexOf(it.attr.priority) }, { it.coins ?: Long.MAX_VALUE })
+                else compareBy { it.coins ?: Long.MAX_VALUE }
+            )
+    }
 
     /**
      * The lines are read again for every new screen so a bought level shows after the menu was read again. It is drawn
@@ -119,12 +175,19 @@ internal object AttributeShopping {
 
     @SboEvent
     fun onClick(event: GuiMouseClickBefore) {
-        if (!shopping || event.button != GLFW.GLFW_MOUSE_BUTTON_LEFT || event.screen !== shownFor) return
+        if (!shopping || event.button != InputConstants.MOUSE_BUTTON_LEFT || event.screen !== shownFor) return
         val hud = hud ?: return
         val (x, y) = drawnAt ?: return
         val id = idAt(hud, event.mouseX - x, event.mouseY - y) ?: return
         if (id == "page:prev" || id == "page:next") {
             page += if (id == "page:next") 1 else -1
+            dirty = true
+            return
+        }
+        if (id.startsWith("filter:") || id == "sort") {
+            if (id == "sort") byPriority = !byPriority else filter = id.substringAfter(':')
+            rows = needed()
+            page = 0
             dirty = true
             return
         }
@@ -163,7 +226,19 @@ internal object AttributeShopping {
                 span(className = "shop-col") { +"Max" }
                 span(className = "shop-col coins") { +"Coins" }
             }
-            if (rows.isEmpty()) div(className = "shop-hint") { +"Every guide shard is maxed." }
+            div(className = "shop-controls") {
+                FILTERS.forEach { key ->
+                    val id = "filter:$key"
+                    span(className = "shop-chip" + (if (filter == key) " on" else "") + (if (hovered == id) " hover" else ""), id = id, key = key) {
+                        +key.replaceFirstChar(Char::uppercase)
+                    }
+                }
+                span(className = "shop-grow")
+                span(className = "shop-chip" + if (hovered == "sort") " hover" else "", id = "sort") {
+                    +if (byPriority) "Priority" else "Price"
+                }
+            }
+            if (rows.isEmpty()) div(className = "shop-hint") { +"Nothing left to buy here." }
             shown.forEach { row -> line(row, sign) }
             if (count > 1) repeat(perPage - shown.size) { i ->
                 div(className = "shop-row empty", key = "empty$i") {
@@ -213,7 +288,7 @@ internal object AttributeShopping {
 
     /** The first line of the sign is cleared and the amount typed in like the player would. */
     private fun type(sign: AbstractSignEditScreen, amount: Int) {
-        repeat(CLEAR_PRESSES) { sign.keyPressed(KeyEvent(GLFW.GLFW_KEY_BACKSPACE, 0, 0)) }
+        repeat(CLEAR_PRESSES) { sign.keyPressed(KeyEvent(InputConstants.KEY_BACKSPACE, 0, 0)) }
         amount.toString().forEach { sign.charTyped(CharacterEvent(it.code)) }
     }
 

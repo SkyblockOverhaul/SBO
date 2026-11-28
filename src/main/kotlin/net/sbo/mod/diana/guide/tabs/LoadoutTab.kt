@@ -13,6 +13,8 @@ import net.sbo.mod.diana.guide.DianaGuide
 import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.ScannedSlot
 import net.sbo.mod.diana.guide.SlotState
+import net.sbo.mod.diana.guide.attributes.AttributeShopping
+import net.sbo.mod.diana.guide.attributes.attrRows
 import net.sbo.mod.utils.game.ItemPrices
 
 private val ROMAN = listOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
@@ -27,16 +29,19 @@ private var picked: String? = null
  * The guide path is under it. Owned items show the own stack of the player with its tooltip. Missing ones show a faded
  * icon in a red slot.
  */
-internal fun NodeBuilder.loadoutTab(guide: DianaGuide, scanned: List<ScannedSlot>) {
-    LoadoutView(LoadoutProps(guide, scanned))
+internal fun NodeBuilder.loadoutTab(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<String>?) {
+    LoadoutView(LoadoutProps(guide, scanned, owned))
 }
 
-internal data class LoadoutProps(val guide: DianaGuide, val scanned: List<ScannedSlot>)
+internal data class LoadoutProps(val guide: DianaGuide, val scanned: List<ScannedSlot>, val owned: Set<String>?)
 
-private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scanned) ->
+private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scanned, owned) ->
     var selected by useState(picked ?: (scanned.firstOrNull { it.state == SlotState.MISSING } ?: scanned.first()).slot.key)
     val shown = scanned.firstOrNull { it.slot.key == selected } ?: scanned.first()
     val next = scanned.firstOrNull { it.state == SlotState.MISSING }
+    val step = pathStep(guide, scanned, owned)
+    var clickedStep by useState<Int?>(null)
+    val openStep = clickedStep ?: step.coerceAtMost(guide.path.steps.size - 1)
 
     div(className = "dg-loadout") {
         div(className = "dg-inv") {
@@ -53,26 +58,41 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
                     }
                 }
             }
+            setupSummary(scanned, next)
             div(className = "dg-inv-legend") { +"Faded = missing. Click a slot for details." }
         }
 
         div(className = "dg-side") {
             detail(shown, shown === next)
             div(className = "dg-section") {
-                +"Guide path"
-                span(className = "dg-hint") { +"step ${pathStep(scanned) + 1} of ${guide.path.steps.size}" }
+                +"Progression"
+                span(className = "dg-hint") {
+                    +if (step >= guide.path.steps.size) "every step done, click a step to read it again"
+                    else "you are at step ${step + 1} of ${guide.path.steps.size}, click a step for what to do"
+                }
             }
             div(className = "dg-track") {
-                val step = pathStep(scanned)
-                guide.path.steps.forEachIndexed { i, text ->
+                guide.path.steps.forEachIndexed { i, entry ->
                     val state = when {
                         i < step -> " done"
                         i == step -> " now"
                         else -> ""
                     }
-                    div(className = "dg-track-step$state", key = "step$i") {
+                    val open = if (i == openStep) " open" else ""
+                    div(className = "dg-track-step$state$open", key = "step$i", onClick = { clickedStep = if (i == step) null else i }) {
                         b { +"Step ${i + 1}" }
-                        div { +text }
+                        div { +entry.title }
+                    }
+                }
+            }
+            guide.path.steps.getOrNull(openStep)?.let { entry ->
+                div(className = "dg-step-detail", key = "detail$openStep") {
+                    div(className = "dg-step-title") { +"Step ${openStep + 1}: ${entry.title}" }
+                    entry.details.forEach { line ->
+                        div(className = "dg-step-item", key = line) {
+                            span(className = "dg-step-dot") { +"•" }
+                            span(className = "dg-step-text") { +line }
+                        }
                     }
                 }
             }
@@ -107,6 +127,27 @@ private fun icon(s: ScannedSlot): ItemStack? {
     return s.stack ?: GuideData.icon(s.slot.icon)
 }
 
+/** How much of the guide setup the player has: items, enchants and the next missing item. */
+private fun NodeBuilder.setupSummary(scanned: List<ScannedSlot>, next: ScannedSlot?) {
+    val have = scanned.count { it.state == SlotState.HAVE }
+    val wanted = scanned.filter { it.state == SlotState.HAVE }.flatMap { s -> s.slot.enchants.map { s to it } }
+    val enchanted = wanted.count { (s, enchant) -> (s.enchants?.get(enchant.id) ?: 0) >= (enchant.level ?: 1) }
+    div(className = "dg-inv-summary") {
+        div(className = "dg-inv-stat") {
+            span(className = "dg-inv-stat-name") { +"Items" }
+            span(className = "dg-inv-stat-value" + if (have == scanned.size) " done" else "") { +"$have of ${scanned.size}" }
+        }
+        if (wanted.isNotEmpty()) div(className = "dg-inv-stat") {
+            span(className = "dg-inv-stat-name") { +"Enchants" }
+            span(className = "dg-inv-stat-value" + if (enchanted == wanted.size) " done" else "") { +"$enchanted of ${wanted.size}" }
+        }
+        div(className = "dg-inv-stat") {
+            span(className = "dg-inv-stat-name") { +"Next upgrade" }
+            span(className = "dg-inv-stat-value" + if (next == null) " done" else "") { +(next?.slot?.name ?: "Setup complete") }
+        }
+    }
+}
+
 private fun NodeBuilder.detail(s: ScannedSlot, isNext: Boolean) {
     val slot = s.slot
     div(className = "dg-detail") {
@@ -134,6 +175,7 @@ private fun NodeBuilder.detail(s: ScannedSlot, isNext: Boolean) {
             gains.forEach { span(className = "dg-gain", key = it) { +it } }
             price?.let { span(className = "dg-gain cost") { +"$it coins" } }
         }
+        s.note?.let { div(className = "dg-detail-note") { +it } }
         div(className = "dg-detail-why") { +slot.why }
         enchants(s)
     }
@@ -210,15 +252,25 @@ private fun NodeBuilder.enchants(s: ScannedSlot) {
 }
 
 /**
- * Where the player is on the guide path. Only the items are checked and the magical power of the steps is not read.
- * Step 1 lasts until the Mythos equipment and a crown are there. Step 2 lasts until the Infernal Crimson pieces are
- * there. After that it is minmax.
+ * The first step of the progression that is not done. Every step is checked on its own and the magical power of the
+ * steps is not read. Step 1 needs the Mythos necklace, belt and bracelet. Step 2 needs the Crown of Avarice. Step 3
+ * needs the Infernal Crimson pieces and the Golden Fleece. Step 4 needs every item with its guide enchants, every
+ * attribute maxed and every Magic Find source of the guide that always counts. When all are done it is the number of
+ * steps.
  */
-private fun pathStep(scanned: List<ScannedSlot>): Int {
-    fun has(vararg keys: String) = keys.all { key -> scanned.firstOrNull { it.slot.key == key }?.state != SlotState.MISSING }
+private fun pathStep(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<String>?): Int {
+    fun has(vararg keys: String) = keys.all { key -> scanned.firstOrNull { it.slot.key == key }?.state == SlotState.HAVE }
+    val enchanted = scanned.all { s ->
+        s.state == SlotState.HAVE && s.slot.enchants.all { (s.enchants?.get(it.id) ?: 0) >= (it.level ?: 1) }
+    }
+    val attributesMaxed = attrRows(guide, AttributeShopping.profileLevels).all { it.maxed }
+    val magicFind = mfRows(MAGIC_FIND, guide, scanned, owned).filter { it.group != "Only sometimes" && it.group != "Other sources in /stats" }
+    val magicFindMaxed = magicFind.all { it.state == MfState.HAVE }
     return when {
-        !has("helmet", "necklace", "belt", "bracelet") -> 0
-        !has("chestplate", "leggings", "boots") -> 1
-        else -> 3
+        !has("necklace", "belt", "bracelet") -> 0
+        !has("helmet") -> 1
+        !has("chestplate", "leggings", "boots", "cloak") -> 2
+        !enchanted || !attributesMaxed || !magicFindMaxed -> 3
+        else -> 4
     }
 }

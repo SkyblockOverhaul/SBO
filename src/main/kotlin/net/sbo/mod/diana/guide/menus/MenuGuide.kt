@@ -1,5 +1,6 @@
 package net.sbo.mod.diana.guide.menus
 
+import com.mojang.blaze3d.platform.InputConstants
 import kotlin.math.PI
 import kotlin.math.sin
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
@@ -15,7 +16,6 @@ import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.events.impl.guis.GuiKeyEvent
 import net.sbo.mod.utils.events.impl.guis.GuiPostRenderEvent
 import net.sbo.mod.utils.game.ItemLookup
-import org.lwjgl.glfw.GLFW
 
 /**
  * A way through Hypixel menus to a page the guide reads.
@@ -66,6 +66,13 @@ internal object MenuGuide {
         "stats",
         listOf("Stats & Equipment" to "Miscellaneous Stats", "Your Stats Breakdown" to "Magic Find", "Magic Find" to "Flat Bonuses"),
         "Flat Bonuses",
+        listOf("Group By Category", "Flatten Stats Menu")
+    )
+
+    val TRACKING = MenuPath(
+        "stats",
+        listOf("Stats & Equipment" to "Miscellaneous Stats", "Your Stats Breakdown" to "Tracking", "Tracking" to "Flat Bonuses"),
+        "Tracking ➜ Flat Bonuses",
         listOf("Group By Category", "Flatten Stats Menu")
     )
 
@@ -156,7 +163,7 @@ internal object MenuGuide {
     @SboEvent
     fun onKey(event: GuiKeyEvent) {
         if (onLeave == null && active == null) return
-        if (event.key == GLFW.GLFW_KEY_ESCAPE && event.screen is AbstractContainerScreen<*>) closedByKey = true
+        if (event.key == InputConstants.KEY_ESCAPE && event.screen is AbstractContainerScreen<*>) closedByKey = true
     }
 
     /**

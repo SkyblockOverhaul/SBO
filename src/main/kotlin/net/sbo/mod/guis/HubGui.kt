@@ -1,5 +1,6 @@
 package net.sbo.mod.guis
 
+import com.mojang.blaze3d.platform.InputConstants
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents
 import net.minecraft.client.gui.screens.Screen
@@ -37,7 +38,6 @@ import net.sbo.mod.partyfinder.gui.PartyFinderGui
 import net.sbo.mod.settings.Settings
 import net.sbo.mod.settings.SettingsChanges
 import net.sbo.mod.utils.overlay.OverlayEditScreen
-import org.lwjgl.glfw.GLFW
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -109,7 +109,7 @@ object HubGui {
     // Esc that only closes a modal or leaves an input keeps the screen open, so only a closed screen goes back
     private fun listenForEsc(screen: Screen) {
         ScreenKeyboardEvents.allowKeyPress(screen).register { _, key ->
-            if (key.key == GLFW.GLFW_KEY_ESCAPE) mc.schedule { if (GuiLib.currentScreen() == null) open() }
+            if (key.key == InputConstants.KEY_ESCAPE) mc.schedule { if (GuiLib.currentScreen() == null) open() }
             true
         }
     }

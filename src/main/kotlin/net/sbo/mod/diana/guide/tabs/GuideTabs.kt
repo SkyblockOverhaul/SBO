@@ -73,25 +73,6 @@ private fun NodeBuilder.ruleChip(state: RuleState) {
     }
 }
 
-/** The Tracking tab. The guide totals per scenario and then every source. */
-internal fun NodeBuilder.trackingTab(guide: DianaGuide) {
-    div(className = "dg-toolbar") {
-        guide.tracking.scenarios.forEach { scenario ->
-            span(className = "dg-stat", key = scenario.name) {
-                span(className = "dg-stat-name") { +"${scenario.name} " }
-                +scenario.value
-            }
-        }
-    }
-    div(className = "dg-section") { +"Sources" }
-    guide.tracking.sources.forEach { source ->
-        div(className = "dg-track-row", key = source.name) {
-            span(className = "dg-name") { +source.name }
-            span(className = "dg-value") { +"+${source.value}" }
-            span(className = "dg-hint") { +if (source.sometimes) "Only sometimes" else "" }
-        }
-    }
-}
 
 /** The Technique tab. The written guide chapter with one collapsible section per topic and the credit at both ends. */
 internal fun NodeBuilder.techniqueTab(guide: DianaGuide) {
