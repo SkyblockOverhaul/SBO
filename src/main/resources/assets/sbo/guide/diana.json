@@ -41,7 +41,8 @@
           { "text": "Reforge your Mythos belt Bloodshot.", "reforge": ["belt"] },
           { "text": "Reforge your necklace, cloak and bracelet Strengthened or Menacing to balance your Strength and Crit Damage.", "reforge": ["necklace", "cloak", "bracelet"] },
           { "text": "Recombobulate all four equipment pieces.", "recomb": ["necklace", "cloak", "belt", "bracelet"] },
-          { "text": "Recombobulate your Daedalus Blade.", "recomb": ["weapon"] }
+          { "text": "Recombobulate your Daedalus Blade.", "recomb": ["weapon"] },
+          { "text": "Frag your Daedalus Blade. Per Mythological Bestiary tier it doubles the Magic Find and gives 50% more Damage.", "fragged": ["weapon"] }
         ]
       },
       {
@@ -49,6 +50,7 @@
         "details": [
           { "text": "Star your armor and keep raising your Magical Power." },
           { "text": "Put Looting VII on your Daedalus Blade for +25 Magic Find.", "enchant": "weapon:looting:7" },
+          { "text": "Max the damage enchants on your Daedalus Blade: every enchant shown on it in the Loadout.", "enchants": ["weapon"] },
           { "text": "Put The One V on your Mythos necklace. It is expensive, so it only matters for the max setup.", "enchant": "necklace:ultimate_the_one:5" },
           { "text": "Max every attribute in the Attributes tab: the Must ones first, then Should, then Can.", "attributes": "all" },
           { "text": "Get every Magic Find source in the Magic Find tab, then the Tracking ones, cheapest per point first. The step is done when all items, enchants, attributes and Magic Find sources are there.", "magicFind": true }
@@ -65,12 +67,10 @@
       "why": "Keep a plain, levelling crown. Scavenger coins from rare mobs beat the 1 to 2 MF a 1b crown adds.",
       "enchants": [
         { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
-        { "id": "growth", "name": "Growth", "level": 6 },
-        { "id": "protection", "name": "Protection", "level": 6 },
+        { "id": "growth", "name": "Growth", "level": 7 },
+        { "id": "protection", "name": "Protection", "level": 7 },
         { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
-        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 },
-        { "id": "respiration", "name": "Respiration", "level": 4 },
-        { "id": "aqua_affinity", "name": "Aqua Affinity", "level": 1 }
+        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 }
       ]
     },
     {
@@ -80,8 +80,8 @@
       "why": "The 3 piece set at 0 stars outdamages Mythos. Get it after the crown, together with 1800 MP.",
       "enchants": [
         { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
-        { "id": "growth", "name": "Growth", "level": 6 },
-        { "id": "protection", "name": "Protection", "level": 6 },
+        { "id": "growth", "name": "Growth", "level": 7 },
+        { "id": "protection", "name": "Protection", "level": 7 },
         { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
         { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 }
       ]
@@ -93,8 +93,8 @@
       "why": "The 3 piece set at 0 stars outdamages Mythos. Get it after the crown, together with 1800 MP.",
       "enchants": [
         { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
-        { "id": "growth", "name": "Growth", "level": 6 },
-        { "id": "protection", "name": "Protection", "level": 6 },
+        { "id": "growth", "name": "Growth", "level": 7 },
+        { "id": "protection", "name": "Protection", "level": 7 },
         { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
         { "id": "smarty_pants", "name": "Smarty Pants", "level": 5 },
         { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 }
@@ -109,8 +109,8 @@
         { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
         { "id": "depth_strider", "name": "Depth Strider", "level": 3 },
         { "id": "feather_falling", "name": "Feather Falling", "level": 10 },
-        { "id": "growth", "name": "Growth", "level": 6 },
-        { "id": "protection", "name": "Protection", "level": 6 },
+        { "id": "growth", "name": "Growth", "level": 7 },
+        { "id": "protection", "name": "Protection", "level": 7 },
         { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
         { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 },
         { "id": "sugar_rush", "name": "Sugar Rush", "level": 3 }
@@ -155,14 +155,23 @@
     {
       "key": "weapon", "group": "Hotbar", "type": "Weapon", "name": "Daedalus Blade", "rarity": "legendary", "recomb": true,
       "ids": ["DAEDALUS_AXE", "STARRED_DAEDALUS_AXE"], "icon": "DAEDALUS_AXE", "price": "STARRED_DAEDALUS_AXE", "buy": "Daedalus Blade", "loreMagicFind": true,
+      "fragged": "STARRED_DAEDALUS_AXE", "fraggedHint": "The fragged blade gives +0.2 instead of +0.1 Magic Find and +1.5% instead of +1% Damage per Mythological Bestiary tier.",
       "gains": ["+0.2 MF per Mythological bestiary tier", "Looting VII +25 MF"],
       "why": "Withered beats Fabled near hit breakpoints. Prosecute beats Execute on normal mobs.",
+      "enchantsNote": "The most important enchants, not every one the blade can have.",
       "enchants": [
-        { "id": "looting", "name": "Looting", "level": 7 },
-        { "id": "scavenger", "name": "Scavenger", "level": 6 },
-        { "id": "venomous", "name": "Venomous", "level": 7 },
+        { "id": "ultimate_chimera", "name": "Chimera", "level": 5, "ultimate": true },
+        { "id": "critical", "name": "Critical", "level": 7 },
         { "id": "fire_aspect", "name": "Fire Aspect", "level": 3 },
-        { "id": "prosecute", "name": "Prosecute", "level": 6 }
+        { "id": "first_strike", "name": "First Strike", "level": 5 },
+        { "id": "giant_killer", "name": "Giant Killer", "level": 7 },
+        { "id": "looting", "name": "Looting", "level": 7 },
+        { "id": "prosecute", "name": "Prosecute", "level": 6 },
+        { "id": "scavenger", "name": "Scavenger", "level": 6 },
+        { "id": "sharpness", "name": "Sharpness", "level": 7 },
+        { "id": "smite", "name": "Smite", "level": 7 },
+        { "id": "venomous", "name": "Venomous", "level": 7 },
+        { "id": "vicious", "name": "Vicious", "level": 5 }
       ]
     },
     {
@@ -198,7 +207,7 @@
       { "name": "Looting VII", "group": "Setup", "mf": "25", "value": 25, "stats": "Daedalus Blade", "slot": "weapon", "enchant": "looting", "level": 7, "price": "LOOTING_7" },
       { "name": "Pulse Heirloom", "group": "Accessories", "mf": "2", "value": 2, "stats": "Pulse", "price": "PULSE_RING", "buy": "Pulse Ring", "item": "PULSE_RING" },
       { "name": "Anguish Artifact", "group": "Accessories", "mf": "1.5", "value": 1.5, "stats": "Anguish", "price": "ANGUISH_ARTIFACT", "item": "ANGUISH_ARTIFACT" },
-      { "name": "Bestiary Talisman", "group": "Accessories", "mf": "1", "value": 1, "stats": "Beastslayer|Bestiary Talisman", "item": "BEASTSLAYERS_CODEX", "obtain": "Craft" },
+      { "name": "Bestiary Talisman", "group": "Accessories", "mf": "1", "value": 1, "stats": "Beastslayer|Bestiary Talisman", "item": "BEASTSLAYERS_CODEX", "obtain": "Obtain" },
       { "name": "Combat 60", "group": "Buffs and progress", "mf": "20", "value": 20, "stats": "Combat Skill", "grind": true, "skill": "combat", "skillLevel": 60 },
       { "name": "Booster Cookie", "group": "Buffs and progress", "mf": "10", "value": 10, "stats": "Booster Cookie", "price": "BOOSTER_COOKIE" },
       { "name": "Divine Gift", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Divine Gift", "fixedPrice": 250000000, "priceNote": "5 books at about 50M each from Shen's Auction" },
@@ -213,7 +222,7 @@
       { "name": "Celestial Mason Jar", "group": "Only sometimes", "mf": "1", "value": 1, "stats": "Mason Jar", "price": "CELESTIAL_MASON_JAR", "sometimes": true },
       { "name": "Century Cake", "group": "Only sometimes", "mf": "1", "value": 1, "stats": "Century Cake", "sometimes": true },
       { "name": "Shuriken", "group": "Only sometimes", "mf": "5", "value": 5, "sometimes": true, "item": "FAKE_SHURIKEN", "price": "FAKE_SHURIKEN", "buy": "Extremely Real Shuriken" },
-      { "name": "Aatrox Pathfinder", "group": "Only sometimes", "mf": "20", "value": 20, "sometimes": true }
+      { "name": "Aatrox Pathfinder (mayor perk)", "group": "Only sometimes", "mf": "20", "value": 20, "sometimes": true, "from": "Mayor" }
     ]
   },
   "attributes": [
@@ -321,7 +330,7 @@
       { "name": "Brain Food", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Brain Food", "price": "BRAIN_FOOD" },
       { "name": "Enderman Slayer 9", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Voidgloom", "grind": true, "api": "enderman9" },
       { "name": "Carnival perk (Elusive Hunter)", "group": "Buffs and progress", "mf": "5", "value": 5, "task": "Elusive Hunter", "maxLevel": 2, "api": "elusiveHunter", "obtain": "Carnival" },
-      { "name": "Bestiary Talisman", "group": "Accessories", "mf": "2", "value": 2, "stats": "Beastslayer|Bestiary Talisman", "item": "BEASTSLAYERS_CODEX", "obtain": "Craft" },
+      { "name": "Bestiary Talisman", "group": "Accessories", "mf": "2", "value": 2, "stats": "Beastslayer|Bestiary Talisman", "item": "BEASTSLAYERS_CODEX", "obtain": "Obtain" },
       { "name": "Diana's Bookshelf", "group": "Accessories", "mf": "1", "value": 1, "stats": "Diana's Bookshelf", "price": "DIANAS_BOOKSHELF" },
       { "name": "Future Calories Talisman", "group": "Accessories", "mf": "0.5", "value": 0.5, "stats": "Future Calories", "price": "FUTURE_CALORIES", "api": "futureCalories" },
       { "name": "Celestial Mason Jar", "group": "Only sometimes", "mf": "5", "value": 5, "stats": "Mason Jar", "price": "CELESTIAL_MASON_JAR", "sometimes": true },
@@ -401,7 +410,7 @@
         { "heading": "Does conditional Magic Find apply to lootshare?", "text": "Yes." },
         { "heading": "Who owns a cocooned rare mob?", "text": "Whoever killed and cocooned the mob owns the one that spawns." },
         { "heading": "Why do I sometimes get no coins from lootshare?", "text": "The killer or spawner is wearing a crown that isn't at 1b." },
-        { "heading": "Which enchants on my Daedalus Blade?", "text": "Venomous, Fire Aspect and Scavenger 6. Prosecute beats Execute on normal mobs." }
+        { "heading": "Which enchants on my Daedalus Blade?", "text": "Chimera 5, Critical 7, Fire Aspect 3, First Strike 5, Giant Killer 7, Looting 7, Prosecute 6, Scavenger 6, Sharpness 7, Smite 7, Venomous 7 and Vicious 5. These are the most important ones, not every enchant the blade can have. Prosecute beats Execute on normal mobs." }
       ]
     }
   ]

@@ -287,6 +287,9 @@ body {
 .dg-ench-head b { color: var(--text-soft); }
 .dg-ench { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 3px; }
 .dg-ench-label { margin-right: 1px; color: var(--text-soft); font-size: 7px; }
+.dg-ench-chip.buy { cursor: pointer; }
+.dg-ench-chip.buy:hover { border-color: var(--title); }
+.dg-ench-note { margin-top: 1px; font-size: 6px; color: var(--muted); }
 .dg-ench-count { margin-right: 2px; color: var(--muted); font-size: 7px; }
 .dg-ench-chip { padding: 0 3px; border-radius: 2px; font-size: 7px; border: 1px solid transparent; background-color: var(--panel-2); color: var(--mc-blue); white-space: nowrap; }
 .dg-ench-chip.ult { color: var(--mc-light-purple); font-weight: bold; }

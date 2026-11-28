@@ -15,6 +15,7 @@ import net.sbo.mod.diana.guide.DianaGuide
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideApi
 import net.sbo.mod.diana.guide.GuideData
+import net.sbo.mod.diana.guide.GuideEnchant
 import net.sbo.mod.diana.guide.GuideGui
 import net.sbo.mod.diana.guide.GuideSlot
 import net.sbo.mod.diana.guide.PathDetail
@@ -23,6 +24,7 @@ import net.sbo.mod.diana.guide.SlotState
 import net.sbo.mod.diana.guide.attributes.AttributeShopping
 import net.sbo.mod.diana.guide.attributes.attrRows
 import net.sbo.mod.diana.guide.menus.MenuGuide
+import net.sbo.mod.utils.game.ItemLookup
 import net.sbo.mod.utils.game.ItemPrices
 
 private val ROMAN = listOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
@@ -67,7 +69,10 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
                 }
             }
             setupSummary(scanned, next)
-            div(className = "dg-inv-legend") { +"Faded = missing. Click a slot for details." }
+            div(className = "dg-inv-legend") {
+                div { +"Faded = missing. Click a slot for details." }
+                div { +"Only worn and inventory items count." }
+            }
         }
 
         div(className = "dg-side") {
@@ -264,13 +269,16 @@ private fun upgradeList(s: ScannedSlot): List<Upgrade> {
             Upgrade(label, done, now, slot.reforgeHint)
         },
         Upgrade("Recombobulated", has?.recomb == true).takeIf { slot.recomb },
-        slot.scroll?.let { id -> Upgrade(itemName(id), has?.scroll == id, has?.scroll?.takeIf { it != id }?.let(::itemName)) }
+        slot.scroll?.let { id -> Upgrade(itemName(id), has?.scroll == id, has?.scroll?.takeIf { it != id }?.let(::itemName)) },
+        slot.fragged?.let { id -> Upgrade(FRAGGED, s.stack?.let { ItemLookup(it).sbId } == id, null, slot.fraggedHint) }
     )
 }
 
 /** The reforge the slot wants like "Ancient reforge" or "Strengthened or Menacing reforge". Null when any is fine. */
 private fun reforgeLabel(slot: GuideSlot): String? =
     slot.reforge?.split("|")?.joinToString(" or ") { it.trim() }?.let { "$it reforge" }
+
+private const val FRAGGED = "Fragged"
 
 private val RARITIES = listOf("common", "uncommon", "rare", "epic", "legendary", "mythic", "divine")
 
@@ -356,13 +364,20 @@ private fun NodeBuilder.enchants(s: ScannedSlot) {
     div(className = "dg-ench") {
         listHead("Enchants", s, if (owned) "$done/${list.size}" else null)
         states.forEach { (e, has, state) ->
-            val className = "dg-ench-chip" + (if (e.ultimate) " ult" else "") + (if (state.isNotEmpty()) " $state" else "")
+            val buyable = state != "have" && GearScan.onSkyblock()
+            val className = "dg-ench-chip" + (if (e.ultimate) " ult" else "") + (if (state.isNotEmpty()) " $state" else "") +
+                (if (buyable) " buy" else "")
             val level = when {
                 state == "low" && has != null && e.level != null -> "${roman(has)} → ${roman(e.level)}"
                 e.level != null -> roman(e.level)
                 else -> ""
             }
-            span(className = className, key = e.id) {
+            span(
+                className = className,
+                key = e.id,
+                title = if (buyable) "Search the bazaar for ${e.buy ?: e.name}" else null,
+                onClick = if (buyable) ({ buyEnchant(e) }) else null
+            ) {
                 when (state) {
                     "have" -> span(className = "dg-ench-mark have") { +"✓" }
                     "missing" -> span(className = "dg-ench-mark missing") { +"+" }
@@ -373,6 +388,12 @@ private fun NodeBuilder.enchants(s: ScannedSlot) {
             }
         }
     }
+    s.slot.enchantsNote?.let { div(className = "dg-ench-note") { +it } }
+}
+
+/** Closes the guide and searches the bazaar for [e]. Closing the bazaar opens the Loadout tab again on the same slot. */
+private fun buyEnchant(e: GuideEnchant) {
+    MenuGuide.follow("bz ${e.buy ?: e.name}") { GuideGui.open("loadout") }
 }
 
 /** Whether the check of a progression line passes. All its parts have to pass. */
@@ -392,7 +413,12 @@ private fun detailDone(guide: DianaGuide, line: PathDetail, scanned: List<Scanne
         (!line.magicFind || magicFindDone(guide, scanned, owned)) &&
         line.reforge.all { key -> upgrade(key) { s -> reforgeLabel(s.slot) } } &&
         line.recomb.all { key -> upgrade(key) { s -> "Recombobulated".takeIf { s.slot.recomb } } } &&
-        line.scroll.all { key -> upgrade(key) { s -> s.slot.scroll?.let(::itemName) } }
+        line.scroll.all { key -> upgrade(key) { s -> s.slot.scroll?.let(::itemName) } } &&
+        line.fragged.all { key -> upgrade(key) { s -> FRAGGED.takeIf { s.slot.fragged != null } } } &&
+        line.enchants.all { key ->
+            val s = scanned.firstOrNull { it.slot.key == key } ?: return@all true
+            s.state == SlotState.HAVE && s.slot.enchants.all { e -> (s.enchants?.get(e.id) ?: 0) >= (e.level ?: 1) }
+        }
 }
 
 /** Every Magic Find source of the guide that always counts is there. */

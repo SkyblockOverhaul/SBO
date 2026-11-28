@@ -20,6 +20,7 @@ import net.sbo.mod.utils.game.ItemLookup
 /**
  * A way through Hypixel menus to a page the guide reads.
  *
+ * @property name what the way does like "Update Magic Find". It heads the panel next to the menu
  * @property command the command that opens the first menu without the slash
  * @property steps per menu title the name of the item to click next
  * @property target the title of the page at the end
@@ -30,6 +31,7 @@ import net.sbo.mod.utils.game.ItemLookup
  * else is wrong
  */
 internal class MenuPath(
+    val name: String,
     val command: String,
     val steps: List<Pair<String, String>>,
     val target: String,
@@ -63,6 +65,7 @@ internal object MenuGuide {
     private const val PULSE_MS = 900.0
 
     val MAGIC_FIND = MenuPath(
+        "Update Magic Find",
         "stats",
         listOf("Stats & Equipment" to "Miscellaneous Stats", "Your Stats Breakdown" to "Magic Find", "Magic Find" to "Flat Bonuses"),
         "Magic Find ➜ Flat Bonuses",
@@ -70,19 +73,21 @@ internal object MenuGuide {
     )
 
     val TRACKING = MenuPath(
+        "Update Tracking",
         "stats",
         listOf("Stats & Equipment" to "Miscellaneous Stats", "Your Stats Breakdown" to "Tracking", "Tracking" to "Flat Bonuses"),
         "Tracking ➜ Flat Bonuses",
         listOf("Group By Category", "Flatten Stats Menu")
     )
 
-    val AUTOPET = MenuPath("pets", listOf("Pets" to "Autopet"), "Autopet")
+    val AUTOPET = MenuPath("Read Autopet", "pets", listOf("Pets" to "Autopet"), "Autopet")
 
     /** The Mythological Creatures page has the Bestiary Magic Find of every Diana mob, see [BestiaryReader]. */
-    val BESTIARY = MenuPath("bestiary", listOf("Bestiary" to "Mythological Creatures"), "Mythological Creatur")
+    val BESTIARY = MenuPath("Read Bestiary", "bestiary", listOf("Bestiary" to "Mythological Creatures"), "Mythological Creatur")
 
     /** The event tasks list the Carnival perks and the Year of the Witch stews, see [EventTasksReader]. */
     val EVENT_TASKS = MenuPath(
+        "Read Event Tasks",
         "sblevel",
         listOf("SkyBlock Leveling" to "Ways to Level Up", "Ways to Level Up" to "Event Tasks"),
         "Tasks ➜ Event"
@@ -90,6 +95,7 @@ internal object MenuGuide {
 
     /** Advanced Mode on shows every attribute. Then every page is turned once. The Filter is always None on open. */
     val ATTRIBUTES = MenuPath(
+        "Update Attributes",
         "attributemenu",
         emptyList(),
         "Attribute Menu",
@@ -100,6 +106,7 @@ internal object MenuGuide {
     private const val FIRST_MENU_WAIT_MS = 5000L
     private const val GO_BACK = "Go Back"
     private const val PAGE_SWITCH_MS = 500L
+    private val PAGE = Regex("\\((\\d+)/(\\d+)\\)")
 
     private var active: MenuPath? = null
     private var onLeave: (() -> Unit)? = null
@@ -107,6 +114,9 @@ internal object MenuGuide {
     private var startedAt = 0L
     private var menuSeen = false
     private var leftAt = 0L
+
+    /** How far the way got. The panel next to the menu shows it, see [MenuGuidePanel]. */
+    internal val progress = RouteProgress()
 
     /**
      * Closes the guide and opens the first menu of [path]. [onLeave] runs once the player closes the menus again, also
@@ -130,6 +140,7 @@ internal object MenuGuide {
         startedAt = System.currentTimeMillis()
         menuSeen = false
         leftAt = 0L
+        progress.reset()
         GuiLib.close()
     }
 
@@ -155,8 +166,12 @@ internal object MenuGuide {
         closedByKey = false
         val back = onLeave
         onLeave = null
+        progress.reset()
         if (left) back?.invoke()
     }
+
+    /** The way that is followed right now. Null without one. */
+    internal val current: MenuPath? get() = active
 
     /**
      * Escape on a menu closes it for sure, so the way ends on the next tick without the wait for a page switch.
@@ -182,26 +197,48 @@ internal object MenuGuide {
             return
         }
         val screen = event.screen as? AbstractContainerScreen<*> ?: return
+        val view = view(path, screen) ?: return
+        progress.update(path, view)
+        view.highlights.forEach { highlight(event, screen, it) }
+    }
+
+    /**
+     * What the open page means for the way. Null while its items or fix buttons are not there yet, then nothing is
+     * decided.
+     */
+    internal fun view(path: MenuPath, screen: AbstractContainerScreen<*>): PageView? {
         val title = screen.title.string.removeFormatting()
         val own = mc.player?.inventory
         val items = screen.menu.slots.filter { it.container !== own && !it.item.isEmpty }
+        if (items.isEmpty()) return null
         fun named(name: String) = items.filter { it.item.hoverName.string.removeFormatting().contains(name) }
         if (title.contains(path.target)) {
-            if (items.isEmpty() || path.fixes.any { named(it.item).isEmpty() }) return
+            if (path.fixes.any { named(it.item).isEmpty() }) return null
             val on = path.offToggles.flatMap(::named).filter { slot ->
                 ItemLookup(slot.item).cleanLoreList.any { it.contains("Enabled: ON") }
             }
             val wrong = path.fixes.flatMap { fix ->
                 named(fix.item).filter { slot -> fix.wrong(ItemLookup(slot.item).cleanLoreList.map { it.trim() }) }
             }
-            val next = if (on.isEmpty() && wrong.isEmpty()) path.nextPage?.let { named(it).firstOrNull() } else null
-            (on + wrong + listOfNotNull(next)).forEach { highlight(event, screen, it) }
-            return
+            val settled = on.isEmpty() && wrong.isEmpty()
+            val next = if (settled) path.nextPage?.let { named(it).firstOrNull() } else null
+            val page = PAGE.find(title)
+            return PageView(
+                step = path.steps.size,
+                highlights = on + wrong + listOfNotNull(next),
+                onTarget = true,
+                settled = settled,
+                toFix = (on + wrong).map { it.item.hoverName.string.removeFormatting().trim() },
+                page = page?.groupValues?.get(1)?.toIntOrNull(),
+                pageCount = page?.groupValues?.get(2)?.toIntOrNull()
+            )
         }
-        if (items.isEmpty()) return
-        val name = path.steps.lastOrNull { title.contains(it.first) }?.second
-        val next = name?.let { named(it).firstOrNull() } ?: named(GO_BACK).firstOrNull()
-        next?.let { highlight(event, screen, it) }
+        val index = path.steps.indexOfLast { title.contains(it.first) }
+        val next = path.steps.getOrNull(index)?.second?.let { named(it).firstOrNull() }
+        return PageView(
+            step = index.takeIf { it >= 0 && next != null },
+            highlights = listOfNotNull(next ?: named(GO_BACK).firstOrNull())
+        )
     }
 
     private fun highlight(event: GuiPostRenderEvent, screen: AbstractContainerScreen<*>, slot: Slot) {

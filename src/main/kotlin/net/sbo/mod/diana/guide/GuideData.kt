@@ -40,6 +40,8 @@ internal data class GuideCredit(
  * @property reforge Loadout slot keys whose item has to carry the reforge of the slot
  * @property recomb Loadout slot keys whose item has to be recombobulated
  * @property scroll Loadout slot keys whose item has to carry the power scroll of the slot
+ * @property fragged Loadout slot keys whose item has to be the fragged one of the slot
+ * @property enchants Loadout slot keys whose item has to carry every enchant of the slot at its level
  */
 @Serializable
 internal data class PathDetail(
@@ -52,11 +54,14 @@ internal data class PathDetail(
     val magicFind: Boolean = false,
     val reforge: List<String> = emptyList(),
     val recomb: List<String> = emptyList(),
-    val scroll: List<String> = emptyList()
+    val scroll: List<String> = emptyList(),
+    val fragged: List<String> = emptyList(),
+    val enchants: List<String> = emptyList()
 ) {
     val checked: Boolean
         get() = slots.isNotEmpty() || items.isNotEmpty() || magicalPower != null || enchant != null || attributes != null ||
-            magicFind || reforge.isNotEmpty() || recomb.isNotEmpty() || scroll.isNotEmpty()
+            magicFind || reforge.isNotEmpty() || recomb.isNotEmpty() || scroll.isNotEmpty() || fragged.isNotEmpty() ||
+            enchants.isNotEmpty()
 }
 
 /**
@@ -76,9 +81,17 @@ internal data class GuidePath(val steps: List<PathStep>, val goal: String)
  *
  * @property id the enchant as Hypixel stores it in the `enchantments` of the item
  * @property level the level the guide wants. Null when any level is fine
+ * @property buy what to search on the bazaar for it like "Fateful Stinger" when the level comes from an item. The
+ * enchant name when null
  */
 @Serializable
-internal data class GuideEnchant(val id: String, val name: String, val level: Int? = null, val ultimate: Boolean = false)
+internal data class GuideEnchant(
+    val id: String,
+    val name: String,
+    val level: Int? = null,
+    val ultimate: Boolean = false,
+    val buy: String? = null
+)
 
 /**
  * The pet a pet slot wants.
@@ -102,6 +115,9 @@ internal data class GuidePet(val type: String, val tier: String, val heldItem: S
  * @property reforgeHint how to pick between the reforges
  * @property recomb true when the item should be recombobulated
  * @property scroll the power scroll id the item should have like "SAPPHIRE_POWER_SCROLL"
+ * @property fragged the Skyblock id of the fragged item like "STARRED_DAEDALUS_AXE". The item should be that one
+ * @property fraggedHint what the fragged item adds, shown on hover
+ * @property enchantsNote shown under the enchants like when they are not every enchant the item can have
  */
 @Serializable
 internal data class GuideSlot(
@@ -120,6 +136,9 @@ internal data class GuideSlot(
     val gains: List<String> = emptyList(),
     val why: String? = null,
     val enchants: List<GuideEnchant> = emptyList(),
+    val enchantsNote: String? = null,
+    val fragged: String? = null,
+    val fraggedHint: String? = null,
     val reforge: String? = null,
     val reforgeHint: String? = null,
     val recomb: Boolean = false,
@@ -223,6 +242,7 @@ internal data class TechniqueSection(val title: String, val parts: List<Techniqu
  * @property buy what to search on the bazaar or the auction house when the name of the source is not the item name
  * @property grind the source is earned by playing and not bought
  * @property sometimes the source only counts some of the time and is left out of the total
+ * @property from where a sometimes source comes from like "Mayor". Shown in place of "Guide" when it can not be read
  */
 @Serializable
 internal data class MfSource(
@@ -242,6 +262,7 @@ internal data class MfSource(
     val fixedPrice: Long? = null,
     val priceNote: String? = null,
     val obtain: String? = null,
+    val from: String? = null,
     val buy: String? = null,
     val attribute: String? = null,
     val api: String? = null,

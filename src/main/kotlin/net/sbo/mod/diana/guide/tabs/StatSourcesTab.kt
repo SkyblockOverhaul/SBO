@@ -343,7 +343,7 @@ private fun NodeBuilder.perMob(guide: DianaGuide, all: List<MfRow>, total: Doubl
         span { +"Mob" }
         span { +"Types" }
         span(className = "dg-value") { +"Bestiary" }
-        span(className = "dg-value", title = "Magic Find not in /stats that only counts against this mob, like the Daedalus Blade or the Carnival perk") { +"Diana only" }
+        span(className = "dg-value", title = "Magic Find not in /stats that only counts against this mob, like the Daedalus Blade or the Carnival perk") { +"Mob only" }
         span(className = "dg-value") { +"Total" }
     }
     mobs.forEach { (name, mob) ->
@@ -533,7 +533,7 @@ internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<Scanned
                 source.item in owned -> MfState.HAVE
                 else -> MfState.MISSING
             } to "Item"
-            source.sometimes -> MfState.SOMETIMES to "Guide"
+            source.sometimes -> MfState.SOMETIMES to (source.from ?: "Guide")
             source.slot != null -> {
                 if (source.enchant == null) scanned.firstOrNull { it.slot.key == source.slot }?.magicFind?.toDoubleOrNull()?.let { value = it }
                 slotState(source, scanned) to "Item"
