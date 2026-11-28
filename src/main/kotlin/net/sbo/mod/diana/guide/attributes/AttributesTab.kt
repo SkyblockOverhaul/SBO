@@ -94,6 +94,13 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
             }
         }
     }
+    if (AttributeMenuReader.missed) {
+        div(className = "dg-banner bad") {
+            span(className = "dg-banner-text") {
+                +"A syphon changed more attributes than chat listed. Press Update Attributes and turn every page so all levels are right."
+            }
+        }
+    }
     if (toSyphon.isNotEmpty()) {
         div(className = "dg-banner") {
             span(className = "dg-banner-text") {
@@ -221,7 +228,7 @@ private fun need(row: AttrRow): String =
  * Then its levels count, otherwise the profile levels.
  */
 private fun menuNewer(): Boolean {
-    val at = AttributeMenuReader.readAt ?: return false
+    val at = AttributeMenuReader.levelsAt ?: return false
     return GuideApi.dataAt?.let { at > it } ?: true
 }
 

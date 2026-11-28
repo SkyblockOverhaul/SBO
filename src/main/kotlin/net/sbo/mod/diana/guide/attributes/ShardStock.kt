@@ -65,8 +65,7 @@ internal object ShardStock {
     /** The shards of [key] the player has and did not syphon yet. */
     fun have(key: String): Int {
         val state = huntingBox.get() ?: HuntingBoxState()
-        val attr = GuideData.guide.attributes.flatMap { it.list }.firstOrNull { it.key == key }
-        val items = attr?.bazaar?.let { inventoryShards()[it] } ?: 0
+        val items = inventoryShards()[key] ?: 0
         return (state.box[key] ?: 0) + (state.sent[key] ?: 0) + items
     }
 
@@ -151,18 +150,27 @@ internal object ShardStock {
         return if (arrows) null else 0
     }
 
-    /** Shard item id like "SHARD_GROVE" to the count in the inventory. Read at most every half second. */
+    /**
+     * Guide attribute key to the shard items in the inventory. A shard is known by its name like "Sylvan Shard" or by
+     * the bazaar id. Read at most every half second.
+     */
     private fun inventoryShards(): Map<String, Int> {
         val now = System.currentTimeMillis()
         if (now - inventoryAt < INVENTORY_CACHE_MS) return inventory
         inventoryAt = now
         val inv = mc.player?.inventory ?: return emptyMap<String, Int>().also { inventory = it }
+        val attributes = GuideData.guide.attributes.flatMap { it.list }
         val counts = HashMap<String, Int>()
         for (i in 0 until inv.containerSize) {
             val stack = inv.getItem(i)
             if (stack.isEmpty) continue
-            val id = ItemLookup(stack).sbId.takeIf { it.startsWith("SHARD_") } ?: continue
-            counts[id] = (counts[id] ?: 0) + stack.count
+            val name = stack.hoverName.string.removeFormatting().trim()
+            if (!name.endsWith(" Shard", ignoreCase = true)) continue
+            val shard = name.removeSuffix(" Shard").removeSuffix(" shard")
+            val id = ItemLookup(stack).sbId
+            val attr = attributes.firstOrNull { it.name.equals(shard, ignoreCase = true) || (it.bazaar != null && it.bazaar == id) }
+                ?: continue
+            counts[attr.key] = (counts[attr.key] ?: 0) + stack.count
         }
         if (counts != inventory) {
             inventory = counts

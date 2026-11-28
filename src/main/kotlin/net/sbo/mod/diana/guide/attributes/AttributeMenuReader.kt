@@ -7,6 +7,7 @@ import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.utils.TextUtil.removeFormatting
+import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -29,13 +30,18 @@ internal data class AttributeRead(val level: Int? = null, val toNext: Int? = nul
  * @property pagesRead the page numbers read so far out of [pageCount]. They start over when the page count changes
  * because Advanced Mode shows more pages
  * @property pageCount the number of pages from the menu title like "(1/12) Attribute Menu"
+ * @property syphonedAt when a syphon in chat changed a level last. The menu itself was not read then
+ * @property missed a syphon changed attributes that chat did not list ("and 21 more..."). Their levels are old until
+ * every page of the menu was read again
  */
 @Serializable
 internal data class AttributeMenuState(
     val levels: Map<String, AttributeRead> = emptyMap(),
     val readAt: Long = 0,
     val pagesRead: Set<Int> = emptySet(),
-    val pageCount: Int? = null
+    val pageCount: Int? = null,
+    val syphonedAt: Long = 0,
+    val missed: Boolean = false
 )
 
 /**
@@ -53,6 +59,12 @@ internal object AttributeMenuReader {
     private const val MENU_TITLE = "Attribute Menu"
     private val PAGE = Regex("\\((\\d+)/(\\d+)\\)")
     private const val MAX_LEVEL = ATTRIBUTE_MAX_LEVEL
+    private val MORE = Regex("^and (\\d+) more\\.*$")
+    private const val MORE_AFTER_SYPHON_MS = 3000L
+
+    /** When the last syphon line came. "and 21 more..." only counts right after one. */
+    @Volatile
+    private var lastSyphonLine = 0L
     private val SYPHONED = Regex("^\\+\\d+ (.+?) Attribute \\(Level (\\d+)\\)(?: - (\\d+) more to upgrade!)?")
     private val SYPHON = Regex("Syphon (\\d+) shards? to (level up|unlock)!")
     private val LEVEL_LINE = Regex("Level:? (\\d+)")
@@ -64,7 +76,14 @@ internal object AttributeMenuReader {
     /** Guide attribute key to what the menu showed. Null until the menu was read on this profile. */
     val levels: Map<String, AttributeRead>? get() = current()?.levels
 
-    val readAt: Long? get() = current()?.readAt
+    /** When a page of the menu was read last. Null before the first read. */
+    val readAt: Long? get() = current()?.readAt?.takeIf { it > 0 }
+
+    /** When the menu levels changed last by a menu read or a syphon in chat. */
+    val levelsAt: Long? get() = current()?.let { maxOf(it.readAt, it.syphonedAt) }?.takeIf { it > 0 }
+
+    /** True after a syphon that chat did not list in full until every page was read again. */
+    val missed: Boolean get() = current()?.missed == true
 
     val pagesRead: Set<Int> get() = current()?.pagesRead.orEmpty()
 
@@ -87,13 +106,22 @@ internal object AttributeMenuReader {
                 ?: return@onChatMessage
             val level = match.groupValues[2].toIntOrNull() ?: return@onChatMessage
             val toNext = match.groupValues[3].toIntOrNull()?.takeIf { level < MAX_LEVEL }
+            lastSyphonLine = System.currentTimeMillis()
             val before = current() ?: AttributeMenuState()
             save(
                 before.copy(
                     levels = before.levels + (attr.key to AttributeRead(level.coerceIn(0, MAX_LEVEL), toNext)),
-                    readAt = System.currentTimeMillis()
+                    syphonedAt = System.currentTimeMillis()
                 )
             )
+        }
+        Register.onChatMessage(MORE, noFormatting = true) { _, _ ->
+            if (System.currentTimeMillis() - lastSyphonLine > MORE_AFTER_SYPHON_MS) return@onChatMessage
+            val before = current() ?: AttributeMenuState()
+            if (!before.missed) {
+                Chat.chat("§6[SBO] §eNot every syphoned attribute was listed in chat. Press Update Attributes in the Attributes tab of /sboguide so the guide has all levels.")
+            }
+            save(before.copy(missed = true, pagesRead = emptySet()))
         }
     }
 
@@ -125,12 +153,14 @@ internal object AttributeMenuReader {
         val number = page?.groupValues?.get(1)?.toInt()
         val count = page?.groupValues?.get(2)?.toInt() ?: before.pageCount
         val pages = if (count != before.pageCount) emptySet() else before.pagesRead
+        val read = number?.let { pages + it } ?: pages
         save(
             before.copy(
                 levels = before.levels + found,
                 readAt = System.currentTimeMillis(),
-                pagesRead = number?.let { pages + it } ?: pages,
-                pageCount = count
+                pagesRead = read,
+                pageCount = count,
+                missed = before.missed && (count == null || read.size < count)
             )
         )
     }
