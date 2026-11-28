@@ -33,6 +33,7 @@
         "details": [
           { "text": "Get the Infernal Crimson chestplate, leggings and boots. Even at 0 stars they deal about 15 to 20% more damage than Mythos.", "slots": ["chestplate", "leggings", "boots"] },
           { "text": "Swap the Mythos cloak for the Golden Fleece: +5 Magic Find on Mythological mobs and +15 Tracking.", "slots": ["cloak"] },
+          { "text": "Get a second Mythic Griffin with a Hephaestus Relic and swap to it when you enter combat. The rules are in Pet Rules.", "slots": ["petCombat"] },
           { "text": "Reach 1800 Magical Power.", "magicalPower": 1800 }
         ]
       },

@@ -286,7 +286,7 @@ private fun magicFindDone(guide: DianaGuide, scanned: List<ScannedSlot>, owned: 
 /**
  * The first step of the progression that is not done. Every step is checked on its own and the magical power of the
  * steps is not read. Step 1 needs the Mythos necklace, belt and bracelet. Step 2 needs the Crown of Avarice. Step 3
- * needs the Infernal Crimson pieces and the Golden Fleece. Step 4 needs every item with its guide enchants, every
+ * needs the Infernal Crimson pieces, the Golden Fleece and the second Griffin with a Hephaestus Relic. Step 4 needs every item with its guide enchants, every
  * attribute maxed and every Magic Find source of the guide that always counts. When all are done it is the number of
  * steps.
  */
@@ -300,7 +300,7 @@ private fun pathStep(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<S
     return when {
         !has("necklace", "belt", "bracelet") -> 0
         !has("helmet") -> 1
-        !has("chestplate", "leggings", "boots", "cloak") -> 2
+        !has("chestplate", "leggings", "boots", "cloak", "petCombat") -> 2
         !enchanted || !attributesMaxed || !magicFindMaxed -> 3
         else -> 4
     }
