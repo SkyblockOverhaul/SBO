@@ -145,7 +145,7 @@ body {
 
 /* ---- body and credit strip ---- */
 /* Less padding on the right, the scrollbar takes the rest of that side */
-.dg-main { flex-grow: 1; min-height: 0; padding: 6px 5px 6px 8px; background-color: var(--bg); }
+.dg-main { flex-grow: 1; min-height: 0; padding: 6px; background-color: var(--bg); }
 .dg-footer {
     display: flex;
     align-items: center;
@@ -208,7 +208,7 @@ body {
 .dg-r-divine { color: var(--mc-aqua); }
 
 /* ---- Loadout: inventory slots on the left, the picked item on the right ---- */
-.dg-loadout { display: flex; align-items: stretch; gap: 10px; }
+.dg-loadout { display: flex; align-items: stretch; gap: 8px; height: 100%; }
 .dg-inv {
     display: grid;
     grid-template-columns: auto auto;
@@ -218,7 +218,6 @@ body {
     border-radius: 4px;
     background-color: var(--panel);
     border: 1px solid var(--border);
-    height: 285px;
     grid-template-rows: auto auto auto 1fr auto;
 }
 .dg-inv-group { display: flex; flex-direction: column; gap: 2px; }
@@ -429,7 +428,7 @@ body {
 
 /* Narrow windows: the slots go above the details */
 @media (max-width: 380px) {
-    .dg-loadout { flex-direction: column; }
+    .dg-loadout { flex-direction: column; height: auto; }
     .dg-inv { align-self: center; height: auto; }
     .dg-step-detail { flex: none; }
     .dg-attr-grid { grid-template-columns: minmax(0, 1fr); }
