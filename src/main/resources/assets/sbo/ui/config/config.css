@@ -252,6 +252,8 @@ body {
 .cfg-row-text { flex-grow: 1; min-width: 0; }
 .cfg-row-name { color: var(--text-strong); }
 .cfg-row-description { margin-top: 1px; color: var(--muted); font-size: 7px; }
+.cfg-row-caution { display: flex; align-items: center; gap: 3px; margin-top: 2px; color: var(--toast-warning); font-size: 7px; }
+.cfg-row-caution-icon { width: 7px; height: 7px; flex-shrink: 0; color: var(--toast-warning); }
 .cfg-row-place { font-size: 7px; color: var(--accent-hover); cursor: pointer; }
 .cfg-row-needs { margin-top: 1px; font-size: 7px; color: var(--muted); }
 .cfg-needs-link { cursor: pointer; }

@@ -1,5 +1,6 @@
 package net.sbo.mod.guis
 
+import com.mojang.blaze3d.platform.InputConstants
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents
 import net.minecraft.client.gui.screens.Screen
@@ -28,6 +29,7 @@ import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.utils.data.cloud.CloudSync
 import net.sbo.mod.general.HelpCommand
 import net.sbo.mod.customizer.gui.CustomizerGui
+import net.sbo.mod.diana.guide.GuideGui
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.useFitScale
 import net.sbo.mod.guis.look.useSboScale
@@ -36,7 +38,6 @@ import net.sbo.mod.partyfinder.gui.PartyFinderGui
 import net.sbo.mod.settings.Settings
 import net.sbo.mod.settings.SettingsChanges
 import net.sbo.mod.utils.overlay.OverlayEditScreen
-import org.lwjgl.glfw.GLFW
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -69,6 +70,16 @@ object HubGui {
     /** Opens the settings on [page], back goes to [onBack]. */
     fun openSettings(page: Category, onBack: () -> Unit) {
         ConfigGui.open(Settings, "SBO Settings", onBack = onBack, whatsNew = SettingsChanges.whatsNew(), page = page)
+    }
+
+    /**
+     * Opens the settings on the setting with the id [id] and marks it. Back and Escape run [onBack].
+     * False when no setting has that id.
+     */
+    fun openSetting(id: String, onBack: () -> Unit): Boolean {
+        val entry = ConfigGui.find(Settings, id) ?: return false
+        ConfigGui.open(Settings, "SBO Settings", onBack = onBack, whatsNew = SettingsChanges.whatsNew(), focus = entry, escapeBack = true)
+        return true
     }
 
     fun settingsScreen(): GuiLibScreen = ConfigGui.screen(Settings, "SBO Settings", onBack = ::open, whatsNew = SettingsChanges.whatsNew())
@@ -108,7 +119,7 @@ object HubGui {
     // Esc that only closes a modal or leaves an input keeps the screen open, so only a closed screen goes back
     private fun listenForEsc(screen: Screen) {
         ScreenKeyboardEvents.allowKeyPress(screen).register { _, key ->
-            if (key.key == GLFW.GLFW_KEY_ESCAPE) mc.schedule { if (GuiLib.currentScreen() == null) open() }
+            if (key.key == InputConstants.KEY_ESCAPE) mc.schedule { if (GuiLib.currentScreen() == null) open() }
             true
         }
     }
@@ -119,6 +130,7 @@ object HubGui {
         Tile("Settings", "Every option, with a search over all of them", "/sbosettings", Items.COMPARATOR) { openSettings() },
         Tile("Party Finder", "Join a party or create your own", "/sbopf", Items.PLAYER_HEAD) { PartyFinderGui.open() },
         Tile("Events", "Your Diana events, trackers and comparisons", "/sboevents", Items.CLOCK) { EventsGui.open() },
+        Tile("Diana Guide", "Your gear next to the Diana guide, with tips", "/sboguide", Items.GOLDEN_SHOVEL) { GuideGui.open() },
         Tile("Achievements", "Everything you unlocked and what is left", "/sboachievements", Items.NETHER_STAR) { AchievementsGui.open() },
         Tile("Sounds", "Your own sounds for spawns and drops", "/sbosounds", Items.JUKEBOX) { SoundsGui.open() },
         Tile("Move Overlays", "Place and resize the on-screen overlays", "/sboguis", Items.ITEM_FRAME) { mc.setScreen(OverlayEditScreen()) },
@@ -207,18 +219,19 @@ object HubGui {
                     }
 
                     val (supporterTiles, tiles) = TILES.partition { it.supporter != null }
+                    val halves = (tiles.size - 1) % 3 == 2
                     tiles.forEachIndexed { i, tile ->
                         val className = when {
                             i == 0 -> "hub-tile hub-featured"
                             tile.title == "Party Finder" -> "hub-tile hub-highlight"
-                            i == tiles.lastIndex -> "hub-tile hub-half"
+                            halves && i == tiles.lastIndex -> "hub-tile hub-half"
                             else -> "hub-tile"
                         }
                         val description = if (i == 0) "Search all $settingsCount settings at once" else tile.description
                         // Screens are switched after the click is handled, not in the middle of it
                         tileButton(tile, className, description) { mc.schedule { openFromHub(tile) } }
                     }
-                    tileButton(COMMANDS, "hub-tile hub-half", COMMANDS.description) { showCommands = true }
+                    tileButton(COMMANDS, if (halves) "hub-tile hub-half" else "hub-tile", COMMANDS.description) { showCommands = true }
                     supporterTiles.forEach { tile ->
                         tileButton(tile, "hub-tile hub-half hub-supporter", tile.description) { mc.schedule { openFromHub(tile) } }
                     }

@@ -70,6 +70,12 @@ object ItemPrices {
             }
     }
 
+    /** Whether the item is sold on the bazaar. Looting 7 is, under its new id. False before the bazaar was loaded. */
+    fun onBazaar(sbId: String): Boolean {
+        val products = priceDataBazaar?.products ?: return false
+        return sbId == "LOOTING_7" || products.containsKey(sbId)
+    }
+
     fun getItemPrice(sbId: String, amount: Int = 1): Long {
         val id = when {
             sbId == "CHIMERA" -> "ENCHANTMENT_ULTIMATE_CHIMERA_1"

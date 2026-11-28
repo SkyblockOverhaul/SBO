@@ -122,6 +122,10 @@ sealed class ConfigEntry<T>(
     var warning: String? = null
         internal set
 
+    /** From `caution` in its builder, shown in orange below the description. */
+    var caution: String? = null
+        internal set
+
     /** From `depends(...)`, `dependsOff(...)` and `dependsAny(...)` in the entry's builder. */
     var requirements: List<Requirement> = emptyList()
         internal set
