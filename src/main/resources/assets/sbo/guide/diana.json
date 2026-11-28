@@ -76,8 +76,8 @@
     {
       "key": "chestplate", "group": "Armor", "type": "Chestplate", "name": "Infernal Crimson Chestplate", "rarity": "legendary", "reforge": "Ancient", "recomb": true,
       "ids": ["INFERNAL_CRIMSON_CHESTPLATE"], "icon": "INFERNAL_CRIMSON_CHESTPLATE",
-      "gains": ["~15 to 20% damage"],
-      "why": "0 star Infernal Crimson outdamages Mythos by about 15 to 20%. Get it after the crown, together with 1800 MP.",
+      "gains": ["Set: ~15 to 20% damage"],
+      "why": "The 3 piece set at 0 stars outdamages Mythos. Get it after the crown, together with 1800 MP.",
       "enchants": [
         { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
         { "id": "growth", "name": "Growth", "level": 6 },
@@ -89,8 +89,8 @@
     {
       "key": "leggings", "group": "Armor", "type": "Leggings", "name": "Infernal Crimson Leggings", "rarity": "legendary", "reforge": "Ancient", "recomb": true,
       "ids": ["INFERNAL_CRIMSON_LEGGINGS"], "icon": "INFERNAL_CRIMSON_LEGGINGS",
-      "gains": ["~15 to 20% damage"],
-      "why": "Part of the 3 piece Infernal Crimson set the guide uses with the crown.",
+      "gains": ["Set: ~15 to 20% damage"],
+      "why": "The 3 piece set at 0 stars outdamages Mythos. Get it after the crown, together with 1800 MP.",
       "enchants": [
         { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
         { "id": "growth", "name": "Growth", "level": 6 },
@@ -103,8 +103,8 @@
     {
       "key": "boots", "group": "Armor", "type": "Boots", "name": "Infernal Crimson Boots", "rarity": "legendary", "reforge": "Ancient", "recomb": true,
       "ids": ["INFERNAL_CRIMSON_BOOTS"], "icon": "INFERNAL_CRIMSON_BOOTS",
-      "gains": ["~15 to 20% damage"],
-      "why": "Part of the 3 piece Infernal Crimson set the guide uses with the crown.",
+      "gains": ["Set: ~15 to 20% damage"],
+      "why": "The 3 piece set at 0 stars outdamages Mythos. Get it after the crown, together with 1800 MP.",
       "enchants": [
         { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
         { "id": "depth_strider", "name": "Depth Strider", "level": 3 },
@@ -169,7 +169,7 @@
       "key": "travel", "group": "Hotbar", "type": "Travel", "name": "Aspect of the Void", "rarity": "epic",
       "ids": ["ASPECT_OF_THE_VOID"], "icon": "ASPECT_OF_THE_VOID",
       "gains": [],
-      "why": "For burrow to burrow teleporting.",
+      "why": "For teleporting around the Hub.",
       "enchants": [
         { "id": "ultimate_wise", "name": "Ultimate Wise", "level": 5, "ultimate": true }
       ]
@@ -330,9 +330,9 @@
       { "name": "Century Cake", "group": "Only sometimes", "mf": "1", "value": 1, "stats": "Century Cake", "sometimes": true, "api": "centuryCake" }
     ],
     "scenarios": [
-      { "name": "Normal", "value": "57.5 to 65.5" },
-      { "name": "+ Huntress", "value": "67.5 to 75.5" },
-      { "name": "+ Huntress and Jerry", "value": "74.25 to 83.05" }
+      { "name": "Normal", "value": "57.5 to 65.5", "info": "Every guide source with a Celestial Mason Jar, a Beacon and a Century Cake. The range is the Griffin: 2 Tracking at the lowest tier, 10 at the highest." },
+      { "name": "+ Huntress", "value": "67.5 to 75.5", "info": "Normal plus 10 from the Huntress' Intuition mayor perk." },
+      { "name": "+ Huntress and Jerry", "value": "74.25 to 83.05", "info": "+ Huntress with 10% more on top while Jerry is mayor." }
     ]
   },
   "petRules": [
@@ -378,14 +378,13 @@
         { "heading": "Shurikens", "text": "Some mobs are hard to hit with Shurikens. In a party, wait for Fire Freeze. Solo, or on a Manticore (it can't be frozen), use a Gyrokinetic Wand." },
         { "heading": "Cats", "text": "Always kill the black cat first; it spawns on the west side of the block, toward the park. Crimson Swipe kills the second cat at the same time if you don't have Cleave." },
         { "heading": "Kings", "text": "Duplex Terminator with bouncy arrows. Keep Twilight Arrow Poison in your inventory for 1.1x damage, about 4 to 8 per King.", "link": { "label": "Video by rat", "url": "https://youtu.be/w30XeImnLQw" } },
-        { "heading": "Lootshare", "text": "You only need 1% of the mob's HP for lootshare. Don't nuke it with your Daedalus Blade; one hit with Hyperion, Flay or AotV is often enough. With a Rat pet you can Cheese Buff the spawner: when they drop something, you have a 20% chance to get it too. The two rod rules are in Pet Rules." }
+        { "heading": "Lootshare", "text": "You only need 1% of the mob's HP for lootshare. Don't nuke it with your Daedalus Blade; melee with Hyperion, Flay or AotV is often enough. With a Rat pet you can Cheese Buff the spawner: when they drop something, you have a 20% chance to get it too. The two rod rules are in Pet Rules." }
       ]
     },
     {
       "title": "Burrows",
       "parts": [
-        { "text": "Every player has 7 burrow chains around the Hub. Each starts with a start burrow and is 4 long; each spade upgrade (Archaic, Deific) and the Erudite reforge add 2, up to 10. Mob burrows need two digs, a treasure at the end of a chain only one. At the end of a chain, right click your spade: arrow guesses don't find new start burrows, and SBO reminds you when it's time." },
-        { "heading": "Burrow to burrow teleporting", "text": "Don't warp blindly. Before a warp, check whether the destination has only one burrow, or whether a direct teleport of 30 to 50 blocks reaches an area with more guess burrows. Example: from the unincorporated area to a burrow just outside the castle wall, teleport straight there. Mana regen becomes the limit at high speed, so wisdom and mana regen matter more the faster you play.", "link": { "label": "Routing video", "url": "https://youtu.be/71Y-nKbEBa8" } },
+        { "text": "Every player has 7 burrow chains around the Hub. Each chain begins with a start burrow and is 4 long; each spade upgrade and reforge (Archaic, Deific, then Erudite) increases the max burrows a chain can progress through by 2. Mob and Treasure burrows need two digs except for when the last burrow in the chain is a treasure burrow. At the end of a chain, right click your spade: arrow guesses don't find new start burrows, and SBO reminds you when it's time." },
         { "heading": "Guessing", "bullets": [
           "Track blocks relative to yourself, height included, and change where you stand so guesses don't skew.",
           "No guess near the Rose Dragon area for a while? Check it for unclaimed start burrows. Same for old guesses you haven't visited.",

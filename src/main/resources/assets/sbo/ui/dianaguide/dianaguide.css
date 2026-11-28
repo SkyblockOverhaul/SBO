@@ -437,3 +437,5 @@ body {
 .dg-goal-label { color: var(--text-soft); font-weight: bold; }
 .dg-step-tips { margin-top: 4px; color: var(--text-soft); font-size: 6px; font-weight: bold; }
 .dg-step-item.tip .dg-step-text { color: var(--muted); }
+.dg-loading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--muted); font-size: 8px; }
+.dg-loading-icon { width: 14px; height: 14px; color: var(--text-soft); animation: dg-spin 800ms linear infinite; }

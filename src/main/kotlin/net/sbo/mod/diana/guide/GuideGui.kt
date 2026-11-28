@@ -59,6 +59,10 @@ object GuideGui {
         "technique" to "Technique",
     )
 
+    /** The loading screen stays at least this long so the window does not flash while the data comes in. */
+    private const val MIN_LOADING_MS = 1500L
+    private const val LOADING_TICK_MS = 250L
+
     /** The tab the next open starts on. */
     private var startTab = "loadout"
 
@@ -96,9 +100,12 @@ object GuideGui {
         var fromHypixel by useState(false)
         var stacksBuilt by useState(0)
         val now = useState(System.currentTimeMillis())
+        val openedAt = useState(System.currentTimeMillis()).value
+        val waiting = useState(true)
         useSboScale()
         useSboTheme("dianaguide")
         useInterval(1000) { now.set(System.currentTimeMillis()) }
+        useInterval(LOADING_TICK_MS) { if (waiting.value) now.set(System.currentTimeMillis()) }
 
         fun show(loaded: ViewedProfile) {
             viewed = loaded
@@ -127,6 +134,9 @@ object GuideGui {
             val items = profile ?: return@useEffect
             DisplayItemStacks.prepare(items.all(), items.stored()) { stacksBuilt++ }
         }
+
+        val stillLoading = System.currentTimeMillis() - openedAt < MIN_LOADING_MS || (viewed == null && error == null)
+        useEffect(stillLoading) { waiting.set(stillLoading) }
 
         val scanned = useMemo(profile, stacksBuilt, reload) { GearScan.scan(guide.slots, profile) }
         val owned = useMemo(profile, reload) { GearScan.ownedIds(profile) }
@@ -162,7 +172,12 @@ object GuideGui {
                 }
             }
 
-            scroll(className = "dg-main guilib-autohide") {
+            if (stillLoading) {
+                div(className = "dg-main dg-loading") {
+                    img(src = "${StatView.ICONS}/refresh.svg", className = "dg-loading-icon")
+                    span { +"Loading your gear and SBO profile..." }
+                }
+            } else scroll(className = "dg-main guilib-autohide") {
                 if (!GearScan.onSkyblock()) banner("You are not on SkyBlock. Armor and inventory come from your SBO profile and can be a few minutes old.")
                 error?.let { message ->
                     div(className = "dg-banner bad") {

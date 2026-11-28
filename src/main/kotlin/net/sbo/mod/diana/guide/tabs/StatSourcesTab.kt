@@ -152,12 +152,12 @@ internal fun NodeBuilder.magicFindTab(guide: DianaGuide, scanned: List<ScannedSl
 internal fun NodeBuilder.trackingTab(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<String>?, now: Long) {
     div(className = "dg-toolbar") {
         guide.tracking.scenarios.forEach { scenario ->
-            span(className = "dg-stat", key = scenario.name) {
+            span(className = "dg-stat", key = scenario.name, title = scenario.info) {
                 span(className = "dg-stat-name") { +"${scenario.name} " }
                 +scenario.value
             }
         }
-        span(className = "dg-hint") { +"guide totals" }
+        span(className = "dg-hint", title = "What the guide reaches in each case. Hover a total for what it counts.") { +"guide totals" }
     }
     StatSourcesView(MfProps(TRACKING, guide, scanned, owned, now))
 }
@@ -200,9 +200,12 @@ private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, 
                 +"${number(total)} of ${number(max)} guide max"
             }
         }
-        span(className = "dg-hint dg-grow") {
+        val maxInfo = "The guide max adds every ${config.label} source that always counts at its guide value. Sources that only " +
+            "count sometimes like a Beacon, a Century Cake or a mayor perk are left out." +
+            if (guide.tracking.scenarios.isNotEmpty() && config.tab == "tracking") " The guide totals above count them, so they are higher." else ""
+        span(className = "dg-hint dg-grow", title = if (config.rowTotal) maxInfo else null) {
             +when {
-                config.rowTotal -> "Your sources below added up, without the ones that only count sometimes."
+                config.rowTotal -> "Your lasting sources added up. Hover for how the max is counted."
                 fromProfile -> "From your SBO profile. Update ${config.label} reads /stats right away."
                 readAt == null && reader.sources != null -> "Only partly read. Open Flat Bonuses for every source."
                 readAt == null -> "Not read yet. Open Flat Bonuses in /stats once with Group By Category and Flatten Stats Menu off."

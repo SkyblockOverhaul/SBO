@@ -6,6 +6,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin
 import net.sbo.mod.SBOKotlin.mc
@@ -128,7 +129,7 @@ internal data class GuideSlot(
 }
 
 @Serializable
-internal data class TrackingScenario(val name: String, val value: String)
+internal data class TrackingScenario(val name: String, val value: String, val info: String? = null)
 
 /**
  * The Tracking part of the guide. Its sources have the same fields as the Magic Find sources, [MfSource.mf] holds the
@@ -323,6 +324,7 @@ internal data class GuideItemLook(
  * The guide content and the item icons. The SBO backend serves them from its `guide` folder (GET /guide) so texts and
  * steps can change without a new mod. The last copy from the backend is kept in .sbo/guide-data.json for the next
  * start. Without it the copy in assets/sbo/guide is used. A copy this mod can not read is skipped and the one in use stays.
+ * The dev client only uses the copy in assets/sbo/guide so a change there shows at once.
  *
  * The advice lives in the JSON and not in code. A guide update is a data change. The icons come from the Hypixel item
  * list (api.hypixel.net/v2/resources/skyblock/items). The `hypixel_skyblock:item/...` models only show with the Hypixel
@@ -331,6 +333,7 @@ internal data class GuideItemLook(
 internal object GuideData {
     private const val CHECK_EVERY_MS = 30 * 60 * 1000L
     private const val STORE_KEY = "data"
+    private val DEV = FabricLoader.getInstance().isDevelopmentEnvironment
     private val store = LocalStore("guide-data.json")
 
     /**
@@ -369,6 +372,7 @@ internal object GuideData {
      * [force]. An unchanged guide only costs the version.
      */
     fun fetch(force: Boolean = false) {
+        if (DEV) return
         val now = System.currentTimeMillis()
         if (fetching || (!force && now - checkedAt < CHECK_EVERY_MS)) return
         fetching = true
@@ -392,7 +396,7 @@ internal object GuideData {
     }
 
     private fun current(): Loaded = loaded ?: synchronized(this) {
-        loaded ?: (saved() ?: bundled()).also { loaded = it }
+        loaded ?: ((if (DEV) null else saved()) ?: bundled()).also { loaded = it }
     }
 
     /** The last copy from the backend. */
