@@ -37,8 +37,18 @@ internal class ScannedSlot(
     val enchants: Map<String, Int>?,
     val heldItem: String? = null,
     val magicFind: String? = null,
-    val note: String? = null
+    val note: String? = null,
+    val upgrades: ItemUpgrades? = null
 )
+
+/**
+ * What else is on an owned item besides the enchants.
+ *
+ * @property reforge the reforge id in lower case like "ancient". Null without one
+ * @property recomb true when the item is recombobulated
+ * @property scroll the power ability scroll id like "SAPPHIRE_POWER_SCROLL". Null without one
+ */
+internal data class ItemUpgrades(val reforge: String?, val recomb: Boolean, val scroll: String?)
 
 /** A pet of the player from the profile. */
 internal data class OwnedPet(val type: String, val tier: String, val heldItem: String?)
@@ -102,18 +112,19 @@ internal object GearScan {
     private fun worn(slot: GuideSlot, worn: WornSlot, profile: PlayerItems?): ScannedSlot {
         val piece = worn.piece ?: return ScannedSlot(slot, SlotState.MISSING, null, null)
         val stack = worn.stack ?: profile?.let { items -> (items.all() + items.stored()).firstOrNull { sbId(it) == piece.id }?.built?.stack() }
-        return ScannedSlot(slot, SlotState.HAVE, stack, levels(slot, piece.lore, piece.enchants), magicFind = magicFind(slot, piece.lore))
+        val upgrades = ItemUpgrades(piece.reforge, piece.recomb, piece.scroll)
+        return ScannedSlot(slot, SlotState.HAVE, stack, levels(slot, piece.lore, piece.enchants), magicFind = magicFind(slot, piece.lore), upgrades = upgrades)
     }
 
     private fun item(slot: GuideSlot, live: List<ItemStack>, stored: List<DisplayItem>, profile: PlayerItems?): ScannedSlot {
         live.firstOrNull { ItemLookup(it).sbId in slot.ids }?.let { stack ->
             val lookup = ItemLookup(stack)
             val lore = lookup.cleanLoreList
-            return ScannedSlot(slot, SlotState.HAVE, stack, levels(slot, lore, lookup.enchantments), magicFind = magicFind(slot, lore))
+            return ScannedSlot(slot, SlotState.HAVE, stack, levels(slot, lore, lookup.enchantments), magicFind = magicFind(slot, lore), upgrades = upgrades(lookup))
         }
         stored.firstOrNull { sbId(it) in slot.ids }?.let { item ->
             val lore = item.lore.map { it.removeFormatting() }
-            return ScannedSlot(slot, SlotState.HAVE, item.built?.stack(), levels(slot, lore, enchants(item)), magicFind = magicFind(slot, lore))
+            return ScannedSlot(slot, SlotState.HAVE, item.built?.stack(), levels(slot, lore, enchants(item)), magicFind = magicFind(slot, lore), upgrades = upgrades(item))
         }
         val unknown = profile == null && slot.group in PROFILE_GROUPS
         return ScannedSlot(slot, if (unknown) SlotState.UNKNOWN else SlotState.MISSING, null, null)
@@ -228,6 +239,19 @@ internal object GearScan {
         val inventory = (0 until 36).map { player.inventory.getItem(it) }
         return (armor + inventory).filter { !it.isEmpty }
     }
+
+    /** Reforge, recombobulator and power scroll of a live item. */
+    fun upgrades(lookup: ItemLookup): ItemUpgrades = ItemUpgrades(
+        lookup.modifier.takeIf { it.isNotEmpty() }?.lowercase(),
+        lookup.recombobulated,
+        lookup.powerScroll.takeIf { it.isNotEmpty() }
+    )
+
+    private fun upgrades(item: DisplayItem): ItemUpgrades = ItemUpgrades(
+        item.extraAttributes.text("modifier")?.lowercase(),
+        (item.extraAttributes.text("rarity_upgrades")?.toIntOrNull() ?: 0) > 0,
+        item.extraAttributes.text("power_ability_scroll")
+    )
 
     private fun sbId(item: DisplayItem): String? = (item.extraAttributes["id"] as? JsonPrimitive)?.content
 

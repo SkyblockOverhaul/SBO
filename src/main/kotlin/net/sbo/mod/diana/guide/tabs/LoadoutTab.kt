@@ -160,6 +160,12 @@ private fun NodeBuilder.setupSummary(scanned: List<ScannedSlot>, next: ScannedSl
             span(className = "dg-inv-stat-name") { +"Enchants" }
             span(className = "dg-inv-stat-value" + if (enchanted == wanted.size) " done" else "") { +"$enchanted of ${wanted.size}" }
         }
+        val upgrades = scanned.filter { it.state == SlotState.HAVE }.flatMap(::upgradeList)
+        if (upgrades.isNotEmpty()) div(className = "dg-inv-stat") {
+            val done = upgrades.count { it.done }
+            span(className = "dg-inv-stat-name") { +"Upgrades" }
+            span(className = "dg-inv-stat-value" + if (done == upgrades.size) " done" else "") { +"$done of ${upgrades.size}" }
+        }
         div(className = "dg-inv-stat") {
             span(className = "dg-inv-stat-name") { +"Next upgrade" }
             span(className = "dg-inv-stat-value" + if (next == null) " done" else "") { +(next?.slot?.name ?: "Setup complete") }
@@ -206,6 +212,68 @@ private fun NodeBuilder.detail(s: ScannedSlot) {
         s.note?.let { div(className = "dg-detail-note") { +it } }
         div(className = "dg-detail-why") { +slot.why }
         enchants(s)
+        upgrades(s)
+    }
+}
+
+/**
+ * One upgrade the guide wants on the item of a slot besides the enchants.
+ *
+ * @property now what the owned item has instead like its other reforge. Null when it has nothing
+ */
+private class Upgrade(val name: String, val done: Boolean, val now: String? = null)
+
+/** The reforge, recombobulator and power scroll the guide wants on the item of [s]. */
+private fun upgradeList(s: ScannedSlot): List<Upgrade> {
+    val slot = s.slot
+    val has = s.upgrades
+    return listOfNotNull(
+        slot.reforge?.let { name ->
+            val now = has?.reforge?.takeIf { it != name.lowercase() }?.replaceFirstChar(Char::uppercase)
+            Upgrade("$name reforge", has?.reforge == name.lowercase(), now)
+        },
+        Upgrade("Recombobulated", has?.recomb == true).takeIf { slot.recomb },
+        slot.scroll?.let { id -> Upgrade(itemName(id), has?.scroll == id, has?.scroll?.takeIf { it != id }?.let(::itemName)) }
+    )
+}
+
+/** An item id like "SAPPHIRE_POWER_SCROLL" as "Sapphire Power Scroll". */
+private fun itemName(id: String): String = id.lowercase().split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
+
+/** The upgrades of the slot like the enchants: had or missing on an owned item, to apply on a missing one. */
+private fun NodeBuilder.upgrades(s: ScannedSlot) {
+    val list = upgradeList(s)
+    if (list.isEmpty()) return
+    val owned = s.state == SlotState.HAVE && s.upgrades != null
+    div(className = "dg-ench-head") {
+        when {
+            owned -> {
+                b { +"Upgrades" }
+                span { +"${list.count { it.done }} of ${list.size} as in the guide" }
+            }
+            s.state == SlotState.UNKNOWN -> {
+                b { +"Upgrades" }
+                span { +"unknown until the item is read" }
+            }
+            else -> b { +"Upgrades to apply" }
+        }
+    }
+    div(className = "dg-ench") {
+        list.forEach { u ->
+            val state = when {
+                !owned -> ""
+                u.done -> "have"
+                else -> "missing"
+            }
+            span(className = "dg-ench-chip" + if (state.isNotEmpty()) " $state" else "", key = u.name) {
+                when (state) {
+                    "have" -> span(className = "dg-ench-mark have") { +"✓" }
+                    "missing" -> span(className = "dg-ench-mark missing") { +"+" }
+                }
+                +u.name
+                u.now?.takeIf { owned }?.let { span(className = "dg-ench-level") { +" (now $it)" } }
+            }
+        }
     }
 }
 
@@ -282,13 +350,21 @@ private fun NodeBuilder.enchants(s: ScannedSlot) {
 /** Whether the check of a progression line passes. All its parts have to pass. */
 private fun detailDone(guide: DianaGuide, line: PathDetail, scanned: List<ScannedSlot>, owned: Set<String>?): Boolean {
     fun has(key: String) = scanned.firstOrNull { it.slot.key == key }?.state == SlotState.HAVE
+    fun upgrade(key: String, name: (ScannedSlot) -> String?): Boolean {
+        val s = scanned.firstOrNull { it.slot.key == key } ?: return false
+        val wanted = name(s) ?: return true
+        return s.state == SlotState.HAVE && upgradeList(s).firstOrNull { it.name == wanted }?.done == true
+    }
     val enchant = line.enchant?.split(":")?.takeIf { it.size == 3 }
     return line.slots.all(::has) &&
         (line.items.isEmpty() || owned?.let { ids -> line.items.any { it in ids } } == true) &&
         (line.magicalPower == null || (GuideApi.magicalPower ?: 0) >= line.magicalPower) &&
         (enchant == null || (scanned.firstOrNull { it.slot.key == enchant[0] }?.enchants?.get(enchant[1]) ?: 0) >= (enchant[2].toIntOrNull() ?: 1)) &&
         (line.attributes == null || attrRows(guide, AttributeShopping.profileLevels).all { it.maxed }) &&
-        (!line.magicFind || magicFindDone(guide, scanned, owned))
+        (!line.magicFind || magicFindDone(guide, scanned, owned)) &&
+        line.reforge.all { key -> upgrade(key) { s -> s.slot.reforge?.let { "$it reforge" } } } &&
+        line.recomb.all { key -> upgrade(key) { s -> "Recombobulated".takeIf { s.slot.recomb } } } &&
+        line.scroll.all { key -> upgrade(key) { s -> s.slot.scroll?.let(::itemName) } }
 }
 
 /** Every Magic Find source of the guide that always counts is there. */

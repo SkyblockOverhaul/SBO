@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideApi
 import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.utils.TextUtil.removeFormatting
@@ -14,7 +15,14 @@ import net.sbo.mod.utils.game.ItemLookup
 
 /** A worn equipment piece with what the Loadout needs from it. */
 @Serializable
-internal data class WornPiece(val id: String, val lore: List<String> = emptyList(), val enchants: Map<String, Int> = emptyMap())
+internal data class WornPiece(
+    val id: String,
+    val lore: List<String> = emptyList(),
+    val enchants: Map<String, Int> = emptyMap(),
+    val reforge: String? = null,
+    val recomb: Boolean = false,
+    val scroll: String? = null
+)
 
 /** A piece put on by a right click at [at]. */
 @Serializable
@@ -142,7 +150,8 @@ internal object EquipmentReader {
         val lookup = ItemLookup(stack)
         val id = lookup.sbId.takeIf { it.isNotEmpty() } ?: return null
         stacks[id] = stack.copy()
-        return WornPiece(id, lookup.cleanLoreList, lookup.enchantments)
+        val upgrades = GearScan.upgrades(lookup)
+        return WornPiece(id, lookup.cleanLoreList, lookup.enchantments, upgrades.reforge, upgrades.recomb, upgrades.scroll)
     }
 
     private fun name(stack: ItemStack): String = stack.hoverName.string.removeFormatting().trim()

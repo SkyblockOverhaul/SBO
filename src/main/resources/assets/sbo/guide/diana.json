@@ -24,6 +24,8 @@
         "title": "Crown of Avarice",
         "details": [
           { "text": "Swap the Crown of Greed for a plain Crown of Avarice and keep it on while you kill. It levels from the coins you collect.", "slots": ["helmet"] },
+          { "text": "Put Ultimate Wise V on your Aspect of the Void so teleporting costs less mana.", "enchant": "travel:ultimate_wise:5" },
+          { "text": "Apply a Sapphire Power Scroll to your spade.", "scroll": ["spade"] },
           { "text": "A plain levelling crown beats a 1b crown for profit: the Scavenger coins from rare mobs are worth more than the 1 to 2 Magic Find a 1b crown adds." },
           { "text": "When a crown reaches 1b, sell it and level a new plain one. Keep one 1b crown for yourself for other content." }
         ]
@@ -34,7 +36,9 @@
           { "text": "Get the Infernal Crimson chestplate, leggings and boots. Even at 0 stars they deal about 15 to 20% more damage than Mythos.", "slots": ["chestplate", "leggings", "boots"] },
           { "text": "Swap the Mythos cloak for the Golden Fleece: +5 Magic Find on Mythological mobs and +15 Tracking.", "slots": ["cloak"] },
           { "text": "Get a second Mythic Griffin with a Hephaestus Relic and swap to it when you enter combat. The rules are in Pet Rules.", "slots": ["petCombat"] },
-          { "text": "Reach 1800 Magical Power.", "magicalPower": 1800 }
+          { "text": "Reach 1800 Magical Power.", "magicalPower": 1800 },
+          { "text": "Reforge your armor Ancient and recombobulate every piece.", "reforge": ["helmet", "chestplate", "leggings", "boots"], "recomb": ["helmet", "chestplate", "leggings", "boots"] },
+          { "text": "Reforge your Mythos belt Bloodshot.", "reforge": ["belt"] }
         ]
       },
       {
@@ -42,6 +46,7 @@
         "details": [
           { "text": "Star your armor and keep raising your Magical Power." },
           { "text": "Put Looting VII on your Daedalus Blade for +25 Magic Find.", "enchant": "weapon:looting:7" },
+          { "text": "Put The One on your Mythos necklace.", "enchant": "necklace:ultimate_the_one:1" },
           { "text": "Max every attribute in the Attributes tab: the Must ones first, then Should, then Can.", "attributes": "all" },
           { "text": "Get every Magic Find source in the Magic Find tab, then the Tracking ones, cheapest per point first. The step is done when all items, enchants, attributes and Magic Find sources are there.", "magicFind": true }
         ]
@@ -51,7 +56,7 @@
   },
   "slots": [
     {
-      "key": "helmet", "group": "Armor", "type": "Helmet", "name": "Crown of Avarice", "rarity": "legendary",
+      "key": "helmet", "group": "Armor", "type": "Helmet", "name": "Crown of Avarice", "rarity": "mythic", "reforge": "Ancient", "recomb": true,
       "ids": ["CROWN_OF_AVARICE", "CROWN_OF_AVARICE_CELEBRATION"], "icon": "CROWN_OF_AVARICE", "loreMagicFind": true,
       "gains": ["+9 to 10 MF"],
       "why": "Keep a plain, levelling crown. Scavenger coins from rare mobs beat the 1 to 2 MF a 1b crown adds.",
@@ -60,13 +65,13 @@
         { "id": "growth", "name": "Growth", "level": 6 },
         { "id": "protection", "name": "Protection", "level": 6 },
         { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
-        { "id": "strong_vitality", "name": "Strong Vitality", "level": 5 },
+        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 },
         { "id": "respiration", "name": "Respiration", "level": 4 },
         { "id": "aqua_affinity", "name": "Aqua Affinity", "level": 1 }
       ]
     },
     {
-      "key": "chestplate", "group": "Armor", "type": "Chestplate", "name": "Infernal Crimson Chestplate", "rarity": "legendary",
+      "key": "chestplate", "group": "Armor", "type": "Chestplate", "name": "Infernal Crimson Chestplate", "rarity": "mythic", "reforge": "Ancient", "recomb": true,
       "ids": ["INFERNAL_CRIMSON_CHESTPLATE"], "icon": "INFERNAL_CRIMSON_CHESTPLATE",
       "gains": ["~15 to 20% damage"],
       "why": "0 star Infernal Crimson outdamages Mythos by about 15 to 20%. Get it after the crown, together with 1800 MP.",
@@ -75,11 +80,11 @@
         { "id": "growth", "name": "Growth", "level": 6 },
         { "id": "protection", "name": "Protection", "level": 6 },
         { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
-        { "id": "strong_vitality", "name": "Strong Vitality", "level": 5 }
+        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 }
       ]
     },
     {
-      "key": "leggings", "group": "Armor", "type": "Leggings", "name": "Infernal Crimson Leggings", "rarity": "legendary",
+      "key": "leggings", "group": "Armor", "type": "Leggings", "name": "Infernal Crimson Leggings", "rarity": "mythic", "reforge": "Ancient", "recomb": true,
       "ids": ["INFERNAL_CRIMSON_LEGGINGS"], "icon": "INFERNAL_CRIMSON_LEGGINGS",
       "gains": ["~15 to 20% damage"],
       "why": "Part of the 3 piece Infernal Crimson set the guide uses with the crown.",
@@ -89,11 +94,11 @@
         { "id": "protection", "name": "Protection", "level": 6 },
         { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
         { "id": "smarty_pants", "name": "Smarty Pants", "level": 5 },
-        { "id": "strong_vitality", "name": "Strong Vitality", "level": 5 }
+        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 }
       ]
     },
     {
-      "key": "boots", "group": "Armor", "type": "Boots", "name": "Infernal Crimson Boots", "rarity": "legendary",
+      "key": "boots", "group": "Armor", "type": "Boots", "name": "Infernal Crimson Boots", "rarity": "mythic", "reforge": "Ancient", "recomb": true,
       "ids": ["INFERNAL_CRIMSON_BOOTS"], "icon": "INFERNAL_CRIMSON_BOOTS",
       "gains": ["~15 to 20% damage"],
       "why": "Part of the 3 piece Infernal Crimson set the guide uses with the crown.",
@@ -104,7 +109,7 @@
         { "id": "growth", "name": "Growth", "level": 6 },
         { "id": "protection", "name": "Protection", "level": 6 },
         { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
-        { "id": "strong_vitality", "name": "Strong Vitality", "level": 5 },
+        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 },
         { "id": "sugar_rush", "name": "Sugar Rush", "level": 3 }
       ]
     },
@@ -112,7 +117,10 @@
       "key": "necklace", "group": "Equipment", "type": "Necklace", "name": "Mythos Necklace", "rarity": "legendary",
       "ids": ["MYTHOS_NECKLACE"], "icon": "MYTHOS_NECKLACE",
       "gains": ["2x stats at Diana"],
-      "why": "Mythos equipment doubles its stats in the Hub during Diana's Mythological Ritual."
+      "why": "Mythos equipment doubles its stats in the Hub during Diana's Mythological Ritual.",
+      "enchants": [
+        { "id": "ultimate_the_one", "name": "The One", "ultimate": true }
+      ]
     },
     {
       "key": "cloak", "group": "Equipment", "type": "Cloak", "name": "Golden Fleece", "rarity": "legendary",
@@ -121,7 +129,7 @@
       "why": "The cloak of the guide setup. Its MF only counts on Mythological mobs, so /stats does not show it."
     },
     {
-      "key": "belt", "group": "Equipment", "type": "Belt", "name": "Mythos Belt", "rarity": "legendary",
+      "key": "belt", "group": "Equipment", "type": "Belt", "name": "Mythos Belt", "rarity": "legendary", "reforge": "Bloodshot",
       "ids": ["MYTHOS_BELT"], "icon": "MYTHOS_BELT",
       "gains": ["2x stats at Diana"],
       "why": "Mythos equipment doubles its stats during the ritual."
@@ -161,10 +169,13 @@
       "key": "travel", "group": "Hotbar", "type": "Travel", "name": "Aspect of the Void", "rarity": "epic",
       "ids": ["ASPECT_OF_THE_VOID"], "icon": "ASPECT_OF_THE_VOID",
       "gains": [],
-      "why": "For burrow to burrow teleporting."
+      "why": "For burrow to burrow teleporting.",
+      "enchants": [
+        { "id": "ultimate_wise", "name": "Ultimate Wise", "level": 5, "ultimate": true }
+      ]
     },
     {
-      "key": "spade", "buy": "Deific Spade", "group": "Hotbar", "type": "Spade", "name": "Erudite Deific Spade", "rarity": "legendary",
+      "key": "spade", "buy": "Deific Spade", "group": "Hotbar", "type": "Spade", "name": "Erudite Deific Spade", "rarity": "legendary", "scroll": "SAPPHIRE_POWER_SCROLL",
       "ids": ["DEIFIC_SPADE"], "icon": "DEIFIC_SPADE",
       "gains": ["10 burrows per chain"],
       "why": "Each spade upgrade and the Erudite reforge add 2 burrows per chain."

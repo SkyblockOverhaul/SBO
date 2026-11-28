@@ -61,6 +61,18 @@ class ItemLookup(private val stack: ItemStack) {
             tag?.keySet()?.associateWith { tag.getInt(it).orElse(0) }.orEmpty()
         }.also { enchantmentsCached = it }
 
+    /** The reforge id like "ancient". Empty without a reforge. */
+    val modifier: String
+        get() = nbt?.getString("modifier")?.orElse("").orEmpty()
+
+    /** True when a Recombobulator 3000 raised the rarity. */
+    val recombobulated: Boolean
+        get() = (nbt?.getInt("rarity_upgrades")?.orElse(0) ?: 0) > 0
+
+    /** The power ability scroll id like "SAPPHIRE_POWER_SCROLL". Empty without a scroll. */
+    val powerScroll: String
+        get() = nbt?.getString("power_ability_scroll")?.orElse("").orEmpty()
+
     private var cleanLoreListCached: List<String>? = null
     val cleanLoreList: List<String>
         get() = cleanLoreListCached ?: stack[DataComponents.LORE]?.lines?.map { it.string.removeFormatting() }

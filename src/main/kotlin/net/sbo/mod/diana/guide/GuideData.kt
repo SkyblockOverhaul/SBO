@@ -28,6 +28,9 @@ internal data class GuideCredit(
  * @property enchant "slot:enchant:level" like "weapon:looting:7"
  * @property attributes "all" when every attribute has to be maxed
  * @property magicFind every Magic Find source of the guide that always counts has to be there
+ * @property reforge Loadout slot keys whose item has to carry the reforge of the slot
+ * @property recomb Loadout slot keys whose item has to be recombobulated
+ * @property scroll Loadout slot keys whose item has to carry the power scroll of the slot
  */
 @Serializable
 internal data class PathDetail(
@@ -37,9 +40,14 @@ internal data class PathDetail(
     val magicalPower: Int? = null,
     val enchant: String? = null,
     val attributes: String? = null,
-    val magicFind: Boolean = false
+    val magicFind: Boolean = false,
+    val reforge: List<String> = emptyList(),
+    val recomb: List<String> = emptyList(),
+    val scroll: List<String> = emptyList()
 ) {
-    val checked: Boolean get() = slots.isNotEmpty() || items.isNotEmpty() || magicalPower != null || enchant != null || attributes != null || magicFind
+    val checked: Boolean
+        get() = slots.isNotEmpty() || items.isNotEmpty() || magicalPower != null || enchant != null || attributes != null ||
+            magicFind || reforge.isNotEmpty() || recomb.isNotEmpty() || scroll.isNotEmpty()
 }
 
 /**
@@ -80,6 +88,9 @@ internal data class GuidePet(val type: String, val tier: String, val heldItem: S
  * @property price the Skyblock id that is priced when missing. The first id when null
  * @property buy what to search on the bazaar or the auction house when the slot name is not the item name
  * @property loreMagicFind the lore of the owned item says how much Magic Find it gives. Shown instead of the first gain
+ * @property reforge the reforge the item should have like "Ancient". Null when any is fine
+ * @property recomb true when the item should be recombobulated
+ * @property scroll the power scroll id the item should have like "SAPPHIRE_POWER_SCROLL"
  */
 @Serializable
 internal data class GuideSlot(
@@ -97,7 +108,10 @@ internal data class GuideSlot(
     val loreMagicFind: Boolean = false,
     val gains: List<String> = emptyList(),
     val why: String,
-    val enchants: List<GuideEnchant> = emptyList()
+    val enchants: List<GuideEnchant> = emptyList(),
+    val reforge: String? = null,
+    val recomb: Boolean = false,
+    val scroll: String? = null
 ) {
     val priceId: String? get() = price ?: ids.firstOrNull()
 }
