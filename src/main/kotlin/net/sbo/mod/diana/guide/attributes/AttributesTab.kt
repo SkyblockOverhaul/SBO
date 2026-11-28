@@ -56,7 +56,7 @@ internal data class AttrRow(
     val coins: Long? get() = if (shards != null && price != null) shards * price else null
 }
 
-private enum class AttrFilter(val label: String) { ALL("All"), MUST("Must"), SHOULD("Should"), CAN("Can"), NOT_MAXED("Not maxed") }
+private enum class AttrFilter(val label: String) { ALL("All"), MUST("Must"), SHOULD("Should"), CAN("Can") }
 
 private data class AttrProps(val guide: DianaGuide, val profileLevels: Map<String, Int>?, val now: Long)
 
@@ -70,15 +70,16 @@ internal fun NodeBuilder.attributesTab(guide: DianaGuide, profileLevels: Map<Str
  */
 private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, profileLevels, now) ->
     var filter by useState(AttrFilter.ALL)
+    var notMaxed by useState(false)
     val all = attrRows(guide, profileLevels)
     val rows = all.filter { row ->
-        when (filter) {
+        val priority = when (filter) {
             AttrFilter.ALL -> true
             AttrFilter.MUST -> row.attr.priority == "must"
             AttrFilter.SHOULD -> row.attr.priority == "should"
             AttrFilter.CAN -> row.attr.priority == "can"
-            AttrFilter.NOT_MAXED -> !row.maxed
         }
+        priority && (!notMaxed || !row.maxed)
     }
     val known = all.any { it.level != null }
     val readAt = AttributeMenuReader.readAt
@@ -126,6 +127,11 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
         AttrFilter.entries.forEach { entry ->
             button(className = if (filter == entry) "dg-filter on" else "dg-filter", key = entry.name, onClick = { filter = entry }) { +entry.label }
         }
+        button(
+            className = if (notMaxed) "dg-filter dg-filter-toggle on" else "dg-filter dg-filter-toggle",
+            title = "Hide maxed attributes. Works with All, Must, Should and Can",
+            onClick = { notMaxed = !notMaxed }
+        ) { +((if (notMaxed) "✓ " else "") + "Not maxed") }
         div(className = "dg-grow")
         span(className = "dg-hint dg-source") {
             +((if (readAt == null) "Levels from your SBO profile" else menuReadText(now - readAt)) +
