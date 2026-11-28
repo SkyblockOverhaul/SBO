@@ -19,13 +19,37 @@ internal data class GuideCredit(
 )
 
 /**
- * One step of the guide path.
+ * One line of a progression step. When its check passes the line is struck through. A line without a check is an
+ * explanation and never is.
+ *
+ * @property slots Loadout slot keys that all have to be there
+ * @property items Skyblock ids of which the player has to own one
+ * @property magicalPower the Magical Power from the SBO profile that has to be reached
+ * @property enchant "slot:enchant:level" like "weapon:looting:7"
+ * @property attributes "all" when every attribute has to be maxed
+ * @property magicFind every Magic Find source of the guide that always counts has to be there
+ */
+@Serializable
+internal data class PathDetail(
+    val text: String,
+    val slots: List<String> = emptyList(),
+    val items: List<String> = emptyList(),
+    val magicalPower: Int? = null,
+    val enchant: String? = null,
+    val attributes: String? = null,
+    val magicFind: Boolean = false
+) {
+    val checked: Boolean get() = slots.isNotEmpty() || items.isNotEmpty() || magicalPower != null || enchant != null || attributes != null || magicFind
+}
+
+/**
+ * One step of the progression.
  *
  * @property title the short name in the step bar
  * @property details what to get or do in this step, one sentence per line for players who just start with Diana
  */
 @Serializable
-internal data class PathStep(val title: String, val details: List<String> = emptyList())
+internal data class PathStep(val title: String, val details: List<PathDetail> = emptyList())
 
 @Serializable
 internal data class GuidePath(val steps: List<PathStep>, val goal: String)

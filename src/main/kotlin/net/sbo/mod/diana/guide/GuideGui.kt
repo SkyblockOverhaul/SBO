@@ -49,9 +49,9 @@ object GuideGui {
     private val TABS = listOf(
         "loadout" to "Loadout",
         "mf" to "Magic Find",
+        "tracking" to "Tracking",
         "attributes" to "Attributes",
         "pets" to "Pet Rules",
-        "tracking" to "Tracking",
         "technique" to "Technique",
     )
 

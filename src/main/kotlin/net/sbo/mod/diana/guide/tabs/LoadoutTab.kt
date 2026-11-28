@@ -10,7 +10,9 @@ import net.sbo.guilib.core.dsl.item
 import net.sbo.guilib.core.dsl.span
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.DianaGuide
+import net.sbo.mod.diana.guide.GuideApi
 import net.sbo.mod.diana.guide.GuideData
+import net.sbo.mod.diana.guide.PathDetail
 import net.sbo.mod.diana.guide.ScannedSlot
 import net.sbo.mod.diana.guide.SlotState
 import net.sbo.mod.diana.guide.attributes.AttributeShopping
@@ -89,9 +91,10 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
                 div(className = "dg-step-detail", key = "detail$openStep") {
                     div(className = "dg-step-title") { +"Step ${openStep + 1}: ${entry.title}" }
                     entry.details.forEach { line ->
-                        div(className = "dg-step-item", key = line) {
-                            span(className = "dg-step-dot") { +"•" }
-                            span(className = "dg-step-text") { +line }
+                        val done = line.checked && detailDone(guide, line, scanned, owned)
+                        div(className = "dg-step-item" + if (done) " done" else "", key = line.text) {
+                            span(className = "dg-step-dot") { +if (done) "✓" else "•" }
+                            span(className = "dg-step-text") { +line.text }
                         }
                     }
                 }
@@ -251,6 +254,23 @@ private fun NodeBuilder.enchants(s: ScannedSlot) {
     }
 }
 
+/** Whether the check of a progression line passes. All its parts have to pass. */
+private fun detailDone(guide: DianaGuide, line: PathDetail, scanned: List<ScannedSlot>, owned: Set<String>?): Boolean {
+    fun has(key: String) = scanned.firstOrNull { it.slot.key == key }?.state == SlotState.HAVE
+    val enchant = line.enchant?.split(":")?.takeIf { it.size == 3 }
+    return line.slots.all(::has) &&
+        (line.items.isEmpty() || owned?.let { ids -> line.items.any { it in ids } } == true) &&
+        (line.magicalPower == null || (GuideApi.magicalPower ?: 0) >= line.magicalPower) &&
+        (enchant == null || (scanned.firstOrNull { it.slot.key == enchant[0] }?.enchants?.get(enchant[1]) ?: 0) >= (enchant[2].toIntOrNull() ?: 1)) &&
+        (line.attributes == null || attrRows(guide, AttributeShopping.profileLevels).all { it.maxed }) &&
+        (!line.magicFind || magicFindDone(guide, scanned, owned))
+}
+
+/** Every Magic Find source of the guide that always counts is there. */
+private fun magicFindDone(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<String>?): Boolean =
+    mfRows(MAGIC_FIND, guide, scanned, owned).filter { it.group != "Only sometimes" && it.group != "Other sources in /stats" }
+        .all { it.state == MfState.HAVE }
+
 /**
  * The first step of the progression that is not done. Every step is checked on its own and the magical power of the
  * steps is not read. Step 1 needs the Mythos necklace, belt and bracelet. Step 2 needs the Crown of Avarice. Step 3
@@ -264,8 +284,7 @@ private fun pathStep(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<S
         s.state == SlotState.HAVE && s.slot.enchants.all { (s.enchants?.get(it.id) ?: 0) >= (it.level ?: 1) }
     }
     val attributesMaxed = attrRows(guide, AttributeShopping.profileLevels).all { it.maxed }
-    val magicFind = mfRows(MAGIC_FIND, guide, scanned, owned).filter { it.group != "Only sometimes" && it.group != "Other sources in /stats" }
-    val magicFindMaxed = magicFind.all { it.state == MfState.HAVE }
+    val magicFindMaxed = magicFindDone(guide, scanned, owned)
     return when {
         !has("necklace", "belt", "bracelet") -> 0
         !has("helmet") -> 1

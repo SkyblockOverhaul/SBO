@@ -79,7 +79,7 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
     }
     val known = all.any { it.level != null }
     val readAt = AttributeMenuReader.readAt
-    val mustCoins = all.filter { it.attr.priority == "must" }.mapNotNull { it.coins }.sum()
+    val coins = rows.mapNotNull { it.coins }.sum()
 
     if (!known) {
         div(className = "dg-banner") {
@@ -93,13 +93,11 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
             span(className = "dg-stat-name") { +"Maxed " }
             +"${all.count { it.maxed }} of ${all.size}"
         }
-        if (mustCoins > 0) span(className = "dg-stat") {
-            span(className = "dg-stat-name") { +"Must to max " }
-            +shortCoins(mustCoins.toDouble())
+        span(className = "dg-stat") {
+            span(className = "dg-stat-name") { +"To max (${filter.label}) " }
+            +if (coins > 0) shortCoins(coins.toDouble()) else "-"
         }
-        span(className = "dg-hint dg-grow") {
-            +if (readAt == null) "Levels from your SBO profile." else menuReadText(now - readAt)
-        }
+        div(className = "dg-grow")
         button(
             disabled = !GearScan.onSkyblock(),
             title = if (GearScan.onSkyblock()) "Opens /attributemenu and outlines Advanced Mode and Next Page until every page was read" else "Join SkyBlock to open the Attribute Menu",
@@ -110,6 +108,8 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
         AttrFilter.entries.forEach { entry ->
             button(className = if (filter == entry) "dg-filter on" else "dg-filter", key = entry.name, onClick = { filter = entry }) { +entry.label }
         }
+        div(className = "dg-grow")
+        span(className = "dg-hint dg-source") { +if (readAt == null) "Levels from your SBO profile" else menuReadText(now - readAt) }
     }
     val notes = guide.attributes.associate { it.title to it.note }
     rows.groupBy { it.group }.forEach { (group, list) ->
@@ -124,12 +124,11 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
     if (rows.isEmpty()) div(className = "dg-hint") { +"Every attribute here is maxed." }
 }
 
-/** How long ago the Attribute Menu was read and how many of its pages. */
+/** How long ago the Attribute Menu was read and how many of its pages, short for the filter row. */
 private fun menuReadText(elapsed: Long): String {
-    val count = AttributeMenuReader.pageCount ?: return "Read from the Attribute Menu ${ago(elapsed)}."
+    val count = AttributeMenuReader.pageCount ?: return "Attribute Menu read ${ago(elapsed)}"
     val read = AttributeMenuReader.pagesRead.size
-    val rest = if (read < count) " Turn the other pages for every attribute." else ""
-    return "Read $read of $count pages of the Attribute Menu ${ago(elapsed)}.$rest"
+    return "$read of $count pages read ${ago(elapsed)}" + if (read < count) ", turn the rest for all" else ""
 }
 
 /**

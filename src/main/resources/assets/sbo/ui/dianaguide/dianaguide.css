@@ -185,6 +185,7 @@ body {
 .dg-stat { padding: 0 3px; border-radius: 2px; background-color: var(--panel-2); font-size: 7px; white-space: nowrap; }
 .dg-stat-name { color: var(--muted); }
 .dg-stat.done { color: var(--ok); }
+.dg-source { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 
 .dg-chip { padding: 0 3px; border-radius: 2px; font-size: 7px; border: 1px solid transparent; background-color: var(--panel-2); white-space: nowrap; }
 .dg-chip.have { color: var(--ok); border-color: var(--ok-border); }
@@ -301,6 +302,8 @@ body {
 .dg-step-item { display: flex; gap: 3px; margin-bottom: 1px; }
 .dg-step-dot { flex-shrink: 0; color: var(--muted); }
 .dg-step-text { min-width: 0; color: var(--text-soft); }
+.dg-step-item.done .dg-step-text { color: var(--muted); text-decoration: line-through; }
+.dg-step-item.done .dg-step-dot { color: var(--ok); }
 /* ---- Pet Rules, Tracking ---- */
 .dg-grow { flex-grow: 1; flex-basis: 0; min-width: 0; }
 /* Same column widths in every rule so the arrows and pets line up from row to row */

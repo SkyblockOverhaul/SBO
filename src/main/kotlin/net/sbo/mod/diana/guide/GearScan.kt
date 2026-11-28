@@ -68,7 +68,8 @@ internal object GearScan {
             carried + items.equipment + items.equipmentSets.flatMap { it.orEmpty() } + items.enderChest +
                 items.wardrobe.flatMap { it.orEmpty() } + items.backpacks.flatMap { it.items }
         }.orEmpty().filterNotNull()
-        return slots.map { slot -> if (slot.pet != null) pet(slot, profile) else item(slot, live, stored, profile) }
+        val pets = petSlots(slots.filter { it.pet != null }, profile)
+        return slots.map { slot -> pets[slot.key] ?: item(slot, live, stored, profile) }
     }
 
     /**
@@ -106,29 +107,49 @@ internal object GearScan {
     }
 
     /**
-     * The pet of the slot with its rarity and held item. When the player only has the pet with a lower rarity or another
-     * held item the slot is missing and [ScannedSlot.note] says what is wrong.
+     * The pets of the pet slots. Every pet fills one slot only, like two Griffins for dig and for combat. First every
+     * slot takes a pet that fully matches. A slot without one gets the closest pet that is still free and a
+     * [ScannedSlot.note] with what is wrong, or a note that it needs a second pet when the only one is in use.
      */
-    private fun pet(slot: GuideSlot, profile: PlayerItems?): ScannedSlot {
-        val want = slot.pet ?: return ScannedSlot(slot, SlotState.UNKNOWN, null, null)
-        profile ?: return ScannedSlot(slot, SlotState.UNKNOWN, null, null)
+    private fun petSlots(slots: List<GuideSlot>, profile: PlayerItems?): Map<String, ScannedSlot> {
+        if (profile == null) return slots.associate { it.key to ScannedSlot(it, SlotState.UNKNOWN, null, null) }
         val all = (listOfNotNull(profile.pet) + profile.pets).mapNotNull { item ->
-            petInfo(item)?.let { info -> Triple(item, info, info.text("heldItem")) }
-        }.filter { (_, info, _) -> info.text("type") == want.type }
-        val found = all.firstOrNull { (_, info, held) -> info.text("tier") == want.tier && held?.contains(want.heldItem) == true }
-        if (found != null) return ScannedSlot(slot, SlotState.HAVE, found.first.built?.stack(), null, found.third)
-        val best = all.maxByOrNull { (_, info, held) ->
-            PET_TIERS.indexOf(info.text("tier")) * 2 + if (held?.contains(want.heldItem) == true) 1 else 0
-        } ?: return ScannedSlot(slot, SlotState.MISSING, null, null, note = "You have no ${title(want.type)} pet.")
-        val tier = best.second.text("tier") ?: "COMMON"
-        val held = best.third
-        val wrong = listOfNotNull(
-            "it is ${title(tier)} and the guide wants ${title(want.tier)}".takeIf { tier != want.tier },
-            (if (held == null) "it holds no item" else "it holds ${title(held)}")
-                .takeIf { held?.contains(want.heldItem) != true }?.let { "$it and the guide wants ${title(want.heldItem)}" }
-        )
-        return ScannedSlot(slot, SlotState.MISSING, best.first.built?.stack(), null, held, note = "Your ${title(want.type)}: ${wrong.joinToString(", ")}.")
+            petInfo(item)?.let { info -> OwnedPetItem(item, info.text("type"), info.text("tier") ?: "COMMON", info.text("heldItem")) }
+        }
+        val used = HashMap<OwnedPetItem, GuideSlot>()
+        val result = LinkedHashMap<String, ScannedSlot>()
+        slots.forEach { slot ->
+            val want = slot.pet ?: return@forEach
+            val found = all.firstOrNull { it !in used && it.type == want.type && it.tier == want.tier && it.held?.contains(want.heldItem) == true }
+                ?: return@forEach
+            used[found] = slot
+            result[slot.key] = ScannedSlot(slot, SlotState.HAVE, found.item.built?.stack(), null, found.held)
+        }
+        slots.filter { it.key !in result }.forEach { slot ->
+            val want = slot.pet ?: return@forEach
+            val name = title(want.type)
+            val free = all.filter { it !in used && it.type == want.type }
+            val best = free.maxByOrNull { PET_TIERS.indexOf(it.tier) * 2 + if (it.held?.contains(want.heldItem) == true) 1 else 0 }
+            if (best == null) {
+                val taken = used.entries.firstOrNull { it.key.type == want.type }?.value
+                val note = if (taken != null) "You need a second $name for this. Your $name is used for ${taken.name}."
+                else "You have no $name pet."
+                result[slot.key] = ScannedSlot(slot, SlotState.MISSING, null, null, note = note)
+                return@forEach
+            }
+            val wrong = listOfNotNull(
+                "it is ${title(best.tier)} and the guide wants ${title(want.tier)}".takeIf { best.tier != want.tier },
+                (if (best.held == null) "it holds no item" else "it holds ${title(best.held)}")
+                    .takeIf { best.held?.contains(want.heldItem) != true }?.let { "$it and the guide wants ${title(want.heldItem)}" }
+            )
+            val whose = if (used.keys.any { it.type == want.type }) "Your second $name" else "Your $name"
+            result[slot.key] = ScannedSlot(slot, SlotState.MISSING, best.item.built?.stack(), null, best.held, note = "$whose: ${wrong.joinToString(", ")}.")
+        }
+        return result
     }
+
+    /** A pet item of the profile with its type, rarity and held item. Compared by the item so two equal pets differ. */
+    private class OwnedPetItem(val item: DisplayItem, val type: String?, val tier: String, val held: String?)
 
     /** "FOUR_EYED_FISH" to "Four Eyed Fish". */
     private fun title(id: String): String = id.lowercase().split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }

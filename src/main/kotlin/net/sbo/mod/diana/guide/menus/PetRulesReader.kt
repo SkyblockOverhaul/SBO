@@ -1,8 +1,10 @@
 package net.sbo.mod.diana.guide.menus
 
+import kotlinx.serialization.Serializable
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.diana.guide.RuleMatch
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.events.TickScheduler.sleep
@@ -19,6 +21,7 @@ import net.sbo.mod.utils.game.ItemLookup
  * @property pet the pet name without its level like "Griffin"
  * @property heldItem the held item name like "Hephaestus Relic" or null without one
  */
+@Serializable
 internal data class AutopetRule(
     val trigger: String,
     val condition: String,
@@ -28,25 +31,29 @@ internal data class AutopetRule(
     val enabled: Boolean
 )
 
+/** What the Autopet menu showed on one profile. */
+@Serializable
+internal data class AutopetState(val rules: List<AutopetRule> = emptyList(), val readAt: Long? = null)
+
 /** Whether a guide pet rule is in the Autopet menu of the player. */
 internal enum class RuleState { SET_UP, DISABLED, MISSING, UNKNOWN }
 
 /**
  * Reads the pet rules of the player from the Autopet menu (/pets and then Autopet). It reads every time the menu opens.
- * That costs one title check per menu and one pass over the menu items. The rules are kept until the game closes.
+ * That costs one title check per menu and one pass over the menu items. The rules are saved per profile in
+ * .sbo/autopet.json so they are still there after a restart.
  */
 internal object PetRulesReader {
     private const val MENU_ITEMS_DELAY_MS = 500L
     private const val MENU_TITLE = "Autopet"
     private const val RULE_LINE = "Autopet Rule #"
 
-    @Volatile
-    var rules: List<AutopetRule>? = null
-        private set
+    private val saved = ProfileSaved("autopet.json", AutopetState.serializer(), "Autopet rules")
 
-    @Volatile
-    var readAt: Long? = null
-        private set
+    /** Null until the Autopet menu was read on this profile. */
+    val rules: List<AutopetRule>? get() = saved.get()?.rules
+
+    val readAt: Long? get() = saved.get()?.readAt
 
     /** The items arrive a moment after the menu opens. */
     @SboEvent
@@ -61,8 +68,7 @@ internal object PetRulesReader {
         val own = mc.player?.inventory
         val items = screen.menu.slots.filter { it.container !== own && !it.item.isEmpty }.map { it.item }
         if (items.isEmpty()) return
-        rules = items.mapNotNull(::parse)
-        readAt = System.currentTimeMillis()
+        saved.set(AutopetState(items.mapNotNull(::parse), System.currentTimeMillis()))
     }
 
     private fun parse(stack: ItemStack): AutopetRule? {

@@ -15,6 +15,7 @@ import net.sbo.mod.profileviewer.ViewedProfile
  * @property perks Mythological Ritual perk key like "dianas_favor" to its level
  * @property tracking tracking source id of the backend like "goldenFleece" to the Tracking it gives
  * @property pets the pets of the player with rarity and held item
+ * @property magicalPower the Magical Power of the accessory bag
  * @property skills skill name in lower case like "combat" to its level. Null while the skills API is off
  */
 internal object GuideApi {
@@ -42,6 +43,10 @@ internal object GuideApi {
     var pets: List<OwnedPet>? = null
         private set
 
+    @Volatile
+    var magicalPower: Int? = null
+        private set
+
     fun update(loaded: ViewedProfile) {
         val diana = loaded.stats["diana"]?.get("")
         bestiary = levels(diana?.get("dianaBestiary"))
@@ -49,6 +54,7 @@ internal object GuideApi {
         tracking = loaded.tracking?.sources?.associate { it.id to it.value }
         skills = loaded.general?.skills?.mapValues { it.value.level }
         pets = GearScan.pets(loaded.items)
+        magicalPower = loaded.general?.magicalPower
         dataAt = loaded.dataAt ?: System.currentTimeMillis()
     }
 
