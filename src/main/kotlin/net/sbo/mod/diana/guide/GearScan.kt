@@ -10,6 +10,7 @@ import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.menus.EquipmentReader
+import net.sbo.mod.diana.guide.menus.WornSlot
 import net.sbo.mod.profileviewer.DisplayItem
 import net.sbo.mod.profileviewer.PlayerItems
 import net.sbo.mod.utils.HypixelModApi
@@ -62,8 +63,8 @@ internal object GearScan {
     /**
      * A slot only counts what the player carries. Armor counts while worn and the other items while in the inventory.
      * Storage, ender chest, backpacks, wardrobe and equipment sets do not count.
-     * Equipment counts while worn. Worn means put on by a right click, shown in /stats when that was read after the
-     * profile, or else worn in the profile.
+     * Equipment counts while worn. Per slot the newest of equipment menu read, right click and SBO profile decides, see
+     * [EquipmentReader.worn].
      * On SkyBlock armor and inventory are only read live. The profile copy of them can be minutes old and would still
      * have an item the player just put away. Off SkyBlock the lobby items mean nothing so the profile copy is used instead.
      */
@@ -74,14 +75,12 @@ internal object GearScan {
         val inventoryLive = player?.let { p -> (0 until 36).map { p.inventory.getItem(it) } }.orEmpty().filter { !it.isEmpty }
         val armorStored = if (onSkyblock) emptyList() else profile?.armor.orEmpty().filterNotNull()
         val inventoryStored = if (onSkyblock) emptyList() else profile?.inventory.orEmpty().filterNotNull()
-        val menuEquipment = EquipmentReader.newer()
-        val wornLive = EquipmentReader.equipped() + if (menuEquipment) EquipmentReader.items else emptyList()
-        val wornStored = if (menuEquipment) emptyList() else profile?.equipment.orEmpty().filterNotNull()
+        val wornStored = profile?.equipment.orEmpty().filterNotNull()
         val pets = petSlots(slots.filter { it.pet != null }, profile)
         return slots.map { slot ->
             pets[slot.key] ?: when (slot.group) {
                 ARMOR -> item(slot, armorLive, armorStored, profile)
-                EQUIPMENT -> item(slot, wornLive, wornStored, profile)
+                EQUIPMENT -> EquipmentReader.worn(slot.ids)?.let { worn(slot, it, profile) } ?: item(slot, emptyList(), wornStored, profile)
                 else -> item(slot, inventoryLive, inventoryStored, profile)
             }
         }
@@ -97,6 +96,13 @@ internal object GearScan {
         val live = if (onSkyblock) liveItems().mapNotNull { ItemLookup(it).sbId } else emptyList()
         val stored = profile?.let { items -> items.all() + items.stored() }.orEmpty().mapNotNull(::sbId)
         return (live + stored).toSet()
+    }
+
+    /** A slot from a menu read or right click. The icon comes from this session or else from any profile item with that id. */
+    private fun worn(slot: GuideSlot, worn: WornSlot, profile: PlayerItems?): ScannedSlot {
+        val piece = worn.piece ?: return ScannedSlot(slot, SlotState.MISSING, null, null)
+        val stack = worn.stack ?: profile?.let { items -> (items.all() + items.stored()).firstOrNull { sbId(it) == piece.id }?.built?.stack() }
+        return ScannedSlot(slot, SlotState.HAVE, stack, levels(slot, piece.lore, piece.enchants), magicFind = magicFind(slot, piece.lore))
     }
 
     private fun item(slot: GuideSlot, live: List<ItemStack>, stored: List<DisplayItem>, profile: PlayerItems?): ScannedSlot {

@@ -1,92 +1,141 @@
 package net.sbo.mod.diana.guide.menus
 
+import kotlinx.serialization.Serializable
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.GuideApi
+import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.events.Register
-import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
-import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
+import net.sbo.mod.utils.game.ItemLookup
+
+/** A worn equipment piece with what the Loadout needs from it. */
+@Serializable
+internal data class WornPiece(val id: String, val lore: List<String> = emptyList(), val enchants: Map<String, Int> = emptyMap())
+
+/** A piece put on by a right click at [at]. */
+@Serializable
+internal data class EquipRead(val piece: WornPiece, val at: Long)
+
+/**
+ * What the equipment menus and the equip chat lines showed on one profile.
+ *
+ * @property menu every piece of the last equipment menu read. Null before the first read
+ * @property menuAt when [menu] was read
+ * @property equips the pieces put on by a right click, one per item id
+ */
+@Serializable
+internal data class WornState(
+    val menu: List<WornPiece>? = null,
+    val menuAt: Long? = null,
+    val equips: List<EquipRead> = emptyList()
+)
+
+/**
+ * The newest known state of one equipment slot.
+ *
+ * @property piece the worn piece. Null when the newest source shows the slot without a guide piece
+ * @property stack the item of the piece when it was seen in this session
+ */
+internal class WornSlot(val piece: WornPiece?, val stack: ItemStack?)
 
 /**
  * Reads the worn equipment (necklace, cloak, belt and bracelet) from "Stats & Equipment" (/stats) and "Your Equipment
- * and Stats" (/equipment). The SBO profile shows equipment only a few minutes later, so an item that was just bought
- * and put on would count as missing until then. The Loadout scan treats these items like the ones in the inventory.
- * They are kept until the game closes. They only count while they are newer than the SBO profile, see [newer].
+ * and Stats" (/equipment). The menu is read again every second while it is open, so taking a piece off counts at once.
  * A right click on an equipment piece puts it on with "You equipped a Mythos Necklace!" in chat. That piece is found
- * among the items held shortly before and counts as worn too, see [equipped].
+ * among the items held shortly before.
+ * Both are saved per profile in .sbo so they still count after a restart. For every slot the newest of menu read,
+ * right click and SBO profile wins, see [worn].
  */
 internal object EquipmentReader {
-    private const val MENU_ITEMS_DELAY_MS = 500L
+    private const val READ_EVERY_TICKS = 20
     private const val HELD_KEEP_MS = 5000L
+    private const val MAX_EQUIPS = 20
     private val TITLES = listOf("Stats & Equipment", "Your Equipment")
     private val EQUIPPED = Regex("^You equipped an? (.+)!$")
+
+    private val saved = ProfileSaved("equipment.json", WornState.serializer(), "the worn equipment")
 
     /** The items held in the main hand during the last seconds with the time they were last held. */
     private val held = ArrayList<Pair<ItemStack, Long>>()
 
-    /** Pieces put on by a right click with the time of the chat line. */
-    private val equippedAt = ArrayList<Pair<ItemStack, Long>>()
+    /** The items of the pieces seen in this session by item id, for the icon and tooltip. */
+    private val stacks = HashMap<String, ItemStack>()
 
-    /** The pieces put on by a right click after the SBO profile was fetched. */
-    fun equipped(): List<ItemStack> {
-        val dataAt = GuideApi.dataAt ?: 0L
-        return equippedAt.filter { it.second > dataAt }.map { it.first }
+    private var ticks = 0
+    private var readScreen: AbstractContainerScreen<*>? = null
+
+    /**
+     * The newest state of the slot with the item [ids]. Null when the SBO profile is newer than every menu read and
+     * right click, then the profile counts.
+     */
+    fun worn(ids: Collection<String>): WornSlot? {
+        val state = saved.get() ?: return null
+        val profileAt = GuideApi.dataAt ?: 0L
+        val equip = state.equips.lastOrNull { it.piece.id in ids }?.takeIf { it.at > profileAt }
+        val menuAt = state.menuAt?.takeIf { it > profileAt && state.menu != null }
+        val piece = when {
+            equip != null && (menuAt == null || equip.at > menuAt) -> equip.piece
+            menuAt != null -> state.menu?.firstOrNull { it.id in ids }
+            else -> return null
+        }
+        return WornSlot(piece, piece?.let { stacks[it.id] })
     }
 
     fun register() {
         Register.onChatMessage(EQUIPPED, noFormatting = true) { _, match ->
             val name = match.groupValues[1].trim()
             val stack = held.lastOrNull { name(it.first) == name }?.first ?: return@onChatMessage
-            equippedAt.removeAll { name(it.first) == name }
-            equippedAt += stack to System.currentTimeMillis()
+            val piece = piece(stack) ?: return@onChatMessage
+            val state = saved.get() ?: WornState()
+            val equips = state.equips.filter { it.piece.id != piece.id } + EquipRead(piece, System.currentTimeMillis())
+            saved.set(state.copy(equips = equips.takeLast(MAX_EQUIPS)))
         }
     }
 
-    /** Keeps a copy of the main hand item so the piece is still known after it left the hand. */
+    /**
+     * Keeps a copy of the main hand item so the piece is still known after it left the hand. Reads an open equipment
+     * menu once a second. The items arrive a moment after the menu opens so the first read waits a second too.
+     */
     @SboEvent
     fun onTick(event: TickEvent) {
         val now = System.currentTimeMillis()
         held.removeAll { now - it.second > HELD_KEEP_MS }
-        val stack = mc.player?.mainHandItem?.takeIf { !it.isEmpty } ?: return
-        held.removeAll { ItemStack.matches(it.first, stack) }
-        held += stack.copy() to now
+        mc.player?.mainHandItem?.takeIf { !it.isEmpty }?.let { stack ->
+            held.removeAll { ItemStack.matches(it.first, stack) }
+            held += stack.copy() to now
+        }
+        val screen = mc.screen as? AbstractContainerScreen<*>
+        val title = screen?.title?.string?.removeFormatting()
+        if (screen == null || title == null || TITLES.none { title.startsWith(it) }) {
+            readScreen = null
+            ticks = 0
+            return
+        }
+        if (++ticks % READ_EVERY_TICKS == 0) read(screen)
+    }
+
+    /** Saves the pieces of the menu. While the same menu stays open only a change is saved. */
+    private fun read(screen: AbstractContainerScreen<*>) {
+        val own = mc.player?.inventory
+        val items = screen.menu.slots.filter { it.container !== own && !it.item.isEmpty }.map { it.item }
+        if (items.isEmpty()) return
+        val pieces = items.mapNotNull(::piece)
+        val state = saved.get() ?: WornState()
+        if (readScreen === screen && state.menu?.map { it.id } == pieces.map { it.id }) return
+        readScreen = screen
+        saved.set(state.copy(menu = pieces, menuAt = System.currentTimeMillis()))
+    }
+
+    private fun piece(stack: ItemStack): WornPiece? {
+        val lookup = ItemLookup(stack)
+        val id = lookup.sbId.takeIf { it.isNotEmpty() } ?: return null
+        stacks[id] = stack.copy()
+        return WornPiece(id, lookup.cleanLoreList, lookup.enchantments)
     }
 
     private fun name(stack: ItemStack): String = stack.hoverName.string.removeFormatting().trim()
-
-    /** Every item of the last read menu, the player inventory left out. */
-    @Volatile
-    var items: List<ItemStack> = emptyList()
-        private set
-
-    @Volatile
-    var readAt: Long? = null
-        private set
-
-    /** True when the menu was read after the SBO profile was fetched, so its equipment is the newer one. */
-    fun newer(): Boolean {
-        val at = readAt ?: return false
-        return GuideApi.dataAt?.let { at > it } ?: true
-    }
-
-    /** The items arrive a moment after the menu opens. */
-    @SboEvent
-    fun onMenuOpen(event: GuiOpenEvent) {
-        val screen = event.screen as? AbstractContainerScreen<*> ?: return
-        val title = screen.title.string.removeFormatting()
-        if (TITLES.none { title.startsWith(it) }) return
-        sleep(MENU_ITEMS_DELAY_MS) { read(screen) }
-    }
-
-    private fun read(screen: AbstractContainerScreen<*>) {
-        val own = mc.player?.inventory
-        val found = screen.menu.slots.filter { it.container !== own && !it.item.isEmpty }.map { it.item.copy() }
-        if (found.isEmpty()) return
-        items = found
-        readAt = System.currentTimeMillis()
-    }
 }
