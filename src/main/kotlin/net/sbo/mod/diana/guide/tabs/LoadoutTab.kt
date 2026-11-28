@@ -9,6 +9,7 @@ import net.sbo.guilib.core.dsl.div
 import net.sbo.guilib.core.dsl.item
 import net.sbo.guilib.core.dsl.scroll
 import net.sbo.guilib.core.dsl.span
+import net.sbo.guilib.core.dsl.tooltip
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.DianaGuide
 import net.sbo.mod.diana.guide.GearScan
@@ -157,17 +158,21 @@ private fun NodeBuilder.setupSummary(scanned: List<ScannedSlot>, next: ScannedSl
         }
         val enchantsLeft = wanted.filter { (s, enchant) ->
             s.state != SlotState.HAVE || (s.enchants?.get(enchant.id) ?: 0) < (enchant.level ?: 1)
-        }.map { (s, enchant) -> "${s.slot.name}: ${enchant.name}" + (enchant.level?.let { " ${roman(it)}" } ?: "") }
-        if (wanted.isNotEmpty()) div(className = "dg-inv-stat", title = missingText(enchantsLeft)) {
-            span(className = "dg-inv-stat-name") { +"Item enchants" }
-            span(className = "dg-inv-stat-value" + if (enchanted == wanted.size) " done" else "") { +"$enchanted of ${wanted.size}" }
+        }.map { it.first }
+        if (wanted.isNotEmpty()) missingHover("enchants", enchantsLeft) {
+            div(className = "dg-inv-stat") {
+                span(className = "dg-inv-stat-name") { +"Item enchants" }
+                span(className = "dg-inv-stat-value" + if (enchanted == wanted.size) " done" else "") { +"$enchanted of ${wanted.size}" }
+            }
         }
         val upgrades = scanned.flatMap { s -> upgradeList(s).map { s to it } }
-        val upgradesLeft = upgrades.filter { (s, u) -> s.state != SlotState.HAVE || !u.done }.map { (s, u) -> "${s.slot.name}: ${u.name}" }
-        if (upgrades.isNotEmpty()) div(className = "dg-inv-stat", title = missingText(upgradesLeft)) {
+        val upgradesLeft = upgrades.filter { (s, u) -> s.state != SlotState.HAVE || !u.done }.map { it.first }
+        if (upgrades.isNotEmpty()) missingHover("upgrades", upgradesLeft) {
             val done = upgrades.size - upgradesLeft.size
-            span(className = "dg-inv-stat-name") { +"Item upgrades" }
-            span(className = "dg-inv-stat-value" + if (done == upgrades.size) " done" else "") { +"$done of ${upgrades.size}" }
+            div(className = "dg-inv-stat") {
+                span(className = "dg-inv-stat-name") { +"Item upgrades" }
+                span(className = "dg-inv-stat-value" + if (done == upgrades.size) " done" else "") { +"$done of ${upgrades.size}" }
+            }
         }
         div(className = "dg-inv-stat") {
             span(className = "dg-inv-stat-name") { +"Next upgrade" }
@@ -223,9 +228,21 @@ private fun NodeBuilder.gainsLine(s: ScannedSlot) {
     }
 }
 
-/** The hover text of a summary line with what is still missing, one per line. */
-private fun missingText(left: List<String>): String =
-    if (left.isEmpty()) "Everything done" else "Counted per item like the chips of each item\nStill missing:\n" + left.joinToString("\n")
+/**
+ * The hover of a summary line: each item that still misses some of its [what] with how many. An item the player does
+ * not own yet says so instead. [left] has one entry per missing enchant or upgrade.
+ */
+private fun NodeBuilder.missingHover(what: String, left: List<ScannedSlot>, anchor: NodeBuilder.() -> Unit) {
+    tooltip(content = {
+        div(className = "dg-bd-title") { +if (left.isEmpty()) "All $what done" else "Items missing $what" }
+        left.groupingBy { it }.eachCount().forEach { (s, count) ->
+            div(className = "dg-bd-row", key = s.slot.name) {
+                span(className = "dg-bd-name") { +s.slot.name }
+                span(className = "dg-bd-value") { +if (s.state == SlotState.HAVE) "$count missing" else "not owned" }
+            }
+        }
+    }, placement = "left", className = "dg-bd", children = anchor)
+}
 
 /**
  * One upgrade the guide wants on the item of a slot besides the enchants.
