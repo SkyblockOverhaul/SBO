@@ -35,7 +35,7 @@ internal fun NodeBuilder.petRulesTab(guide: DianaGuide, now: Long) {
             disabled = !GearScan.onSkyblock(),
             title = if (GearScan.onSkyblock()) "Opens /pets and outlines where to click" else "Join SkyBlock to open your pets",
             onClick = { MenuGuide.start(MenuGuide.AUTOPET) { GuideGui.open("pets") } }
-        ) { +"Show Autopet rules" }
+        ) { +"Update Pet Rules" }
     }
     guide.petRules.forEach { group ->
         div(className = "dg-section", key = "title:${group.title}") {

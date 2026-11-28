@@ -1,8 +1,11 @@
 package net.sbo.mod.diana.guide.menus
 
+import kotlinx.serialization.Serializable
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.diana.guide.GuideData
+import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -10,11 +13,28 @@ import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.game.ItemLookup
 
 /**
+ * What the stats menus showed about Magic Find on one profile.
+ *
+ * @property sources source name to Magic Find. Null until a Magic Find page was opened
+ * @property complete true when [sources] came from the Flat Bonuses page with every source and not only the biggest ones
+ */
+@Serializable
+internal data class MagicFindState(
+    val total: Double? = null,
+    val sources: Map<String, Double>? = null,
+    val complete: Boolean = false,
+    val readAt: Long? = null
+)
+
+/**
  * Reads the Magic Find of the player from the Hypixel stats menus while they are open.
  *
  * "Stats & Equipment" (/stats) has the total in Miscellaneous Stats. "Stats ➜ Magic Find" has the total and the biggest
  * flat sources. "Magic Find ➜ Flat Bonuses" has every source: one item per source with a "Value: +X★" line and
- * categories that list their sources as "+X★ Name" lines. The values are kept until the game closes.
+ * categories that list their sources as "+X★ Name" lines.
+ *
+ * The read is saved per profile in .sbo/magic-find.json. The guide sources that only count some of the time like a
+ * Century Cake are left out of the file and its total, they may be gone after a restart.
  */
 internal object StatsMenuReader {
     private const val MENU_ITEMS_DELAY_MS = 500L
@@ -23,23 +43,19 @@ internal object StatsMenuReader {
     private val VALUE = Regex("^Value: \\+([0-9][0-9.,]*)")
     private val SOURCE = Regex("^\\+([0-9][0-9.,]*)\\S*\\s+(.+)$")
 
-    @Volatile
-    var total: Double? = null
-        private set
+    private val saved = ProfileSaved("magic-find.json", MagicFindState.serializer(), "Magic Find")
+
+    private val state: MagicFindState get() = saved.get() ?: MagicFindState()
+
+    val total: Double? get() = state.total
 
     /** Source name to Magic Find. Null until a Magic Find page was opened. */
-    @Volatile
-    var sources: Map<String, Double>? = null
-        private set
+    val sources: Map<String, Double>? get() = state.sources
 
     /** True when [sources] came from the Flat Bonuses page with every source and not only the biggest ones. */
-    @Volatile
-    var complete = false
-        private set
+    val complete: Boolean get() = state.complete
 
-    @Volatile
-    var readAt: Long? = null
-        private set
+    val readAt: Long? get() = state.readAt
 
     /** The items arrive a moment after the menu opens. */
     @SboEvent
@@ -61,20 +77,39 @@ internal object StatsMenuReader {
         val own = mc.player?.inventory
         val items = screen.menu.slots.filter { it.container !== own && !it.item.isEmpty }.map { it.item }
         if (items.isEmpty()) return
-        when (page) {
-            Page.EQUIPMENT -> items.flatMap(::lore).firstNotNullOfOrNull { TOTAL.find(it)?.groupValues?.get(1) }?.let { total = number(it) }
-            Page.MAGIC_FIND -> readMagicFind(items)
-            Page.FLAT_BONUSES -> readFlatBonuses(items)
-        }
-        readAt = System.currentTimeMillis()
+        val before = state
+        val next = when (page) {
+            Page.EQUIPMENT -> items.flatMap(::lore).firstNotNullOfOrNull { TOTAL.find(it)?.groupValues?.get(1) }
+                ?.let { before.copy(total = number(it)) } ?: before
+            Page.MAGIC_FIND -> readMagicFind(before, items)
+            Page.FLAT_BONUSES -> readFlatBonuses(before, items)
+        }.copy(readAt = System.currentTimeMillis())
+        save(next)
+    }
+
+    /** The sources that only count some of the time are left out of the file and its total. */
+    private fun save(next: MagicFindState) {
+        val sometimes = next.sources.orEmpty().filterKeys(::sometimes)
+        val lasting = next.copy(
+            sources = next.sources?.filterKeys { it !in sometimes },
+            total = next.total?.let { it - sometimes.values.sum() }
+        )
+        saved.set(next, lasting)
+    }
+
+    /** Whether a /stats source name is a guide source that only counts some of the time. */
+    private fun sometimes(name: String): Boolean = GuideData.guide.magicFind.sources.any { source ->
+        source.sometimes && source.stats?.split("|")?.any { part ->
+            if (source.exact) name.equals(part, ignoreCase = true) else name.contains(part, ignoreCase = true)
+        } == true
     }
 
     /** The Flat Bonuses item lists only the biggest sources, the rest is hidden behind "And 7 more...". */
-    private fun readMagicFind(items: List<ItemStack>) {
+    private fun readMagicFind(before: MagicFindState, items: List<ItemStack>): MagicFindState {
         val lore = items.flatMap(::lore)
-        lore.firstNotNullOfOrNull { ADDS_UP.find(it)?.groupValues?.get(1) }?.let { total = number(it) }
-        if (complete) return
-        sources = lore.mapNotNull(::source).toMap()
+        val total = lore.firstNotNullOfOrNull { ADDS_UP.find(it)?.groupValues?.get(1) }?.let(::number) ?: before.total
+        if (before.complete) return before.copy(total = total)
+        return before.copy(total = total, sources = lore.mapNotNull(::source).toMap())
     }
 
     /**
@@ -82,7 +117,7 @@ internal object StatsMenuReader {
      * "Attribute" or "Community Shop". It is kept in the key as "Name · Category" because two sources can both be
      * called "Magic Find".
      */
-    private fun readFlatBonuses(items: List<ItemStack>) {
+    private fun readFlatBonuses(before: MagicFindState, items: List<ItemStack>): MagicFindState {
         val found = HashMap<String, Double>()
         items.forEach { stack ->
             val lore = lore(stack)
@@ -97,10 +132,8 @@ internal object StatsMenuReader {
             val name = name(stack.hoverName.string)
             found[if (category != null && category != name) "$name · $category" else name] = number(value)
         }
-        if (found.isEmpty()) return
-        sources = found
-        complete = true
-        total = found.values.sum()
+        if (found.isEmpty()) return before
+        return before.copy(sources = found, complete = true, total = found.values.sum())
     }
 
     private fun source(line: String): Pair<String, Double>? =

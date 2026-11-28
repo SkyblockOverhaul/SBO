@@ -3,13 +3,10 @@ package net.sbo.mod.diana.guide.attributes
 import kotlinx.serialization.Serializable
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
-import net.sbo.mod.SBOKotlin
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.GuideData
-import net.sbo.mod.partyfinder.OwnStats
-import net.sbo.mod.partyfinder.api.PartyFinderApi
+import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.utils.TextUtil.removeFormatting
-import net.sbo.mod.utils.data.LocalStore
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -62,11 +59,7 @@ internal object AttributeMenuReader {
     private val NAME_LEVEL = Regex("\\s([IVX]+|\\d+)$")
     private val ROMAN = mapOf('I' to 1, 'V' to 5, 'X' to 10)
 
-    private val store = LocalStore("attribute-menu.json")
-    private var loadedKey: String? = null
-
-    @Volatile
-    private var state: AttributeMenuState? = null
+    private val saved = ProfileSaved("attribute-menu.json", AttributeMenuState.serializer(), "Attribute Menu")
 
     /** Guide attribute key to what the menu showed. Null until the menu was read on this profile. */
     val levels: Map<String, AttributeRead>? get() = current()?.levels
@@ -78,30 +71,9 @@ internal object AttributeMenuReader {
     /** Null until a page with a page number was read. */
     val pageCount: Int? get() = current()?.pageCount
 
-    /** The account and profile the read belongs to. Null before Hypixel named the profile. */
-    private fun key(): String? = OwnStats.profileId()?.let { "${OwnStats.uuid()}:${it.replace("-", "").lowercase()}" }
+    private fun current(): AttributeMenuState? = saved.get()
 
-    /** Loads the saved read when the profile changed since the last load. */
-    @Synchronized
-    private fun current(): AttributeMenuState? {
-        val key = key() ?: return state
-        if (key == loadedKey) return state
-        loadedKey = key
-        state = store[key]?.let { text ->
-            runCatching { PartyFinderApi.json.decodeFromString<AttributeMenuState>(text) }
-                .onFailure { SBOKotlin.logger.warn("[SBO] Could not read the saved Attribute Menu", it) }
-                .getOrNull()
-        }
-        return state
-    }
-
-    @Synchronized
-    private fun save(next: AttributeMenuState) {
-        state = next
-        val key = key() ?: return
-        runCatching { store[key] = PartyFinderApi.json.encodeToString(next) }
-            .onFailure { SBOKotlin.logger.warn("[SBO] Could not save the Attribute Menu", it) }
-    }
+    private fun save(next: AttributeMenuState) = saved.set(next)
 
     /**
      * Syphoning a shard prints one line per attribute like "+1 Nature Elemental Attribute (Level 2) - 5 more to upgrade!".

@@ -62,6 +62,21 @@ internal object GearScan {
         return slots.map { slot -> if (slot.pet != null) pet(slot, profile) else item(slot, live, stored, profile) }
     }
 
+    /**
+     * The Skyblock ids of every item the player has, live and from the profile storage. Null off SkyBlock without a
+     * profile, then nothing is known.
+     */
+    fun ownedIds(profile: PlayerItems?): Set<String>? {
+        val onSkyblock = onSkyblock()
+        if (!onSkyblock && profile == null) return null
+        val live = if (onSkyblock) liveItems().mapNotNull { ItemLookup(it).sbId } else emptyList()
+        val stored = profile?.let { items ->
+            items.armor + items.inventory + items.equipment + items.enderChest + items.wardrobe.flatMap { it.orEmpty() } +
+                items.backpacks.flatMap { it.items }
+        }.orEmpty().filterNotNull().mapNotNull(::sbId)
+        return (live + stored).toSet()
+    }
+
     private fun item(slot: GuideSlot, live: List<ItemStack>, stored: List<DisplayItem>, profile: PlayerItems?): ScannedSlot {
         live.firstOrNull { ItemLookup(it).sbId in slot.ids }?.let { stack ->
             val lookup = ItemLookup(stack)

@@ -320,9 +320,9 @@ body {
 /* ---- Magic Find: one table, the header buttons sort it ---- */
 .dg-mf-row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 36px 32px 50px 44px 44px;
+    grid-template-columns: minmax(0, 1fr) 36px 36px 50px 46px 46px;
     align-items: center;
-    gap: 4px;
+    column-gap: 8px;
     padding: 2px 4px;
     border-radius: 3px;
 }
@@ -330,13 +330,41 @@ body {
 .dg-mf-row.head { padding-top: 0; padding-bottom: 0; }
 .dg-mf-row.head:hover { background-color: transparent; }
 .dg-mf-row .dg-chip { justify-self: start; }
-.dg-sort { padding: 0; background-color: transparent; border-color: transparent; color: var(--muted); font-size: 7px; text-align: left; }
-.dg-sort.num { text-align: right; }
+.dg-sort { display: flex; justify-content: flex-start; padding: 0; background-color: transparent; border-color: transparent; color: var(--muted); font-size: 7px; text-align: left; }
+.dg-sort.num { justify-content: flex-end; text-align: right; }
 .dg-sort:hover { color: var(--text-strong); background-color: transparent; }
 .dg-sort.on { color: var(--text-strong); }
 .dg-filter { padding: 1px 6px; font-size: 7px; }
 .dg-filter.on { background-color: var(--accent-soft); border-color: var(--accent); color: var(--text-strong); }
 .dg-chip.sometimes { color: var(--muted); }
+
+/* ---- Magic Find tab: two parts that fold, each with its own bar of buttons ---- */
+.dg-mf-part { margin-top: 4px; }
+.dg-part-bar { margin: 2px 0 5px 0; }
+.dg-mf-name { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.dg-mf-scope { flex-shrink: 0; padding: 0 2px; border-radius: 2px; font-size: 6px; color: var(--muted); background-color: var(--panel-2); }
+.dg-mf-scope.only { color: var(--title); }
+.dg-mf-row.buy:hover { background-color: var(--card-hover); }
+.dg-mf-row .dg-buy { color: var(--title); }
+
+/* ---- Hover breakdown: where a Magic Find number comes from ---- */
+.dg-bd { min-width: 110px; padding: 4px 6px; border-radius: 3px; background-color: var(--panel); border: 1px solid var(--border-hover); font-size: 7px; }
+.dg-bd-title { margin-bottom: 2px; padding-bottom: 2px; border-bottom: 1px solid var(--border); color: var(--title); font-weight: bold; white-space: nowrap; }
+.dg-bd-row { display: flex; gap: 8px; padding: 1px 0; }
+.dg-bd-name { flex-grow: 1; color: var(--text-soft); white-space: nowrap; }
+.dg-bd-value { color: var(--text-strong); white-space: nowrap; }
+.dg-bd-row.sum { margin-top: 2px; padding-top: 2px; border-top: 1px solid var(--border); }
+.dg-bd-row.sum .dg-bd-name, .dg-bd-row.sum .dg-bd-value { color: var(--text-strong); font-weight: bold; }
+.dg-mob-row > .guilib-tooltip-anchor { display: flex; justify-content: flex-end; }
+
+/* ---- Magic Find per mob: /stats total plus Bestiary plus the sources for its mob types ---- */
+.dg-mob-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 60px 36px 40px; align-items: center; gap: 4px; padding: 1px 4px; border-radius: 3px; }
+.dg-mob-row:hover { background-color: var(--card); }
+.dg-mob-row.head { color: var(--muted); font-size: 7px; }
+.dg-mob-row.head:hover { background-color: transparent; }
+.dg-mob-row .dg-hint { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-mob-row.low .dg-value { color: var(--text-soft); }
+.dg-value.total { color: var(--text-strong); font-weight: bold; }
 
 /* ---- Attributes: one card per attribute, a click buys its shard ---- */
 .dg-attr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }

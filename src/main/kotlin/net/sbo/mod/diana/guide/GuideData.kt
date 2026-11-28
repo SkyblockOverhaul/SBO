@@ -123,14 +123,23 @@ internal data class TechniquePart(
 internal data class TechniqueSection(val title: String, val parts: List<TechniquePart>)
 
 /**
- * A Magic Find source of the guide. It is checked in one of three ways: by its name in the /stats Magic Find pages
- * ([stats]) or by a Loadout slot ([slot]) or by an enchant on the item of a slot ([enchant]).
+ * A Magic Find source of the guide. It is checked in one of four ways: by its name in the /stats Magic Find pages
+ * ([stats]) or by a Loadout slot ([slot]) or by an enchant on the item of a slot ([enchant]) or by an event task in
+ * /sblevel ([task]).
  *
  * @property mf the guide value as text like "9 to 10"
  * @property value the guide value as number for sorting and coins per Magic Find
  * @property stats part of the source name in the /stats pages like "Magic Find · Attribute". Several names are split
  * by "|". With [exact] the whole name has to match. Sources without it and without a slot can not be checked
+ * @property task part of an event task in /sblevel like "Diana's Favor". A perk with levels counts its part of [value]
+ * @property scope the mob type the source only counts against like "Mythological" or "Elusive". Such a source is not in
+ * the /stats total. It is added per mob in the Magic Find per mob part
+ * @property item a Skyblock id. The source is there when the player has that item anywhere
  * @property price the Skyblock id that is priced when the source is missing
+ * @property fixedPrice coins for a source that is not on the bazaar or the auction house like Divine Gift from Shen
+ * @property priceNote where [fixedPrice] comes from, shown on hover
+ * @property attribute the key of a guide attribute like "cinderbat". Its price is the coins to max that attribute
+ * @property buy what to search on the bazaar or the auction house when the name of the source is not the item name
  * @property grind the source is earned by playing and not bought
  * @property sometimes the source only counts some of the time and is left out of the total
  */
@@ -145,7 +154,14 @@ internal data class MfSource(
     val slot: String? = null,
     val enchant: String? = null,
     val level: Int? = null,
+    val task: String? = null,
+    val scope: String? = null,
+    val item: String? = null,
     val price: String? = null,
+    val fixedPrice: Long? = null,
+    val priceNote: String? = null,
+    val buy: String? = null,
+    val attribute: String? = null,
     val grind: Boolean = false,
     val sometimes: Boolean = false
 )
@@ -163,6 +179,8 @@ internal data class GuideMagicFind(val max: Double, val sources: List<MfSource>)
  * @property priority "must" or "should" or "can"
  * @property rarity the rarity of the shard in lower case. It sets how many shards a level takes
  * @property bazaar the bazaar id of the shard for the price. Null for shards that are not on the bazaar
+ * @property magicFindAgainst the mob type the attribute gives Magic Find against like "Mythological"
+ * @property magicFindPerLevel the Magic Find per level against [magicFindAgainst]
  */
 @Serializable
 internal data class GuideAttribute(
@@ -172,7 +190,9 @@ internal data class GuideAttribute(
     val effect: String,
     val priority: String,
     val rarity: String,
-    val bazaar: String? = null
+    val bazaar: String? = null,
+    val magicFindAgainst: String? = null,
+    val magicFindPerLevel: Double = 0.0
 )
 
 /** A group of the attribute list of the guide like "Tracking". The note says what does not exist in the game. */

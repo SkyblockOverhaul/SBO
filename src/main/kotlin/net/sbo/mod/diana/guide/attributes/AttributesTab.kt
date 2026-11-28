@@ -104,7 +104,7 @@ private val AttributesView = component<AttrProps>("DianaAttributes") { (guide, p
             disabled = !GearScan.onSkyblock(),
             title = if (GearScan.onSkyblock()) "Opens /attributemenu and outlines Advanced Mode and Next Page until every page was read" else "Join SkyBlock to open the Attribute Menu",
             onClick = { MenuGuide.start(MenuGuide.ATTRIBUTES) { GuideGui.open("attributes") } }
-        ) { +"Show Attribute Menu" }
+        ) { +"Update Attributes" }
     }
     div(className = "dg-toolbar") {
         AttrFilter.entries.forEach { entry ->

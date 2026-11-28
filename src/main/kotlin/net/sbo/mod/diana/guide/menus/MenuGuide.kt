@@ -71,6 +71,16 @@ internal object MenuGuide {
 
     val AUTOPET = MenuPath("pets", listOf("Pets" to "Autopet"), "Autopet")
 
+    /** The Mythological Creatures page has the Bestiary Magic Find of every Diana mob, see [BestiaryReader]. */
+    val BESTIARY = MenuPath("bestiary", listOf("Bestiary" to "Mythological Creatures"), "Mythological Creatur")
+
+    /** The event tasks list the Carnival perks and the Year of the Witch stews, see [EventTasksReader]. */
+    val EVENT_TASKS = MenuPath(
+        "sblevel",
+        listOf("SkyBlock Leveling" to "Ways to Level Up", "Ways to Level Up" to "Event Tasks"),
+        "Tasks ➜ Event"
+    )
+
     /** Advanced Mode on shows every attribute. Then every page is turned once. The Filter is always None on open. */
     val ATTRIBUTES = MenuPath(
         "attributemenu",

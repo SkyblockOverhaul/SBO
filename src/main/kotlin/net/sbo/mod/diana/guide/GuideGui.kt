@@ -105,6 +105,7 @@ object GuideGui {
         }
 
         val scanned = useMemo(profile, stacksBuilt, reload) { GearScan.scan(guide.slots, profile) }
+        val owned = useMemo(profile, reload) { GearScan.ownedIds(profile) }
 
         div(className = "dg-window") {
             header(className = "dg-header") {
@@ -135,7 +136,7 @@ object GuideGui {
                 }
                 when (chapter) {
                     "loadout" -> loadoutTab(guide, scanned)
-                    "mf" -> magicFindTab(guide, scanned, now.value)
+                    "mf" -> magicFindTab(guide, scanned, owned, now.value)
                     "attributes" -> attributesTab(guide, attributeLevels, now.value)
                     "pets" -> petRulesTab(guide, now.value)
                     "tracking" -> trackingTab(guide)
