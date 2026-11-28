@@ -7,6 +7,7 @@ import net.sbo.guilib.core.dsl.b
 import net.sbo.guilib.core.dsl.button
 import net.sbo.guilib.core.dsl.div
 import net.sbo.guilib.core.dsl.item
+import net.sbo.guilib.core.dsl.scroll
 import net.sbo.guilib.core.dsl.span
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.DianaGuide
@@ -96,7 +97,7 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
                 }
             }
             guide.path.steps.getOrNull(openStep)?.let { entry ->
-                div(className = "dg-step-detail", key = "detail$openStep") {
+                scroll(className = "dg-step-detail guilib-autohide", key = "detail$openStep") {
                     div(className = "dg-step-title") { +"Step ${openStep + 1}: ${entry.title}" }
                     val (tasks, tips) = entry.details.partition { it.checked }
                     tasks.forEach { line ->
@@ -185,7 +186,7 @@ private fun NodeBuilder.detail(s: ScannedSlot) {
                 }
             }
             div {
-                div(className = "dg-detail-name dg-r-${slot.rarity}") { +slot.name }
+                div(className = "dg-detail-name dg-r-${rarity(s)}") { +slot.name }
                 div(className = "dg-detail-type") {
                     +"${slot.type} · "
                     chip(s.state)
@@ -242,6 +243,15 @@ private fun upgradeList(s: ScannedSlot): List<Upgrade> {
 /** The reforge the slot wants like "Ancient reforge" or "Strengthened or Menacing reforge". Null when any is fine. */
 private fun reforgeLabel(slot: GuideSlot): String? =
     slot.reforge?.split("|")?.joinToString(" or ") { it.trim() }?.let { "$it reforge" }
+
+private val RARITIES = listOf("common", "uncommon", "rare", "epic", "legendary", "mythic", "divine")
+
+/** The rarity of the slot item, one higher when the owned item is recombobulated. */
+private fun rarity(s: ScannedSlot): String {
+    val base = s.slot.rarity
+    if (s.state != SlotState.HAVE || s.upgrades?.recomb != true) return base
+    return RARITIES.getOrNull(RARITIES.indexOf(base) + 1)?.takeIf { RARITIES.indexOf(base) >= 0 } ?: base
+}
 
 /** An item id like "SAPPHIRE_POWER_SCROLL" as "Sapphire Power Scroll". */
 private fun itemName(id: String): String = id.lowercase().split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
