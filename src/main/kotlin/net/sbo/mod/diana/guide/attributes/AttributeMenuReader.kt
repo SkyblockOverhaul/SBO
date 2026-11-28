@@ -120,9 +120,9 @@ internal object AttributeMenuReader {
                 ?: return@forEach
             parse(name.removePrefix(attr.attribute).trim(), lore)?.let { found[attr.key] = it }
         }
-        if (found.isEmpty()) return
-        val before = current() ?: AttributeMenuState()
         val page = PAGE.find(screen.title.string.removeFormatting())
+        if (found.isEmpty() && page == null) return
+        val before = current() ?: AttributeMenuState()
         val number = page?.groupValues?.get(1)?.toInt()
         val count = page?.groupValues?.get(2)?.toInt() ?: before.pageCount
         val pages = if (count != before.pageCount) emptySet() else before.pagesRead

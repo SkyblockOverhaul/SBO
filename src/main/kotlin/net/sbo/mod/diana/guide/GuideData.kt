@@ -78,6 +78,7 @@ internal data class GuidePet(val type: String, val tier: String, val heldItem: S
  * @property icon the key in guide/items.json that is drawn when the player does not have it
  * @property badge a second small icon in the corner of the slot like the held item of a pet
  * @property price the Skyblock id that is priced when missing. The first id when null
+ * @property buy what to search on the bazaar or the auction house when the slot name is not the item name
  * @property loreMagicFind the lore of the owned item says how much Magic Find it gives. Shown instead of the first gain
  */
 @Serializable
@@ -92,6 +93,7 @@ internal data class GuideSlot(
     val icon: String,
     val badge: String? = null,
     val price: String? = null,
+    val buy: String? = null,
     val loreMagicFind: Boolean = false,
     val gains: List<String> = emptyList(),
     val why: String,

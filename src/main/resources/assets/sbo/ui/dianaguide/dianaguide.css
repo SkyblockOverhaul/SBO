@@ -266,9 +266,10 @@ body {
 .dg-next-label { font-size: 6px; font-weight: bold; color: var(--title); letter-spacing: 0.3px; }
 .dg-detail-top { display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
 .dg-detail-icon { position: relative; width: 24px; height: 24px; flex-shrink: 0; }
-.dg-detail-item { width: 24px; height: 24px; }
+.dg-detail-item { width: 20px; height: 20px; margin: 2px; }
 .dg-detail-name { font-size: 10px; font-weight: bold; }
 .dg-detail-type { display: flex; align-items: center; gap: 3px; margin-top: 3px; color: var(--muted); font-size: 7px; }
+.dg-buy-button { padding: 0 4px; font-size: 7px; color: var(--title); }
 .dg-detail-why { color: var(--text-soft); margin: 3px 0; }
 .dg-detail-note { margin: 3px 0; padding: 2px 4px; border-left: 2px solid var(--bad-border); color: var(--text-soft); }
 .dg-gains { display: flex; flex-wrap: wrap; gap: 2px; margin: 3px 0; }

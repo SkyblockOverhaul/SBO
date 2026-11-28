@@ -10,13 +10,16 @@ import net.sbo.guilib.core.dsl.item
 import net.sbo.guilib.core.dsl.span
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.DianaGuide
+import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideApi
 import net.sbo.mod.diana.guide.GuideData
+import net.sbo.mod.diana.guide.GuideGui
 import net.sbo.mod.diana.guide.PathDetail
 import net.sbo.mod.diana.guide.ScannedSlot
 import net.sbo.mod.diana.guide.SlotState
 import net.sbo.mod.diana.guide.attributes.AttributeShopping
 import net.sbo.mod.diana.guide.attributes.attrRows
+import net.sbo.mod.diana.guide.menus.MenuGuide
 import net.sbo.mod.utils.game.ItemPrices
 
 private val ROMAN = listOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X")
@@ -65,7 +68,7 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
         }
 
         div(className = "dg-side") {
-            detail(shown, shown === next)
+            detail(shown)
             div(className = "dg-section") {
                 +"Progression"
                 span(className = "dg-hint") {
@@ -151,10 +154,9 @@ private fun NodeBuilder.setupSummary(scanned: List<ScannedSlot>, next: ScannedSl
     }
 }
 
-private fun NodeBuilder.detail(s: ScannedSlot, isNext: Boolean) {
+private fun NodeBuilder.detail(s: ScannedSlot) {
     val slot = s.slot
     div(className = "dg-detail") {
-        if (isNext) div(className = "dg-next-label") { +"NEXT UPGRADE" }
         div(className = "dg-detail-top") {
             icon(s)?.let { stack ->
                 div(className = "dg-detail-icon") {
@@ -174,9 +176,19 @@ private fun NodeBuilder.detail(s: ScannedSlot, isNext: Boolean) {
             ItemPrices.getItemPrice(id).takeIf { it > 0 }?.let { ItemPrices.getItemPriceFormatted(id) }
         }
         val gains = slot.gains.mapIndexed { i, gain -> if (i == 0 && s.magicFind != null) "+${s.magicFind} MF" else gain }
-        if (gains.isNotEmpty() || price != null) div(className = "dg-gains") {
+        val buyId = slot.priceId?.takeIf { s.state == SlotState.MISSING && GearScan.onSkyblock() }
+        if (gains.isNotEmpty() || price != null || buyId != null) div(className = "dg-gains") {
             gains.forEach { span(className = "dg-gain", key = it) { +it } }
             price?.let { span(className = "dg-gain cost") { +"$it coins" } }
+            buyId?.let { id ->
+                val term = slot.buy ?: slot.name
+                val command = if (ItemPrices.onBazaar(id)) "bz $term" else "ahs $term"
+                button(
+                    className = "dg-buy-button",
+                    title = if (command.startsWith("bz ")) "Search it on the bazaar" else "Search it on the auction house",
+                    onClick = { MenuGuide.follow(command) { GuideGui.open("loadout") } }
+                ) { +"Buy ›" }
+            }
         }
         s.note?.let { div(className = "dg-detail-note") { +it } }
         div(className = "dg-detail-why") { +slot.why }

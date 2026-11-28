@@ -132,20 +132,20 @@
       "why": "Mythos equipment doubles its stats during the ritual."
     },
     {
-      "key": "petDig", "group": "Pets", "type": "Dig and kill pet", "name": "Griffin + Four-Eyed Fish", "rarity": "mythic",
+      "key": "petDig", "buy": "Four-Eyed Fish", "group": "Pets", "type": "Dig and kill pet", "name": "Griffin + Four-Eyed Fish", "rarity": "mythic",
       "pet": { "type": "GRIFFIN", "tier": "MYTHIC", "heldItem": "FOUR_EYED_FISH" }, "icon": "PET_GRIFFIN", "badge": "FOUR_EYED_FISH", "price": "FOUR_EYED_FISH",
       "gains": ["+10 MF (King of Kings)", "+5 MF fish"],
       "why": "Swap to it on dig and on kill. Swapping on kill gives about 8 to 15% more coins."
     },
     {
       "key": "petCombat", "group": "Pets", "type": "Combat pet", "name": "Griffin + Hephaestus Relic", "rarity": "mythic",
-      "pet": { "type": "GRIFFIN", "tier": "MYTHIC", "heldItem": "HEPHAESTUS" }, "icon": "PET_GRIFFIN", "badge": "HEPHAESTUS_RELIC",
+      "pet": { "type": "GRIFFIN", "tier": "MYTHIC", "heldItem": "HEPHAESTUS" }, "icon": "PET_GRIFFIN", "price": "HEPHAESTUS_RELIC", "buy": "Hephaestus Relic", "badge": "HEPHAESTUS_RELIC",
       "gains": ["DPS"],
       "why": "Swap to it on enter combat. Relic or Remedies give the same stats; the relic balances strength and crit damage easier."
     },
     {
       "key": "weapon", "group": "Hotbar", "type": "Weapon", "name": "Daedalus Blade", "rarity": "legendary",
-      "ids": ["DAEDALUS_AXE", "STARRED_DAEDALUS_AXE"], "icon": "DAEDALUS_AXE", "loreMagicFind": true,
+      "ids": ["DAEDALUS_AXE", "STARRED_DAEDALUS_AXE"], "icon": "DAEDALUS_AXE", "price": "STARRED_DAEDALUS_AXE", "buy": "Daedalus Blade", "loreMagicFind": true,
       "gains": ["+0.2 MF per Mythological bestiary tier", "Looting VII +25 MF"],
       "why": "Withered beats Fabled near hit breakpoints. Prosecute beats Execute on normal mobs.",
       "enchants": [
@@ -163,13 +163,13 @@
       "why": "For burrow to burrow teleporting."
     },
     {
-      "key": "spade", "group": "Hotbar", "type": "Spade", "name": "Erudite Deific Spade", "rarity": "legendary",
+      "key": "spade", "buy": "Deific Spade", "group": "Hotbar", "type": "Spade", "name": "Erudite Deific Spade", "rarity": "legendary",
       "ids": ["DEIFIC_SPADE"], "icon": "DEIFIC_SPADE",
       "gains": ["10 burrows per chain"],
       "why": "Each spade upgrade and the Erudite reforge add 2 burrows per chain."
     },
     {
-      "key": "shurikens", "group": "Hotbar", "type": "Utility", "name": "Shurikens", "rarity": "rare",
+      "key": "shurikens", "buy": "Extremely Real Shuriken", "group": "Hotbar", "type": "Utility", "name": "Shurikens", "rarity": "rare",
       "ids": ["FAKE_SHURIKEN"], "icon": "FAKE_SHURIKEN",
       "gains": ["+5 MF on the mob"],
       "why": "A Gyrokinetic Wand helps land them when the mob can't be Fire Frozen, like the Manticore."
