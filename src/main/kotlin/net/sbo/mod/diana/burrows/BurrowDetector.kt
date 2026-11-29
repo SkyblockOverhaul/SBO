@@ -178,30 +178,45 @@ object BurrowDetector {
     }
 
     private fun updateInternalStateWaypoints() {
-        if (!Debug.showInternalStateWaypoints) {
-            internalStateWaypoints.values.forEach(WaypointManager::removeWaypoint)
-            internalStateWaypoints.clear()
+        if (!Debug.showInternalStateWaypoints || burrows.isEmpty() && ArrowGuessBurrow.allGuesses.isEmpty()) {
+            if (internalStateWaypoints.isNotEmpty()) {
+                internalStateWaypoints.values.forEach(WaypointManager::removeWaypoint)
+                internalStateWaypoints.clear()
+            }
             return
         }
 
         val candidates = linkedMapOf<String, Pair<String, SboVec>>()
-        burrows.values.forEach { known ->
-            if (!WaypointManager.waypointExists("burrow", known.pos).first) {
-                candidates.putIfAbsent(blockKey(known.pos), "Internal Known (Debug)" to known.pos)
+        if (burrows.isNotEmpty()) {
+            burrows.values.forEach { known ->
+                if (!WaypointManager.waypointExists("burrow", known.pos).first) {
+                    candidates.putIfAbsent(blockKey(known.pos), "Internal Known (Debug)" to known.pos)
+                }
             }
         }
-        ArrowGuessBurrow.allGuesses.forEach { arrow ->
-            val pos = arrow.getCurrent()
-            if (!WaypointManager.waypointExists("arrow", pos).first) {
-                candidates.putIfAbsent(blockKey(pos), "Internal Arrow (Debug)" to pos)
+        val allGuesses = ArrowGuessBurrow.allGuesses
+        if (allGuesses.isNotEmpty()) {
+            allGuesses.forEach { arrow ->
+                val pos = arrow.getCurrent()
+                if (!WaypointManager.waypointExists("arrow", pos).first) {
+                    candidates.putIfAbsent(blockKey(pos), "Internal Arrow (Debug)" to pos)
+                }
             }
         }
 
-        val existingDebugBlocks = WaypointManager.getWaypointsOfType("debug").mapTo(mutableSetOf()) { blockKey(it.pos) }
-        internalStateWaypoints.keys.filter { it !in candidates }.forEach { key ->
-            internalStateWaypoints.remove(key)?.let(WaypointManager::removeWaypoint)
+        val debugWaypoints = if (candidates.isEmpty()) emptyList() else WaypointManager.getWaypointsOfType("debug")
+        val existingDebugBlocks = if (debugWaypoints.isEmpty()) {
+            emptySet()
+        } else {
+            debugWaypoints.mapTo(mutableSetOf()) { blockKey(it.pos) }
+        }
+        if (internalStateWaypoints.isNotEmpty()) {
+            internalStateWaypoints.keys.filter { it !in candidates }.forEach { key ->
+                internalStateWaypoints.remove(key)?.let(WaypointManager::removeWaypoint)
+            }
         }
 
+        if (candidates.isEmpty()) return
         candidates.forEach { (key, candidate) ->
             if (key in internalStateWaypoints || key in existingDebugBlocks) return@forEach
             val (text, pos) = candidate

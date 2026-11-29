@@ -139,7 +139,7 @@ object WaypointManager {
             val subGuesses = waypoints["subGuess"] ?: mutableListOf()
 
             // These do not change location when using the shovel
-            val allStaticBurrowWaypoints = knownBurrows.asSequence() + arrowGuesses.asSequence()
+            val allStaticBurrowWaypoints = if (!knownBurrows.isEmpty() || !arrowGuesses.isEmpty()) knownBurrows.asSequence() + arrowGuesses.asSequence() else emptySequence()
 
             // Remove all TTL expired waypoints
             val expiredArrowPositions = mutableSetOf<SboVec>()
@@ -247,71 +247,75 @@ object WaypointManager {
             // Remove the shovel guess if a known burrow, or an arrow guess exists at the same block, or 2 blocks near it (a shovel guess is exact or next to the burrow, so a farther one is a different burrow).
             // A spade used closer than 15 blocks to the burrow guesses up to ~3 blocks off, 4 blocks for those.
             // The old spade guess is less precise, 30 blocks for it
-            val playerPos = Player.getLastPosition()
-            fun shovelMergeDistanceOf(shovelGuess: Waypoint) = when {
-                !Burrows.curveSpadeGuess -> 30
-                shovelGuess.pos.distanceTo(playerPos) < CLOSE_SPADE_GUESS_DISTANCE -> 4
-                else -> 2
-            }
-            val redundantShovelIterator = shovelGuesses.iterator()
-            while (redundantShovelIterator.hasNext()) {
-                val shovelGuess = redundantShovelIterator.next()
-                val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
-                val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
-
-                allStaticBurrowWaypoints.firstOrNull { staticBurrow ->
-                    val waypointBlock = staticBurrow.pos.roundLocationToBlock()
-
-                    waypointBlock == shovelGuessBlock || waypointBlock.distanceTo(shovelGuessBlock) <= shovelMergeDistance
-                }?.let { staticBurrow ->
-                    staticBurrow.carryOverState(shovelGuess)
-                    redundantShovelIterator.remove()
+            if (inHub) {
+                val playerPos = Player.getLastPosition()
+                fun shovelMergeDistanceOf(shovelGuess: Waypoint) = when {
+                    !Burrows.curveSpadeGuess -> 30
+                    shovelGuess.pos.distanceTo(playerPos) < CLOSE_SPADE_GUESS_DISTANCE -> 4
+                    else -> 2
                 }
-            }
+                val redundantShovelIterator = shovelGuesses.iterator()
+                while (redundantShovelIterator.hasNext()) {
+                    val shovelGuess = redundantShovelIterator.next()
+                    val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
+                    val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
 
-            // Remove duplicate shovel guesses that are within 2 blocks of each other (4 close to you, 30 with the old spade guess)
-            val duplicates = mutableSetOf<Waypoint>()
-            for (index in shovelGuesses.indices) {
-                val shovelGuess = shovelGuesses[index]
-                val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
-                val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
+                    allStaticBurrowWaypoints.firstOrNull { staticBurrow ->
+                        val waypointBlock = staticBurrow.pos.roundLocationToBlock()
 
-                shovelGuesses.asSequence().drop(index + 1).firstOrNull { otherGuess ->
-                    shovelGuessBlock.distanceTo(otherGuess.pos.roundLocationToBlock()) <= shovelMergeDistance
-                }?.let { otherGuess ->
-                    val keep = if (shovelGuess.hasStrongerStateThan(otherGuess)) shovelGuess else otherGuess
-                    val remove = if (keep === shovelGuess) otherGuess else shovelGuess
-
-                    keep.carryOverState(remove)
-                    duplicates.add(remove)
+                        waypointBlock == shovelGuessBlock || waypointBlock.distanceTo(shovelGuessBlock) <= shovelMergeDistance
+                    }?.let { staticBurrow ->
+                        staticBurrow.carryOverState(shovelGuess)
+                        redundantShovelIterator.remove()
+                    }
                 }
-            }
-            val duplicateIterator = shovelGuesses.iterator()
-            while (duplicateIterator.hasNext()) {
-                if (duplicateIterator.next() in duplicates) duplicateIterator.remove()
+
+                // Remove duplicate shovel guesses that are within 2 blocks of each other (4 close to you, 30 with the old spade guess)
+                val duplicates = mutableSetOf<Waypoint>()
+                for (index in shovelGuesses.indices) {
+                    val shovelGuess = shovelGuesses[index]
+                    val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
+                    val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
+
+                    shovelGuesses.asSequence().drop(index + 1).firstOrNull { otherGuess ->
+                        shovelGuessBlock.distanceTo(otherGuess.pos.roundLocationToBlock()) <= shovelMergeDistance
+                    }?.let { otherGuess ->
+                        val keep = if (shovelGuess.hasStrongerStateThan(otherGuess)) shovelGuess else otherGuess
+                        val remove = if (keep === shovelGuess) otherGuess else shovelGuess
+
+                        keep.carryOverState(remove)
+                        duplicates.add(remove)
+                    }
+                }
+                val duplicateIterator = shovelGuesses.iterator()
+                while (duplicateIterator.hasNext()) {
+                    if (duplicateIterator.next() in duplicates) duplicateIterator.remove()
+                }
             }
 
             // Remove the arrow guesses representing the same blocks as an already-known treasure/mob/start burrow, and transfer its state to the known burrow instead if the arrow guess was dug more times than the known burrow
-            val duplicateArrowPositions = mutableSetOf<SboVec>()
-            val duplicateArrowIterator = arrowGuesses.iterator()
+            if (inHub) {
+                val duplicateArrowPositions = mutableSetOf<SboVec>()
+                val duplicateArrowIterator = arrowGuesses.iterator()
 
-            while (duplicateArrowIterator.hasNext()) {
-                val arrowGuess = duplicateArrowIterator.next()
-                val arrowGuessBlock = arrowGuess.pos.roundLocationToBlock()
+                while (duplicateArrowIterator.hasNext()) {
+                    val arrowGuess = duplicateArrowIterator.next()
+                    val arrowGuessBlock = arrowGuess.pos.roundLocationToBlock()
 
-                knownBurrows.firstOrNull { knownBurrow ->
-                    knownBurrow.pos.roundLocationToBlock() == arrowGuessBlock
-                }?.let { knownBurrow ->
-                    knownBurrow.carryOverState(arrowGuess)
-                    duplicateArrowIterator.remove()
-                    duplicateArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
+                    knownBurrows.firstOrNull { knownBurrow ->
+                        knownBurrow.pos.roundLocationToBlock() == arrowGuessBlock
+                    }?.let { knownBurrow ->
+                        knownBurrow.carryOverState(arrowGuess)
+                        duplicateArrowIterator.remove()
+                        duplicateArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
+                    }
                 }
+
+                // All arrow-guess traversal is finished, so clean up the associated state.
+                duplicateArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
             }
 
-            // All arrow-guess traversal is finished, so clean up the associated state.
-            duplicateArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
-
-            val bestGuessWp = getBestGuess()
+            val bestGuessWp = if (inHub) getBestGuess() else null
 
             val rareWp = getWaypointsOfType("rareMob")
 
@@ -909,12 +913,17 @@ object WaypointManager {
     private fun getBestGuess(): Waypoint? = getBestGuessAt(Player.getLastPosition())
 
     private fun getBestGuessAt(pos: SboVec): Waypoint? {
-        val ignoreYLevel = Warps.ignoreYLevel
         // A place to use the spade comes before any burrow
         SpadeGuessOptimizer.shownSpot()?.let { return it }
         // Nor a burrow while the place is gone for a spade use there, the next place comes once its guess settled
         if (SpadeGuessOptimizer.hidesBurrows()) return null
-        return getAllGuessesAndBurrows()
+
+        val all = getAllGuessesAndBurrows()
+        if (all.isEmpty()) return null
+
+        val ignoreYLevel = Warps.ignoreYLevel
+
+        return all
             .asSequence()
             .filter { !it.hidden }
             .minByOrNull { if (ignoreYLevel) it.pos.distanceToIgnoringY(pos) else it.pos.distanceTo(pos) }

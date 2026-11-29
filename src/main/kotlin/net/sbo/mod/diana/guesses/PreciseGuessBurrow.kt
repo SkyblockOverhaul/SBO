@@ -79,7 +79,7 @@ object PreciseGuessBurrow {
     private const val N_PER_BLOCK = 0.52518
     private const val N_BASE = 0.179
     private const val N_SPREAD = 0.12
-    private const val POINT_ERROR = 0.002
+    private const val POINT_ERROR_SQUARED = 0.002 * 0.002
     private const val PICK_SIDE = 3
     private const val PICK_UP = 2
     /** A burrow's particles come every 1 to 3 ticks while they show, at most 8 ticks apart. */
@@ -97,7 +97,9 @@ object PreciseGuessBurrow {
     private val sz = DoubleArray(N_COUNT)
     private val den = DoubleArray(N_COUNT)
     private val saa = DoubleArray(N_COUNT)
-    private val scores = DoubleArray(N_COUNT)
+    private val twoParticleScores = DoubleArray(N_COUNT)
+    private var bestFitIndex = 0
+    private var bestFitScore = Double.NaN
     /** Particles in the sums, particle 0 is P0 itself. */
     private var summed = 1
 
@@ -288,7 +290,7 @@ object PreciseGuessBurrow {
         val count = particleLocations.size.toDouble()
         val short = curveFits(p0, p1, count - 1, count).minByOrNull { it.first } ?: return null
         updateFits(p0, p1)
-        if (scores[bestFit()] < short.first) return null
+        if (bestFitScore < short.first) return null
         return pickBlock(p0, p1, short.second)
     }
 
@@ -298,14 +300,14 @@ object PreciseGuessBurrow {
      */
     private fun curveEnds(p0: SboVec, p1: SboVec): List<SboVec> {
         updateFits(p0, p1)
-        val best = listOf(fitEnd(bestFit()))
+        val best = listOf(fitEnd(bestFitIndex))
         if (particleLocations.size >= 3) return best
 
         // With 2 particles, every good fit (a local best) that the first note allows, farthest first
         val good = ArrayList<SboVec>()
         for (k in 1..<N_COUNT - 1) {
-            val score = scores[k]
-            if (score <= scores[k - 1] && score <= scores[k + 1] && score < 25) good.add(fitEnd(k))
+            val score = twoParticleScores[k]
+            if (score <= twoParticleScores[k - 1] && score <= twoParticleScores[k + 1] && score < 25) good.add(fitEnd(k))
         }
         if (good.isEmpty()) return best
         val note = firstNote
@@ -320,20 +322,30 @@ object PreciseGuessBurrow {
         den.fill(0.0)
         saa.fill(0.0)
         summed = 1
+        bestFitIndex = 0
+        bestFitScore = Double.NaN
     }
 
     /**
-     * Adds the particles not in the sums yet and scores every step count from [N_MIN], lower is better: how far the
-     * particles are from the curve and how far the step count is from what the curve's length gives.
+     * Adds the new particles to the fit and finds the lowest score, keeping every score for the two-particle search.
      * @param p0 The first control point.
      * @param p1 The second control point.
      */
     private fun updateFits(p0: SboVec, p1: SboVec) {
-        while (summed < particleLocations.size) {
+        val count = particleLocations.size
+        // The control points are fixed for this trail, including the delayed short-trail check.
+        if (summed == count) return
+
+        val keepScores = count == 2
+        var bestIndex = 0
+        var bestScore = Double.NaN
+        while (summed < count) {
             val i = summed++
             val q = particleLocations[i]
+            val scoreFits = summed == count
             for (k in 0..<N_COUNT) {
-                val t = i / (N_MIN + k * N_STEP)
+                val n = N_MIN + k * N_STEP
+                val t = i / n
                 val u = 1 - t
                 val a = u * u * u
                 val b = 3 * u * u * t
@@ -342,29 +354,36 @@ object PreciseGuessBurrow {
                 val ax = q.x - a * p0.x - b * p1.x
                 val ay = q.y - a * p0.y - b * p1.y - 3 * c3
                 val az = q.z - a * p0.z - b * p1.z
-                sx[k] += c * ax
-                sy[k] += c * ay
-                sz[k] += c * az
-                den[k] += c * c
-                saa[k] += ax * ax + ay * ay + az * az
+                val x = sx[k] + c * ax
+                val y = sy[k] + c * ay
+                val z = sz[k] + c * az
+                val d = den[k] + c * c
+                val squared = saa[k] + (ax * ax + ay * ay + az * az)
+                sx[k] = x
+                sy[k] = y
+                sz[k] = z
+                den[k] = d
+                saa[k] = squared
+
+                if (!scoreFits) continue
+                val residual = squared - (x * x + y * y + z * z) / d
+                val residualScore = residual / POINT_ERROR_SQUARED
+                // The squared length penalty can only increase the score. Ties keep the earlier step count.
+                if (!keepScores && residualScore >= bestScore) continue
+                val dx = x / d - p0.x
+                val dy = y / d - p0.y
+                val dz = z / d - p0.z
+                val off = (N_PER_BLOCK * sqrt(dx * dx + dy * dy + dz * dz) + N_BASE - n) / N_SPREAD
+                val score = residualScore + off * off
+                if (keepScores) twoParticleScores[k] = score
+                if (k == 0 || score < bestScore) {
+                    bestIndex = k
+                    bestScore = score
+                }
             }
         }
-        for (k in 0..<N_COUNT) {
-            val d = den[k]
-            val residual = saa[k] - (sx[k] * sx[k] + sy[k] * sy[k] + sz[k] * sz[k]) / d
-            val dx = sx[k] / d - p0.x
-            val dy = sy[k] / d - p0.y
-            val dz = sz[k] / d - p0.z
-            val off = (N_PER_BLOCK * sqrt(dx * dx + dy * dy + dz * dz) + N_BASE - (N_MIN + k * N_STEP)) / N_SPREAD
-            scores[k] = residual / (POINT_ERROR * POINT_ERROR) + off * off
-        }
-    }
-
-    /** The step count index with the lowest score. */
-    private fun bestFit(): Int {
-        var best = 0
-        for (k in 1..<N_COUNT) if (scores[k] < scores[best]) best = k
-        return best
+        bestFitIndex = bestIndex
+        bestFitScore = bestScore
     }
 
     /** The curve end for step count index [k], made only for the ones used. */
@@ -401,7 +420,7 @@ object PreciseGuessBurrow {
             }
             val p3 = SboVec(nx / den, ny / den, nz / den)
             val off = (N_PER_BLOCK * p3.distanceTo(p0) + N_BASE - n) / N_SPREAD
-            fits.add(residual(p0, p1, p3, n) / (POINT_ERROR * POINT_ERROR) + off * off to p3)
+            fits.add(residual(p0, p1, p3, n) / POINT_ERROR_SQUARED + off * off to p3)
             n += 0.01
         }
         return fits
@@ -415,34 +434,48 @@ object PreciseGuessBurrow {
         return distance in lo..hi
     }
 
-    /** The squared distance of the particles from the curve ending at [p3] with step count [n]. */
-    private fun residual(p0: SboVec, p1: SboVec, p3: SboVec, n: Double): Double {
-        // Plain doubles since this runs tens of thousands of times per particle
+    /** The sum of squared distances from the curve, stopping if the sum exceeds [maxResidual]. */
+    private fun residual(
+        p0: SboVec,
+        p1: SboVec,
+        p3: SboVec,
+        n: Double,
+        maxResidual: Double = Double.POSITIVE_INFINITY
+    ): Double {
         var res = 0.0
         for (i in 1..<particleLocations.size) {
+            if (res > maxResidual) break
             val t = i / n
             val u = 1 - t
             val a = u * u * u
             val b = 3 * u * u * t
-            val c = 3 * u * t * t
-            val d = t * t * t
+            val c3 = 3 * u * t * t
+            val c = c3 + t * t * t
             val q = particleLocations[i]
-            val x = a * p0.x + b * p1.x + (c + d) * p3.x - q.x
-            val y = a * p0.y + b * p1.y + (c + d) * p3.y + 3 * c - q.y
-            val z = a * p0.z + b * p1.z + (c + d) * p3.z - q.z
+            val x = a * p0.x + b * p1.x + c * p3.x - q.x
+            val y = a * p0.y + b * p1.y + c * p3.y + 3 * c3 - q.y
+            val z = a * p0.z + b * p1.z + c * p3.z - q.z
             res += x * x + y * y + z * z
         }
         return res
     }
 
-    /** How badly the curve ending at [p3] fits the particles, with the step count free around what its distance gives. */
-    private fun fitScore(p0: SboVec, p1: SboVec, p3: SboVec): Double {
+    /** Searches near the distance-based step count for a fit better than [scoreToBeat]. */
+    private fun fitScore(p0: SboVec, p1: SboVec, p3: SboVec, scoreToBeat: Double): Double {
         val n0 = N_PER_BLOCK * p3.distanceTo(p0) + N_BASE
-        var best = Double.MAX_VALUE
+        var best = scoreToBeat
         var n = n0 - 0.6
         while (n <= n0 + 0.6) {
             val off = (n0 - n) / N_SPREAD
-            best = min(best, residual(p0, p1, p3, n) / (POINT_ERROR * POINT_ERROR) + off * off)
+            val penalty = off * off
+            // A zero step count still needs evaluation because its residual is NaN.
+            if (penalty >= best && n != 0.0) {
+                // The penalty grows on this side of the distance-based estimate.
+                if (n > n0) break
+            } else {
+                val squared = residual(p0, p1, p3, n, best * POINT_ERROR_SQUARED)
+                best = min(best, squared / POINT_ERROR_SQUARED + penalty)
+            }
             n += 0.02
         }
         return best
@@ -458,7 +491,7 @@ object PreciseGuessBurrow {
         for (dx in -PICK_SIDE..PICK_SIDE) for (dz in -PICK_SIDE..PICK_SIDE) for (dy in -PICK_UP..PICK_UP) {
             val block = SboVec(cx + dx, cy + dy, cz + dz)
             if (!canHold(block)) continue
-            val score = fitScore(p0, p1, block.add(0.5, 1.0, 0.5))
+            val score = fitScore(p0, p1, block.add(0.5, 1.0, 0.5), bestScore)
             if (score < bestScore) {
                 bestScore = score
                 best = block
