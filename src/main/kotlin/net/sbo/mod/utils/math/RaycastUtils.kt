@@ -10,23 +10,12 @@ import kotlin.math.min
  * The credits to this object go fully to the SkyHanni Mod: https://github.com/hannibal002/SkyHanni/blob/beta/src/main/java/at/hannibal2/skyhanni/utils/RaycastUtils.kt
  */
 object RaycastUtils {
-    private const val EPSILON = 1e-12
-
     data class Ray(
         val origin: SboVec,
         val direction: SboVec,
     ) {
         init {
             require(direction.isNormalized())
-        }
-    }
-
-    data class Plane(
-        val origin: SboVec,
-        val normal: SboVec,
-    ) {
-        init {
-            require(normal.isNormalized())
         }
     }
 
@@ -49,7 +38,7 @@ object RaycastUtils {
         // Iterate over each axis (x, y, z)
         for (i in 0..2) {
             // If the ray is parallel to the slab (AABB plane pair)
-            if (abs(dirArray[i]) < EPSILON) {
+            if (abs(dirArray[i]) < RayGeometry.PARALLEL_EPSILON) {
                 // If the origin is outside the slab, there's no intersection
                 if (originArray[i] < aabbMin[i] || originArray[i] > aabbMax[i]) return null
             } else {
@@ -79,46 +68,27 @@ object RaycastUtils {
      * Axis of 0, 1, 2 is x, y, z respectively
      */
     fun findPointOnRay(ray: Ray, axis: Int, targetValue: Double): SboVec? {
-        val originArray = ray.origin.toDoubleArray()
-        val dirComponent = ray.direction.toDoubleArray()[axis]
-
-        if (abs(dirComponent) < EPSILON) {
-            // Ray parallel to that axis
-            return if (abs(originArray[axis] - targetValue) < EPSILON) {
-                ray.origin  // Ray is exactly at that coordinate
-            } else {
-                null  // Can't reach target coordinate
-            }
-        }
-
-        // Calculate t where point[axis] = targetValue
-        val t = (targetValue - originArray[axis]) / dirComponent
-
-        // Calculate full point
-        return ray.origin + ray.direction * t
+        val direction = ray.direction.component(axis)
+        val parameter = RayGeometry.parameterAtCoordinate(ray.origin.component(axis), direction, targetValue) ?: return null
+        if (parameter == 0.0 && abs(direction) < RayGeometry.PARALLEL_EPSILON) return ray.origin
+        return ray.origin + ray.direction * parameter
     }
 
     /**
      * Finds the distance between the given ray and the point. If the point is behind the ray origin (according to the ray's direction),
      * returns [Double.MAX_VALUE] instead.
      */
-    fun findDistanceToRay(ray: Ray, point: SboVec): Double {
-        val plane = createOrthogonalPlaneToRayAtPoint(ray, point)
-        val intersectionPoint = intersectPlaneWithRay(plane, ray)
-        if ((intersectionPoint - ray.origin).dotProduct(ray.direction) < 0) return Double.MAX_VALUE
-        return intersectionPoint.distance(point)
+    fun findDistanceToRay(ray: Ray, point: SboVec): Double = RayGeometry.distanceToRay(
+        ray.origin.x, ray.origin.y, ray.origin.z,
+        ray.direction.x, ray.direction.y, ray.direction.z,
+        point.x, point.y, point.z,
+    )
+
+    private fun SboVec.component(axis: Int): Double = when (axis) {
+        0 -> x
+        1 -> y
+        2 -> z
+        else -> throw IndexOutOfBoundsException("Invalid ray axis: $axis")
     }
-
-    private fun intersectPlaneWithRay(plane: Plane, ray: Ray): SboVec {
-        val intersectionPointDistanceAlongRay =
-            (plane.normal.dotProduct(plane.origin) - plane.normal.dotProduct(ray.origin)) / plane.normal.dotProduct(ray.direction)
-        return ray.origin + ray.direction.scale(intersectionPointDistanceAlongRay)
-    }
-
-    private fun createOrthogonalPlaneToRayAtPoint(
-        ray: Ray,
-        point: SboVec,
-    ): Plane = Plane(point, ray.direction)
-
 }
 

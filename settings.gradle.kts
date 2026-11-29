@@ -47,6 +47,7 @@ rootProject.name = "SBO"
 rootProject.buildFileName = "root.gradle.kts"
 
 include("event-processor")
+includeBuild("common")
 
 listOf(
     "26.1.2-fabric",

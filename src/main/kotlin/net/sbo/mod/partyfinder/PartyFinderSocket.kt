@@ -15,7 +15,7 @@ import net.sbo.mod.utils.MojangAuth
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboKey
 import net.sbo.mod.utils.events.Register
-import net.sbo.mod.utils.http.RefreshingHttpClient
+import net.sbo.mod.utils.http.createRefreshingHttpClient
 import java.net.URI
 import java.net.http.WebSocket
 import java.net.http.WebSocketHandshakeException
@@ -44,7 +44,7 @@ object PartyFinderSocket {
     }
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val client = RefreshingHttpClient(refreshIntervalTicks = null) {
+    private val client = createRefreshingHttpClient(refreshIntervalTicks = null) {
         connectTimeout(Duration.ofMillis(CONNECT_WAIT_MS))
     }
     private val lock = Any()

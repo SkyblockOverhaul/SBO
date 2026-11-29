@@ -5,7 +5,7 @@ import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.game.Mayor.mayorElectedYear
-import net.sbo.mod.utils.http.RefreshingHttpClient
+import net.sbo.mod.utils.http.createRefreshingHttpClient
 import java.net.URI
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -17,7 +17,7 @@ object MedalIntegration {
     private const val PUBLIC_KEY = "pub_gm8PleBWBACgpFhYEZGohVHylz7WtPoN"
     private const val MEDAL_API_URL = "http://localhost:12665/api/v1/event/invoke"
 
-    private val client = RefreshingHttpClient {
+    private val client = createRefreshingHttpClient {
         connectTimeout(Duration.ofSeconds(2))
     }
 
