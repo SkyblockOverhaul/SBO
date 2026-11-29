@@ -4,6 +4,8 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
+import net.sbo.mod.diana.guide.menus.KnownPet
+import net.sbo.mod.diana.guide.menus.PetReader
 import net.sbo.mod.profileviewer.ViewedProfile
 
 /**
@@ -39,9 +41,24 @@ internal object GuideApi {
     var skills: Map<String, Int>? = null
         private set
 
+    /** The pets of the SBO profile. Empty before the first load. */
     @Volatile
-    var pets: List<OwnedPet>? = null
+    var profilePets: List<KnownPet> = emptyList()
         private set
+
+    /** The index of the summoned pet in [profilePets]. */
+    @Volatile
+    var profileActivePet: Int? = null
+        private set
+
+    /** True after the first SBO profile load of this session. */
+    @Volatile
+    var loaded = false
+        private set
+
+    /** The newest pets of SBO profile, Pets menu and chat, see [PetReader.merged]. Null before the first profile load. */
+    val pets: List<KnownPet>?
+        get() = if (loaded) PetReader.merged(profilePets, profileActivePet, dataAt).pets else null
 
     @Volatile
     var magicalPower: Int? = null
@@ -53,9 +70,12 @@ internal object GuideApi {
         perks = levels(diana?.get("dianaPerks"))
         tracking = loaded.tracking?.sources?.associate { it.id to it.value }
         skills = loaded.general?.skills?.mapValues { it.value.level }
-        pets = GearScan.pets(loaded.items)
+        val (pets, active) = GearScan.pets(loaded.items)
+        profilePets = pets
+        profileActivePet = active
         magicalPower = loaded.general?.magicalPower
         dataAt = loaded.dataAt ?: System.currentTimeMillis()
+        this.loaded = true
     }
 
     /** True when the profile data is there and newer than a menu read at [menuReadAt]. */
