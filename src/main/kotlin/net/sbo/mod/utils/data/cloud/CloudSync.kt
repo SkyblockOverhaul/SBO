@@ -10,6 +10,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.sbo.mod.SBOKotlin
 import net.sbo.mod.guis.CloudSyncGui
+import net.sbo.mod.guis.look.SboThemes
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboKey
 import net.sbo.mod.utils.chat.Chat
@@ -459,8 +460,16 @@ object CloudSync {
         // Compact json, the data files are pretty printed on disk
         val files = trees.mapValues { (_, tree) -> tree.toString() }.toMutableMap()
         files[CloudDiff.CONFIG] = SBOKotlin.settings.toJsonc()
+        // Sent even when empty, so a theme deleted on one PC is deleted on the others too
+        val themes = SboThemes.syncFiles()
+        files[CloudDiff.THEMES] = gson.toJson(themes.files)
+        skippedThemes = themes.skipped
         return files
     }
+
+    /** Own theme files that were left out of the cloud save, see SboThemes.syncFiles. */
+    @Volatile var skippedThemes: List<String> = emptyList()
+        private set
 
     // For the change times only, a failure just skips one check
     private fun collectOrNull(): Map<String, String>? =
@@ -728,11 +737,23 @@ object CloudSync {
         val config = configFile()
         val backup = backupFile(config)
         try {
-            DataManager.importAll(withLocalFields(files - CloudDiff.CONFIG))
+            DataManager.importAll(withLocalFields(files - CloudDiff.CONFIG - CloudDiff.THEMES))
         } catch (e: Exception) {
             SBOKotlin.logger.error("Failed to apply the cloud data", e)
             notify("error", "Your cloud save could not be loaded, nothing on this PC was changed.")
             return false
+        }
+        // Saves from older SBO versions have no themes.json, so the theme folder is left as it is
+        files[CloudDiff.THEMES]?.let { text ->
+            try {
+                val themes = JsonParser.parseString(text).asJsonObject.entrySet()
+                    .filter { (_, value) -> value.isJsonPrimitive && value.asJsonPrimitive.isString }
+                    .associate { (name, value) -> name to value.asString }
+                SboThemes.applySync(themes)
+            } catch (e: Exception) {
+                SBOKotlin.logger.error("Failed to apply the cloud themes", e)
+                notify("warning", "Your own themes could not be loaded from the cloud, the ones on this PC were kept.")
+            }
         }
         try {
             if (config.exists()) config.copyTo(backup, overwrite = true)

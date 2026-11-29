@@ -5,6 +5,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
+import java.util.Locale
 
 enum class CloudSide { PC, CLOUD }
 
@@ -52,6 +53,8 @@ data class CloudComparison(val areas: List<CloudArea>, val auto: List<CloudAuto>
 object CloudDiff {
     const val CONFIG = "config"
     const val TRACKERS = "dianaTrackers"
+    // The player's own theme files by file name, see SboThemes.syncFiles
+    const val THEMES = "themes.json"
     private const val SBO_DATA = "SboData.json"
     private const val ACHIEVEMENTS = "sbo_achievements.json"
     private const val PAST_EVENTS = "pastDianaEvents.json"
@@ -62,7 +65,7 @@ object CloudDiff {
     private const val COA_UUID = "currentCoaUuid"
     private const val COA_START = "COA Start Coins"
 
-    private val PER_FIELD = setOf(CONFIG, SBO_DATA, "soundSettingsData.json")
+    private val PER_FIELD = setOf(CONFIG, SBO_DATA, "soundSettingsData.json", THEMES)
     private val IGNORED = setOf("rconfig:version")
     // The running mod sets these itself, so this PC's value is always kept
     private val IGNORED_PATHS = mapOf(
@@ -88,6 +91,7 @@ object CloudDiff {
         PAST_EVENTS to AreaDef("Past Diana Events", listOf(PAST_EVENTS)),
         "partyFinderConfigState.json" to AreaDef("Party Finder", listOf("partyFinderConfigState.json")),
         "overlayData.json" to AreaDef("Overlay Positions", listOf("overlayData.json")),
+        THEMES to AreaDef("Own Themes", listOf(THEMES)),
     )
 
     // Headings inside an area with more than one file
@@ -171,12 +175,14 @@ object CloudDiff {
                 val [newer, bothChanged] = if (perField) newer(change.pcChanged, change.cloudChanged, change.hasBase) {
                     if (change.file == SBO_DATA) guessValue(change.pc, change.cloud) else null
                 } else null to false
+                // Theme files show their file name and size
+                val themes = change.file == THEMES
                 CloudField(
                     id = idOf(change.file, change.path),
                     file = change.file,
-                    label = change.path.joinToString(" › ") { humanize(it) },
-                    pc = change.pc?.let(::display),
-                    cloud = change.cloud?.let(::display),
+                    label = if (themes) change.path.joinToString(" › ") else change.path.joinToString(" › ") { humanize(it) },
+                    pc = change.pc?.let { if (themes) size(it) else display(it) },
+                    cloud = change.cloud?.let { if (themes) size(it) else display(it) },
                     newer = newer,
                     bothChanged = bothChanged,
                     group = if (def.files.size > 1) GROUP_LABELS[change.file] ?: label(change.file) else null,
@@ -638,6 +644,12 @@ object CloudDiff {
             else -> "(empty)"
         }
         return if (text.length > MAX_TEXT) text.take(MAX_TEXT - 1) + "…" else text
+    }
+
+    // The size of a theme file's text, "1.2 KB"
+    private fun size(value: JsonElement): String {
+        val bytes = (value as? JsonPrimitive)?.takeIf { it.isString }?.asString?.toByteArray()?.size ?: return display(value)
+        return if (bytes < 1024) "$bytes bytes" else String.format(Locale.ROOT, "%.1f KB", bytes / 1024.0)
     }
 
     // "mobsSinceInq" -> "Mobs Since Inq"

@@ -47,14 +47,6 @@ object PartyFinderGui {
     internal var prefill: CreatePrefill? = null
         private set
 
-    /** Selectable fonts, id to label. Inter and Minecraft come with GuiLib, the others are declared in the CSS. */
-    internal val FONTS = linkedMapOf(
-        "inter" to "Inter",
-        "minecraft" to "Minecraft",
-        "nunito" to "Nunito",
-        "jetbrains-mono" to "JetBrains Mono"
-    )
-
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open() {
         if (!World.isInSkyblock()) {
@@ -113,13 +105,11 @@ object PartyFinderGui {
         var ownError by useState<String?>(null)
         var reload by useState(0)
         var inspected by useState<InspectedPlayer?>(null)
-        var font by useState(config.font.takeIf { it in FONTS } ?: "inter")
-        // On the body, so modals, tooltips and toasts use the font too
-        FONTS.keys.forEach { id -> useBodyClass("pf-font-$id", font == id) }
+        var font by useState(config.ownFont)
         var uiScale by useState(UiScale.own(config.uiScale))
         useSboScale(uiScale)
         var themeId by useState(config.theme)
-        val theme = useSboTheme("partyfinder", themeId)
+        val theme = useSboTheme("partyfinder", themeId, font)
         var recombobulated by useState(config.recombobulated)
         var favoritesOnlyOnce by useState(config.favoritesOnlyOnce)
         // On the body like the theme, so modals, tooltips and toasts follow it
@@ -302,7 +292,7 @@ object PartyFinderGui {
                                     font = font,
                                     onFont = { id ->
                                         font = id
-                                        config.font = id
+                                        config.ownFont = id
                                         config.save()
                                     },
                                     uiScale = uiScale,

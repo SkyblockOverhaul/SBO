@@ -12,8 +12,10 @@ data class PartyFinderConfigState(
     var favoritesOnlyOnce: Boolean = false,
     // Seconds between automatic reloads of the party list, 0 = off
     var autoRefreshSeconds: Int = 30,
-    // Font id of the party finder window, see PartyFinderGui.FONTS
-    var font: String = "inter",
+    // Party finder font of older SBO versions. SboLook moves it to the global font once and clears it
+    var font: String? = null,
+    // Own font of the party finder and profile viewer, null = the global one, see SboFonts
+    var ownFont: String? = null,
     // Own size of the party finder window, null = the global one, see UiScale
     var uiScale: Float? = null,
     // Own theme id of the party finder, null = the global one, see SboThemes. Custom themes are "custom:<file name>"

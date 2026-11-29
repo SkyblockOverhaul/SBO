@@ -161,6 +161,11 @@ object CloudSyncGui {
                     button(className = "cs-danger", disabled = locked || !hasSave, title = "Deletes your cloud save", onClick = { confirmDelete = true }) { +"Delete" }
                 }
 
+                val skippedThemes = CloudSync.skippedThemes
+                if (skippedThemes.isNotEmpty()) div(className = "cs-warning") {
+                    +"These own themes are not saved in the cloud: ${skippedThemes.joinToString(", ")}. Up to 10 theme files with 60 KB together fit, and their names may only use letters, numbers, spaces and _ . ( ) -"
+                }
+
                 setting("Auto Sync", "Saves and loads for you.") {
                     switch(checked = CloudSync.autoSync, onChange = { CloudSync.autoSync = it.checked })
                 }
@@ -202,7 +207,7 @@ object CloudSyncGui {
                     infoLine("• Leaving a server or closing the game: uploads")
                     infoLine("• Both sides changed: nothing is overwritten, you pick here")
                     infoLine("• Auto Sync off: only Upload and Download")
-                    infoLine("• Saved: settings, trackers, achievements, past Diana events, party finder, overlays, sounds")
+                    infoLine("• Saved: settings, trackers, achievements, past Diana events, party finder, overlays, sounds, own themes")
                     infoLine("• Not saved: SBO key and sign key")
                 }
             }

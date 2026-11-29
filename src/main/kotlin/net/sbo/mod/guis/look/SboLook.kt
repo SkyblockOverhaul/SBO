@@ -48,17 +48,19 @@ object UiScale {
 fun ComponentScope.useSboScale(own: Float? = null) = useScreenScale(UiScale.resolve(own))
 
 /**
- * Puts the theme on the body, so modals, tooltips and toasts follow it too, and applies the background blur setting.
- * [window] names the window for players' CSS (`body.sbo-window-<window>`), [ownId] is a theme picked only for this
- * window, null uses the global one. Needs `sbo:ui/themes/themes.css` in the window's styles.
+ * Puts the theme and the font on the body, so modals, tooltips and toasts follow them too, and applies the background
+ * blur setting. window names the window for players' CSS (`body.sbo-window-<window>`). ownId and ownFont are a theme
+ * and a font picked for this window, null uses the global one. Needs `sbo:ui/themes/themes.css` in the window's styles.
  */
-fun ComponentScope.useSboTheme(window: String, ownId: String? = null): SboThemes.Theme {
+fun ComponentScope.useSboTheme(window: String, ownId: String? = null, ownFont: String? = null): SboThemes.Theme {
     val id = ownId ?: Themes.theme
     val theme = useMemo(id) { SboThemes.find(id) }
+    val font = SboFonts.resolve(ownFont)
     useBackgroundBlur(Themes.backgroundBlur)
     useBodyClass("sbo")
     useBodyClass("sbo-window-$window")
     SboThemes.BASES.forEach { base -> useBodyClass("sbo-theme-$base", theme.base == base) }
+    SboFonts.ALL.keys.forEach { fontId -> useBodyClass("sbo-font-$fontId", font == fontId) }
     useThemeCss(theme)
     val document = useDocument()
     useEffect(theme) {
@@ -119,8 +121,13 @@ private fun ComponentScope.cssProblems(problems: List<String>, texts: Pair<Strin
 object SboLook {
     const val STYLE = "sbo:ui/themes/themes.css"
 
-    /** Before the global theme existed only the party finder had one; it becomes the global theme once. */
     fun init() {
+        moveTheme()
+        moveFont()
+    }
+
+    /** Before the global theme existed, the party finder had its own theme. It becomes the global theme once. */
+    private fun moveTheme() {
         if (Themes.inFile) return
         val config = DataManager.partyFinderConfigState
         val old = config.theme ?: return
@@ -129,6 +136,21 @@ object SboLook {
             Settings.save()
         }
         config.theme = null
+        config.save()
+    }
+
+    /**
+     * Before the global font existed, the party finder had its own font. It becomes the global font once, unless a
+     * global font was already picked. Inter was the default there, so it is not moved.
+     */
+    private fun moveFont() {
+        val config = DataManager.partyFinderConfigState
+        val old = config.font ?: return
+        if (old != SboFonts.DEFAULT && old in SboFonts.ALL && Themes.font == SboFonts.DEFAULT) {
+            Themes.font = old
+            Settings.save()
+        }
+        config.font = null
         config.save()
     }
 }

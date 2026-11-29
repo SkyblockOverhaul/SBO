@@ -184,9 +184,8 @@ object ProfileViewerGui {
         // Bumped when item stacks are built, so the slots draw them
         var stacksBuilt by useState(0)
         val now = useState(System.currentTimeMillis())
-        PartyFinderGui.FONTS.keys.forEach { id -> useBodyClass("pf-font-$id", config.font == id) }
         useSboScale(UiScale.own(config.uiScale))
-        val theme = useSboTheme("profileviewer", config.theme)
+        val theme = useSboTheme("profileviewer", config.theme, config.ownFont)
         useBodyClass("pf-hypixel", theme.hypixelColors)
         useBodyClass("pf-recomb", config.recombobulated)
         useBodyClass("pf-marks", theme.marks)

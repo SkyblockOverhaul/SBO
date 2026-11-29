@@ -19,6 +19,7 @@ import net.sbo.guilib.core.dsl.useToast
 import net.sbo.mod.partyfinder.BlockedPlayers
 import net.sbo.mod.partyfinder.PartyPlayer
 import net.sbo.mod.partyfinder.ProblemText
+import net.sbo.mod.guis.look.SboFonts
 import net.sbo.mod.guis.look.SboThemes
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.settings.categories.Themes
@@ -28,8 +29,8 @@ internal data class SettingsProps(
     val favorites: List<String>,
     val onFavorites: (List<String>) -> Unit,
     val onStatsReloaded: () -> Unit,
-    val font: String,
-    val onFont: (String) -> Unit,
+    val font: String?,
+    val onFont: (String?) -> Unit,
     val uiScale: Float?,
     val onScale: (Float?) -> Unit,
     val themeId: String?,
@@ -143,10 +144,14 @@ internal val SettingsPage = component<SettingsProps>("SettingsPage") { props ->
                 }
                 settingRow(
                     "Font",
-                    "The font of the party finder window. Minecraft looks like the game, the others are easier to read."
+                    "The font of the party finder and profile viewer. Global uses the font from the SBO settings (Themes), which all SBO windows share."
                 ) {
-                    select(value = props.font, onChange = { e -> props.onFont(e.value) }) {
-                        PartyFinderGui.FONTS.forEach { (id, label) -> option(id, label) }
+                    val own = props.font?.takeIf { it in SboFonts.ALL }
+                    select(value = own ?: GLOBAL_FONT, onChange = { e ->
+                        props.onFont(e.value.takeIf { it != GLOBAL_FONT && it in SboFonts.ALL })
+                    }) {
+                        option(GLOBAL_FONT, "Global (${SboFonts.ALL[SboFonts.resolve(null)]})")
+                        SboFonts.ALL.forEach { (id, label) -> option(id, label) }
                     }
                 }
                 settingRow(
@@ -340,3 +345,4 @@ private fun NodeBuilder.settingRow(title: String, text: String, control: NodeBui
 }
 
 private const val GLOBAL_THEME = "global"
+private const val GLOBAL_FONT = "global"

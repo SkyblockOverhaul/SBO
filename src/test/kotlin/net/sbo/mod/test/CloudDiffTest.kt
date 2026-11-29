@@ -537,4 +537,34 @@ class CloudDiffTest {
         assertEquals("Cloud Sync", CloudDiff.humanize("Cloud Sync"))
         assertEquals("B2b Inq", CloudDiff.humanize("b2bInq"))
     }
+    @Test
+    fun themeFilesArePickedOneByOneAndShowTheirSize() {
+        val pcFiles = mapOf(CloudDiff.THEMES to """{"a.css":"pc","b.css":"same","only-pc.css":"x"}""")
+        val cloudFiles = mapOf(CloudDiff.THEMES to """{"a.css":"cloud!","b.css":"same","only-cloud.css":"y"}""")
+        val result = CloudDiff.compare(pcFiles, cloudFiles)
+        val area = result.areas.single()
+        assertEquals("Own Themes", area.label)
+        assertTrue(area.perField)
+        val field = area.fields.single()
+        assertEquals("a.css", field.label)
+        assertEquals("2 bytes", field.pc)
+        assertEquals("6 bytes", field.cloud)
+
+        // Without the last sync a file only one side has is kept
+        val merged = json(mergeAll(pcFiles, cloudFiles, result, mapOf(field.id to CloudSide.CLOUD))[CloudDiff.THEMES])
+        assertEquals("cloud!", merged.get("a.css").asString)
+        assertEquals("x", merged.get("only-pc.css").asString)
+        assertEquals("y", merged.get("only-cloud.css").asString)
+    }
+
+    @Test
+    fun aThemeDeletedOnOnePcIsDeletedInTheMerge() {
+        val base = mapOf(CloudDiff.THEMES to """{"gone.css":"x","kept.css":"k"}""")
+        val pcFiles = mapOf(CloudDiff.THEMES to """{"kept.css":"k"}""")
+        val cloudFiles = mapOf(CloudDiff.THEMES to """{"gone.css":"x","kept.css":"k"}""")
+        val result = CloudDiff.compare(pcFiles, cloudFiles, base)
+        assertTrue(result.areas.isEmpty())
+        val merged = json(mergeAll(pcFiles, cloudFiles, result)[CloudDiff.THEMES])
+        assertFalse(merged.has("gone.css"))
+    }
 }

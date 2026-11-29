@@ -113,4 +113,40 @@ class SboThemesTest {
         assertFalse(SboThemes.isOldExample(exampleFile()))
         assertFalse(SboThemes.isOldExample(File(dir, "missing.json")))
     }
+    @Test
+    fun cloudGetsOwnThemesWithoutExamplesAndOnlyWhatFits() {
+        File(dir, "example.json").writeText("{}")
+        File(dir, "example.css").writeText("")
+        File(dir, "README.txt").writeText("")
+        File(dir, "reference").mkdirs()
+        File(dir, "Forest.json").writeText("""{ "name": "Forest" }""")
+        File(dir, "user.css").writeText("body {}")
+        File(dir, "Grün.css").writeText("")
+        File(dir, "big.css").writeText("a".repeat(61 * 1024))
+        val sync = SboThemes.syncFiles(dir)
+        assertEquals(listOf("Forest.json", "user.css"), sync.files.keys.toList())
+        assertEquals(listOf("big.css", "Grün.css"), sync.skipped)
+
+        (1..12).forEach { File(dir, "t$it.css").writeText("") }
+        assertEquals(10, SboThemes.syncFiles(dir).files.size)
+    }
+
+    @Test
+    fun cloudThemesReplaceOwnFilesOnlyAfterABackup() {
+        File(dir, "old.css").writeText("old")
+        File(dir, "same.css").writeText("same")
+        File(dir, "changed.json").writeText("before")
+        File(dir, "example.json").writeText("example")
+        SboThemes.applySync(mapOf("same.css" to "same", "changed.json" to "after", "new.css" to "new", "../outside.css" to "x"), dir)
+
+        assertFalse(File(dir, "old.css").exists())
+        assertEquals("old", File(dir, "cloud-backup/old.css").readText())
+        assertEquals("after", File(dir, "changed.json").readText())
+        assertEquals("before", File(dir, "cloud-backup/changed.json").readText())
+        assertEquals("new", File(dir, "new.css").readText())
+        assertFalse(File(dir, "cloud-backup/same.css").exists())
+        // Examples are not synced, so they stay
+        assertEquals("example", File(dir, "example.json").readText())
+        assertFalse(File(dir.parentFile, "outside.css").exists())
+    }
 }

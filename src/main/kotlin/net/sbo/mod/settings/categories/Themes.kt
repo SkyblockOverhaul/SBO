@@ -3,11 +3,12 @@ package net.sbo.mod.settings.categories
 import com.google.gson.JsonObject
 import net.sbo.mod.config.Category
 import net.sbo.mod.config.Choice
+import net.sbo.mod.guis.look.SboFonts
 import net.sbo.mod.guis.look.SboThemes
 import net.sbo.mod.guis.look.UiScale
 
 object Themes : Category("Themes") {
-    override val description = "The look of every SBO window. Windows with their own Theme or Size setting can still pick something else there."
+    override val description = "The look of every SBO window. Windows with their own Theme, Font or Size setting can still pick something else there."
 
     // False until a config file with this category was loaded, SboLook takes the party finder theme over then
     var inFile = false
@@ -28,6 +29,13 @@ object Themes : Category("Themes") {
         this.name = literal("Theme")
         this.description = literal("Colors of all SBO windows: party finder, settings, events, achievements, sounds, cloud sync and the hub. Hover a theme in the list to see what it does.")
         this.options = { SboThemes.all().map { Choice(it.id, it.label, it.description) } }
+    }
+
+    var font by choice(SboFonts.DEFAULT) {
+        this.name = literal("Font")
+        this.since = "0.8.1-beta1"
+        this.description = literal("Font of all SBO windows. Minecraft looks like the game, the others are easier to read.")
+        this.options = { SboFonts.ALL.map { (id, label) -> Choice(id, label) } }
     }
 
     init {
