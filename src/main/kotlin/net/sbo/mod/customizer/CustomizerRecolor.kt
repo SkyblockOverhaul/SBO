@@ -6,6 +6,7 @@ import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
 import net.sbo.mod.customizer.CustomizerEffects.Segment
+import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
 import net.sbo.mod.customizer.CustomizerEffects.colorAt
 import net.sbo.mod.customizer.CustomizerEffects.isStill
 import net.sbo.mod.customizer.CustomizerEffects.moved
@@ -250,7 +251,7 @@ internal object CustomizerRecolor {
             }
         }
 
-        val now = System.currentTimeMillis()
+        val now = animationTimeMillis()
 
         fun colorOf(k: Int, i: Int, char: Char): Int {
             val segment = segments[k]
@@ -305,7 +306,7 @@ internal object CustomizerRecolor {
         if (color.to == null && color.effectOf(part) == CustomizerEffect.STATIC && (!moveChars || color.motion.isStill())) {
             return Component.literal(text).withStyle { look(it.withColor(parseHex(color.color))) }
         }
-        val now = System.currentTimeMillis()
+        val now = animationTimeMillis()
         val out = Component.empty()
         text.forEachIndexed { i, char ->
             out.append(Component.literal(char.toString()).withStyle {

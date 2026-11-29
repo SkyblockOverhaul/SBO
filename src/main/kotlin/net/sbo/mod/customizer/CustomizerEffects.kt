@@ -3,11 +3,16 @@ package net.sbo.mod.customizer
 import net.minecraft.network.chat.FontDescription
 import net.minecraft.network.chat.Style
 import net.minecraft.resources.Identifier
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.cos
 
 /** Customizer colors and motion over time: effects, chains of parts and the chars moving through the shift fonts. */
 object CustomizerEffects {
+    private val animationStartNanos = System.nanoTime()
+
+    internal fun animationTimeMillis(): Long = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - animationStartNanos)
+
     private const val WAVE_MS = 3000L
     private const val PULSE_MS = 2000L
     private const val CHROMA_MS = 4000L
@@ -120,7 +125,7 @@ object CustomizerEffects {
      * every color gets the same share. They take longer the more colors there are, so each step keeps the pace of a two
      * color gradient.
      */
-    fun colorAt(color: PartColor, part: String, i: Int, length: Int, animate: Boolean, now: Long = System.currentTimeMillis()): Int {
+    fun colorAt(color: PartColor, part: String, i: Int, length: Int, animate: Boolean, now: Long = animationTimeMillis()): Int {
         val stops = color.stops.map(::parseHex)
         val from = stops.first()
         val to = stops.takeIf { it.size > 1 }?.last()

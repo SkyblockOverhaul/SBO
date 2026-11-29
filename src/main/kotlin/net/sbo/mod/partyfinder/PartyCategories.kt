@@ -11,26 +11,27 @@ import net.sbo.mod.partyfinder.api.ReqDef
 import net.sbo.mod.partyfinder.api.RoleDef
 import net.sbo.mod.partyfinder.api.StatDef
 import net.sbo.mod.partyfinder.api.SubcategoryDef
+import java.util.concurrent.TimeUnit
 
 /** Party categories, stats and requirements as the backend defines them (`GET /pf/categories`). */
 object PartyCategories {
     // Event subcategories open and close, so the definitions are not kept forever
-    private const val MAX_AGE_MS = 10 * 60 * 1000L
-    private const val FAILED_RECENTLY_MS = 60 * 1000L
+    private val MAX_AGE_NANOS = TimeUnit.MINUTES.toNanos(10)
+    private val FAILED_RECENTLY_NANOS = TimeUnit.MINUTES.toNanos(1)
 
     @Volatile
     var data: CategoriesData? = null
         private set
 
-    private var loadedAt = 0L
+    private var loadedAtNanos = 0L
     private var loading = false
     private val waiting = mutableListOf<(CategoriesData?) -> Unit>()
 
     @Volatile
-    private var failedAt = 0L
+    private var failedAtNanos: Long? = null
 
     /** Automatic checks skip loading after a recent failure, the window and creating a party always try again. */
-    val failedRecently: Boolean get() = System.currentTimeMillis() - failedAt < FAILED_RECENTLY_MS
+    val failedRecently: Boolean get() = failedAtNanos?.let { System.nanoTime() - it < FAILED_RECENTLY_NANOS } == true
 
     val version: String? get() = data?.version
 
@@ -38,7 +39,7 @@ object PartyCategories {
     fun get(force: Boolean = false, callback: (CategoriesData?) -> Unit) {
         synchronized(this) {
             val cached = data
-            if (!force && cached != null && System.currentTimeMillis() - loadedAt < MAX_AGE_MS) {
+            if (!force && cached != null && System.nanoTime() - loadedAtNanos < MAX_AGE_NANOS) {
                 callback(cached)
                 return
             }
@@ -49,7 +50,7 @@ object PartyCategories {
         PartyFinderApi.categories(
             onError = { error ->
                 logger.warn("[SBO] Party categories not loaded: ${error.code} ${error.message}")
-                failedAt = System.currentTimeMillis()
+                failedAtNanos = System.nanoTime()
                 finish(data)
             },
             onSuccess = { loaded ->
@@ -70,8 +71,8 @@ object PartyCategories {
     fun use(loaded: CategoriesData) {
         synchronized(this) {
             data = loaded
-            loadedAt = System.currentTimeMillis()
-            failedAt = 0L
+            loadedAtNanos = System.nanoTime()
+            failedAtNanos = null
         }
     }
 

@@ -7,6 +7,7 @@ import net.sbo.guilib.core.dsl.entity
 import net.sbo.guilib.fabric.entity.FakePlayer
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.customizer.CustomizerColors
+import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
 import net.sbo.mod.customizer.CustomizerEffect
 import net.sbo.mod.customizer.CustomizerLook
 import net.sbo.mod.customizer.CustomizerMotion
@@ -47,10 +48,10 @@ private val SAMPLE_CUSTOMIZER = PlayerCustomizer(
 
 internal val SupportersStage = component<SupportersStageProps>("CustomizerSupportersStage") { (textSizes, _) ->
     val model = useMemo { FakePlayer.of(GameProfile(UUID.fromString(SAMPLE_CUSTOMIZER.uuid), SAMPLE_NAME)) }
-    val frame = useState(0L)
+    val frame = useState(-1L)
     val data = DataManager.sboData
     val colors = data.customizerAnimationsOfOthers
-    useInterval(FRAME_MS) { if (colors || data.customizerMotionOfOthers) frame.value = System.currentTimeMillis() / FRAME_MS }
+    useInterval(FRAME_MS) { if (colors || data.customizerMotionOfOthers) frame.value = animationTimeMillis() / FRAME_MS }
 
     val customizer = if (data.customizerMotionOfOthers) SAMPLE_CUSTOMIZER else SboCustomizer.withoutMotion(SAMPLE_CUSTOMIZER)
     val size = if (data.customizerSizesOfOthers) SAMPLE_SIZE else 1f

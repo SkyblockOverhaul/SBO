@@ -33,6 +33,7 @@ import net.sbo.mod.utils.data.cloud.CloudSync
 import net.sbo.mod.utils.data.cloud.CloudSync.CompareResult
 import net.sbo.mod.utils.data.cloud.CloudSync.SyncState
 import net.sbo.mod.utils.data.cloud.CloudSyncKeys
+import net.sbo.mod.utils.time.TimeUtil
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
@@ -368,7 +369,7 @@ object CloudSyncGui {
 
     // "5 min ago", "3 h ago", "2 days ago"
     private fun ago(time: Long): String {
-        val minutes = Duration.ofMillis(System.currentTimeMillis() - time).toMinutes()
+        val minutes = Duration.ofMillis(TimeUtil.currentTimeMillis() - time).toMinutes()
         return when {
             minutes < 1 -> "just now"
             minutes < 60 -> "$minutes min ago"
