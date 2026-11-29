@@ -155,7 +155,7 @@ object DataManager {
         }
 
         return try {
-            FileReader(dataFile).use { reader ->
+            BufferedReader(FileReader(dataFile)).use { reader ->
                 gson.fromJson(reader, clazz)
             }
         } catch (_: JsonSyntaxException) {
@@ -236,12 +236,12 @@ object DataManager {
         }
 
         return try {
-            val loadedData = FileReader(dataFile).use { reader ->
+            val loadedData = BufferedReader(FileReader(dataFile)).use { reader ->
                 gson.fromJson(reader, clazz)
             }
 
             // Legacy migration: convert old time format (items.totalTime) to new (items.TIME)
-            val jsonObject = FileReader(dataFile).use { reader ->
+            val jsonObject = BufferedReader(FileReader(dataFile)).use { reader ->
                 JsonParser.parseReader(reader).asJsonObject
             }
 
@@ -610,7 +610,7 @@ object DataManager {
 
         return try {
             val typeToken = object : TypeToken<Map<String, Any>>() {}.type
-            val rawData: Map<String, Any> = FileReader(dataFile).use { reader ->
+            val rawData: Map<String, Any> = BufferedReader(FileReader(dataFile)).use { reader ->
                 gson.fromJson(reader, typeToken)
             }
 

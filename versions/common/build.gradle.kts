@@ -1,9 +1,11 @@
+import dev.detekt.gradle.Detekt
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 plugins {
     kotlin("jvm")
+    id("dev.detekt") apply false
 }
 
 apply(from = rootProject.file("build-logic/kotlin-compiler.gradle"))
@@ -32,8 +34,17 @@ java {
 }
 
 // The marked files stay in src/main/kotlin. They are fed to the compile task only, not to a source set, so the IDE keeps them in the version module.
+val sharedSources = rootProject.files(commonCodeFiles.map { "src/main/kotlin/$it" })
 tasks.named<KotlinJvmCompile>("compileKotlin") {
-    setSource(rootProject.files(commonCodeFiles.map { "src/main/kotlin/$it" }))
+    setSource(sharedSources)
+}
+
+if (providers.gradleProperty("enableDetekt").map(String::toBoolean).getOrElse(false)) {
+    apply(plugin = "dev.detekt")
+    apply(from = layout.settingsDirectory.file("build-logic/detekt.gradle"))
+    tasks.named<Detekt>("detektMain") {
+        setSource(sharedSources)
+    }
 }
 
 kotlin {

@@ -51,6 +51,8 @@ data class CloudComparison(val areas: List<CloudArea>, val auto: List<CloudAuto>
 
 // Compares and merges the files of a cloud save, no game code so it can be tested
 object CloudDiff {
+    private val camelCaseBoundary = Regex("(?<=[a-z0-9])(?=[A-Z])")
+
     const val CONFIG = "config"
     const val TRACKERS = "dianaTrackers"
     // The player's own theme files by file name, see SboThemes.syncFiles
@@ -656,7 +658,7 @@ object CloudDiff {
     fun humanize(key: String): String {
         if (key.contains(' ')) return key
         return key.replace('_', ' ')
-            .replace(Regex("(?<=[a-z0-9])(?=[A-Z])"), " ")
+            .replace(camelCaseBoundary, " ")
             .split(' ')
             .asSequence()
             .filter { it.isNotEmpty() }

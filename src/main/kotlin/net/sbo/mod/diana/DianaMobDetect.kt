@@ -34,6 +34,8 @@ import net.sbo.mod.utils.Player as SboPlayer
 import net.sbo.mod.utils.TextUtil
 
 object DianaMobDetect {
+    private val cocoonedMobRegex = Regex("^§a§lCAUGHT!.*?You cocooned a (?<name>.+?)!.*$")
+
     private const val MYTHO_MOB_TYPE_CHAR = ""
 
     private const val ANNOUNCE_DELAY_MS = 5_000L
@@ -189,7 +191,7 @@ object DianaMobDetect {
         }
 
         Register.onChatMessage(
-            Regex("^§a§lCAUGHT!.*?You cocooned a (?<name>.+?)!.*$")
+            cocoonedMobRegex
         ) { _, matchResult ->
             val name = matchResult.groups["name"]?.value ?: return@onChatMessage
             val cleanName = name.removeFormatting()

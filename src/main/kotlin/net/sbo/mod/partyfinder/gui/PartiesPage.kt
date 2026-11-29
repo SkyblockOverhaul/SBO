@@ -840,6 +840,8 @@ private fun NodeBuilder.memberRow(
     }
 }
 
+private val undashedUuidRegex = Regex("(.{8})(.{4})(.{4})(.{4})(.{12})")
+
 // Backend uuids have no dashes
 internal fun uuidOf(id: String): Any =
-    runCatching { UUID.fromString(id.replace(Regex("(.{8})(.{4})(.{4})(.{4})(.{12})"), "$1-$2-$3-$4-$5")) }.getOrDefault(id)
+    runCatching { UUID.fromString(id.replace(undashedUuidRegex, "$1-$2-$3-$4-$5")) }.getOrDefault(id)

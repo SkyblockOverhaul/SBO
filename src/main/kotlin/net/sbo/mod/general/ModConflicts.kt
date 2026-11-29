@@ -25,6 +25,7 @@ import org.spongepowered.asm.mixin.transformer.meta.MixinMerged
 import java.io.File
 import java.nio.file.Files
 import net.sbo.mod.utils.events.TickScheduler
+import java.io.InputStreamReader
 
 /**
  * The info report: mod conflicts, i.e. SBO hooks another mod broke (see [MixinHealth]) and the mods that change the same
@@ -172,8 +173,14 @@ object ModConflicts {
         return report.copy(settings = settings)
     }
 
-    private fun readJson(path: java.nio.file.Path): JsonObject? =
-        runCatching { JsonParser.parseString(Files.readString(path)).asJsonObject }.getOrNull()
+    private fun readJson(path: Path): JsonObject? = runCatching {
+        // Gson already buffers characters. Keep the strict UTF-8 decoding of Files.readString.
+        Files.newInputStream(path).use { stream ->
+            InputStreamReader(stream, Charsets.UTF_8.newDecoder()).use { reader ->
+                JsonParser.parseReader(reader).asJsonObject
+            }
+        }
+    }.getOrNull()
 
     private fun modInfo(mod: ModContainer) = ConflictMod(mod.metadata.id.take(MAX_TEXT), mod.metadata.version.friendlyString.take(MAX_TEXT))
 

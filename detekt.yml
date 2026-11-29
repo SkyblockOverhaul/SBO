@@ -123,3 +123,21 @@ performance:
   CouldBeSequence:
     active: true
 
+sbo:
+  severity: warning
+  NoWallClockTime:
+    active: true
+  NoThreadConstructor:
+    active: true
+  CloseableUse:
+    active: true
+  RegexInFunction:
+    active: true
+  EfficientTextOverloads:
+    active: true
+  PreferAllowGame:
+    active: true
+  BufferedFileIo:
+    active: true
+  ConstructorPropertyCouldBeVal:
+    active: true

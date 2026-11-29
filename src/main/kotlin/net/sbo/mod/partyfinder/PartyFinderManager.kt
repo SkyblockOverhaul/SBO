@@ -51,6 +51,8 @@ object PartyFinderManager {
     private val INVITE_HOLD_MS = TimeUnit.SECONDS.toMillis(10)
     private val partyChatRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
     private val QUIET_QUEUE_HINT_AFTER = TimeUnit.MINUTES.toMillis(10)
+    private val chatFormatRegex = Regex("§.")
+    private val roleCommandSeparator = Regex("\\s+")
     // The party message needs a moment to reach the player before the kick
     private const val HYPIXEL_KICK_DELAY_MS = 800L
     private const val HYPIXEL_KICK_SETTLE_MS = 1000L
@@ -212,7 +214,7 @@ object PartyFinderManager {
 
     internal fun tell(text: String, success: Boolean) {
         val gui = listener
-        if (gui != null) gui(success, text.replace(Regex("§."), "").removePrefix("[SBO] ")) else Chat.chat(text)
+        if (gui != null) gui(success, text.replace(chatFormatRegex, "").removePrefix("[SBO] ")) else Chat.chat(text)
     }
 
     private fun myUuid(): String = OwnStats.uuid()
@@ -287,7 +289,7 @@ object PartyFinderManager {
         }
 
         Register.onChatMessage(partyChatRegex) { _, match ->
-            val parts = match.groupValues[2].trim().split(Regex("\\s+"))
+            val parts = match.groupValues[2].trim().split(roleCommandSeparator)
             if (parts.firstOrNull()?.lowercase() != "!role" || parts.size != 2) return@onChatMessage
             onRoleCommand(TextUtil.getPlayerName(match.groupValues[1]), parts[1])
         }
