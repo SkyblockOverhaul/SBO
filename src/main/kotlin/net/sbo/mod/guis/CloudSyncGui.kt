@@ -467,7 +467,7 @@ object CloudSyncGui {
     }
 
     private fun NodeBuilder.statusCard(status: CloudSync.Status?, busy: String?, refreshWait: Long, refreshing: Boolean, onRefresh: () -> Unit) {
-        val [tone, text] = when (status?.state) {
+        val (tone, text) = when (status?.state) {
             null -> "idle" to "Checking..."
             SyncState.NO_SAVE -> "warn" to "No cloud save yet. Click Upload."
             SyncState.NOT_USED_HERE -> "warn" to "Not loaded on this PC yet. Click Download."

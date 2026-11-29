@@ -20,8 +20,7 @@ extensions.getByName('kotlin').compilerOptions {
         // This not a library mod or API, no need to generate additional DefaultImpls classes (which is bigger jar size and more compile time)
         '-jvm-default=no-compatibility',
     ])
-    // These enable some extra built-in lints in kotlin compiler which help catch mistakes
-    progressiveMode.set(true)
+    // Enable additional Kotlin compiler warnings.
     extraWarnings.set(true)
     // Same as JavaCompile, keeps parameter metadata in methods for reflection compatibility
     javaParameters.set(true)

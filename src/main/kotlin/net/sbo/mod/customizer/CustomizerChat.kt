@@ -216,7 +216,7 @@ internal object CustomizerChat {
         }
         runStyle?.let { runs += run.toString() to it }
 
-        var out: Component = Component.empty().also { line -> runs.forEach { [s, style] -> line.append(Component.literal(s).withStyle(style)) } }
+        var out: Component = Component.empty().also { line -> runs.forEach { (s, style) -> line.append(Component.literal(s).withStyle(style)) } }
         for (name in found.asReversed()) {
             out = recolor(
                 out, name.name, list[name.name.lowercase()], TeamTagPlace.CHAT,

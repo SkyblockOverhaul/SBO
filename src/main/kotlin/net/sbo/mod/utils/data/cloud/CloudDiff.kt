@@ -135,7 +135,7 @@ object CloudDiff {
         times: CloudTimes,
     ): CloudComparison {
         val auto = mutableListOf<CloudAuto>()
-        val areas = groups(pc.keys + cloud.keys).mapNotNull { [id, def] ->
+        val areas = groups(pc.keys + cloud.keys).mapNotNull { (id, def) ->
             // A file only the cloud has is taken, one only this PC has stays
             def.files.filter { it in cloud && it !in pc }.forEach { auto += CloudAuto(it, emptyList(), read(it, cloud.getValue(it))) }
             val both = def.files.filter { it in pc && it in cloud }
@@ -168,7 +168,7 @@ object CloudDiff {
             if (conflicts.isEmpty()) return@mapNotNull null
 
             val fields = conflicts.map { change ->
-                val [newer, bothChanged] = if (perField) newer(change.pcChanged, change.cloudChanged, change.hasBase) {
+                val (newer, bothChanged) = if (perField) newer(change.pcChanged, change.cloudChanged, change.hasBase) {
                     if (change.file == SBO_DATA) guessValue(change.pc, change.cloud) else null
                 } else null to false
                 CloudField(
@@ -185,7 +185,7 @@ object CloudDiff {
             if (perField) return@mapNotNull CloudArea(id, def.label, def.files, true, fields)
 
             val hasBase = both.all { base?.get(it) != null }
-            val [newer, bothChanged] = newer(conflicts.any { it.pcChanged }, conflicts.any { it.cloudChanged }, hasBase) {
+            val (newer, bothChanged) = newer(conflicts.any { it.pcChanged }, conflicts.any { it.cloudChanged }, hasBase) {
                 guessArea(id, { pc[it]?.let(::parse) }, { cloud[it]?.let(::parse) })
             }
             CloudArea(id, def.label, def.files, false, fields, newer, bothChanged)
@@ -450,7 +450,7 @@ object CloudDiff {
     /** One hash per field (settings, SBO Data, sounds) or per whole file, to notice what changed and when. */
     fun fingerprints(files: Map<String, String>): Map<String, Int> {
         val out = mutableMapOf<String, Int>()
-        for ([file, text] in files) {
+        for ((file, text) in files) {
             val json = read(file, text)
             if (file !in PER_FIELD) {
                 out[file] = json.toString().hashCode()
