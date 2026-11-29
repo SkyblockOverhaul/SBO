@@ -149,8 +149,11 @@ internal object CustomizerChat {
         else -> null
     }
 
-    private fun shownInChat(name: String): Boolean =
-        name.length <= 16 && (name.lowercase() in byName || name.lowercase() in chatTags) && shown(showInChat, name)
+    private fun shownInChat(name: String): Boolean {
+        if (name.length > 16) return false
+        val lowercaseName = name.lowercase()
+        return (lowercaseName in byName || lowercaseName in chatTags) && shown(showInChat, name)
+    }
 
     /** Your own name while you have a customizer or a team tag in chat. */
     private fun ownName(): String? = own()?.name ?: uuidOf(Player.accountUuid())?.let { team[it] }?.name?.takeIf { it.lowercase() in chatTags }
