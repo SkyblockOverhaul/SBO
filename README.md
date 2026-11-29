@@ -68,7 +68,6 @@ Before you begin, you need to have a few things installed:
 |---------|-------------|
 | **Spade Guess** | Guess burrow location when using spade ability. Requires Dripping Lava Particles and `/particlequality set to Extreme` for best accuracy |
 | **Arrow Guess** | Guess burrows from arrow direction after digging. Replaces the old Multi-guess system. Requires Dust Particles enabled |
-| **Avoid Dead Mob Hitbox** | Only highlight the parts of a burrow you can hit past a mob that just died and still takes your clicks |
 | **Close Burrow Detection** | Auto-detect and update burrow types (Treasure/Mob/Start) when holding a spade near particles |
 | **Show Beacon Beam** | Display beacon beams for waypoints extending to the sky |
 | **Show Title When Failure** | Show a title when the arrow guess fails |
