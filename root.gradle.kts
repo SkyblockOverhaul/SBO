@@ -12,3 +12,12 @@ preprocess {
     fabric263.link(fabric262)
     fabric262.link(fabric2612)
 }
+
+/**
+ * Paths below src/main/kotlin of the files marked with @file:CommonCode.
+ * The common project compiles them once, the version projects skip them.
+ */
+val commonCodeFiles: Set<String> = fileTree("src/main/kotlin") { include("**/*.kt") }.files.filter { file ->
+    file.useLines { lines -> lines.takeWhile { !it.startsWith("package ") }.any { it.trim() == "@file:CommonCode" } }
+}.map { it.relativeTo(file("src/main/kotlin")).invariantSeparatorsPath }.toSortedSet()
+extra["commonCodeFiles"] = commonCodeFiles

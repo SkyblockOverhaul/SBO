@@ -223,9 +223,16 @@ tasks.named<JavaCompile>("compileJava") {
     setSource(replaceJavaSources.map { it.outputDirectory })
 }
 
+val commonCodeFiles: Set<String> by rootProject.extra
+
 tasks.named<KotlinJvmCompile>("compileKotlin") {
     dependsOn(replaceKotlinSources)
     setSource(replaceKotlinSources.map { it.outputDirectory })
+    // Files marked with @file:CommonCode come from the common JAR.
+    exclude(commonCodeFiles)
+    // Lets these files keep using internal declarations of the marked files.
+    val common = project(":sbo-common")
+    friendPaths.from(common.tasks.named("jar"), common.layout.buildDirectory.dir("classes/kotlin/main"))
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -585,9 +592,8 @@ dependencies {
     implementation("net.fabricmc.fabric-api:fabric-api:${versionedProperty("fabricapi.version")}")
     implementation("net.fabricmc:fabric-language-kotlin:${property("fabriclanguagekotlin.version")}")
 
-    val common = "net.sbo:sbo-common"
-    implementation(common)
-    include(common)
+    implementation(project(":sbo-common"))
+    include(project(":sbo-common"))
 
     ksp(project(":event-processor"))
 
