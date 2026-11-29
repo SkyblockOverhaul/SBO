@@ -9,6 +9,7 @@ import net.sbo.mod.utils.collection.fastForEach
 import net.sbo.mod.utils.game.World
 import java.awt.Color
 import java.util.Locale
+import java.util.function.BooleanSupplier
 
 fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.screen)
 
@@ -37,20 +38,19 @@ class Overlay(
 ) : HudElement(name, x, y, scale, allowedScreens) {
     private var lines = mutableListOf<OverlayTextLine>()
 
-    fun setCondition(condition: () -> Boolean): Overlay {
+    fun setCondition(condition: BooleanSupplier): Overlay {
         this.condition = condition
         return this
     }
 
-    fun setExtraCondition(condition: () -> Boolean): Overlay {
+    fun setExtraCondition(condition: BooleanSupplier): Overlay {
         this.extraCondition = condition
         return this
     }
 
-
-    override fun updateConditions() {
-        super.updateConditions()
-        lines.fastForEach { it.updateCondition() }
+    override fun updateConditions(unmetRequirements: Int, editing: Boolean) {
+        super.updateConditions(unmetRequirements, editing)
+        if (checkCondition()) lines.fastForEach { it.updateCondition() }
     }
 
     fun addLine(line: OverlayTextLine) {
@@ -60,7 +60,7 @@ class Overlay(
 
     fun setLines(newLines: List<OverlayTextLine>) {
         lines = newLines.toMutableList()
-        lines.forEach { it.updateCondition() }
+        lines.fastForEach { it.updateCondition() }
     }
 
     fun removeLine(line: OverlayTextLine) {
