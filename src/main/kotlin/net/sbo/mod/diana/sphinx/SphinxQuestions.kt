@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.diana.sphinx
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 object SphinxQuestions {
     data class SphinxQuestion(
         val question: String,

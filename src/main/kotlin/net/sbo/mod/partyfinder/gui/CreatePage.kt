@@ -352,7 +352,7 @@ private fun NodeBuilder.anyOfInput(def: ReqDef, saved: JsonElement?, save: (Stri
     fun store(next: List<Pair<String, String?>>, matchAll: Boolean = all) {
         if (next.isEmpty()) return save(null)
         val list = buildJsonArray {
-            next.forEach { [id, minimum] ->
+            next.forEach { (id, minimum) ->
                 val field = def.choices.firstOrNull { it.id == id }?.minimumField
                 if (minimum == null || field == null) add(JsonPrimitive(id)) else add(buildJsonObject { put("id", id); put(field, minimum) })
             }
@@ -380,7 +380,7 @@ private fun NodeBuilder.anyOfInput(def: ReqDef, saved: JsonElement?, save: (Stri
                 option("all", "All of these")
             }
         }
-        picks.forEach { [id, minimum] ->
+        picks.forEach { (id, minimum) ->
             val choice: ItemChoice = def.choices.firstOrNull { it.id == id } ?: return@forEach
             if (choice.minimumField == null) return@forEach
             div(className = "pf-tier-row", key = id) {

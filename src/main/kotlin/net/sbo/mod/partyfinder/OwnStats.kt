@@ -83,8 +83,8 @@ object OwnStats {
         onError: (PartyTarget, Map<String, String>, PfError) -> Unit,
         callback: (PartyTarget, Map<String, String>, MemberView) -> Unit
     ) {
-        PlayerStatsCache.own(onError = { error -> wanted.forEach { [target, options] -> onError(target, options, error) } }) { stats ->
-            wanted.forEach { [target, options] ->
+        PlayerStatsCache.own(onError = { error -> wanted.forEach { (target, options) -> onError(target, options, error) } }) { stats ->
+            wanted.forEach { (target, options) ->
                 stats.member(target.partyType, target.subType, statOptions(target, options))?.let { callback(target, options, it) }
                     ?: onError(target, options, noStats())
             }

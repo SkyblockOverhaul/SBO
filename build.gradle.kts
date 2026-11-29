@@ -2,7 +2,6 @@ import net.fabricmc.loom.task.RemapJarTask
 import com.replaymod.gradle.preprocess.PreprocessTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
-import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import java.lang.module.ModuleDescriptor.Version
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
@@ -62,7 +61,7 @@ abstract class ReplaceMinecraftSources : DefaultTask() {
     }
 }
 
-private val kotlinLanguageVersion = "2.5"
+private val kotlinLanguageVersion = providers.gradleProperty("kotlin.language.version").get()
 
 plugins {
     id("net.sbo.build-logic")
@@ -75,6 +74,10 @@ plugins {
     id("dev.detekt") version "2.0.0-alpha.6" apply false
     id("net.ltgt.errorprone") version "5.2.0" apply false
 }
+
+val repositoryDirectory = layout.settingsDirectory
+
+apply(from = repositoryDirectory.file("build-logic/kotlin-compiler.gradle"))
 
 // The preprocessCode task takes too long otherwise, as it has to go through kotlin analysis api. With null mappings, it finishes almost instantly. All our MC version targets are unobfuscated (26.1+) anyways.
 afterEvaluate {
@@ -220,9 +223,16 @@ tasks.named<JavaCompile>("compileJava") {
     setSource(replaceJavaSources.map { it.outputDirectory })
 }
 
+val commonCodeFiles: Set<String> by rootProject.extra
+
 tasks.named<KotlinJvmCompile>("compileKotlin") {
     dependsOn(replaceKotlinSources)
     setSource(replaceKotlinSources.map { it.outputDirectory })
+    // Files marked with @file:CommonCode come from the common JAR.
+    exclude(commonCodeFiles)
+    // Lets these files keep using internal declarations of the marked files.
+    val common = project(":sbo-common")
+    friendPaths.from(common.tasks.named("jar"), common.layout.buildDirectory.dir("classes/kotlin/main"))
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -236,48 +246,11 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.withType<KotlinJvmCompile>().configureEach {
     compilerOptions {
-        // Zero means use 1 thread per core. Default value is one which is single threaded and doesn't scale.
-        freeCompilerArgs.add("-Xbackend-threads=0")
-
-        // Data classes normally have a public copy function, even if their constructor is declared private. This addresses it.
-        freeCompilerArgs.add("-Xconsistent-data-class-copy-visibility")
-
-        // Improves Java interopability.
-        //freeCompilerArgs.add("-Xjava-direct")
-        //freeCompilerArgs.add("-Xdirect-java-actualization")
-        freeCompilerArgs.add("-Xemit-jvm-type-annotations")
-
-        // Skip evaluating assertion conditionals if JVM does not have assertions enabled anyways. This matches the javac behaviour. The default mode "legacy" always evaluates expressions even if assertions were disabled, which is unnecessary, but kept for compatibility.
-        freeCompilerArgs.add("-Xassertions=jvm")
-
-        // Improves compilation speed by using faster JAR file system access.
-        freeCompilerArgs.add("-Xuse-fast-jar-file-system")
-
-        // Strips unused private functions before doing FIR analysis, speeding up the compilation pipeline.
-        // Causes: java.util.NoSuchElementException: Sequence contains no element matching the predicate. internal compiler error, temporarily commented out.
-        //freeCompilerArgs.add("-Xfir-aggressive-pruning")
-
-        // Let JVM throw a regular NullPointerException if anything is null; it says what is null in the message since Java 14 or so, Kotlin's explicit checks are extra overhead with no additional benefit in modern JVMs.
-        freeCompilerArgs.add("-Xno-call-assertions")
-        freeCompilerArgs.add("-Xno-receiver-assertions")
-        freeCompilerArgs.add("-Xno-param-assertions")
-
-        // This not a library mod or API, no need to generate additional DefaultImpls classes (which is bigger jar size and more compile time)
-        jvmDefault = JvmDefaultMode.NO_COMPATIBILITY
-
-        // Set Kotlin versions, this allows using the latest compiler while targeting a lower kotlin version if necessary, and otherwise ensures all versions match if language and api version are same as the compiler version.
         apiVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
         languageVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
 
-        // These enable some extra built-in lints in kotlin compiler which help catch mistakes
-        progressiveMode = true
-        extraWarnings.set(true)
-
         // Default is project name which becomes e.g 1.21.11-fabric or 26.1.2-fabric without the sbo naming; The module name is used when generating the mangled name for internal visibility items and the .kotlin_module file in the META-INF directory.
         moduleName.set("sbo-${projectVersion}-${mcVersion}")
-
-        // Same as JavaCompile, keeps parameter metadata in methods for reflection compatibility
-        javaParameters = true
     }
 }
 
@@ -618,6 +591,9 @@ dependencies {
 
     implementation("net.fabricmc.fabric-api:fabric-api:${versionedProperty("fabricapi.version")}")
     implementation("net.fabricmc:fabric-language-kotlin:${property("fabriclanguagekotlin.version")}")
+
+    implementation(project(":sbo-common"))
+    include(project(":sbo-common"))
 
     ksp(project(":event-processor"))
 

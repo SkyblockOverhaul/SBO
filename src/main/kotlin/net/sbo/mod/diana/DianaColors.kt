@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.diana
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
 
 /** § colors for Diana levels, kills, griffin items and rarities. */

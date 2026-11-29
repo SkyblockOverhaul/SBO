@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.hubcache
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 import java.lang.FunctionalInterface
 
 @FunctionalInterface

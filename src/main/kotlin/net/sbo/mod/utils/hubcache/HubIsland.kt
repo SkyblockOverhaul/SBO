@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.hubcache
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 /**
  * The chunks of the Hub island itself, without the islands around it (The Park, Spider's Den, The Barn...).
  * Used by "Cache Hub Island Only" and "Render Hub Island Only".

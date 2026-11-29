@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.data.configs.achievements
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 data class AchievementsView(
     var status: String = "all",
     var sort: String = "id",

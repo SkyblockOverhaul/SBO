@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.math
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 import kotlin.math.abs
 
 class Matrix(val data: List<List<Double>>) {

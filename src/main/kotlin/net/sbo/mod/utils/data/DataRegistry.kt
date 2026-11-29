@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.data
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 /**
  * Central registry for all configs.
  * Entries are registered via @DataField annotation on DataManager fields.

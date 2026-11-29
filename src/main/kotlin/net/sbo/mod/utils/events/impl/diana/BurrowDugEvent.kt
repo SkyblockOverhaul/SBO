@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.events.impl.diana
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 /**
  * Event emitted when a mob or treasure burrow is fully dug.
  * To listen for the first dug on a treasure or mob burrow, see the regexes with Register.onChatMessage at BurrowDetector.kt.

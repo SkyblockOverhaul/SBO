@@ -35,7 +35,7 @@ internal object HypixelMenus {
     fun loreOf(slot: Slot): List<String> = slot.item.get(DataComponents.LORE)?.lines.orEmpty().map { it.removeFormatting() }
 
     fun slotAt(screen: AbstractContainerScreen<*>, mouseX: Double, mouseY: Double): Slot? {
-        val [left, top] = corner(screen) ?: return null
+        val (left, top) = corner(screen) ?: return null
         return items(screen).firstOrNull { slot ->
             mouseX >= left + slot.x && mouseX < left + slot.x + ITEM_SIZE && mouseY >= top + slot.y && mouseY < top + slot.y + ITEM_SIZE
         }
@@ -51,11 +51,11 @@ internal object HypixelMenus {
         onUse: () -> Unit = {}, show: (AbstractContainerScreen<*>) -> Boolean
     ) {
         if (!DataManager.partyFinderConfigState.menuButtons) return
-        val [left, top] = corner(screen) ?: return
+        val (left, top) = corner(screen) ?: return
         val above = top - BUTTON_HEIGHT - 2
         val right = left + CHEST_WIDTH + 4
         // Above the menu's top left corner. Low windows have no room there for big menus, so it goes next to the menu instead.
-        val [x, y] = when {
+        val (x, y) = when {
             above >= 0 -> left to above
             right + BUTTON_WIDTH <= screen.width -> right to top
             else -> left to 0

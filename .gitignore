@@ -38,8 +38,6 @@ hs_err_*.log
 replay_*.log
 *.hprof
 *.jfr
-.kotlin/errors
-
-.kotlin/sessions
+.kotlin/
 graphify-out/
 /.claude/

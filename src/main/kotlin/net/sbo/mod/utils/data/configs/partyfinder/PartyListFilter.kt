@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.data.configs.partyfinder
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 /** Filters and sorting of the party list, stored per party key ("kuudra/infernal"). */
 data class PartyListFilter(
     var canJoin: Boolean = false,

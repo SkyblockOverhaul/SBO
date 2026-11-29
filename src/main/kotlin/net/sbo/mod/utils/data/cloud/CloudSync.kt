@@ -772,7 +772,7 @@ object CloudSync {
     }
 
     private fun apply(envelope: CloudEnvelope, version: Int, auto: Boolean) {
-        val [files, times] = splitTimes(envelope.files)
+        val (files, times) = splitTimes(envelope.files)
         if (!applyFiles(files)) {
             if (auto) autoPaused = true
             return
@@ -809,7 +809,7 @@ object CloudSync {
                 check as Check.Ok
                 worker.execute {
                     val uuid = Player.accountUuid()
-                    val [cloud, cloudTimes] = splitTimes(check.envelope.files)
+                    val (cloud, cloudTimes) = splitTimes(check.envelope.files)
                     val base = CloudBase.load(uuid, state().version)
                     val result = runCatching { collectFiles() }.fold(
                         onSuccess = { pc ->

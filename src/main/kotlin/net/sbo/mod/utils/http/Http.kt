@@ -47,14 +47,14 @@ object Http {
     // Bodies are read into memory, the biggest one (Hypixel bazaar) is about 4 MB
     private const val MAX_BODY_BYTES = 10 * 1024 * 1024
 
-    private val CLIENT = RefreshingHttpClient {
+    private val CLIENT = createRefreshingHttpClient {
         executor(EXECUTOR)
         connectTimeout(Duration.ofMillis(CONNECT_TIMEOUT))
         followRedirects(HttpClient.Redirect.NORMAL)
     }
 
     // The JDK keeps own headers on redirects, so requests with an SBO key or session never follow one.
-    private val NO_REDIRECT_CLIENT = RefreshingHttpClient {
+    private val NO_REDIRECT_CLIENT = createRefreshingHttpClient {
         executor(EXECUTOR)
         connectTimeout(Duration.ofMillis(CONNECT_TIMEOUT))
         followRedirects(HttpClient.Redirect.NEVER)

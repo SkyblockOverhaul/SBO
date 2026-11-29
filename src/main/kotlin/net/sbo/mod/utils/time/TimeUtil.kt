@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.time
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
