@@ -18,10 +18,11 @@ repositories {
     mavenCentral()
 }
 
-val commonCodeFiles: Set<String> by rootProject.extra
+@Suppress("UNCHECKED_CAST")
+val commonCodeFiles = rootProject.extra["commonCodeFiles"] as Set<String>
 val kotlinLanguageVersion = KotlinVersion.fromVersion(property("kotlin.language.version").toString())
 // The same JAR runs under every Minecraft target, so honor the oldest Java release SBO supports.
-val javaRelease = properties.keys.filter { it.startsWith("java.version.") }.minOf { property(it).toString().toInt() }
+val javaRelease = providers.gradlePropertiesPrefixedBy("java.version.").get().values.minOf(String::toInt)
 
 dependencies {
     // Fabric Language Kotlin provides the runtime stdlib.

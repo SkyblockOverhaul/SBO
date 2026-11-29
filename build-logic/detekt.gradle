@@ -37,12 +37,14 @@ detekt {
     }
 }
 
-// Fabric compiles Minecraft-specific rewrites. Common can use Detekt's default source set.
+// Analyze the Fabric rewrites here and the shared sources once in :sbo-common.
 if (tasks.names.contains('replaceMinecraftKotlinSources')) {
     def rewrittenSources = tasks.named('replaceMinecraftKotlinSources').flatMap { it.outputDirectory }
+    def commonCodeFiles = rootProject.extensions.extraProperties.get('commonCodeFiles')
     tasks.named('detektMain') {
         dependsOn(rewrittenSources)
         setSource(rewrittenSources)
+        exclude(commonCodeFiles)
         exclude('**/SboEvent_*_SboEventRegister.kt', '**/SboEventGeneratedRegistry.kt')
     }
     tasks.named('compileKotlin') { finalizedBy('detektMain') }

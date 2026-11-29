@@ -221,7 +221,8 @@ tasks.named<JavaCompile>("compileJava") {
     setSource(replaceJavaSources.map { it.outputDirectory })
 }
 
-val commonCodeFiles: Set<String> by rootProject.extra
+@Suppress("UNCHECKED_CAST")
+val commonCodeFiles = rootProject.extra["commonCodeFiles"] as Set<String>
 
 tasks.named<KotlinJvmCompile>("compileKotlin") {
     dependsOn(replaceKotlinSources)
