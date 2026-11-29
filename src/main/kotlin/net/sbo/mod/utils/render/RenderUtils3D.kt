@@ -29,6 +29,8 @@ import org.joml.Matrix4f
 //#endif
 
 object RenderUtils3D {
+    private const val OPEN_FACE_MIN_ALPHA = 0.8f
+
     fun renderWaypoint(
         context: LevelRenderContext,
         renderText: Boolean,
@@ -52,13 +54,23 @@ object RenderUtils3D {
         alpha: Float,
         drawLine: Boolean,
         lineWidth: Float,
-        renderBeam: Boolean
+        renderBeam: Boolean,
+        openFaces: List<List<Vec3>>?
     ) {
-        drawFilledBox(
-            pos,
-            colorComponents,
-            alpha
-        )
+        if (openFaces != null) {
+            drawOpenFaces(
+                pos,
+                openFaces,
+                colorComponents,
+                alpha
+            )
+        } else {
+            drawFilledBox(
+                pos,
+                colorComponents,
+                alpha
+            )
+        }
 
         if (drawLine) {
             drawLineFromCursor(
@@ -132,13 +144,43 @@ object RenderUtils3D {
         colorComponents: FloatArray,
         alpha: Float,
     ) {
+        val bPos = pos.toBlockPos().immutable()
+        val style = GizmoStyle.fill(argbColor(colorComponents, alpha))
+        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), style).setAlwaysOnTop()
+    }
+
+    /**
+     * Draws the outline of the block at the specified world coordinates and fills only the given parts of its faces.
+     * @param pos The position in the world of the block.
+     * @param openFaces The parts to fill, each one the corners of a convex shape.
+     * @param colorComponents The RGB color components as a FloatArray (0.0 to 1.0).
+     * @param alpha The alpha value for transparency (0.0 to 1.0), raised so small parts stay easy to see.
+     */
+    private fun drawOpenFaces(
+        pos: SboVec,
+        openFaces: List<List<Vec3>>,
+        colorComponents: FloatArray,
+        alpha: Float,
+    ) {
+        val bPos = pos.toBlockPos().immutable()
+        val outline = GizmoStyle.stroke(argbColor(colorComponents, 1f))
+        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), outline).setAlwaysOnTop()
+
+        val fill = GizmoStyle.fill(argbColor(colorComponents, alpha.coerceAtLeast(OPEN_FACE_MIN_ALPHA)))
+        for (part in openFaces) {
+            // A fan of quads around the first corner, the last one is a triangle if the number of corners is odd
+            for (i in 1 until part.size - 1 step 2) {
+                Gizmos.rect(part[0], part[i], part[i + 1], part[minOf(i + 2, part.size - 1)], fill).setAlwaysOnTop()
+            }
+        }
+    }
+
+    private fun argbColor(colorComponents: FloatArray, alpha: Float): Int {
         val r = (colorComponents[0].coerceIn(0f, 1f) * 255).toInt()
         val g = (colorComponents[1].coerceIn(0f, 1f) * 255).toInt()
         val b = (colorComponents[2].coerceIn(0f, 1f) * 255).toInt()
         val a = (alpha.coerceIn(0f, 1f) * 255).toInt()
-        val argbColor = a shl 24 or (r shl 16) or (g shl 8) or b
-        val bPos = pos.toBlockPos().immutable()
-        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), GizmoStyle.fill(argbColor)).setAlwaysOnTop()
+        return a shl 24 or (r shl 16) or (g shl 8) or b
     }
 
     //#if MC < 26.2
