@@ -343,6 +343,16 @@ repositories {
 
     exclusiveContent {
         forRepository {
+            maven("https://repo.polyfrost.org/releases")
+        }
+
+        filter {
+            includeModule("org.polyfrost.oneconfig", "mod-toggles")
+        }
+    }
+
+    exclusiveContent {
+        forRepository {
             maven("https://skyblockoverhaul.github.io/maven")
         }
 
@@ -601,6 +611,7 @@ dependencies {
     implementation(include("net.sbo:guilib-$mcProject:${property("guilib.version")}")!!)
 
     implementation(include("net.azureaaron:hm-api:${versionedProperty("hmapi.version")}")!!)
+    compileOnly("org.polyfrost.oneconfig:mod-toggles:1.0.0")
     implementation("com.terraformersmc:modmenu:${versionedProperty("modmenu.version")}")
 
     implementation(include("com.github.trilarion:java-vorbis-support:${property("vorbis.version")}")!!)

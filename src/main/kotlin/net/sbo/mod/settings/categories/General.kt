@@ -16,6 +16,11 @@ object General : Category("General") {
         SACKS("Sacks", "All sack messages."),
     }
 
+    var toggleEverythingOff by boolean(false) {
+        this.name = literal("Toggle Everything Off")
+        this.description = literal("Temporarily switches off boolean settings and modes with an Off option. Turn it off to resume using your saved settings.")
+    }
+
     init {
         sub {
             this.title = "New Settings"

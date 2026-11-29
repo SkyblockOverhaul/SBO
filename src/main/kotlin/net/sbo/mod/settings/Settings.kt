@@ -23,6 +23,7 @@ object Settings : Config("sbo/config") {
         category(PartyCommands)
         category(Themes)
         category(Debug)
+        useMasterToggle(General::toggleEverythingOff)
     }
 
     // The Party Finder category moved into the party finder window, PartyFinderManager takes its old values over once

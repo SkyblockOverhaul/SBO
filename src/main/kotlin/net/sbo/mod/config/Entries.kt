@@ -84,7 +84,8 @@ open class EntriesBuilder {
         add(Sub(sub.title, sub.description, sub.condition))
     }
 
-    fun <T> observable(entry: ConfigDelegateProvider<T>, onChange: (T, T) -> Unit) = ObservableEntry(entry, onChange)
+    fun <T, E : ConfigEntry<T>> observable(entry: ConfigDelegateProvider<T, E>, onChange: (T, T) -> Unit) =
+        ObservableEntry(entry, onChange)
 
     companion object {
         // Kept from ResourcefulConfigKt so the existing categories compile unchanged
@@ -92,18 +93,18 @@ open class EntriesBuilder {
     }
 }
 
-interface ConfigDelegateProvider<T> {
-    operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): ConfigEntry<T>
+interface ConfigDelegateProvider<T, out E : ConfigEntry<T>> {
+    operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): E
 }
 
-class EntryProvider<T, B : TypeBuilder> @PublishedApi internal constructor(
+class EntryProvider<T, B : TypeBuilder, E : ConfigEntry<T>> @PublishedApi internal constructor(
     private val id: String?,
     private val builderFactory: (String) -> B,
     private val builder: B.() -> Unit,
-    private val create: (String, B) -> ConfigEntry<T>,
-) : ConfigDelegateProvider<T> {
+    private val create: (String, B) -> E,
+) : ConfigDelegateProvider<T, E> {
 
-    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): ConfigEntry<T> {
+    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): E {
         val id = id ?: prop.name
         val built = builderFactory(id).apply(builder)
         val entry = create(id, built)
@@ -117,12 +118,12 @@ class EntryProvider<T, B : TypeBuilder> @PublishedApi internal constructor(
 }
 
 // Also called when the file is loaded
-class ObservableEntry<T>(
-    private val entry: ConfigDelegateProvider<T>,
+class ObservableEntry<T, E : ConfigEntry<T>>(
+    private val entry: ConfigDelegateProvider<T, E>,
     private val onChange: (T, T) -> Unit,
-) : ConfigDelegateProvider<T> {
+) : ConfigDelegateProvider<T, E> {
 
-    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): ConfigEntry<T> =
+    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): E =
         entry.provideDelegate(entries, prop).also { it.onChange = onChange }
 }
 

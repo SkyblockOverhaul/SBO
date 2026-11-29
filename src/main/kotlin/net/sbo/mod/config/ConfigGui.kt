@@ -475,7 +475,7 @@ private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, h
     val ui = useContext(UiContext) ?: return@component
 
     // Locked while a setting from depends(...) is off
-    val locked = element is ConfigEntry<*> && !element.requirementsMet
+    val locked = element is ConfigEntry<*> && !element.requirementsMet(ignoreMasterToggle = true)
     val classes = listOfNotNull("cfg-row", "highlighted".takeIf { highlighted }, "locked".takeIf { locked }).joinToString(" ")
     div(className = classes, id = rowId(element)) {
         div(className = "cfg-row-text") {
@@ -518,14 +518,15 @@ private fun NodeBuilder.needs(entry: ConfigEntry<*>, ui: Ui) {
         +"Needs: "
         entry.requirements.forEachIndexed { i, requirement ->
             if (i > 0) +", "
+            val met = requirement.isMet(ignoreMasterToggle = true)
             val conditions = requirement.conditions.mapNotNull { condition -> condition.entry?.let { condition to it } }
             if (requirement.any && conditions.size > 1) +"one of "
             conditions.forEachIndexed { j, (condition, required) ->
                 if (j > 0) +if (requirement.any) " or " else ", "
                 val state = when {
-                    condition.met -> "ok"
+                    condition.isMet(ignoreMasterToggle = true) -> "ok"
                     // In a met "one of" the others don't need to change
-                    requirement.met -> "idle"
+                    met -> "idle"
                     else -> "missing"
                 }
                 val label = listOf(required.name, condition.state).asSequence().filter { it.isNotEmpty() }.joinToString(" ")
