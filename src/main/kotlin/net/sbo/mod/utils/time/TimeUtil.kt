@@ -254,7 +254,7 @@ object TimeUtil {
             if (builder.isNotEmpty()) builder.append(' ')
             builder.append(hours).append('h')
         }
-        if (minutes > 0 || (!showTotalHours && (hours > 0 || days > 0))) {
+        if (minutes > 0 || !showTotalHours && (hours > 0 || days > 0)) {
             if (builder.isNotEmpty()) builder.append(' ')
             builder.append(minutes).append('m')
         }
