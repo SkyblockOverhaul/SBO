@@ -336,6 +336,7 @@ object SboCustomizer {
     fun <T> undecoratedTab(read: Supplier<T>): T = CustomizerTab.undecoratedTab(read)
     fun decorateSbaTab(line: String): Component? = CustomizerTab.decorateSbaTab(line)
     fun decorateSkyHanniTab(line: Component?): Component? = CustomizerTab.decorateSkyHanniTab(line)
+    fun decorateNamedTab(line: Component, player: String?): Component = CustomizerTab.decorateNamedTab(line, player)
     fun decorateChat(line: Component): Component = CustomizerChat.decorateChat(line)
     fun splitChatLines(content: Component, width: Int, lines: List<FormattedCharSequence>) = CustomizerChat.splitChatLines(content, width, lines)
     fun animatedChatLine(text: FormattedCharSequence?): FormattedCharSequence? = CustomizerChat.animatedChatLine(text)
