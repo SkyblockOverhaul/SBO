@@ -19,14 +19,15 @@ import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.sqrt
 import net.sbo.mod.diana.DianaState
 
 /**
  * The Spade Guess Optimizer: places to stand and use the spade to find a new chain.
  *
- * Look For Max Chains: after starting the game and /sboclearburrows it shows the best places across the
- * Hub until [STARTUP_CHAINS] burrows are known, or until [STARTUP_REPEATS] spade uses in a row point at burrows already
+ * Look For Max Chains: after starting the game and /sboclearburrows it shows the best place across the Hub, one after
+ * another, until [STARTUP_CHAINS] burrows are known, or until [STARTUP_REPEATS] spade uses in a row point at burrows already
  * known (no new chain is left near enough). Those come before any burrow.
  *
  * After that, every time a chain is finished the spade is used where it was finished first. Only when that finds no new
@@ -44,10 +45,10 @@ import net.sbo.mod.diana.DianaState
  * - a spade guess pointed farther away than the block, seen from where the spade was used while it points at the
  *   nearest burrow
  *
- * A place is as good as the amount of unsearched blocks within its reach. The best places are picked one after another,
- * each only counting the blocks the ones before it don't cover, and the nearest of them to you is shown. A place can be
- * on a searched block, what counts is what a spade use there still finds. They stay until under [MIN_COVERED_SHARE] of
- * the unsearched blocks is within their reach, then the next ones are picked.
+ * Near a finished chain a place is as good as the amount of unsearched blocks within its reach. Across the Hub it is as
+ * good as the chance of a new chain (see [chanceOf]) for how far you have to go. A place can be on a searched block, what
+ * counts is what a spade use there still finds. It stays until under [MIN_COVERED_SHARE] of the unsearched blocks is
+ * within its reach, then the next one is picked.
  *
  * The shown place only moves after a spade use, holding the spade while walking up to it doesn't move it. It goes away
  * when the spade is used, the next one shows right away, see [predictThrow]. Searched blocks are cleared when a chain
@@ -72,14 +73,14 @@ object SpadeGuessOptimizer {
     private const val QUALITY_RADIUS = 85.0
     /** The most chains, Look For Max Chains shows places until that many burrows are known. */
     private const val STARTUP_CHAINS = 7
-    /** How many of the best places across the Hub Look For Max Chains keeps, the nearest is shown. */
-    private const val STARTUP_LOCATIONS = 4
+    /** What stopping for a spade use costs in blocks of flying, Look For Max Chains adds it to a place's distance. */
+    private const val SPADE_USE_DISTANCE = 100.0
     /** How much farther from a finished chain places may be for every chain under [STARTUP_CHAINS] you have going. */
     private const val DETOUR_PER_MISSING_CHAIN = 5.0
     /** How close you have to be to the place, ignoring height, for the Use Spade title. */
     private const val USE_SPADE_DISTANCE = 5.0
     /** Spade uses in a row pointing at a known burrow that end the startup. */
-    private const val STARTUP_REPEATS = 3
+    private const val STARTUP_REPEATS = 4
     /** A spade guess this close to a burrow known before the spade use points at it, arrow guesses are up to ~10 off. */
     private const val KNOWN_BURROW_DISTANCE = 10.0
     /** The same for the old spade guess, it is less precise and merged with burrows this close. */
@@ -496,7 +497,8 @@ object SpadeGuessOptimizer {
         val pick = pickKey != null && pickKey != lastPickKey
         if (pick) {
             lastPickKey = pickKey
-            picked.addAll(if (startup) pickSpots(burrows, STARTUP_LOCATIONS) else pickSpots(burrows, 1, center, detour))
+            val best = if (startup) pickSpot(burrows, playerPos) else center?.let { pickSpot(burrows, it, detour) }
+            best?.let { picked.add(it) }
         }
         val nearest = picked.minByOrNull { distanceSq(it, playerPos) }
         if (removed || pick || nearest != shown) show(nearest)
@@ -576,30 +578,49 @@ object SpadeGuessOptimizer {
         val reach = reachOf(spot, burrows)
         if (reach < HOLD_SEARCH_RADIUS) return false
         countUnsearched()
+        return coveredBy(spot, reach) >= minCovered()
+    }
+
+    /**
+     * How many unsearched spots are within [reach] of [spot], by the middle of each chunk's, see [countUnsearched].
+     * @param spot The spot the spade is used at.
+     * @param reach How far it finds a new chain.
+     */
+    private fun coveredBy(spot: Int, reach: Double): Int {
         var covered = 0
         for ((chunk, middle) in middleByChunk) {
             if (distanceSq(spot, middle) <= reach * reach) covered += unsearchedByChunk.getValue(chunk)
         }
-        return covered >= minCovered()
+        return covered
     }
 
     /**
-     * Picks the best spots one after another: with a reach (see [reachOf]) of at least [HOLD_SEARCH_RADIUS] blocks, and
-     * with the most unsearched spots within their reach that no spot picked before covers, at least [minCovered]. The
-     * spot itself may be searched. Spots are counted per chunk, by the middle of its unsearched spots.
+     * The chance a spade use finds a new chain with [covered] unsearched spots within its reach: the chains not known yet
+     * are anywhere on the unsearched spots.
+     * @param covered The unsearched spots within the reach of the place.
      * @param burrows The known burrows.
-     * @param count How many spots to pick.
-     * @param center Only spots within [radius] blocks of it are picked, the nearest to it of equally good ones. Anywhere in
-     * the Hub if null, then one spot per chunk is tried.
-     * @param radius How far from [center] spots are picked.
      */
-    private fun pickSpots(burrows: List<SboVec>, count: Int, center: SboVec? = null, radius: Double = 0.0): List<Int> {
+    private fun chanceOf(covered: Int, burrows: List<SboVec>): Double {
+        val unknownChains = (STARTUP_CHAINS - burrows.size).coerceAtLeast(1)
+        return 1 - (1 - covered.toDouble() / unsearchedTotal).pow(unknownChains)
+    }
+
+    /**
+     * Picks the best spot: with a reach (see [reachOf]) of at least [HOLD_SEARCH_RADIUS] blocks and at least [minCovered]
+     * unsearched spots within it. The spot itself may be searched. Spots are counted per chunk, by the middle of its
+     * unsearched spots.
+     * @param burrows The known burrows.
+     * @param center Where the chain was finished, or where you are without a [radius].
+     * @param radius Only spots within this of [center] are tried and the one with the most unsearched spots within its
+     * reach is picked, the nearest of equally good ones. With null one spot per chunk of the Hub is tried and the one with
+     * the best [chanceOf] for its distance is picked.
+     */
+    private fun pickSpot(burrows: List<SboVec>, center: SboVec, radius: Double? = null): Int? {
         countUnsearched()
-        val middles = HashMap(middleByChunk)
         val minCovered = minCovered()
 
         val standable = mutableListOf<Int>()
-        if (center != null) {
+        if (radius != null) {
             val minChunkX = floor(center.x - radius).toInt() shr 4
             val maxChunkX = floor(center.x + radius).toInt() shr 4
             val minChunkZ = floor(center.z - radius).toInt() shr 4
@@ -617,40 +638,26 @@ object SpadeGuessOptimizer {
                 standable.add(spots.minBy { (spotX[it] - middleX) * (spotX[it] - middleX) + (spotZ[it] - middleZ) * (spotZ[it] - middleZ) })
             }
         }
-        val step = if (center == null) 1 else (standable.size + MAX_TRIED_SPOTS - 1) / MAX_TRIED_SPOTS
-        val reachBySpot = HashMap<Int, Double>()
+        val step = if (radius == null) 1 else (standable.size + MAX_TRIED_SPOTS - 1) / MAX_TRIED_SPOTS
+
+        var best: Int? = null
+        var bestScore = 0.0
+        var bestDistanceSq = Double.MAX_VALUE
         for (index in standable.indices step step.coerceAtLeast(1)) {
             val spot = standable[index]
             val reach = reachOf(spot, burrows)
-            if (reach >= HOLD_SEARCH_RADIUS) reachBySpot[spot] = reach
-        }
-
-        val picked = mutableListOf<Int>()
-        repeat(count) {
-            var best: Int? = null
-            var bestCovered = minCovered - 1
-            var bestDistanceSq = Double.MAX_VALUE
-            for ((spot, reach) in reachBySpot) {
-                var covered = 0
-                for ((chunk, middle) in middles) {
-                    if (distanceSq(spot, middle) <= reach * reach) covered += unsearchedByChunk.getValue(chunk)
-                }
-                val distanceSq = if (center == null) 0.0 else distanceSq(spot, center)
-                if (covered > bestCovered || covered == bestCovered && covered >= minCovered && distanceSq < bestDistanceSq) {
-                    best = spot
-                    bestCovered = covered
-                    bestDistanceSq = distanceSq
-                }
+            if (reach < HOLD_SEARCH_RADIUS) continue
+            val covered = coveredBy(spot, reach)
+            if (covered < minCovered) continue
+            val distanceSq = distanceSq(spot, center)
+            val score = if (radius != null) covered.toDouble() else chanceOf(covered, burrows) / (SPADE_USE_DISTANCE + sqrt(distanceSq))
+            if (score > bestScore || score == bestScore && distanceSq < bestDistanceSq) {
+                best = spot
+                bestScore = score
+                bestDistanceSq = distanceSq
             }
-            val spot = best ?: return picked
-            picked.add(spot)
-
-            // What this spot covers no longer counts for the next ones
-            val reach = reachBySpot.getValue(spot)
-            middles.entries.removeIf { distanceSq(spot, it.value) <= reach * reach }
-            reachBySpot.remove(spot)
         }
-        return picked
+        return best
     }
 
     /**
