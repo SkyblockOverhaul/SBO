@@ -44,47 +44,100 @@ internal object HypixelMenus {
     /**
      * Adds a button above the menu that opens the parties of key. Hypixel fills the menu a moment after it opens,
      * so the button stays hidden until show is true for the items. onUse runs before the menu closes.
-     * A right click on it turns the button off.
+     * A right click on it turns the button off. Shift and a held left click drag it somewhere else. The spot is saved
+     * relative to the menu for every menu with this button.
      */
     fun addPartyButton(
         screen: AbstractContainerScreen<*>, key: String, tooltip: String,
         onUse: () -> Unit = {}, show: (AbstractContainerScreen<*>) -> Boolean
     ) {
         if (!DataManager.partyFinderConfigState.menuButtons) return
-        val (left, top) = corner(screen) ?: return
-        val above = top - BUTTON_HEIGHT - 2
-        val right = left + CHEST_WIDTH + 4
-        // Above the menu's top left corner. Low windows have no room there for big menus, so it goes next to the menu instead.
-        val (x, y) = when {
-            above >= 0 -> left to above
-            right + BUTTON_WIDTH <= screen.width -> right to top
-            else -> left to 0
-        }
+        corner(screen) ?: return
         val button = Button.builder(Component.literal("SBO Party Finder")) {
             onUse()
             mc.player?.closeContainer()
             mc.schedule { PartyFinderGui.openParties(key) }
         }
-            .bounds(x, y, BUTTON_WIDTH, BUTTON_HEIGHT)
+            .bounds(0, 0, BUTTON_WIDTH, BUTTON_HEIGHT)
             .tooltip(Tooltip.create(
                 Component.literal(tooltip)
-                    .append(Component.literal("\n\nRight click to hide these buttons.").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC))
+                    .append(Component.literal("\n\nShift + drag to move it. Right click to hide these buttons.").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC))
             ))
             .build()
         button.visible = false
         Screens.getWidgets(screen).add(button)
+        place(screen, button)
         ScreenEvents.afterTick(screen).register {
             if (!button.visible && DataManager.partyFinderConfigState.menuButtons) button.visible = show(screen)
         }
-        // The button only takes left clicks, so the right click is caught before the menu gets it
+        var grab: Pair<Double, Double>? = null
+        // The button only takes left clicks, so the right click and the shift click are caught before the menu gets them
         ScreenMouseEvents.allowMouseClick(screen).register { _, click ->
-            val hides = click.buttonInfo().button == InputConstants.MOUSE_BUTTON_RIGHT && button.visible && button.isMouseOver(click.x, click.y)
-            if (hides) {
-                button.visible = false
-                turnOffButtons()
+            if (!button.visible || !button.isMouseOver(click.x, click.y)) return@register true
+            when {
+                click.buttonInfo().button == InputConstants.MOUSE_BUTTON_RIGHT -> {
+                    button.visible = false
+                    turnOffButtons()
+                    false
+                }
+                click.buttonInfo().button == InputConstants.MOUSE_BUTTON_LEFT && click.hasShiftDown() -> {
+                    grab = click.x - button.x to click.y - button.y
+                    false
+                }
+                else -> true
             }
-            !hides
         }
+        ScreenMouseEvents.allowMouseDrag(screen).register { _, click, _, _ ->
+            val (grabX, grabY) = grab ?: return@register true
+            moveTo(screen, button, (click.x - grabX).toInt(), (click.y - grabY).toInt())
+            false
+        }
+        ScreenMouseEvents.allowMouseRelease(screen).register { _, _ ->
+            if (grab == null) return@register true
+            grab = null
+            saveOffset(screen, button)
+            false
+        }
+    }
+
+    /**
+     * Puts [button] where it was dragged to, relative to the menu. Before it was ever dragged it goes above the top
+     * left corner of the menu. Low windows have no room above big menus. It then goes next to the menu instead.
+     */
+    private fun place(screen: AbstractContainerScreen<*>, button: Button) {
+        val (left, top) = corner(screen) ?: return
+        val config = DataManager.partyFinderConfigState
+        val offsetX = config.menuButtonOffsetX
+        val offsetY = config.menuButtonOffsetY
+        if (offsetX != null && offsetY != null) {
+            moveTo(screen, button, left + offsetX, top + offsetY)
+            return
+        }
+        val above = top - BUTTON_HEIGHT - 2
+        val right = left + CHEST_WIDTH + 4
+        val (x, y) = when {
+            above >= 0 -> left to above
+            right + BUTTON_WIDTH <= screen.width -> right to top
+            else -> left to 0
+        }
+        button.setPosition(x, y)
+    }
+
+    /** Moves [button] to [x] [y] and keeps it inside the screen. */
+    private fun moveTo(screen: AbstractContainerScreen<*>, button: Button, x: Int, y: Int) {
+        button.setPosition(
+            x.coerceIn(0, (screen.width - BUTTON_WIDTH).coerceAtLeast(0)),
+            y.coerceIn(0, (screen.height - BUTTON_HEIGHT).coerceAtLeast(0))
+        )
+    }
+
+    /** Saves where [button] is relative to the top left corner of the menu. */
+    private fun saveOffset(screen: AbstractContainerScreen<*>, button: Button) {
+        val (left, top) = corner(screen) ?: return
+        val config = DataManager.partyFinderConfigState
+        config.menuButtonOffsetX = button.x - left
+        config.menuButtonOffsetY = button.y - top
+        config.save()
     }
 
     private fun turnOffButtons() {

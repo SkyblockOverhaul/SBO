@@ -46,6 +46,9 @@ data class PartyFinderConfigState(
     var hypixelOfferPausedOn: String? = null,
     // SBO Party Finder buttons above Hypixel menus, see HypixelMenus
     var menuButtons: Boolean = true,
+    // Where the SBO Party Finder button in Hypixel menus was dragged to, relative to the top left corner of the menu. Null: above the menu
+    var menuButtonOffsetX: Int? = null,
+    var menuButtonOffsetY: Int? = null,
     // When each kind of reminder was shown last, in epoch milliseconds by PartyHintKind
     var hintsShownAt: MutableMap<String, Long> = mutableMapOf(),
     // Hypixel only prints the tier when it changes
