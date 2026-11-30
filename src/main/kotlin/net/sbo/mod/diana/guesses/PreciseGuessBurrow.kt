@@ -59,6 +59,11 @@ object PreciseGuessBurrow {
     private var throwLook: SboVec? = null
     private var throwEye: SboVec? = null
     private var firstNote: Float? = null
+    /** Whether a particle or a note came back for the last spade use, none do when it failed (like without mana). */
+    val spadeAnswered: Boolean
+        get() = lastLavaParticle > lastGuessTime || firstNote != null
+    /** The Use Spade title the last spade use took away, till it is answered, see [restoreTitle]. */
+    private var titleBeforeUse: String? = null
 
     /** The guess of the current spade use, moved as more particles come in. */
     private var throwGuess: SboVec? = null
@@ -71,6 +76,8 @@ object PreciseGuessBurrow {
     private val SPADE_WINDOW = TimeUnit.MILLISECONDS.toNanos(3000L)
     /** Particles come every 0.1 seconds, a particle much later is from another spade use the game did not report. */
     private val POINT_GAP = TimeUnit.MILLISECONDS.toNanos(300L)
+    /** A spade use with nothing back after this long failed, the first particle comes within ~250 ms at a normal ping. */
+    private val NO_ANSWER = TimeUnit.MILLISECONDS.toNanos(1000L)
     /** A second spade use this soon, before the first trail started, still shows the first trail. */
     private val DOUBLE_CLICK = TimeUnit.MILLISECONDS.toNanos(300L)
 
@@ -105,6 +112,21 @@ object PreciseGuessBurrow {
         Register.onTick(1) {
             checkShortTrail()
             removeGuessesWithoutParticles()
+            restoreTitle()
+        }
+    }
+
+    /** Shows the Use Spade title again after a failed spade use. An answer that still comes later takes it away. */
+    private fun restoreTitle() {
+        val title = titleBeforeUse ?: return
+        val sinceUse = System.nanoTime() - lastGuessTime
+        if (spadeAnswered) {
+            if (sinceUse > NO_ANSWER && BurrowDetector.pendingUseSpadeTitle == title) BurrowDetector.pendingUseSpadeTitle = null
+            titleBeforeUse = null
+        } else if (sinceUse > SPADE_WINDOW) {
+            titleBeforeUse = null
+        } else if (sinceUse > NO_ANSWER && BurrowDetector.pendingUseSpadeTitle == null) {
+            BurrowDetector.pendingUseSpadeTitle = title
         }
     }
 
@@ -142,6 +164,7 @@ object PreciseGuessBurrow {
         this.particleLocations.clear()
         throwGuess = null
         ownsThrowGuess = false
+        titleBeforeUse = null
         resetFits()
     }
 
@@ -204,6 +227,7 @@ object PreciseGuessBurrow {
             return
         }
         if (Burrows.curveSpadeGuess && this.particleLocations.isEmpty() && now - lastGuessTime < DOUBLE_CLICK) return
+        BurrowDetector.pendingUseSpadeTitle?.let { titleBeforeUse = it }
         BurrowDetector.pendingUseSpadeTitle = null
         SpadeGuessOptimizer.onUseSpade()
         this.particleLocations.clear()
