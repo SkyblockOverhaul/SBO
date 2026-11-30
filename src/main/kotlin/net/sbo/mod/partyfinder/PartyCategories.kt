@@ -23,7 +23,7 @@ object PartyCategories {
     var data: CategoriesData? = null
         private set
 
-    private var loadedAtNanos = 0L
+    private var loadedAtNanos: Long? = null
     private var loading = false
     private val waiting = mutableListOf<(CategoriesData?) -> Unit>()
 
@@ -39,7 +39,7 @@ object PartyCategories {
     fun get(force: Boolean = false, callback: (CategoriesData?) -> Unit) {
         synchronized(this) {
             val cached = data
-            if (!force && cached != null && System.nanoTime() - loadedAtNanos < MAX_AGE_NANOS) {
+            if (!force && cached != null && loadedAtNanos.let { it != null && System.nanoTime() - it < MAX_AGE_NANOS }) {
                 callback(cached)
                 return
             }

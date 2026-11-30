@@ -42,7 +42,7 @@ object BurrowMap {
 
     private val json = Json
     private var state = State.UNKNOWN
-    private var checkedAtNanos = 0L
+    private var checkedAtNanos: Long? = null
     private var sending = false
     private var failures = 0
     private val queue = ArrayDeque<Dig>()
@@ -63,7 +63,7 @@ object BurrowMap {
         val now = System.nanoTime()
         when (state) {
             State.UNKNOWN -> askCollecting()
-            State.OFF -> if (now - checkedAtNanos >= RECHECK_NANOS) askCollecting() else return "the server is not collecting"
+            State.OFF -> if (checkedAtNanos.let { it == null || now - it >= RECHECK_NANOS }) askCollecting() else return "the server is not collecting"
             State.ASKING, State.ON -> {}
         }
         if (queue.size >= MAX_QUEUED) return "queue full"

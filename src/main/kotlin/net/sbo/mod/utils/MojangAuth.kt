@@ -35,7 +35,7 @@ object MojangAuth {
     private var running = false
     private val waiting = mutableListOf<(String?, Failure?) -> Unit>()
     private var lastFailure: Failure? = null
-    private var failedAtNanos = 0L
+    private var failedAtNanos: Long? = null
 
     /** Runs [block] with the key, logs in with Mojang first when there is none. Callbacks run on any thread. */
     fun ensureKey(onFail: (Failure) -> Unit, block: (String) -> Unit) {
@@ -43,7 +43,7 @@ object MojangAuth {
         var recent: Failure? = null
         var start = false
         synchronized(lock) {
-            recent = lastFailure?.takeIf { System.nanoTime() - failedAtNanos < RETRY_AFTER_NANOS }
+            recent = lastFailure?.takeIf { failedAtNanos.let { it != null && System.nanoTime() - it < RETRY_AFTER_NANOS } }
             if (recent == null) {
                 waiting += { s, failure -> if (s != null) block(s) else onFail(failure!!) }
                 start = !running

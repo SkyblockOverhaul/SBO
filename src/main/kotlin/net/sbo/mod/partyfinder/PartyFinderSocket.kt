@@ -56,7 +56,7 @@ object PartyFinderSocket {
     @Volatile private var keepOpenUntilNanos: Long? = null
     @Volatile private var nextAttemptNanos: Long? = null
     private var retryDelayNanos = FIRST_RETRY_NANOS
-    private var lastPingNanos = 0L
+    private var lastPingNanos: Long? = null
     private var sending: CompletableFuture<*> = CompletableFuture.completedFuture(null)
     private val pending = ConcurrentHashMap<String, Pending>()
 
@@ -85,7 +85,7 @@ object PartyFinderSocket {
             if (retryAt == null || now - retryAt >= 0) withSocket { }
             return
         }
-        if (now - lastPingNanos >= PING_NANOS) {
+        if (lastPingNanos.let { it == null || now - it >= PING_NANOS }) {
             lastPingNanos = now
             send(buildJsonObject { put("type", "ping") })
         }

@@ -168,7 +168,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     // A shuriken counts once it leaves the inventory shortly after a click with one in hand; drops and
     // moving stacks in a screen only resync the count
     private val SHURIKEN_USE_WINDOW_NANOS = TimeUnit.MILLISECONDS.toNanos(1500)
-    private var shurikenClickAtNanos = 0L
+    private var shurikenClickAtNanos: Long? = null
     private var shurikenDropAtNanos: Long? = null
     // -1 while no click is being watched
     private var shurikenCount = -1
@@ -177,7 +177,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         Register.onTick(1) {
             if (shurikenCount < 0) return@onTick
             val now = System.nanoTime()
-            if (now - shurikenClickAtNanos > SHURIKEN_USE_WINDOW_NANOS || !isDiana()) {
+            if (shurikenClickAtNanos.let { it == null || now - it > SHURIKEN_USE_WINDOW_NANOS } || !isDiana()) {
                 shurikenCount = -1
                 return@onTick
             }
