@@ -243,25 +243,8 @@ object ArrowGuessBurrow {
         return RaycastUtils.Ray(adjustedBase, adjustedTip.minus(adjustedBase).normalize())
     }
 
-    private data class LineCandidate(
-        @JvmField val points: List<SboVec>,
-        @JvmField val score: Double,
-        @JvmField val support: Int
-    )
-
-    private data class LocationCell(@JvmField val x: Int, @JvmField val y: Int, @JvmField val z: Int) : Comparable<LocationCell> {
-        private var cachedHashCode = -1
-
-        override fun hashCode(): Int {
-            var result = cachedHashCode
-            if (result == -1) {
-                result = x
-                result = 31 * result + y
-                result = 31 * result + z
-                cachedHashCode = result
-            }
-            return result
-        }
+    private class LocationCell(@JvmField var x: Int, @JvmField var y: Int, @JvmField var z: Int) : Comparable<LocationCell> {
+        override fun hashCode(): Int = (31 * x + y) * 31 + z
 
         override fun compareTo(other: LocationCell): Int {
             val xComparison = x.compareTo(other.x)
@@ -278,35 +261,73 @@ object ArrowGuessBurrow {
             if (x != other.x) return false
             if (y != other.y) return false
 
-            // Don't compare cachedHashCode - equals() should return true even if hashCode was not called to compute the cached hash in one of the objects. The x, y and z must still be equal for it to return true.
-
             return z == other.z
         }
     }
 
-    private data class IndexedLocation(@JvmField val point: SboVec, @JvmField val order: Int)
+    private class IndexedLocation(@JvmField val point: SboVec, @JvmField val order: Int) {
+        // Each line starts at a different location, so its start order identifies the current visit.
+        var visitedFrom = -1
+        var nearbyBuckets: List<List<IndexedLocation>>? = null
+    }
 
     /** Spatial broad phase for the small-radius neighbor lookups made while extending candidate lines. */
     private class LocationIndex(locations: Set<SboVec>) {
         private val cellSize = PARTICLE_DETECTION_TOLERANCE * 2.0
         private val cells = HashMap<LocationCell, MutableList<IndexedLocation>>()
 
-        init {
-            locations.forEachIndexed { order, point ->
-                cells.getOrPut(cellFor(point)) { ArrayList() }.add(IndexedLocation(point, order))
-            }
+        val points = locations.mapIndexed { order, point ->
+            val indexed = IndexedLocation(point, order)
+            cells.getOrPut(cellFor(point)) { ArrayList() }.add(indexed)
+            indexed
         }
 
         fun closestUnvisitedWithinTolerance(
-            origin: SboVec,
-            first: SboVec,
+            origin: IndexedLocation,
+            start: IndexedLocation,
             second: SboVec,
-            visited: Set<SboVec>
-        ): SboVec? {
+        ): IndexedLocation? {
             var closest: IndexedLocation? = null
             var closestOrder = Int.MAX_VALUE
-            var minDistSq = Double.MAX_VALUE
+            var minDistSq = PARTICLE_DETECTION_TOLERANCE_SQ
 
+            val first = start.point
+            val abX = second.x - first.x
+            val abY = second.y - first.y
+            val abZ = second.z - first.z
+
+            // Grid buckets are fixed for this detection and can be reused across candidate lines.
+            val nearbyBuckets = origin.nearbyBuckets ?: findNearbyBuckets(origin.point).also { origin.nearbyBuckets = it }
+            for (bucketIndex in nearbyBuckets.indices) {
+                val bucket = nearbyBuckets[bucketIndex]
+                for (candidateIndex in bucket.indices) {
+                    val candidate = bucket[candidateIndex]
+                    val point = candidate.point
+                    val distSq = origin.point.distanceSq(point)
+
+                    if (distSq > minDistSq) continue
+                    if (distSq == minDistSq && candidate.order >= closestOrder) continue
+                    if (candidate.visitedFrom == start.order) continue
+
+                    val acX = point.x - first.x
+                    val acY = point.y - first.y
+                    val acZ = point.z - first.z
+
+                    val crossX = abY * acZ - abZ * acY
+                    val crossY = abZ * acX - abX * acZ
+                    val crossZ = abX * acY - abY * acX
+
+                    if (!(crossX * crossX + crossY * crossY + crossZ * crossZ < EPSILON)) continue
+
+                    minDistSq = distSq
+                    closest = candidate
+                    closestOrder = candidate.order
+                }
+            }
+            return closest
+        }
+
+        private fun findNearbyBuckets(origin: SboVec): List<List<IndexedLocation>> {
             val tolerance = PARTICLE_DETECTION_TOLERANCE
             val minX = floor(Math.nextDown(Math.nextDown(origin.x - tolerance) / cellSize)).toInt()
             val maxX = floor(Math.nextUp(Math.nextUp(origin.x + tolerance) / cellSize)).toInt()
@@ -315,41 +336,22 @@ object ArrowGuessBurrow {
             val minZ = floor(Math.nextDown(Math.nextDown(origin.z - tolerance) / cellSize)).toInt()
             val maxZ = floor(Math.nextUp(Math.nextUp(origin.z + tolerance) / cellSize)).toInt()
 
-            val abX = second.x - first.x
-            val abY = second.y - first.y
-            val abZ = second.z - first.z
-
+            val nearby = ArrayList<List<IndexedLocation>>(2)
+            // This key is used only for lookups. Keys stored in the map are never mutated.
+            val lookupCell = LocationCell(minX, minY, minZ)
             for (x in minX..maxX) {
+                lookupCell.x = x
                 for (y in minY..maxY) {
+                    lookupCell.y = y
                     for (z in minZ..maxZ) {
-                        val bucket = cells[LocationCell(x, y, z)] ?: continue
-                        for (candidate in bucket) {
-                            val point = candidate.point
-                            val distSq = origin.distanceSq(point)
-
-                            if (distSq > PARTICLE_DETECTION_TOLERANCE_SQ || distSq > minDistSq) continue
-                            if (distSq == minDistSq && candidate.order >= closestOrder) continue
-                            if (point in visited) continue
-
-                            val acX = point.x - first.x
-                            val acY = point.y - first.y
-                            val acZ = point.z - first.z
-
-                            val crossX = abY * acZ - abZ * acY
-                            val crossY = abZ * acX - abX * acZ
-                            val crossZ = abX * acY - abY * acX
-
-                            if (!(crossX * crossX + crossY * crossY + crossZ * crossZ < EPSILON)) continue
-
-                            minDistSq = distSq
-                            closest = candidate
-                            closestOrder = candidate.order
-                        }
+                        lookupCell.z = z
+                        val bucket = cells[lookupCell] ?: continue
+                        nearby.add(bucket)
                     }
                 }
             }
 
-            return closest?.point
+            return nearby
         }
 
         private fun cellFor(point: SboVec) = LocationCell(
@@ -360,28 +362,27 @@ object ArrowGuessBurrow {
     }
 
     private fun findline(): List<SboVec> {
-        val locationIndex = LocationIndex(locations)
-        val candidates = buildList {
-            for (start in locations) {
-                val line = mutableListOf<SboVec>()
-                val visited = mutableSetOf<SboVec>()
-                line.add(start)
-                visited.add(start)
+        if (locations.size < SHAFT_LENGTH) return emptyList()
 
-                if (extendLine(line, visited, locationIndex)) {
-                    val immutable = line.toList()
-                    add(LineCandidate(immutable, scoreLine(immutable), immutable.size))
-                }
+        val locationIndex = LocationIndex(locations)
+        val line = ArrayList<SboVec>(SHAFT_LENGTH)
+        var bestLine = emptyList<SboVec>()
+        var bestScore = Double.POSITIVE_INFINITY
+
+        for (start in locationIndex.points) {
+            line.clear()
+            line.add(start.point)
+            start.visitedFrom = start.order
+            if (!extendLine(line, start, locationIndex)) continue
+
+            // All completed lines have SHAFT_LENGTH points. Equal scores keep the first line.
+            val score = scoreLine(line)
+            if (bestLine.isEmpty() || score.compareTo(bestScore) < 0) {
+                bestLine = line.toList()
+                bestScore = score
             }
         }
-
-        return candidates
-            .minWithOrNull(
-                compareBy<LineCandidate> { it.score }
-                    .thenByDescending { it.support }
-            )
-            ?.points
-            .orEmpty()
+        return bestLine
     }
 
     private fun scoreLine(line: List<SboVec>): Double {
@@ -404,17 +405,16 @@ object ArrowGuessBurrow {
 
     private fun extendLine(
         line: MutableList<SboVec>,
-        visited: MutableSet<SboVec>,
+        start: IndexedLocation,
         locationIndex: LocationIndex,
     ): Boolean {
+        var last = start
         while (line.size < SHAFT_LENGTH) {
-            val first = line.first()
-            val second = if (line.size > 1) line[1] else first
-            val last = line.last()
-            val nextLoc = locationIndex.closestUnvisitedWithinTolerance(last, first, second, visited) ?: return false
-
-            line.add(nextLoc)
-            visited.add(nextLoc)
+            val second = if (line.size > 1) line[1] else start.point
+            val next = locationIndex.closestUnvisitedWithinTolerance(last, start, second) ?: return false
+            line.add(next.point)
+            next.visitedFrom = start.order
+            last = next
         }
 
         return true
