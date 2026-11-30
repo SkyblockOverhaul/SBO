@@ -246,8 +246,13 @@ object CloudDiff {
     }
 
     // Some count went down since the last sync, which only a reset does
-    private fun wasReset(tracker: JsonObject, base: JsonObject): Boolean =
-        counts(base).any { (path, before) -> (counts(tracker)[path] ?: 0.0) < before }
+    private fun wasReset(tracker: JsonObject, base: JsonObject): Boolean {
+        val currentCounts = counts(tracker)
+        return counts(base).any { (path, before) ->
+            val current = currentCounts[path] ?: 0.0
+            current < before
+        }
+    }
 
     private fun isEmptyTracker(tracker: JsonObject): Boolean = counts(tracker).values.all { it <= 0.0 }
 
@@ -343,7 +348,7 @@ object CloudDiff {
         val tracker = trackerPath(change.file, path)
         if (tracker != null) return when (tracker) {
             // These only grow, a change of CoA is handled in merge
-            listOf("items", COA_START), listOf("lastTrackedAt"), listOf("resetCount") -> max(change.pc, change.cloud)
+            listOf("items", COA_START), listOf("lastTrackedAt"), listOf("resetCount") -> maxNumber(change)
             listOf("edited") -> Decided(JsonPrimitive(isTrue(change.pc) || isTrue(change.cloud)))
             else -> null
         }
@@ -351,7 +356,7 @@ object CloudDiff {
         // Reset on one side (year -1): without the last sync SBO cannot tell what is gone on purpose
         if (number(pcFile, "lastEventYear") < 0 || number(cloudFile, "lastEventYear") < 0) return ASK
         return when (path.firstOrNull()) {
-            "lastEventYear" -> max(change.pc, change.cloud)
+            "lastEventYear" -> maxNumber(change)
             // The list of this event: from the newer event, both sides' unlocks in the same event
             "currentEventAchievements" -> when (bigger(number(pcFile, "lastEventYear"), number(cloudFile, "lastEventYear"))) {
                 CloudSide.PC -> Decided(change.pc)
@@ -485,7 +490,7 @@ object CloudDiff {
     private fun groups(files: Set<String>): List<Pair<String, AreaDef>> {
         val known = AREAS.entries.filter { (_, def) -> def.files.any { it in files } }.map { it.key to it.value }
         val grouped = AREAS.values.flatMap { it.files }.toSet()
-        val other = files.filter { it !in grouped }.sorted().map { it to AreaDef(label(it), listOf(it)) }
+        val other = files.asSequence().filter { it !in grouped }.sorted().map { it to AreaDef(label(it), listOf(it)) }
         return known + other
     }
 
@@ -553,9 +558,10 @@ object CloudDiff {
 
     private fun isTrue(value: JsonElement?): Boolean = value is JsonPrimitive && value.isBoolean && value.asBoolean
 
-    private fun max(pc: JsonElement?, cloud: JsonElement?): Decided? = when {
-        isNumber(pc) && isNumber(cloud) -> Decided(if (pc!!.asDouble >= cloud!!.asDouble) pc else cloud)
-        else -> null
+    private fun maxNumber(change: Change): Decided? {
+        val pc = (change.pc as? JsonPrimitive)?.takeIf { it.isNumber } ?: return null
+        val cloud = (change.cloud as? JsonPrimitive)?.takeIf { it.isNumber } ?: return null
+        return Decided(if (pc.asDouble >= cloud.asDouble) pc else cloud)
     }
 
     // Unlocked on either side stays unlocked

@@ -199,11 +199,11 @@
   "magicFind": {
     "max": 101.5,
     "sources": [
-      { "name": "Crown of Avarice", "group": "Setup", "mf": "9 to 10", "value": 9, "slot": "helmet", "price": "CROWN_OF_AVARICE", "scope": "Mythological" },
+      { "name": "Crown of Avarice", "group": "Setup", "mf": "9 to 10", "value": 9, "full": 10, "slot": "helmet", "price": "CROWN_OF_AVARICE", "scope": "Mythological" },
       { "name": "Golden Fleece", "group": "Setup", "mf": "5", "value": 5, "slot": "cloak", "price": "GOLDEN_FLEECE", "scope": "Mythological" },
       { "name": "Griffin (King of Kings)", "group": "Setup", "mf": "10", "value": 10, "pet": "GRIFFIN", "petTier": "LEGENDARY", "price": "PET:GRIFFIN:LEGENDARY:MIN", "buy": "Griffin", "scope": "Mythological" },
       { "name": "Four-Eyed Fish", "group": "Setup", "mf": "5", "value": 5, "petHeld": "FOUR_EYED_FISH", "price": "FOUR_EYED_FISH", "scope": "Mythological" },
-      { "name": "Daedalus Blade", "group": "Setup", "mf": "0.2 per Mythological bestiary tier", "value": 23, "slot": "weapon", "price": "STARRED_DAEDALUS_AXE", "buy": "Daedalus Blade", "scope": "Mythological" },
+      { "name": "Daedalus Blade", "group": "Setup", "mf": "0.2 per Mythological bestiary tier", "value": 23, "full": 46, "slot": "weapon", "price": "STARRED_DAEDALUS_AXE", "buy": "Daedalus Blade", "scope": "Mythological" },
       { "name": "Looting VII", "group": "Setup", "mf": "25", "value": 25, "stats": "Daedalus Blade", "slot": "weapon", "enchant": "looting", "level": 7, "price": "LOOTING_7" },
       { "name": "Pulse Heirloom", "group": "Accessories", "mf": "2", "value": 2, "stats": "Pulse", "price": "PULSE_RING", "buy": "Pulse Ring", "item": "PULSE_RING" },
       { "name": "Anguish Artifact", "group": "Accessories", "mf": "1.5", "value": 1.5, "stats": "Anguish", "price": "ANGUISH_ARTIFACT", "item": "ANGUISH_ARTIFACT" },
@@ -211,7 +211,7 @@
       { "name": "Combat 60", "group": "Buffs and progress", "mf": "20", "value": 20, "stats": "Combat Skill", "grind": true, "skill": "combat", "skillLevel": 60 },
       { "name": "Booster Cookie", "group": "Buffs and progress", "mf": "10", "value": 10, "stats": "Booster Cookie", "price": "BOOSTER_COOKIE" },
       { "name": "Divine Gift", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Divine Gift", "fixedPrice": 250000000, "priceNote": "5 books at about 50M each from Shen's Auction" },
-      { "name": "Petscore", "group": "Buffs and progress", "mf": "13", "value": 13, "stats": "Pet Score", "grind": true },
+      { "name": "Petscore", "group": "Buffs and progress", "mf": "13", "value": 13, "full": 13, "stats": "Pet Score", "grind": true },
       { "name": "Elizabeth upgrade", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Magic Find · Community Shop", "obtain": "Bits" },
       { "name": "Diana's Bookshelf", "group": "Buffs and progress", "mf": "1", "value": 1, "stats": "Diana's Bookshelf", "price": "DIANAS_BOOKSHELF" },
       { "name": "Necron's Ladder", "group": "Buffs and progress", "mf": "1", "value": 1, "stats": "Necron's Ladder", "price": "NECRONS_LADDER" },
@@ -221,6 +221,7 @@
       { "name": "God Potion", "group": "Only sometimes", "mf": "10", "value": 10, "stats": "Magic Find Effect", "price": "GOD_POTION_2", "sometimes": true },
       { "name": "Celestial Mason Jar", "group": "Only sometimes", "mf": "1", "value": 1, "stats": "Mason Jar", "price": "CELESTIAL_MASON_JAR", "sometimes": true },
       { "name": "Century Cake", "group": "Only sometimes", "mf": "1", "value": 1, "stats": "Century Cake", "sometimes": true },
+      { "name": "Beacon", "group": "Only sometimes", "mf": "0.5 to 3", "value": 3, "full": 3, "stats": "Beacon", "sometimes": true },
       { "name": "Shuriken", "group": "Only sometimes", "mf": "5", "value": 5, "sometimes": true, "item": "FAKE_SHURIKEN", "price": "FAKE_SHURIKEN", "buy": "Extremely Real Shuriken" },
       { "name": "Aatrox Pathfinder (mayor perk)", "group": "Only sometimes", "mf": "20", "value": 20, "sometimes": true, "from": "Mayor" }
     ]
@@ -334,7 +335,7 @@
       { "name": "Diana's Bookshelf", "group": "Accessories", "mf": "1", "value": 1, "stats": "Diana's Bookshelf", "price": "DIANAS_BOOKSHELF" },
       { "name": "Future Calories Talisman", "group": "Accessories", "mf": "0.5", "value": 0.5, "stats": "Future Calories", "price": "FUTURE_CALORIES", "api": "futureCalories" },
       { "name": "Celestial Mason Jar", "group": "Only sometimes", "mf": "5", "value": 5, "stats": "Mason Jar", "price": "CELESTIAL_MASON_JAR", "sometimes": true },
-      { "name": "Beacon", "group": "Only sometimes", "mf": "3", "value": 3, "stats": "Beacon", "sometimes": true },
+      { "name": "Beacon", "group": "Only sometimes", "mf": "0.5 to 3", "value": 3, "full": 3, "stats": "Beacon", "sometimes": true },
       { "name": "Huntress' Intuition (mayor perk)", "group": "Only sometimes", "mf": "10", "value": 10, "stats": "Huntress", "sometimes": true },
       { "name": "Century Cake", "group": "Only sometimes", "mf": "1", "value": 1, "stats": "Century Cake", "sometimes": true, "api": "centuryCake" }
     ],

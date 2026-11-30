@@ -231,7 +231,7 @@ object TimeUtil {
         val localReceiveNanoTime: Long
     )
 
-    fun formatTime(milliseconds: Long, decimalSeconds: Boolean = false): String {
+    fun formatTime(milliseconds: Long, decimalSeconds: Boolean = false, hoursInsteadOfDays: Boolean = false): String {
         if (milliseconds <= 0) {
             return "0s"
         }
@@ -239,8 +239,9 @@ object TimeUtil {
         val totalSeconds = milliseconds / 1000
         val totalMinutes = totalSeconds / 60
         val totalHours = totalMinutes / 60
-        val days = totalHours / 24
-        val hours = totalHours % 24
+        val showTotalHours = hoursInsteadOfDays && totalHours < 24 * 7
+        val days = if (showTotalHours) 0 else totalHours / 24
+        val hours = if (showTotalHours) totalHours else totalHours % 24
         val minutes = totalMinutes % 60
         val seconds = totalSeconds % 60
 
@@ -253,7 +254,7 @@ object TimeUtil {
             if (builder.isNotEmpty()) builder.append(' ')
             builder.append(hours).append('h')
         }
-        if (minutes > 0 || hours > 0 || days > 0) {
+        if (minutes > 0 || (!showTotalHours && (hours > 0 || days > 0))) {
             if (builder.isNotEmpty()) builder.append(' ')
             builder.append(minutes).append('m')
         }

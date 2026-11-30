@@ -7,6 +7,7 @@ import com.google.gson.JsonPrimitive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.loader.api.FabricLoader
 import net.fabricmc.loader.api.ModContainer
 import net.sbo.mod.SBOKotlin
@@ -61,66 +62,79 @@ object ModConflicts {
         val mcVersion: String,
         val failed: List<FailedHook>,
         val suspects: List<Suspects>,
-        /** Taken when the report is shown or sent, not when the first world loads. */
+        /** Taken when the report is shown or sent. */
         val settings: kotlinx.serialization.json.JsonObject? = null,
     )
 
     private val json = Json { prettyPrint = true }
     private val compactJson = Json { encodeDefaults = false }
+    private val mixinOwners by lazy(::mixinPackages)
 
     private var report: Report? = null
-    private var checked = false
+    private var noticeScheduled = false
     private var sent = false
 
     fun init() {
         Register.command(COMMAND) { show(byHand = true) }
+        ClientLifecycleEvents.CLIENT_STARTED.register {
+            val built = runCatching(::build)
+                .onFailure { SBOKotlin.logger.warn("[ModConflicts] could not check for mod conflicts", it) }
+                .getOrNull() ?: return@register
+            report = built
+            save(built)
+        }
     }
 
     @SboEvent
     fun onWorldChange(event: WorldChangeEvent) {
-        // Once per session, also when it fails, so a broken mod file doesn't log on every world change
-        if (checked) return
-        checked = true
-        val built = runCatching(::build).onFailure { SBOKotlin.logger.warn("[ModConflicts] could not check for mod conflicts", it) }.getOrNull() ?: return
-        report = built
-        save(built)
-        if (built.failed.isNotEmpty()) TickScheduler.sleep(NOTICE_DELAY_MS) { show(byHand = false) }
+        if (noticeScheduled || report?.failed.isNullOrEmpty()) return
+        noticeScheduled = true
+        TickScheduler.sleep(NOTICE_DELAY_MS) { show(byHand = false) }
     }
 
     private fun build(): Report {
-        val mixinOwners = mixinPackages()
-        fun modOf(mixinClass: String): ConflictMod {
-            val owner = mixinOwners.entries.filter { mixinClass.startsWith(it.key + ".") }.maxByOrNull { it.key.length }?.value
-            return owner?.let(::modInfo) ?: ConflictMod("unknown", mixinClass.substringBeforeLast('.').take(MAX_TEXT))
+        // Load every watched target so Mixin runs its postApply checks before we read the failures.
+        val targets = MixinHealth.watchedTargets().mapNotNull { target ->
+            runCatching { Class.forName(target, false, ModConflicts::class.java.classLoader) }.getOrNull()
         }
+        val failed = MixinHealth.failedHooks().map { FailedHook(it.feature(), it.targetClass(), it.handler()) }
+        val brokenTargets = failed.map { it.target }.toSet()
         // Other mods' mixins leave @MixinMerged on every method they add to a class
-        val suspects = MixinHealth.watchedTargets().mapNotNull { target ->
-            val type = runCatching { Class.forName(target) }.getOrNull() ?: return@mapNotNull null
+        val suspects = targets.filter { failed.isEmpty() || it.name in brokenTargets }.map { type ->
             val mods = type.declaredMethods
                 .asSequence()
                 .mapNotNull { it.getAnnotation(MixinMerged::class.java)?.mixin }
                 .filterNot { it.startsWith("net.sbo.mod.") }
-                .map(::modOf)
+                .distinct()
+                .map { mixinClass ->
+                    mixinOwner(mixinClass)?.let(::modInfo)
+                        ?: ConflictMod("unknown", mixinClass.substringBeforeLast('.').take(MAX_TEXT))
+                }
                 .distinct()
                 .take(MAX_SUSPECTS)
                 .toList()
-            Suspects(target, mods)
+            Suspects(type.name, mods)
         }
-        val failed = MixinHealth.failedHooks().map { FailedHook(it.feature(), it.targetClass(), it.handler()) }
-        // With a broken hook only the mods in its classes, the others have nothing to do with it
-        val brokenTargets = failed.map { it.target }.toSet()
-        val relevant = if (failed.isEmpty()) suspects else suspects.filter { it.target in brokenTargets }
-        // The player is set at send time, the first world loads before it exists
         return Report(
             sboVersion = versionOf("sbo"),
             mcVersion = versionOf("minecraft"),
             failed = failed,
-            suspects = relevant,
+            suspects = suspects,
         )
     }
 
+    internal fun mixinOwner(mixinClass: String): ModContainer? {
+        // Check package prefixes from longest to shortest.
+        var end = mixinClass.lastIndexOf('.')
+        while (end >= 0) {
+            mixinOwners[mixinClass.substring(0, end)]?.let { return it }
+            end = mixinClass.lastIndexOf('.', end - 1)
+        }
+        return null
+    }
+
     // Mixin package of every mod, read from the mixin configs its fabric.mod.json lists
-    internal fun mixinPackages(): Map<String, ModContainer> = buildMap {
+    private fun mixinPackages(): Map<String, ModContainer> = buildMap {
         for (mod in FabricLoader.getInstance().allMods) {
             val meta = mod.findPath("fabric.mod.json").orElse(null)?.let(::readJson) ?: continue
             val configs = meta.getAsJsonArray("mixins") ?: continue
@@ -195,7 +209,7 @@ object ModConflicts {
     }
 
     private fun show(byHand: Boolean) {
-        val report = report?.let(::withSettings) ?: return Chat.chat("§6[SBO] §eJoin a world first, the check runs then.")
+        val report = report?.let(::withSettings) ?: return Chat.chat("§6[SBO] §eThe mod conflict report is unavailable.")
         save(report)
         if (report.failed.isEmpty()) {
             if (!byHand) return

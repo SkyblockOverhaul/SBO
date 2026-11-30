@@ -36,6 +36,7 @@ import java.util.Base64
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
+import java.util.concurrent.TimeUnit
 
 /** An item as Hypixel stores it: the old 1.8 item id with name, lore and the Skyblock data. */
 @Serializable
@@ -149,7 +150,7 @@ data class PlayerItems(
  */
 object DisplayItemStacks {
     private const val LEGACY_VERSION = 99
-    private const val PROGRESS_MS = 50L
+    private val PROGRESS_NANOS = TimeUnit.MILLISECONDS.toNanos(50)
     private val MISSING_MODEL = Identifier.fromNamespaceAndPath("sbo", "no_such_model")
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "SBO item builder").apply { isDaemon = true } }
     private val calls = AtomicInteger()
@@ -175,7 +176,7 @@ object DisplayItemStacks {
             val missing = group.filter { it.built == null }
             if (missing.isEmpty()) return@forEach onBuilt()
             worker.execute {
-                var shownAt = System.currentTimeMillis()
+                var shownAtNanos = System.nanoTime()
                 for (item in missing) {
                     if (calls.get() != call) return@execute
                     if (item.built != null) continue
@@ -183,9 +184,9 @@ object DisplayItemStacks {
                         .onFailure { SBOKotlin.logger.warn("[SBO] Could not build item ${item.name}: ${it.message}") }
                         .getOrNull()
                     item.failed = item.built == null
-                    val now = System.currentTimeMillis()
-                    if (now - shownAt >= PROGRESS_MS) {
-                        shownAt = now
+                    val now = System.nanoTime()
+                    if (now - shownAtNanos >= PROGRESS_NANOS) {
+                        shownAtNanos = now
                         mc.execute(onBuilt)
                     }
                 }

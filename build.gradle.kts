@@ -1,4 +1,5 @@
 import net.fabricmc.loom.task.RemapJarTask
+import buildlogic.GenerateSboEventRegistry
 import com.replaymod.gradle.preprocess.PreprocessTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
@@ -216,6 +217,14 @@ fun registerSourceReplacement(name: String, sources: SourceDirectorySet, outputP
 val replaceJavaSources = registerSourceReplacement("replaceMinecraftJavaSources", mainSourceSet.get().java, "generated/bloom/main/java")
 val replaceKotlinSources = registerSourceReplacement("replaceMinecraftKotlinSources", mainKotlinSources, "generated/bloom/main/kotlin")
 
+val generateEventRegistry = tasks.register<GenerateSboEventRegistry>("generateSboEventRegistry") {
+    dependsOn("kspKotlin")
+    registrars.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/kotlin")) {
+        include("**/SboEvent_*_SboEventRegister.kt")
+    })
+    registryFile.set(layout.buildDirectory.file("generated/sbo-event-registry/net/sbo/mod/utils/events/SboEventGeneratedRegistry.kt"))
+}
+
 tasks.named<JavaCompile>("compileJava") {
     dependsOn(replaceJavaSources)
     setSource(replaceJavaSources.map { it.outputDirectory })
@@ -227,6 +236,7 @@ val commonCodeFiles = rootProject.extra["commonCodeFiles"] as Set<String>
 tasks.named<KotlinJvmCompile>("compileKotlin") {
     dependsOn(replaceKotlinSources)
     setSource(replaceKotlinSources.map { it.outputDirectory })
+    source(generateEventRegistry.flatMap { it.registryFile })
     // Files marked with @file:CommonCode come from the common JAR.
     exclude(commonCodeFiles)
     // Lets these files keep using internal declarations of the marked files.

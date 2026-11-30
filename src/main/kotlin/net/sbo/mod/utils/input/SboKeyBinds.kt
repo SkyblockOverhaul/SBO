@@ -14,6 +14,7 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.waypoint.WaypointManager
+import java.util.concurrent.TimeUnit
 
 /** The keys from the Keybinds settings that work outside of menus, each fires once per press. */
 object SboKeyBinds {
@@ -21,9 +22,10 @@ object SboKeyBinds {
      * @property key the name of the bound key, read from the settings every tick
      * @property cooldownMs the least time between two runs, also when pressed again
      */
-    private class Action(val key: () -> String, val cooldownMs: Long = 0L, val run: () -> Unit) {
+    private class Action(val key: () -> String, cooldownMs: Long = 0L, val run: () -> Unit) {
         var held = false
-        var lastRun = 0L
+        val cooldownNanos = TimeUnit.MILLISECONDS.toNanos(cooldownMs)
+        var lastRunNanos: Long? = null
     }
 
     private val actions = listOf(
@@ -44,9 +46,10 @@ object SboKeyBinds {
         for (action in actions) {
             val down = KeyInput.isDown(action.key())
             if (down && !action.held) {
-                val now = System.currentTimeMillis()
-                if (now - action.lastRun >= action.cooldownMs) {
-                    action.lastRun = now
+                val now = System.nanoTime()
+                val lastRun = action.lastRunNanos
+                if (lastRun == null || now - lastRun >= action.cooldownNanos) {
+                    action.lastRunNanos = now
                     action.run()
                 }
             }

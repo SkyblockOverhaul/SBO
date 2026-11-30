@@ -1,6 +1,7 @@
 package net.sbo.mod.utils.game
 
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 import net.sbo.mod.SBOKotlin
 import net.sbo.mod.overlays.DianaLoot
@@ -18,7 +19,8 @@ import net.sbo.mod.utils.math.NumberUtil.formatNumber
 /** Item prices from the bazaar, the auction house and NPCs. */
 object ItemPrices {
     private var priceDataAh: Map<String, Long> = emptyMap()
-    private var lastAhFetch = 0L
+    private val AH_RETRY_NANOS = TimeUnit.MINUTES.toNanos(1)
+    private var lastAhFetchNanos: Long? = null
     private var priceDataBazaar: HypixelBazaarResponse? = null
 
     fun init() {
@@ -41,7 +43,8 @@ object ItemPrices {
     // AH prices load once at startup and then every 30 minutes, so a failed first load is retried on the next join
     @SboEvent
     fun onWorldChange(event: WorldChangeEvent) {
-        if (priceDataAh.isEmpty() && System.currentTimeMillis() - lastAhFetch > 60_000) updateAhPrices()
+        val lastFetch = lastAhFetchNanos
+        if (priceDataAh.isEmpty() && (lastFetch == null || System.nanoTime() - lastFetch > AH_RETRY_NANOS)) updateAhPrices()
     }
 
     private fun updateItemPriceInfo() {
@@ -60,7 +63,7 @@ object ItemPrices {
     }
 
     private fun updateAhPrices() {
-        lastAhFetch = System.currentTimeMillis()
+        lastAhFetchNanos = System.nanoTime()
         SboApi.ahItems()
             .toJson<List<Map<String, Map<String, Long>>>>(true) { json ->
                 priceDataAh = json.asSequence().flatMap { it.entries }.associate { it.key to it.value["price"]!! }

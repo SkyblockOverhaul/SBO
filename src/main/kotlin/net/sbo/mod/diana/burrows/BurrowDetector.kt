@@ -37,6 +37,7 @@ object BurrowDetector {
     private val chainExpirations = ArrayDeque<Long>()
 
     var pendingUseSpadeTitle: String? = null
+    private var useSpadeReason = ""
 
     val chains: Int
         get() {
@@ -262,7 +263,13 @@ object BurrowDetector {
         val color = if (reason == "failure") "c" else "e"
 
         pendingUseSpadeTitle = "§${color}Use Spade!"
+        useSpadeReason = reason
         Chat.chat("§6[SBO] §${color}Use spade!", true)
+    }
+
+    /** Takes the Use Spade title away if it shows for this reason. */
+    fun cancelSpade(reason: String) {
+        if (useSpadeReason == reason) pendingUseSpadeTitle = null
     }
 
     fun removeFromInternalState(pos: SboVec) {
@@ -341,10 +348,10 @@ object BurrowDetector {
         if (wasRecentlyRemoved(posString)) return
 
         val type = when (particleType) {
+            // Footsteps spread half a block around the burrow, one on the edge lands on the block next to it: they only
+            // add to a burrow a particle in the middle of its block already found
             "FOOTSTEP" -> {
-                val burrow = burrows.getOrPut(posString) { Burrow(pos) }
-                burrow.hasFootstep = true
-                registerUnknownBurrow(burrow)
+                burrows[posString]?.hasFootstep = true
                 return
             }
             "ENCHANT" -> {

@@ -33,7 +33,7 @@ object Themes : Category("Themes") {
 
     var font by choice(SboFonts.DEFAULT) {
         this.name = literal("Font")
-        this.since = "0.8.1-beta1"
+        this.since = "0.8.1-beta.1"
         this.description = literal("Font of all SBO windows. Minecraft looks like the game, the others are easier to read.")
         this.options = { SboFonts.ALL.map { (id, label) -> Choice(id, label) } }
     }
