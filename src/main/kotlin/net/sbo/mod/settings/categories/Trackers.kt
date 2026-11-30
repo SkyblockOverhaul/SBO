@@ -104,6 +104,18 @@ object Trackers : Category("Trackers") {
         }
     }
 
+    var lootPlaytimeInHours by ObservableEntry(
+        boolean(false) {
+            this.name = literal("Loot Playtime in Hours")
+            this.description = literal("Shows Diana Loot playtime in hours and minutes for durations under a week.")
+            depends(notOff(::lootTracker))
+        }
+    ) { old, new ->
+        if (old != new && lootTracker != TrackerMode.OFF) {
+            DianaLoot.updateLines()
+        }
+    }
+
     var mobTracker by ObservableEntry(
         option(TrackerMode.OFF) {
             this.name = literal("Mob Tracker")
