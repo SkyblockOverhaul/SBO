@@ -40,7 +40,7 @@ object Burrows : Category("Burrows") {
 
     var avoidDeadMobHitbox by boolean(false) {
         this.name = literal("Avoid Dead Mob Hitbox")
-        this.since = "0.8.1-beta.1"
+        this.since = "0.8.1-beta.2"
         this.description = literal("While a mob that just died still takes your clicks, only the parts of the burrow you can hit past it are highlighted. This includes sides in the ground, as hits go through dirt and other blocks your spade breaks instantly.")
     }
 
