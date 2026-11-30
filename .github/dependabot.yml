@@ -4,10 +4,10 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
-    target-branch: "Diana-V2"
+    target-branch: "dev"
 
   - package-ecosystem: "gradle"
     directory: "/"
     schedule:
       interval: "daily"
-    target-branch: "Diana-V2"
+    target-branch: "dev"
