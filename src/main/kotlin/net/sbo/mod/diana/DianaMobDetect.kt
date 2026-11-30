@@ -505,24 +505,13 @@ object DianaMobDetect {
     }
 
     /**
-     * Returns confirmed, active rare Diana mob nametag armor stands.
+     * Returns confirmed rare Diana mob nametag armor stands regardless of waypoint receive settings.
      */
-    internal fun getTrackedRareMobs(): List<Pair<ArmorStand, RareMob>> {
-        return tracked.values.mapNotNull { stand ->
-            val name = stand.customName?.formattedString() ?: return@mapNotNull null
-            val mobType = RareMob.fromName(name) ?: return@mapNotNull null
-
-            if (mobType !in RareMobs.ReceiveMobs) return@mapNotNull null
-
-            stand to mobType
-        }
-    }
-
-    internal fun getTrackedRareMobEntities(): List<Pair<ArmorStand, String>> =
+    internal fun getTrackedRareMobs(): List<Pair<ArmorStand, RareMob>> =
         tracked.values.mapNotNull { stand ->
             val name = stand.customName?.formattedString() ?: return@mapNotNull null
             val mob = RareMob.fromName(name) ?: return@mapNotNull null
-            stand to mob.display
+            stand to mob
         }
 
     internal fun getKnownDianaMobEntityIds(): IntOpenHashSet =

@@ -29,6 +29,8 @@ import org.joml.Matrix4f
 //#endif
 
 object RenderUtils3D {
+    private const val OPEN_FACE_MIN_ALPHA = 0.8f
+
     fun renderWaypoint(
         context: LevelRenderContext,
         renderText: Boolean,
@@ -52,10 +54,15 @@ object RenderUtils3D {
         alpha: Float,
         drawLine: Boolean,
         lineWidth: Float,
-        renderBeam: Boolean
+        renderBeam: Boolean,
+        openFaces: List<List<Vec3>>?
     ) {
         val waypointColor = ARGB.color(alpha.coerceIn(0f, 1f), rgb)
-        drawFilledBox(pos, waypointColor)
+        if (openFaces != null) {
+            drawOpenFaces(pos, openFaces, rgb, alpha)
+        } else {
+            drawFilledBox(pos, waypointColor)
+        }
 
         if (drawLine) {
             drawLineFromCursor(
@@ -125,6 +132,32 @@ object RenderUtils3D {
     ) {
         val bPos = pos.toBlockPos().immutable()
         Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), GizmoStyle.fill(color)).setAlwaysOnTop()
+    }
+
+    /**
+     * Draws the outline of the block at the specified world coordinates and fills only the given parts of its faces.
+     * @param pos The position in the world of the block.
+     * @param openFaces The parts to fill, each one the corners of a convex shape.
+     * @param rgb The RGB color.
+     * @param alpha The alpha value for transparency (0.0 to 1.0), raised so small parts stay easy to see.
+     */
+    private fun drawOpenFaces(
+        pos: SboVec,
+        openFaces: List<List<Vec3>>,
+        rgb: Int,
+        alpha: Float,
+    ) {
+        val bPos = pos.toBlockPos().immutable()
+        val outline = GizmoStyle.stroke(ARGB.opaque(rgb))
+        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), outline).setAlwaysOnTop()
+
+        val fill = GizmoStyle.fill(ARGB.color(alpha.coerceIn(OPEN_FACE_MIN_ALPHA, 1f), rgb))
+        for (part in openFaces) {
+            // A fan of quads around the first corner, the last one is a triangle if the number of corners is odd
+            for (i in 1 until part.size - 1 step 2) {
+                Gizmos.rect(part[0], part[i], part[i + 1], part[minOf(i + 2, part.size - 1)], fill).setAlwaysOnTop()
+            }
+        }
     }
 
     //#if MC < 26.2

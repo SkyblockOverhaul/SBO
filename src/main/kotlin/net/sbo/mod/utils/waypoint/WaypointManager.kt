@@ -13,6 +13,7 @@ import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.burrows.BurrowDetector
+import net.sbo.mod.diana.burrows.BurrowRoute
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
 import net.sbo.mod.settings.categories.Burrows
@@ -122,6 +123,14 @@ object WaypointManager {
                     addWaypoint(Waypoint(player, pos.x, pos.y, pos.z, type = "world", ttl = 30))
                 }
             }
+        }
+
+        // The player who dug a rare mob's burrow dying always kills the mob, someone else dying doesn't
+        Register.onChatMessage(Regex("""^\s*☠ (?<player>[A-Za-z0-9_]{1,16}) .+$"""), noFormatting = true) { _, match ->
+            if (!World.isInHub()) return@onChatMessage
+            val dead = match.groups["player"]?.value ?: return@onChatMessage
+            val name = if (dead == "You") Player.getName().orEmpty() else dead
+            if (name.isNotEmpty()) removeRareMobWaypointsOfSpawner(name)
         }
 
         Register.onTick(1) { _ ->
@@ -310,7 +319,11 @@ object WaypointManager {
             // All arrow-guess traversal is finished, so clean up the associated state.
             duplicateArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
 
-            val bestGuessWp = getBestGuess()
+            // The line and the warp text go to the guess the warp is for, after warping another one can be the nearest
+            val nearestGuess = getBestGuess()
+            // The Spade Guess Optimizer's place is near the chain you just finished, no warp needed
+            guessWarp = nearestGuess?.takeUnless { SpadeGuessOptimizer.isNearChainEnd(it) }?.let { getFinalClosestWarp(it.pos) }
+            val bestGuessWp = guessWarp?.let(::getWarpPoint)?.let { getBestGuessAt(it.pos) } ?: nearestGuess
 
             val rareWp = getWaypointsOfType("rareMob")
 
@@ -618,6 +631,20 @@ object WaypointManager {
     }
 
     /**
+     * Removes the rare mob waypoints sent by a player, their mobs die with them.
+     * @param name The player's name, without rank.
+     */
+    private fun removeRareMobWaypointsOfSpawner(name: String) {
+        val waypoints = getWaypointsOfType("rareMob").filter {
+            it.rareMobSentBy?.removeFormatting()?.trim()?.substringAfterLast(' ').equals(name, ignoreCase = true)
+        }
+        for (waypoint in waypoints) {
+            removeWaypoint(waypoint)
+            Chat.chat("§6[SBO] §eRemoved the ${waypoint.rareMobType?.display} waypoint by §r${waypoint.rareMobSentBy}§e since they died.")
+        }
+    }
+
+    /**
      * Renders all waypoints in the management system.
      * @param context The world render context.
      */
@@ -903,6 +930,10 @@ object WaypointManager {
         return known + arrow + spade
     }
 
+    /** The warp for the closest guess, null if going there without a warp is faster. */
+    var guessWarp: String? = null
+        private set
+
     private fun getBestGuess(): Waypoint? = getBestGuessAt(Player.getLastPosition())
 
     private fun getBestGuessAt(pos: SboVec): Waypoint? {
@@ -911,11 +942,13 @@ object WaypointManager {
         SpadeGuessOptimizer.shownSpot()?.let { return it }
         // Nor a burrow while the place is gone for a spade use there, the next place comes once its guess settled
         if (SpadeGuessOptimizer.hidesBurrows()) return null
-        return getAllGuessesAndBurrows()
-            .asSequence()
-            .filter { !it.hidden }
-            .minByOrNull { if (ignoreYLevel) it.pos.distanceToIgnoringY(pos) else it.pos.distanceTo(pos) }
+        val targets = getAllGuessesAndBurrows().filter { !it.hidden }
+        if (Warps.groupNearbyBurrows || Warps.chainEndsLast) return BurrowRoute.first(pos, targets)
+        return targets.minByOrNull { if (ignoreYLevel) it.pos.distanceToIgnoringY(pos) else it.pos.distanceTo(pos) }
     }
+
+    /** The hub warp and the added warps, if unlocked. */
+    fun allowedWarps(): List<WarpPoint> = (listOf(hubWarpPoint) + Warps.allowedWarps.map { it.warpPoint }).filter { it.unlocked }
 
     /**
      * Gets the closest warp point to a given position.
@@ -1087,10 +1120,7 @@ object WaypointManager {
     }
 
     fun warpToGuess() {
-        val bestGuess = getBestGuess() ?: return
-        // The Spade Guess Optimizer's place is near the chain you just finished, no warp needed
-        if (SpadeGuessOptimizer.isNearChainEnd(bestGuess)) return
-        getFinalClosestWarp(bestGuess.pos)?.let { executeWarpCommand(it) } ?: return
+        guessWarp?.let { executeWarpCommand(it) }
     }
 
     fun warpToRareMob() {

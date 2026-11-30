@@ -10,6 +10,8 @@ import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.menus.EquipmentReader
+import net.sbo.mod.diana.guide.menus.KnownPet
+import net.sbo.mod.diana.guide.menus.PetReader
 import net.sbo.mod.diana.guide.menus.WornSlot
 import net.sbo.mod.profileviewer.DisplayItem
 import net.sbo.mod.profileviewer.PlayerItems
@@ -56,9 +58,6 @@ internal data class ItemUpgrades(val reforge: String?, val recomb: Boolean, val 
         reforge == wanted.lowercase() || name.startsWith("$wanted ", ignoreCase = true)
 }
 
-/** A pet of the player from the profile. */
-internal data class OwnedPet(val type: String, val tier: String, val heldItem: String?)
-
 /** Pet rarities from lowest to highest. */
 internal val PET_TIERS = listOf("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC")
 
@@ -103,6 +102,20 @@ internal object GearScan {
     }
 
     /**
+     * Every item slot with its item from anywhere the player has it. Live armor hotbar and inventory come first. Then
+     * the worn and stored items of the SBO profile. The Magic Find and Tracking tabs count an item while it is owned.
+     * The Loadout keeps [scan] that only counts what is worn or carried. Pet slots are left out.
+     */
+    fun anywhere(slots: List<GuideSlot>, profile: PlayerItems?): List<ScannedSlot> {
+        val live = if (onSkyblock()) liveItems() else emptyList()
+        val stored = profile?.let { items -> items.all() + items.stored() }.orEmpty()
+        return slots.filter { it.pet == null }.map { slot ->
+            val found = item(slot, live, stored, profile)
+            if (found.state == SlotState.MISSING && profile == null) ScannedSlot(slot, SlotState.UNKNOWN, null, null) else found
+        }
+    }
+
+    /**
      * The Skyblock ids of every item the player has, live and from the profile with storage, accessory bag and pets. Null off SkyBlock without a
      * profile, then nothing is known.
      */
@@ -136,24 +149,37 @@ internal object GearScan {
         return ScannedSlot(slot, if (unknown) SlotState.UNKNOWN else SlotState.MISSING, null, null)
     }
 
-    /** Every pet of the player with rarity and held item. Null without a profile. */
-    fun pets(profile: PlayerItems?): List<OwnedPet>? = profile?.let { items ->
-        (listOfNotNull(items.pet) + items.pets).mapNotNull { item ->
+    /**
+     * The pets of the profile with the index of the summoned one. The backend sends the pet menu in [PlayerItems.pets]
+     * with the summoned pet first. [PlayerItems.pet] is that same first pet when one is summoned.
+     */
+    fun pets(profile: PlayerItems?): Pair<List<KnownPet>, Int?> {
+        val pets = profile?.pets.orEmpty().mapNotNull { item ->
             val info = petInfo(item) ?: return@mapNotNull null
-            OwnedPet(info.text("type") ?: return@mapNotNull null, info.text("tier") ?: "COMMON", info.text("heldItem"))
+            KnownPet(
+                info.text("type") ?: return@mapNotNull null,
+                info.text("tier") ?: "COMMON",
+                info.text("heldItem"),
+                skinned = info.text("skin")?.isNotEmpty() == true
+            )
         }
+        return pets to (0.takeIf { profile?.pet != null && pets.isNotEmpty() })
     }
 
     /**
-     * The pets of the pet slots. Every pet fills one slot only, like two Griffins for dig and for combat. First every
-     * slot takes a pet that fully matches. A slot without one gets the closest pet that is still free and a
-     * [ScannedSlot.note] with what is wrong, or a note that it needs a second pet when the only one is in use.
+     * The pet slots filled from the newest pets, see [GuideApi.pets]. Every pet fills one slot only, like two Griffins
+     * for dig and for combat. First every slot takes a pet that fully matches. A slot without one gets the closest pet
+     * that is still free and a [ScannedSlot.note] with what is wrong, or a note that it needs a second pet when the only
+     * one is in use. The icon is the pet item seen in the Pets menu this session or the profile pet item.
      */
     private fun petSlots(slots: List<GuideSlot>, profile: PlayerItems?): Map<String, ScannedSlot> {
-        if (profile == null) return slots.associate { it.key to ScannedSlot(it, SlotState.UNKNOWN, null, null) }
-        val all = (listOfNotNull(profile.pet) + profile.pets).mapNotNull { item ->
-            petInfo(item)?.let { info -> OwnedPetItem(item, info.text("type"), info.text("tier") ?: "COMMON", info.text("heldItem")) }
-        }
+        val known = GuideApi.pets
+        if (profile == null || known == null) return slots.associate { it.key to ScannedSlot(it, SlotState.UNKNOWN, null, null) }
+        val profileItems = profile.pets.mapNotNull { item -> petInfo(item)?.let { info -> item to info } }
+        fun icon(pet: KnownPet): ItemStack? = PetReader.stack(pet) ?: profileItems.firstOrNull { (_, info) ->
+            info.text("type") == pet.type && info.text("tier") == pet.tier
+        }?.first?.built?.stack()
+        val all = known.map { OwnedPetItem(it) }
         val used = HashMap<OwnedPetItem, GuideSlot>()
         val result = LinkedHashMap<String, ScannedSlot>()
         slots.forEach { slot ->
@@ -161,7 +187,7 @@ internal object GearScan {
             val found = all.firstOrNull { it !in used && it.type == want.type && it.tier == want.tier && it.held?.contains(want.heldItem) == true }
                 ?: return@forEach
             used[found] = slot
-            result[slot.key] = ScannedSlot(slot, SlotState.HAVE, found.item.built?.stack(), null, found.held)
+            result[slot.key] = ScannedSlot(slot, SlotState.HAVE, icon(found.pet), null, found.held)
         }
         slots.filter { it.key !in result }.forEach { slot ->
             val want = slot.pet ?: return@forEach
@@ -181,13 +207,17 @@ internal object GearScan {
                     .takeIf { best.held?.contains(want.heldItem) != true }?.let { "$it and the guide wants ${title(want.heldItem)}" }
             )
             val whose = if (used.keys.any { it.type == want.type }) "Your second $name" else "Your $name"
-            result[slot.key] = ScannedSlot(slot, SlotState.MISSING, best.item.built?.stack(), null, best.held, note = "$whose: ${wrong.joinToString(", ")}.")
+            result[slot.key] = ScannedSlot(slot, SlotState.MISSING, icon(best.pet), null, best.held, note = "$whose: ${wrong.joinToString(", ")}.")
         }
         return result
     }
 
-    /** A pet item of the profile with its type, rarity and held item. Compared by the item so two equal pets differ. */
-    private class OwnedPetItem(val item: DisplayItem, val type: String?, val tier: String, val held: String?)
+    /** A known pet. Compared by identity so two equal pets differ. */
+    private class OwnedPetItem(val pet: KnownPet) {
+        val type: String = pet.type
+        val tier: String = pet.tier
+        val held: String? = pet.heldItem
+    }
 
     /** "FOUR_EYED_FISH" to "Four Eyed Fish". */
     private fun title(id: String): String = id.lowercase().split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }

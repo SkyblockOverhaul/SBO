@@ -15,6 +15,7 @@ import net.sbo.mod.utils.events.DianaEvents
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.diana.BurrowDugEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
+import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.events.impl.packets.ParticleReceiveEvent
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.game.ServerStats
@@ -56,6 +57,8 @@ object ArrowGuessBurrow {
     val HUB_BOUNDS: AABB get() = if (HypixelModApi.isAlpha) ALPHA_HUB_BOUNDS else LIVE_HUB_BOUNDS
     private val recentFoundArrows = TimeLimitedSet<RaycastUtils.Ray>(18.seconds)
     private var spadeTitleShown = false
+    /** The guess the Use Spade title shows for and where its arrow starts, see [isTie]. */
+    private var tie: Pair<GuessEntry, SboVec>? = null
     private val locations = mutableSetOf<SboVec>()
     val recentClickedBlocks = TimeLimitedSet<SboVec>(4.seconds)
     val allGuesses = mutableListOf<GuessEntry>()
@@ -162,6 +165,7 @@ object ArrowGuessBurrow {
 
     @SboEvent
     fun onTick(event: TickEvent) {
+        tie?.let { (guess, origin) -> if (guess !in allGuesses || !isTie(guess, origin)) endTie() }
         if (!Burrows.arrowGuess || !World.isInHub() || allGuesses.isEmpty()) return
         checkMoveGuess()
     }
@@ -169,6 +173,7 @@ object ArrowGuessBurrow {
     @SboEvent
     fun onBurrowDug(event: BurrowDugEvent) {
         if (!Burrows.arrowGuess) return
+        endTie()
 
         val currentChain = event.currentBurrow
         val maxChain = event.maxBurrow
@@ -176,6 +181,39 @@ object ArrowGuessBurrow {
         if (currentChain != maxChain) {
             locations.clear()
         }
+    }
+
+    /** After a lobby swap the spade no longer points at the burrow the arrow points at. */
+    @SboEvent
+    fun onWorldChange(event: WorldChangeEvent) {
+        endTie()
+    }
+
+    /**
+     * Called when the spade guess is exact. A burrow on a block an arrow can point at is the one it points at.
+     * @param pos The block the burrow is on.
+     */
+    fun onSpadeGuess(pos: SboVec) {
+        for (guess in allGuesses) {
+            if (guess.getRemaining().isEmpty() || pos !in guess.getVisibleChain()) continue
+            guess.keepOnly(pos)
+        }
+    }
+
+    /**
+     * Whether the blocks the arrow can point at are too far apart to tell by the burrow's particles. The ones in range of
+     * them at the dug burrow are told right there.
+     * @param origin Where the arrow starts.
+     */
+    private fun isTie(guess: GuessEntry, origin: SboVec): Boolean {
+        val far = guess.getVisibleChain().filter { it.distanceTo(origin) > BurrowParticleClock.SHOWN_RANGE }
+        return far.any { it.distanceTo(far[0]) > BurrowParticleClock.SHOWN_RANGE }
+    }
+
+    private fun endTie() {
+        if (tie == null) return
+        tie = null
+        BurrowDetector.cancelSpade("tie")
     }
 
     private fun detectArrow(): RaycastUtils.Ray? {
@@ -429,7 +467,9 @@ object ArrowGuessBurrow {
 
         val bestScore = best.value.first
         val possibilities = candidates.filterValues { abs(it.first - bestScore) <= 1e-6 }
-        val withinRange = possibilities.filterValues { it.second.toInt() in range }.map { it.key }
+        val inRange = possibilities.filterValues { it.second.toInt() in range }.map { it.key }
+        // Blocks that aren't loaded yet have to be spots burrows can be on, unless none of them is
+        val withinRange = inRange.filter { it.isInLoadedChunk() || SpadeGuessOptimizer.isSpot(it) }.ifEmpty { inRange }
 
         val first = withinRange.firstOrNull()
         val hasOne = first != null
@@ -450,6 +490,11 @@ object ArrowGuessBurrow {
                 entry.getRemaining().forEach {
                     WaypointManager.addArrowSubGuess(it)
                 }
+            }
+
+            if (Burrows.showTitleWhenFailure && Burrows.curveSpadeGuess && isTie(entry, ray.origin)) {
+                tie = entry to ray.origin
+                BurrowDetector.requestSpade("tie")
             }
         }
 

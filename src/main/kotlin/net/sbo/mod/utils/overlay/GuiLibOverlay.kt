@@ -10,6 +10,7 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.render.RenderUtils2D
 import java.awt.Color
 import java.util.Locale
+import java.util.function.BooleanSupplier
 import kotlin.math.ceil
 
 /**
@@ -52,12 +53,12 @@ class GuiLibOverlay(
         tooltip = text
     }
 
-    fun setCondition(condition: () -> Boolean): GuiLibOverlay {
+    fun setCondition(condition: BooleanSupplier): GuiLibOverlay {
         this.condition = condition
         return this
     }
 
-    fun setExtraCondition(condition: () -> Boolean): GuiLibOverlay {
+    fun setExtraCondition(condition: BooleanSupplier): GuiLibOverlay {
         this.extraCondition = condition
         return this
     }

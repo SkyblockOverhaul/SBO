@@ -107,7 +107,7 @@ object General : Category("General") {
 
     var fastAotvJitter by boolean(false) {
         this.name = literal("Tick Jitter")
-        this.since = "0.8.1-beta1"
+        this.since = "0.8.1-beta.1"
         depends(::fastAotv)
         this.description = literal("Now and then a use takes a tick more or less than the delay above, so the pace isn't perfectly even. 2 ticks then is about 9-10 uses a second, 3 about 6-7. Never faster than 2 ticks. Does nothing on 4 ticks, Minecraft's default.")
     }

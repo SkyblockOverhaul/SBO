@@ -506,7 +506,8 @@ object AchievementManager {
                 if (enchants.isEmpty) continue
 
                 if (enchants.getInt("ultimate_chimera").orElse(0) == 5) chimV = true
-                if (enchants.getInt("looting").orElse(0) == 5) lootingV = true
+                // Hypixel moved Looting to looting_new up to VII (old V is new VII), unconverted items keep the old one
+                if (enchants.getInt("looting_new").orElse(0) >= 7 || enchants.getInt("looting").orElse(0) >= 5) lootingV = true
                 if (enchants.getInt("divine_gift").orElse(0) == 3) divineGift3 = true
             }
 
@@ -643,7 +644,7 @@ object AchievementManager {
 
         // Daedalus Blade
         addAchievement(52, "Daedalus Mastery: Chimera V", "Chimera V on Daedalus Blade", "Legendary", repeatable = false)
-        addAchievement(53, "Daedalus Mastery: Looting V", "Looting V on Daedalus Blade", "Legendary", repeatable = false)
+        addAchievement(53, "Daedalus Mastery: Looting VII", "Looting VII on Daedalus Blade", "Legendary", repeatable = false)
         addAchievement(54, "Daedalus Mastery: Divine Gift III", "Divine Gift III on Daedalus Blade", "Legendary", repeatable = false)
         addAchievement(55, "Looking Clean", "Get max Divine Gift, Chimera, Looting", "Mythic", hidden = true, repeatable = false)
         addAchievement(56, "Now you can't complain", "Obtain Enderman Slayer 9", "Epic", hidden = true, repeatable = false)
