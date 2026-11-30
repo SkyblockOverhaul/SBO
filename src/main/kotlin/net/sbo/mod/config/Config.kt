@@ -12,6 +12,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import kotlin.reflect.KProperty0
 
 open class Category(val id: String) : EntriesBuilder() {
 
@@ -87,6 +88,21 @@ open class Category(val id: String) : EntriesBuilder() {
 open class Config(val file: String) : Category(file) {
 
     open val version: Int get() = 0
+
+    internal fun useMasterToggle(setting: KProperty0<Boolean>) {
+        val toggle = requireNotNull(setting.configEntry() as? BooleanEntry)
+        fun attach(category: Category) {
+            for (entry in category.entries) {
+                if (entry !== toggle && switchable(entry)) {
+                    entry.masterToggle = toggle
+                    toggle.dependents.add(entry)
+                    entry.invalidate()
+                }
+            }
+            category.children.forEach(::attach)
+        }
+        attach(this)
+    }
 
     private var configDir: Path? = null
     private val path: Path get() = checkNotNull(configDir) { "Config $file was never loaded" }.resolve("$file.jsonc")
