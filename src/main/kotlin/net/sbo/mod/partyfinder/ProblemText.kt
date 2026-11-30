@@ -89,7 +89,7 @@ object ProblemText {
         if (problem.have is JsonNull) return "$label: no data"
         return when (target?.req(problem.stat)?.type) {
             "flag", "anyOf" -> "$label: missing"
-            "rarity" -> "$label ${value(problem.stat, problem.have)}/${title(problem.need.text() ?: "")}"
+            "rarity" -> "$label ${value(problem.stat, problem.have)}/${title(problem.need.text().orEmpty())}"
             else -> "$label ${value(problem.stat, problem.have)}/${value(problem.stat, problem.need)}"
         }
     }

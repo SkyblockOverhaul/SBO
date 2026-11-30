@@ -12,6 +12,7 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * What the Hunting Box showed on one profile and what was sent to it since.
@@ -149,11 +150,11 @@ internal object ShardStock {
         val next = HuntingBoxState(
             box = before.box - covered + found.filterValues { it > 0 },
             pages = before.pages - covered + page?.let { p -> found.keys.associateWith { p } }.orEmpty(),
-            readAt = System.currentTimeMillis(),
+            readAt = TimeUtil.currentTimeMillis(),
             sent = before.sent - covered
         )
         val same = next.box == before.box && next.pages == before.pages && next.sent == before.sent
-        if (same && System.currentTimeMillis() - before.readAt < 60_000L) return
+        if (same && TimeUtil.currentTimeMillis() - before.readAt < 60_000L) return
         huntingBox.set(next)
         if (!same) changed()
     }
@@ -182,7 +183,7 @@ internal object ShardStock {
      * the bazaar id. Read at most every half second.
      */
     private fun inventoryShards(): Map<String, Int> {
-        val now = System.currentTimeMillis()
+        val now = TimeUtil.currentTimeMillis()
         if (now - inventoryAt < INVENTORY_CACHE_MS) return inventory
         inventoryAt = now
         val inv = mc.player?.inventory ?: return emptyMap<String, Int>().also { inventory = it }

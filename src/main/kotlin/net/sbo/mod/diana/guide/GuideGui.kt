@@ -44,6 +44,7 @@ import net.sbo.mod.profileviewer.ViewedProfile
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * The Diana guide window (`/sboguide`). It shows the gear of the player next to the inhouse Diana Guide.
@@ -133,15 +134,15 @@ object GuideGui {
         var reload by useState(0)
         var fromHypixel by useState(false)
         var stacksBuilt by useState(0)
-        val now = useState(System.currentTimeMillis())
-        val openedAt = useState(System.currentTimeMillis()).value
+        val now = useState(TimeUtil.currentTimeMillis())
+        val openedAt = useState(TimeUtil.currentTimeMillis()).value
         val startedEmpty = useState(ProfileViewerApi.cached(Player.getName() ?: Player.accountName()) == null).value
         val waiting = useState(startedEmpty)
         val main = useElementRef()
         useSboScale()
         useSboTheme("dianaguide")
-        useInterval(1000) { now.set(System.currentTimeMillis()) }
-        useInterval(LOADING_TICK_MS) { if (waiting.value) now.set(System.currentTimeMillis()) }
+        useInterval(1000) { now.set(TimeUtil.currentTimeMillis()) }
+        useInterval(LOADING_TICK_MS) { if (waiting.value) now.set(TimeUtil.currentTimeMillis()) }
         useEffect {
             val top = startScroll ?: return@useEffect
             startScroll = null
@@ -177,7 +178,7 @@ object GuideGui {
         }
 
         val stillLoading = startedEmpty &&
-            (System.currentTimeMillis() - openedAt < MIN_LOADING_MS || viewed == null && error == null)
+            (TimeUtil.currentTimeMillis() - openedAt < MIN_LOADING_MS || viewed == null && error == null)
         useEffect(stillLoading) { waiting.set(stillLoading) }
 
         val scanned = useMemo(profile, stacksBuilt, reload, PetReader.version) { GearScan.scan(guide.slots, profile) }

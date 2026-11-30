@@ -98,6 +98,8 @@ object HypixelPartyFinder {
     private val FINDER_MENUS = setOf("Party Finder", "Need a party!", "Undersized party!")
     private const val TIER_MENU = "Select Tier"
     private val setup = HypixelQueueSetup()
+    private val SETTING_CHANGED = Regex("^Set (.+?) to: (.*)$")
+    private val DELISTED = Regex("^Party Finder > Your group has been de-listed!$")
 
     // The tier picked last in Select Tier or with /joininstance, the SBO button opens the same one
     private var pickedTier: String? = null
@@ -108,13 +110,13 @@ object HypixelPartyFinder {
     private var ignoredOffers = 0
 
     fun init() {
-        Register.onChatMessage(Regex("^Set (.+?) to: (.*)$"), noFormatting = true) { _, match ->
+        Register.onChatMessage(SETTING_CHANGED, noFormatting = true) { _, match ->
             setup.readChat(match.groupValues[1], match.groupValues[2])
         }
         Register.onChatMessage(HypixelQueueSetup.QUEUED, noFormatting = true) { _, match ->
             if (match.groupValues[1] == "party") sleep(OFFER_DELAY_MS) { onQueued() } else setup.take()
         }
-        Register.onChatMessage(Regex("^Party Finder > Your group has been de-listed!$"), noFormatting = true) { _, _ ->
+        Register.onChatMessage(DELISTED, noFormatting = true) { _, _ ->
             onDelisted()
         }
         // The menus for finding a group in Hypixel's party finder also get an SBO Party Finder button.

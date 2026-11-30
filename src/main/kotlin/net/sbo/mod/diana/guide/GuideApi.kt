@@ -7,6 +7,7 @@ import kotlinx.serialization.json.intOrNull
 import net.sbo.mod.diana.guide.menus.KnownPet
 import net.sbo.mod.diana.guide.menus.PetReader
 import net.sbo.mod.profileviewer.ViewedProfile
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * The guide data from the SBO profile (the Hypixel API through the SBO backend). It is loaded when the guide opens and
@@ -74,7 +75,7 @@ internal object GuideApi {
         profilePets = pets
         profileActivePet = active
         magicalPower = loaded.general?.magicalPower
-        dataAt = loaded.dataAt ?: System.currentTimeMillis()
+        dataAt = loaded.dataAt ?: TimeUtil.currentTimeMillis()
         this.loaded = true
     }
 

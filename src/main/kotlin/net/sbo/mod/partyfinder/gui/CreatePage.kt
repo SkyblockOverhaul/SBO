@@ -422,7 +422,7 @@ private fun NodeBuilder.roleCountChips(target: PartyTarget, draft: PartyDraft, c
             val limit = (target.roleLimit ?: Int.MAX_VALUE) - mine
             val fits = target.roleWeightLimit?.let { most ->
                 draft.wantedRoles.sumOf { target.roleWeight(it) } + target.roleWeight(draft.ownRole) + role.weight <= most
-            } ?: true
+            } != false
             div(
                 className = classNames("guilib-chip", "selected" to (count + mine > 0)),
                 key = "role:${role.id}",

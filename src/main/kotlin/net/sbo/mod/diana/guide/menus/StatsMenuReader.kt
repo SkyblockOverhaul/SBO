@@ -12,6 +12,7 @@ import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * What the stats menus showed about one stat on one profile.
@@ -56,7 +57,7 @@ internal class StatRead(val stat: String, fileName: String, private val guideSou
      */
     internal fun update(full: Boolean = false, change: (StatState) -> StatState) {
         val before = state
-        val next = change(before).copy(readAt = if (full) System.currentTimeMillis() else before.readAt)
+        val next = change(before).copy(readAt = if (full) TimeUtil.currentTimeMillis() else before.readAt)
         val sometimes = next.sources.orEmpty().filterKeys(::sometimes)
         val lasting = next.copy(
             sources = next.sources?.filterKeys { it !in sometimes },
@@ -85,6 +86,7 @@ internal object StatsMenuReader {
     private const val EQUIPMENT = "Stats & Equipment"
     private const val FLAT_BONUSES = "Flat Bonuses"
     private val VALUE = Regex("^Value: \\+([0-9][0-9.,]*)")
+    private val ADDS_UP = Regex("^Adds up to: \\+([0-9][0-9.,]*)")
     private val SOURCE = Regex("""^\+([0-9][0-9.,]*)\S*\s+(.+)$""")
 
     val magicFind = StatRead("Magic Find", "magic-find.json") { GuideData.guide.magicFind.sources }
@@ -116,6 +118,7 @@ internal object StatsMenuReader {
     }
 
     /** "Magic Find 101.5" in the lore of Miscellaneous Stats. */
+    @Suppress("RegexInFunction") // The pattern holds the stat name, so it cannot be compiled once.
     private fun readTotal(stat: StatRead, items: List<ItemStack>) {
         val total = Regex("${Regex.escape(stat.stat)} ([0-9][0-9.,]*)$")
         val value = items.flatMap(::lore).firstNotNullOfOrNull { total.find(it)?.groupValues?.get(1) } ?: return
@@ -125,9 +128,8 @@ internal object StatsMenuReader {
     /** The Flat Bonuses item lists only the biggest sources, the rest is hidden behind "And 7 more...". */
     private fun readOverview(stat: StatRead, items: List<ItemStack>) {
         val lore = items.flatMap(::lore)
-        val addsUp = Regex("^Adds up to: \\+([0-9][0-9.,]*)")
         stat.update { before ->
-            val total = lore.firstNotNullOfOrNull { addsUp.find(it)?.groupValues?.get(1) }?.let(::number) ?: before.total
+            val total = lore.firstNotNullOfOrNull { ADDS_UP.find(it)?.groupValues?.get(1) }?.let(::number) ?: before.total
             if (before.complete) before.copy(total = total) else before.copy(total = total, sources = lore.mapNotNull(::source).toMap())
         }
     }

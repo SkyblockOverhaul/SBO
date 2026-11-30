@@ -12,6 +12,7 @@ import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * An attribute as the Attribute Menu shows it.
@@ -105,18 +106,18 @@ internal object AttributeMenuReader {
                 ?: return@onChatMessage
             val level = match.groupValues[2].toIntOrNull() ?: return@onChatMessage
             val toNext = match.groupValues[3].toIntOrNull()?.takeIf { level < MAX_LEVEL }
-            lastSyphonLine = System.currentTimeMillis()
+            lastSyphonLine = TimeUtil.currentTimeMillis()
             val before = current() ?: AttributeMenuState()
             save(
                 before.copy(
                     levels = before.levels + (attr.key to AttributeRead(level.coerceIn(0, MAX_LEVEL), toNext)),
-                    syphonedAt = System.currentTimeMillis()
+                    syphonedAt = TimeUtil.currentTimeMillis()
                 )
             )
             match.value.removePrefix("+").substringBefore(' ').replace(",", "").toIntOrNull()?.let { ShardStock.syphoned(attr.key, it) }
         }
         Register.onChatMessage(MORE, noFormatting = true) { _, _ ->
-            if (System.currentTimeMillis() - lastSyphonLine > MORE_AFTER_SYPHON_MS) return@onChatMessage
+            if (TimeUtil.currentTimeMillis() - lastSyphonLine > MORE_AFTER_SYPHON_MS) return@onChatMessage
             val before = current() ?: AttributeMenuState()
             if (!before.missed) {
                 Chat.chat("§6[SBO] §eNot every syphoned attribute was listed in chat. Press Update Attributes in the Attributes tab of /sboguide so the guide has all levels.")
@@ -157,7 +158,7 @@ internal object AttributeMenuReader {
         save(
             before.copy(
                 levels = before.levels + found,
-                readAt = System.currentTimeMillis(),
+                readAt = TimeUtil.currentTimeMillis(),
                 pagesRead = read,
                 pageCount = count,
                 missed = before.missed && (count == null || read.size < count)

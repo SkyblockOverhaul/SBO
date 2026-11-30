@@ -15,6 +15,7 @@ import net.sbo.mod.profileviewer.BuiltItem
 import net.sbo.mod.profileviewer.DisplayItemStacks
 import net.sbo.mod.utils.data.LocalStore
 import net.sbo.mod.utils.http.SboApi
+import net.sbo.mod.utils.time.TimeUtil
 
 /** Who wrote the guide the window is built from. Shown under every tab. */
 @Serializable
@@ -406,7 +407,7 @@ internal object GuideData {
      */
     fun fetch(force: Boolean = false) {
         if (DEV) return
-        val now = System.currentTimeMillis()
+        val now = TimeUtil.currentTimeMillis()
         if (fetching || !force && now - checkedAt < CHECK_EVERY_MS) return
         fetching = true
         checkedAt = now

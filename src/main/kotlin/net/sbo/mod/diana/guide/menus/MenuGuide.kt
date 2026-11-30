@@ -16,6 +16,7 @@ import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.events.impl.guis.GuiKeyEvent
 import net.sbo.mod.utils.events.impl.guis.GuiPostRenderEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * A way through Hypixel menus to a page the guide reads.
@@ -137,7 +138,7 @@ internal object MenuGuide {
         active = path
         this.onLeave = onLeave
         closedByKey = false
-        startedAt = System.currentTimeMillis()
+        startedAt = TimeUtil.currentTimeMillis()
         menuSeen = false
         leftAt = 0L
         progress.reset()
@@ -152,7 +153,7 @@ internal object MenuGuide {
     @SboEvent
     fun onTick(event: TickEvent) {
         if (active == null && onLeave == null) return
-        val now = System.currentTimeMillis()
+        val now = TimeUtil.currentTimeMillis()
         if (mc.screen is AbstractContainerScreen<*> || mc.screen is AbstractSignEditScreen) {
             menuSeen = true
             leftAt = 0L
@@ -192,7 +193,7 @@ internal object MenuGuide {
     @SboEvent
     fun onRender(event: GuiPostRenderEvent) {
         val path = active ?: return
-        if (System.currentTimeMillis() - startedAt > TIMEOUT_MS) {
+        if (TimeUtil.currentTimeMillis() - startedAt > TIMEOUT_MS) {
             active = null
             return
         }
@@ -251,7 +252,7 @@ internal object MenuGuide {
     /** A translucent fill that pulses over the slot and a 2 pixel frame around it, so it stands out on any menu. */
     private fun highlight(event: GuiPostRenderEvent, x0: Int, y0: Int, x1: Int, y1: Int) {
         val ctx = event.context
-        val pulse = (sin(System.currentTimeMillis() / PULSE_MS * 2 * PI) + 1) / 2
+        val pulse = (sin(TimeUtil.currentTimeMillis() / PULSE_MS * 2 * PI) + 1) / 2
         val alpha = (FILL_MIN_ALPHA + pulse * (FILL_MAX_ALPHA - FILL_MIN_ALPHA)).toInt()
         ctx.fill(x0 + 1, y0 + 1, x1 - 1, y1 - 1, alpha shl 24 or FILL_RGB)
         ctx.fill(x0 - 1, y0 - 1, x1 + 1, y0 + 1, OUTLINE)

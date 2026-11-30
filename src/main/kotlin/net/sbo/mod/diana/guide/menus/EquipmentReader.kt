@@ -12,6 +12,7 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.time.TimeUtil
 
 /** A worn equipment piece with what the Loadout needs from it. */
 @Serializable
@@ -100,7 +101,7 @@ internal object EquipmentReader {
             val stack = held.lastOrNull { name(it.first) == name }?.first ?: return@onChatMessage
             val piece = piece(stack) ?: return@onChatMessage
             val state = saved.get() ?: WornState()
-            val equips = state.equips.filter { it.piece.id != piece.id } + EquipRead(piece, System.currentTimeMillis())
+            val equips = state.equips.filter { it.piece.id != piece.id } + EquipRead(piece, TimeUtil.currentTimeMillis())
             saved.set(state.copy(equips = equips.takeLast(MAX_EQUIPS)))
         }
     }
@@ -112,7 +113,7 @@ internal object EquipmentReader {
      */
     @SboEvent
     fun onTick(event: TickEvent) {
-        val now = System.currentTimeMillis()
+        val now = TimeUtil.currentTimeMillis()
         held.removeAll { now - it.second > HELD_KEEP_MS }
         mc.player?.mainHandItem?.takeIf { !it.isEmpty }?.let { stack ->
             held.removeAll { ItemStack.matches(it.first, stack) }
@@ -142,7 +143,7 @@ internal object EquipmentReader {
         if (readScreen === screen && state.menu?.map { it.id } == ids) return
         readScreen = screen
         val pieces = items.mapNotNull(::piece)
-        saved.set(state.copy(menu = pieces, menuAt = System.currentTimeMillis()))
+        saved.set(state.copy(menu = pieces, menuAt = TimeUtil.currentTimeMillis()))
     }
 
     private fun piece(stack: ItemStack): WornPiece? {

@@ -11,6 +11,7 @@ import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * One rule of the Hypixel Autopet menu.
@@ -68,7 +69,7 @@ internal object PetRulesReader {
         val own = mc.player?.inventory
         val items = screen.menu.slots.filter { it.container !== own && !it.item.isEmpty }.map { it.item }
         if (items.isEmpty()) return
-        saved.set(AutopetState(items.mapNotNull(::parse), System.currentTimeMillis()))
+        saved.set(AutopetState(items.mapNotNull(::parse), TimeUtil.currentTimeMillis()))
     }
 
     private fun parse(stack: ItemStack): AutopetRule? {

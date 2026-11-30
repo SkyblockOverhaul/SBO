@@ -9,6 +9,7 @@ import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.fabric.GuiLibHud
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiContentRenderEvent
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * What an open page means for a [MenuPath].
@@ -77,7 +78,7 @@ internal class RouteProgress {
         }
         if (complete) return
         val done = view.onTarget && reached >= path.steps.size && settled && pagesDone(path)
-        val now = System.currentTimeMillis()
+        val now = TimeUtil.currentTimeMillis()
         if (!done) doneSince = 0L
         else if (doneSince == 0L) doneSince = now
         else if (now - doneSince >= DONE_DELAY_MS) complete = true
@@ -125,7 +126,7 @@ internal object MenuGuidePanel {
         val progress = MenuGuide.progress
         val lines = lines(path, progress)
         val done = lines.count { it.done }
-        val now = System.currentTimeMillis()
+        val now = TimeUtil.currentTimeMillis()
         if (doneBefore in 0 until done) {
             note = lines.lastOrNull { it.done }?.text
             noteUntil = now + NOTE_MS

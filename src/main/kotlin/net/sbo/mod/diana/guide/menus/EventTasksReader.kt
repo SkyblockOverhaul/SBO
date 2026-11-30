@@ -9,6 +9,7 @@ import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * One task line of the event tasks.
@@ -68,6 +69,6 @@ internal object EventTasksReader {
         }.toMap()
         if (found.isEmpty()) return
         val before = saved.get() ?: EventTasksState()
-        saved.set(before.copy(tasks = before.tasks + found, readAt = System.currentTimeMillis()))
+        saved.set(before.copy(tasks = before.tasks + found, readAt = TimeUtil.currentTimeMillis()))
     }
 }

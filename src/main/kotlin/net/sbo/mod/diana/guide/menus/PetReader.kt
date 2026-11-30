@@ -16,6 +16,7 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * A pet of the player.
@@ -59,6 +60,8 @@ internal object PetReader {
     private val ADDED = Regex("""^(?:§.)*Successfully added (.+?)(?:§.)* to your pet menu!$""")
     private val DESPAWNED = Regex("^You despawned your .+!$")
     private val HOLDING = Regex("^Your pet is now holding (.+)\\.$")
+    private val RARITY_CODE = Regex("§([0-9a-fk-or])")
+    private val NON_ID_CHARS = Regex("[^A-Z0-9]+")
     private val LEVEL = Regex("""\[Lvl \d+]\s*""")
     private val RARITY_COLORS = mapOf(
         'f' to "COMMON", 'a' to "UNCOMMON", '9' to "RARE", '5' to "EPIC", '6' to "LEGENDARY", 'd' to "MYTHIC"
@@ -90,7 +93,7 @@ internal object PetReader {
      */
     fun merged(profile: List<KnownPet>, profileActive: Int?, profileAt: Long?): PetState {
         val state = saved.get()
-        if (state == null || (profileAt ?: 0L) >= state.at) return PetState(profile, profileActive, profileAt ?: 0L)
+        if (state == null || profileAt ?: 0L >= state.at) return PetState(profile, profileActive, profileAt ?: 0L)
         return state
     }
 
@@ -204,7 +207,7 @@ internal object PetReader {
         if (!GuideApi.loaded && saved.get() == null) return
         val start = merged(GuideApi.profilePets, GuideApi.profileActivePet, GuideApi.dataAt)
         val next = edit(start) ?: return
-        saved.set(next.copy(at = System.currentTimeMillis()))
+        saved.set(next.copy(at = TimeUtil.currentTimeMillis()))
         version++
     }
 
@@ -244,7 +247,7 @@ internal object PetReader {
      */
     private fun petFromName(formatted: String): KnownPet? {
         val afterLevel = (if ("]" in formatted) formatted.substringAfter("]") else formatted).ifEmpty { return null }
-        val rarity = Regex("§([0-9a-fk-or])").findAll(afterLevel).map { it.groupValues[1][0] }.firstOrNull { it in RARITY_COLORS }
+        val rarity = RARITY_CODE.findAll(afterLevel).map { it.groupValues[1][0] }.firstOrNull { it in RARITY_COLORS }
             ?: return null
         val name = afterLevel.removeFormatting().replace("✦", "").trim()
         if (name.isEmpty()) return null
@@ -252,5 +255,5 @@ internal object PetReader {
     }
 
     /** "Four-Eyed Fish" to "FOUR_EYED_FISH". */
-    private fun itemId(name: String): String = name.removeFormatting().trim().uppercase().replace(Regex("[^A-Z0-9]+"), "_").trim('_')
+    private fun itemId(name: String): String = name.removeFormatting().trim().uppercase().replace(NON_ID_CHARS, "_").trim('_')
 }

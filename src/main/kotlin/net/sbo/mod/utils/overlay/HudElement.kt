@@ -200,7 +200,7 @@ abstract class HudElement(
         val condition = condition
         val enabled = condition == null || condition.asBoolean
         val extraCondition = extraCondition
-        val meetsRequirements = (requiredConditions and unmetRequirements) == 0 &&
+        val meetsRequirements = requiredConditions and unmetRequirements == 0 &&
             (extraCondition == null || extraCondition.asBoolean)
         // The HUD editor bypasses runtime requirements while still respecting config toggles.
         cachedCondition = enabled && (meetsRequirements || editing)

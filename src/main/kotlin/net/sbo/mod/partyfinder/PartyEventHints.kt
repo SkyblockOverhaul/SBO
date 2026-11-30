@@ -22,6 +22,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.sbo.mod.utils.game.World
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KMutableProperty1
+import net.sbo.mod.utils.time.TimeUtil
 
 /** An event party type that is running, or starts soon when startsInMs is set. */
 private data class PartyEventHint(val event: String, val partyType: String, val subType: String, val label: String, val startsInMs: Long?) {
@@ -87,7 +88,7 @@ private object PartyEventRules {
         }
 
     fun interested(player: PartyHintPlayer, hint: PartyEventHint): Boolean =
-        (hint.partyType == FISHING && player.fishing) ||
+        hint.partyType == FISHING && player.fishing ||
             EVENT_AREAS[hint.event]?.equals(player.area, ignoreCase = true) == true
 
     /** Skips the server request when nothing can make the player interested. */
@@ -132,7 +133,8 @@ object PartyEventHints {
     private val SAFARI = PartyActivity(PartyHintKind.SAFARI, "safari", "Looking for Safari parties?")
     private val SCATHA = PartyActivity(PartyHintKind.SCATHA, "mining/scatha", "Looking for Scatha parties?")
     // Hypixel says the same for a Worm and a Scatha, both only come to players digging tunnels for them
-    private val WORM_SPAWN = Regex("^You hear the sound of something approaching\\.\\.\\.$")
+    private val WORM_SPAWN = Regex("""^You hear the sound of something approaching\.\.\.$""")
+    private val SUMMONING_EYE = Regex("^☬ You placed a Summoning Eye!")
     private const val SCATHA_AREA = "Crystal Hollows"
     private const val SAFARI_MENU = "Critter Safari Entry"
     private const val ENTER = "Click to enter!"
@@ -157,14 +159,14 @@ object PartyEventHints {
 
     fun init() {
         Register.onTick(20) {
-            val now = System.currentTimeMillis()
+            val now = TimeUtil.currentTimeMillis()
             if (!World.isInSkyblock()) inSkyblockSince = 0L else if (inSkyblockSince == 0L) inSkyblockSince = now
             if (World.isInSkyblock() && (holdsRod() || mc.player?.fishing != null)) lastFishedAt = now
             if (mc.player?.mainHandItem?.hoverName?.removeFormatting()?.endsWith(" Spade") == true) lastSpadeAt = now
             showSafariHint(now)
         }
         Register.onTick(CHECK_TICKS) { check() }
-        Register.onChatMessage(Regex("^☬ You placed a Summoning Eye!"), noFormatting = true) { _, _ ->
+        Register.onChatMessage(SUMMONING_EYE, noFormatting = true) { _, _ ->
             if (!PartyFinderManager.isInParty) offer(DRAGONS)
         }
         Register.onChatMessage(WORM_SPAWN, noFormatting = true) { _, _ ->
@@ -178,7 +180,7 @@ object PartyEventHints {
     private fun check() {
         val config = DataManager.partyFinderConfigState
         if (!PartyHintKind.EVENTS.isOn(config) || !World.isInSkyblock() || mc.screen != null || busy()) return
-        val now = System.currentTimeMillis()
+        val now = TimeUtil.currentTimeMillis()
         if (inSkyblockSince == 0L || now - inSkyblockSince < JOIN_QUIET_MS) return
         if (!PartyEventRules.rested(PartyHintKind.EVENTS, config.hintsShownAt, now)) return
         val player = PartyHintPlayer(fishing(), World.getWorld())
@@ -189,7 +191,7 @@ object PartyEventHints {
             if (PartyCategories.failedRecently) return@get
             mc.execute {
                 // Several checks can wait for the same categories, only the first may show a reminder
-                val loadedAt = System.currentTimeMillis()
+                val loadedAt = TimeUtil.currentTimeMillis()
                 if (!PartyEventRules.rested(PartyHintKind.EVENTS, config.hintsShownAt, loadedAt)) return@execute
                 PartyEventRules.due(categories, loadedAt)
                     .firstOrNull { PartyEventRules.interested(player, it) && hasRoomFor(it.partyType, it.subType) }
@@ -222,7 +224,7 @@ object PartyEventHints {
     fun onSafariMenuClose(event: GuiCloseEvent) {
         val screen = event.screen as? AbstractContainerScreen<*> ?: return
         if (screen.title.string != SAFARI_MENU || safariHandled || PartyFinderManager.isInParty) return
-        if (ENTER in HypixelMenus.lines(screen)) safariHintAt = System.currentTimeMillis() + MENU_CLOSE_DELAY_MS
+        if (ENTER in HypixelMenus.lines(screen)) safariHintAt = TimeUtil.currentTimeMillis() + MENU_CLOSE_DELAY_MS
     }
 
     private fun handledSafari() {
@@ -245,13 +247,13 @@ object PartyEventHints {
     private fun offer(activity: PartyActivity) {
         val config = DataManager.partyFinderConfigState
         if (!activity.kind.isOn(config) || PartyFinderManager.inQueue) return
-        if (!PartyEventRules.rested(activity.kind, config.hintsShownAt, System.currentTimeMillis())) return
+        if (!PartyEventRules.rested(activity.kind, config.hintsShownAt, TimeUtil.currentTimeMillis())) return
         PartyCategories.get { data ->
             val target = data?.let { PartyCategories.target(activity.partyType, activity.subType) } ?: return@get
             mc.execute {
                 // Only players outside a party get here, so there is always room
                 if (!target.open) return@execute
-                if (!PartyEventRules.rested(activity.kind, config.hintsShownAt, System.currentTimeMillis())) return@execute
+                if (!PartyEventRules.rested(activity.kind, config.hintsShownAt, TimeUtil.currentTimeMillis())) return@execute
                 announce(activity.kind, activity.partyKey) { parties -> PartyEventRules.announcement(activity, parties) }
             }
         }
@@ -262,8 +264,8 @@ object PartyEventHints {
         HypixelModApi.inInstance ||
             World.getWorld() == SAFARI_AREA ||
             PartyFinderManager.inQueue ||
-            (PartyFinderManager.isInParty && !PartyFinderManager.isLeader) ||
-            (World.isInHub() && System.currentTimeMillis() - lastSpadeAt < DUG_RECENTLY_MS && !holdsRod())
+            PartyFinderManager.isInParty && !PartyFinderManager.isLeader ||
+            World.isInHub() && TimeUtil.currentTimeMillis() - lastSpadeAt < DUG_RECENTLY_MS && !holdsRod()
 
     private fun hasRoomFor(partyType: String, subType: String): Boolean {
         val maxSize = PartyCategories.target(partyType, subType)?.maxSize ?: return true
@@ -273,7 +275,7 @@ object PartyEventHints {
     // The 2 day pause counts for the whole kind, while the message and its buttons are about the parties of key
     private fun announce(kind: PartyHintKind, key: String, text: (parties: Int?) -> String) {
         val config = DataManager.partyFinderConfigState
-        config.hintsShownAt[kind.name] = System.currentTimeMillis()
+        config.hintsShownAt[kind.name] = TimeUtil.currentTimeMillis()
         config.save()
         PartyFinderApi.counts(onError = { show(kind, key, text(null)) }) { counts -> show(kind, key, text(counts[key] ?: 0)) }
     }
@@ -297,7 +299,7 @@ object PartyEventHints {
 
     // Many players keep a rod only to swap pets with it, so the armor has to fish too
     private fun fishing(): Boolean {
-        val rod = System.currentTimeMillis() - lastFishedAt < FISHED_RECENTLY_MS || (0 until 9).any { slot -> mc.player?.inventory?.getItem(slot)?.let(::isRod) == true }
+        val rod = TimeUtil.currentTimeMillis() - lastFishedAt < FISHED_RECENTLY_MS || (0 until 9).any { slot -> mc.player?.inventory?.getItem(slot)?.let(::isRod) == true }
         return rod && ARMOR.any { slot -> mc.player?.getItemBySlot(slot)?.let { PartyEventRules.isFishingGear(loreOf(it)) } == true }
     }
 

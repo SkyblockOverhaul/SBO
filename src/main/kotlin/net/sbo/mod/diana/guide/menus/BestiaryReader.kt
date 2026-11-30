@@ -9,6 +9,7 @@ import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * One Mythological Creature as the Bestiary shows it.
@@ -78,7 +79,7 @@ internal object BestiaryReader {
         }.toMap()
         if (found.isEmpty()) return
         val before = saved.get() ?: BestiaryState()
-        saved.set(before.copy(mobs = before.mobs + found, readAt = System.currentTimeMillis()))
+        saved.set(before.copy(mobs = before.mobs + found, readAt = TimeUtil.currentTimeMillis()))
     }
 
     /** "Mob Types: ✿ Mythological, ✦ Humanoid" without the symbols. */

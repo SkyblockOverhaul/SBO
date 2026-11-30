@@ -163,7 +163,7 @@ internal object GearScan {
                 skinned = info.text("skin")?.isNotEmpty() == true
             )
         }
-        return pets to (0.takeIf { profile?.pet != null && pets.isNotEmpty() })
+        return pets to 0.takeIf { profile?.pet != null && pets.isNotEmpty() }
     }
 
     /**
@@ -227,6 +227,7 @@ internal object GearScan {
      * The enchant ids Hypixel stores in the item data do not always match the name. They are only used when the lore has
      * no such line. Lore lines list enchants like "Growth VI" or "Looting VII, Prosecute VI, Scavenger VI".
      */
+    @Suppress("RegexInFunction") // The pattern holds the enchant name, so it cannot be compiled once.
     private fun levels(slot: GuideSlot, lore: List<String>, byId: Map<String, Int>): Map<String, Int> {
         val text = lore.joinToString("\n")
         return slot.enchants.mapNotNull { enchant ->

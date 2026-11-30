@@ -246,7 +246,7 @@ object PartyFinderManager {
             if (inQueue) {
                 usedPf = false
                 removePartyFromQueue()
-            } else if (paused != null) {
+            } else if (isPaused) {
                 usedPf = false
                 paused = null
                 Chat.chat("§6[SBO] §eYour party won't be requeued.")

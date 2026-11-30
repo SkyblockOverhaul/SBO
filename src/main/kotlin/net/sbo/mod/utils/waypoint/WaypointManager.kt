@@ -44,6 +44,7 @@ private const val CLOSE_SPADE_GUESS_DISTANCE = 15.0
 
 object WaypointManager {
     private val sharedCoordinatesRegex = Regex("^(?<channel>.*> )?(?<playerName>.+?)[§&][f7]: (?:[§&]r)?(?:\\[SBO\\] )?x: (?<x>[^ ,]+),? y: (?<y>[^ ,]+),? z: (?<z>[^ ,]+)(?<trailing>.*)$")
+    private val deathRegex = Regex("""^\s*☠ (?<player>[A-Za-z0-9_]{1,16}) .+$""")
     private val plainSharedCoordinatesRegex = Regex(
         sharedCoordinatesRegex.pattern.replace("[§&][f7]: (?:[§&]r)?", ": ")
     )
@@ -145,7 +146,7 @@ object WaypointManager {
         }
 
         // The player who dug a rare mob's burrow dying always kills the mob, someone else dying doesn't
-        Register.onChatMessage(Regex("""^\s*☠ (?<player>[A-Za-z0-9_]{1,16}) .+$"""), noFormatting = true) { _, match ->
+        Register.onChatMessage(deathRegex, noFormatting = true) { _, match ->
             if (!World.isInHub()) return@onChatMessage
             val dead = match.groups["player"]?.value ?: return@onChatMessage
             val name = if (dead == "You") Player.getName().orEmpty() else dead
