@@ -77,9 +77,8 @@ object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLo
     private fun createLine(name: String, formattedText: String, amount: Int) : OverlayTextLine {
         val line = OverlayTextLine(formattedText).onClick { toggleHidden(name) }
             .setCondition {
-                val meetsZeroValueCondition = amount > 0 || !Trackers.hideUnobtainedItems
-                val meetsManualHideCondition = !(!isCraftingScreenOpen() && name in DataManager.sboData.hideTrackerLines)
-                meetsZeroValueCondition && meetsManualHideCondition
+                (amount > 0 || !Trackers.hideUnobtainedItems) &&
+                    (isCraftingScreenOpen() || name !in DataManager.sboData.hideTrackerLines)
             }
         if (name in DataManager.sboData.hideTrackerLines) {
             line.text = "$GRAY$STRIKETHROUGH${formattedText.removeFormatting()}"
