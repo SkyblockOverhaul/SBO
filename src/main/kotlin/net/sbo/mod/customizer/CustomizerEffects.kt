@@ -51,8 +51,12 @@ object CustomizerEffects {
 
     /** The colors and motion of a part, counted over the chars of its whole chain. */
     class Paint(val color: PartColor, val part: String, private val motion: String?, val range: IntRange) {
-        private val length get() = range.last - range.first + 1
-        fun at(i: Int, animate: Boolean, now: Long): Int = colorAt(color, part, i - range.first, length, animate, now)
+        private val length = range.last - range.first + 1
+        private val effect = color.effectOf(part)
+        private val palette = Palette(color, effect)
+        private var overrides: MutableMap<String, Palette>? = null
+
+        fun at(i: Int, animate: Boolean, now: Long): Int = palette.at(i - range.first, length, animate, now)
 
         /**
          * A bracket or plus with its own color [hex] moves along with the part instead of standing still. A wave is
@@ -61,9 +65,9 @@ object CustomizerEffects {
          */
         fun at(i: Int, hex: String, animate: Boolean, now: Long): Int {
             if (!animate || !colorMoves(color, part)) return parseHex(hex)
-            if (color.effectOf(part) == CustomizerEffect.WAVE) return at(i, animate, now)
-            val own = color.copy(color = hex)
-            return colorAt(own, part, i - range.first, length, animate, now)
+            if (effect == CustomizerEffect.WAVE) return at(i, animate, now)
+            val palettes = overrides ?: HashMap<String, Palette>().also { overrides = it }
+            return palettes.getOrPut(hex) { Palette(color, effect, hex) }.at(i - range.first, length, animate, now)
         }
         fun moved(style: Style, i: Int, char: Char, animate: Boolean, now: Long): Style =
             moved(style, motion, i - range.first, length, char, animate, now)
@@ -120,40 +124,57 @@ object CustomizerEffects {
      * every color gets the same share. They take longer the more colors there are, so each step keeps the pace of a two
      * color gradient.
      */
-    fun colorAt(color: PartColor, part: String, i: Int, length: Int, animate: Boolean, now: Long = System.currentTimeMillis()): Int {
-        val stops = color.stops.map(::parseHex)
-        val from = stops.first()
-        val to = stops.takeIf { it.size > 1 }?.last()
-        val t = i / (length - 1).coerceAtLeast(1).toFloat()
-        val still = along(stops, t)
-        val path = if (stops.size > 2) stops + stops.reversed() + stops.first() else stops + stops.first()
-        val steps = (path.size - 1) / 2f
-        if (!animate) {
-            return if (color.effectOf(part) == CustomizerEffect.CHROMA) hue(i / length.toFloat() * CHROMA_SPREAD) else still
+    fun colorAt(color: PartColor, part: String, i: Int, length: Int, animate: Boolean, now: Long = System.currentTimeMillis()): Int =
+        Palette(color, color.effectOf(part)).at(i, length, animate, now)
+
+    private class Palette(color: PartColor, private val effect: String, first: String = color.color) {
+        private val from = parseHex(first)
+        private val stops = if (color.to == null) intArrayOf(from) else {
+            val mid = color.mid.orEmpty()
+            IntArray(mid.size + 2).also {
+                it[0] = from
+                for (i in mid.indices) it[i + 1] = parseHex(mid[i])
+                it[it.lastIndex] = parseHex(color.to)
+            }
         }
-        return when (color.effectOf(part)) {
-            CustomizerEffect.WAVE -> {
-                if (to == null) return from
-                along(path, (i / length.toFloat() + phase(now, (WAVE_MS * steps).toLong())) % 1f)
+        private val path = if (stops.size > 1 && (effect == CustomizerEffect.WAVE || effect == CustomizerEffect.PULSE)) {
+            if (stops.size > 2) stops + stops.reversedArray() + from else stops + from
+        } else stops
+        private val steps = (path.size - 1) / 2f
+
+        fun at(i: Int, length: Int, animate: Boolean, now: Long): Int {
+            val t = i / (length - 1).coerceAtLeast(1).toFloat()
+            if (!animate) {
+                return if (effect == CustomizerEffect.CHROMA) hue(i / length.toFloat() * CHROMA_SPREAD) else along(stops, t)
             }
-            CustomizerEffect.PULSE -> {
-                if (to == null) {
-                    val fade = (1f - cos(phase(now, PULSE_MS) * 2f * PI.toFloat())) / 2f
-                    return mix(from, mix(from, 0xFFFFFF, PULSE_WHITE), fade)
+            return when (effect) {
+                CustomizerEffect.WAVE -> {
+                    if (stops.size == 1) return from
+                    along(path, (i / length.toFloat() + phase(now, (WAVE_MS * steps).toLong())) % 1f)
                 }
-                val x = phase(now, (PULSE_MS * steps).toLong()) * (path.size - 1)
-                val k = x.toInt().coerceAtMost(path.size - 2)
-                mix(path[k], path[k + 1], (1f - cos((x - k) * PI.toFloat())) / 2f)
+                CustomizerEffect.PULSE -> {
+                    if (stops.size == 1) {
+                        val fade = (1f - cos(phase(now, PULSE_MS) * 2f * PI.toFloat())) / 2f
+                        return mix(from, mix(from, 0xFFFFFF, PULSE_WHITE), fade)
+                    }
+                    val x = phase(now, (PULSE_MS * steps).toLong()) * (path.size - 1)
+                    val k = x.toInt().coerceAtMost(path.size - 2)
+                    mix(path[k], path[k + 1], (1f - cos((x - k) * PI.toFloat())) / 2f)
+                }
+                CustomizerEffect.CHROMA -> hue((i / length.toFloat() * CHROMA_SPREAD + 1f - phase(now, CHROMA_MS)) % 1f)
+                CustomizerEffect.SHINE -> {
+                    val still = along(stops, t)
+                    val center = phase(now, SHINE_MS) * SHINE_REST - SHINE_WIDTH
+                    val distance = kotlin.math.abs((i + 0.5f) / length - center)
+                    if (distance >= SHINE_WIDTH) still else mix(still, 0xFFFFFF, (1f - distance / SHINE_WIDTH) * SHINE_STRENGTH)
+                }
+                CustomizerEffect.FLASH -> if (phase(now, FLASH_MS) < 0.5f) along(stops, t) else if (stops.size > 1) along(stops, 1f - t) else mix(from, 0xFFFFFF, PULSE_WHITE)
+                CustomizerEffect.SPARKLE -> {
+                    val still = along(stops, t)
+                    if (noise(i, now / SPARKLE_MS) % SPARKLE_ONE_IN == 0) mix(still, 0xFFFFFF, SHINE_STRENGTH) else still
+                }
+                else -> along(stops, t)
             }
-            CustomizerEffect.CHROMA -> hue((i / length.toFloat() * CHROMA_SPREAD + 1f - phase(now, CHROMA_MS)) % 1f)
-            CustomizerEffect.SHINE -> {
-                val center = phase(now, SHINE_MS) * SHINE_REST - SHINE_WIDTH
-                val distance = kotlin.math.abs((i + 0.5f) / length - center)
-                if (distance >= SHINE_WIDTH) still else mix(still, 0xFFFFFF, (1f - distance / SHINE_WIDTH) * SHINE_STRENGTH)
-            }
-            CustomizerEffect.FLASH -> if (phase(now, FLASH_MS) < 0.5f) still else if (to != null) along(stops, 1f - t) else mix(from, 0xFFFFFF, PULSE_WHITE)
-            CustomizerEffect.SPARKLE -> if (noise(i, now / SPARKLE_MS) % SPARKLE_ONE_IN == 0) mix(still, 0xFFFFFF, SHINE_STRENGTH) else still
-            else -> still
         }
     }
 
@@ -208,7 +229,7 @@ object CustomizerEffects {
     }
 
     /** Color at [t] from 0 to 1 of a gradient running evenly through [stops]. */
-    private fun along(stops: List<Int>, t: Float): Int {
+    private fun along(stops: IntArray, t: Float): Int {
         if (stops.size == 1) return stops[0]
         val x = t.coerceIn(0f, 1f) * (stops.size - 1)
         val k = x.toInt().coerceAtMost(stops.size - 2)
@@ -220,5 +241,9 @@ object CustomizerEffects {
         return channel(16) shl 16 or (channel(8) shl 8) or channel(0)
     }
 
-    fun parseHex(hex: String): Int = hex.removePrefix("#").toIntOrNull(16) ?: 0xFFFFFF
+    fun parseHex(hex: String): Int = try {
+        Integer.parseInt(hex, if (hex.startsWith('#')) 1 else 0, hex.length, 16)
+    } catch (_: NumberFormatException) {
+        0xFFFFFF
+    }
 }

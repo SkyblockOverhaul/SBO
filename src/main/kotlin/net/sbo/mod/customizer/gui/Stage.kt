@@ -6,7 +6,6 @@ import net.sbo.guilib.core.dsl.div
 import net.sbo.guilib.core.dsl.entity
 import net.sbo.guilib.fabric.entity.FakePlayer
 import net.sbo.mod.customizer.CustomizerEffects
-import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.utils.Player
 import net.sbo.mod.customizer.CustomizerColors
 import net.sbo.mod.customizer.CustomizerPart
@@ -16,6 +15,7 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.customizer.OwnCustomizerResponse
 import net.sbo.mod.customizer.PlayerCustomizer
 import net.sbo.mod.customizer.TeamTagPlace
+import net.sbo.mod.customizer.SboCustomizer
 import java.util.Locale
 import kotlin.math.roundToInt
 
