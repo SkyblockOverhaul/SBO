@@ -1,6 +1,7 @@
 package net.sbo.mod.utils.waypoint
 
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import net.minecraft.locale.Language
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.network.chat.Component
 import net.minecraft.world.phys.Vec3
@@ -14,6 +15,7 @@ import net.sbo.mod.settings.categories.Waypoints
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.render.FontMetrics
 import net.sbo.mod.utils.render.RenderUtils3D
 import java.awt.Color
 import java.time.Duration
@@ -100,6 +102,8 @@ class Waypoint(
     var preventStaleRareMobRemoval = false
 
     private var visualOrderText = EMPTY_FORMATTED_CHAR_SEQUENCE
+    private var visualTextLanguage: Language? = null
+    private var measuredFontGeneration = -1
 
     private var secondaryTextSource: String? = null
     private var secondaryText: Component? = null
@@ -169,21 +173,30 @@ class Waypoint(
     }
 
     private fun updateVisualText() {
-        if (visualTextDirty) {
+        val language = Language.getInstance()
+        val generation = FontMetrics.generation
+        val refreshLabels = language !== visualTextLanguage || generation != measuredFontGeneration
+        if (visualTextDirty || refreshLabels) {
             component = Component.nullToEmpty(formattedText)
             visualOrderText = component.visualOrderText
             textWidth = mc.font.width(visualOrderText)
             visualTextDirty = false
         }
 
-        if (secondaryVisualTextDirty) {
-            val component = Component.nullToEmpty(secondaryTextSource!!)
+        val secondarySource = secondaryTextSource
+        if (secondarySource != null && (secondaryVisualTextDirty || refreshLabels)) {
+            val component = Component.nullToEmpty(secondarySource)
             val visualOrderText = component.visualOrderText
 
             secondaryText = component
             secondaryVisualOrderText = visualOrderText
             secondaryTextWidth = mc.font.width(visualOrderText)
             secondaryVisualTextDirty = false
+        }
+
+        if (refreshLabels) {
+            visualTextLanguage = language
+            measuredFontGeneration = generation
         }
     }
 

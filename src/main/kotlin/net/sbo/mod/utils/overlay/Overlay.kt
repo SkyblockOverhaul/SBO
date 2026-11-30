@@ -8,7 +8,6 @@ import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.utils.collection.fastForEach
 import net.sbo.mod.utils.game.World
 import java.awt.Color
-import java.util.Locale
 import java.util.function.BooleanSupplier
 
 fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.screen)
@@ -157,7 +156,7 @@ class Overlay(
 
         if (selected) {
             drawDebugBox(drawContext, currentX.toInt(), currentY.toInt(), totalWidth, totalHeight)
-            drawContext.text(textRenderer, "X: ${renderX.toInt()} Y: ${renderY.toInt()} Scale: ${String.format(Locale.ROOT, "%.1f", scale)}", currentX.toInt(), (currentY - textRenderer.lineHeight - 1).toInt(), Color(255, 255, 255, 200).rgb, true)
+            drawPositionLabel(drawContext, textRenderer, currentX.toInt(), (currentY - textRenderer.lineHeight - 1).toInt())
         }
 
         if (inEditingScreen() && isOverOverlay(mouseX, mouseY, totalWidth, totalHeight)) {

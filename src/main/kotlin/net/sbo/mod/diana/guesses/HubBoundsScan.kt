@@ -22,6 +22,7 @@ import net.sbo.mod.utils.hubcache.ChunkSnapshot
 import net.sbo.mod.utils.hubcache.HubChunkCache
 import net.sbo.mod.utils.hubcache.HubIsland
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.overlay.CachedOverlayText
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
@@ -72,6 +73,7 @@ object HubBoundsScan {
     private var gaps: List<Long> = emptyList()
     /** Cached chunks not read yet. */
     private var pending = 0
+    private var hudLines = emptyList<CachedOverlayText>()
 
     fun init() {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment) return
@@ -88,12 +90,14 @@ object HubBoundsScan {
                     gaps = emptyList()
                     islandChunkCount = 0
                     pending = 0
+                    hudLines = emptyList()
                     scan()
                 }
                 else -> scan()
             }
         }
         Register.onTick(UPDATE_TICKS) { if (active) updateCoverage() }
+        Register.onTick(1) { if (active) updateHudLines() }
     }
 
     /** The Chunk Cache empties on disconnect, so the HUD starts over too. */
@@ -105,6 +109,7 @@ object HubBoundsScan {
             gaps = emptyList()
             islandChunkCount = 0
             pending = 0
+            hudLines = emptyList()
         }
     }
 
@@ -202,11 +207,13 @@ object HubBoundsScan {
         return visited.keys
     }
 
-    /** The scan HUD: island chunks, missed chunks, an arrow to the nearest one and missed chunks per side. */
-    @SboEvent
-    fun onRender(event: RenderEvent) {
-        if (!active) return
-        val player = mc.player ?: return
+    /** Updates the scan text once a tick so drawing doesn't have to scan gaps or lay out new text. */
+    private fun updateHudLines() {
+        val player = mc.player
+        if (player == null) {
+            hudLines = emptyList()
+            return
+        }
         val lines = mutableListOf<String>()
         lines += "§6Hub scan §7$islandChunkCount island chunks, ${if (gaps.isEmpty()) "§a" else "§c"}${gaps.size} missed" +
             if (pending > 0) " §7(reading $pending cached)" else ""
@@ -250,13 +257,22 @@ object HubBoundsScan {
             lines += "§aWhole island loaded, /sbodebughubscan stop"
         }
 
+        hudLines = lines.mapIndexed { index, text ->
+            hudLines.getOrNull(index)?.also { it.text = text } ?: CachedOverlayText(text)
+        }
+    }
+
+    @SboEvent
+    fun onRender(event: RenderEvent) {
+        if (!active || mc.player == null || hudLines.isEmpty()) return
+        val font = mc.font
         val x = 6
         var y = mc.window.guiScaledHeight / 3
-        val width = lines.maxOf { mc.font.width(it) } + 6
-        event.context.fill(x - 3, y - 3, x + width - 3, y + lines.size * (mc.font.lineHeight + 1) + 1, 0x90000000.toInt())
-        for (line in lines) {
-            event.context.text(mc.font, line, x, y, -1, true)
-            y += mc.font.lineHeight + 1
+        val width = hudLines.maxOf { it.width(font) } + 6
+        event.context.fill(x - 3, y - 3, x + width - 3, y + hudLines.size * (font.lineHeight + 1) + 1, 0x90000000.toInt())
+        for (line in hudLines) {
+            event.context.text(font, line.orderedText, x, y, -1, true)
+            y += font.lineHeight + 1
         }
     }
 
