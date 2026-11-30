@@ -3,9 +3,11 @@ package net.sbo.mod.utils.waypoint
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.network.chat.Component
+import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.burrows.ChainTracker
+import net.sbo.mod.diana.burrows.OpenBurrowFaces
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Warps
 import net.sbo.mod.settings.categories.Waypoints
@@ -355,6 +357,12 @@ class Waypoint(
 
     fun isOlderThan(duration: Duration): Boolean = this.creationNs + duration.toNanos() < System.nanoTime()
 
+    private fun getOpenFaces(): List<List<Vec3>>? {
+        if (!Burrows.avoidDeadMobHitbox) return null
+        if (type != "burrow" && type != "guess" && type != "arrow") return null
+        return OpenBurrowFaces.find(pos.toBlockPos())
+    }
+
     fun render(context: LevelRenderContext) {
         if (!this.formatted || this.hidden) return
 
@@ -388,7 +396,8 @@ class Waypoint(
             waypointOpacity,
             this.line,
             Waypoints.dianaLineWidth.toFloat(),
-            if (type == "subGuess") false else Waypoints.showBeaconBeam
+            if (type == "subGuess") false else Waypoints.showBeaconBeam,
+            getOpenFaces()
         )
     }
 }

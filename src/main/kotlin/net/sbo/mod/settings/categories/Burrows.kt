@@ -38,6 +38,12 @@ object Burrows : Category("Burrows") {
         this.description = literal("Detects burrow locations when being close to them from the particles when holding shovel to register/update it as a Treasure, Mob or Start burrow. Needs Critical Hit and Enchant particles, and set /particlequality extreme. To reset waypoints type /sboclearburrows.")
     }
 
+    var avoidDeadMobHitbox by boolean(false) {
+        this.name = literal("Avoid Dead Mob Hitbox")
+        this.since = "0.8.1-beta.2"
+        this.description = literal("While a mob that just died still takes your clicks, only the parts of the burrow you can hit past it are highlighted. This includes sides in the ground, as hits go through dirt and other blocks your spade breaks instantly.")
+    }
+
     init {
         sub {
             this.title = "Guesses"
