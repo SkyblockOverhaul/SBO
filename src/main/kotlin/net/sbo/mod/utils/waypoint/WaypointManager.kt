@@ -42,6 +42,34 @@ private const val RARE_MOB_VALIDATION_DISTANCE = 25.0
 private const val CLOSE_SPADE_GUESS_DISTANCE = 15.0
 
 object WaypointManager {
+    private val sharedCoordinatesRegex = Regex("^(?<channel>.*> )?(?<playerName>.+?)[§&][f7]: (?:[§&]r)?(?:\\[SBO\\] )?x: (?<x>[^ ,]+),? y: (?<y>[^ ,]+),? z: (?<z>[^ ,]+)(?<trailing>.*)$")
+    private val plainSharedCoordinatesRegex = Regex(
+        sharedCoordinatesRegex.pattern.replace("[§&][f7]: (?:[§&]r)?", ": ")
+    )
+
+    private fun sharedRareMob(trailing: String): RareMob? = when (trailing.replace("|", "").trim()) {
+        "Minos Inquisitor" -> RareMob.INQ
+        "King Minos" -> RareMob.KING
+        "Manticore" -> RareMob.MANTICORE
+        "Sphinx" -> RareMob.SPHINX
+        else -> null
+    }
+
+    fun handlesChatWaypoint(message: CharSequence): Boolean {
+        if (!RareMobs.receiveRareMob && !patcherWaypoints) return false
+
+        val match = plainSharedCoordinatesRegex.matchEntire(message) ?: return false
+        if (match.groups["channel"]?.value?.contains("Guild") == true) return false
+
+        val mob = sharedRareMob(match.groups["trailing"]?.value.orEmpty())
+        if (RareMobs.receiveRareMob && mob != null) {
+            return mob in RareMobs.ReceiveMobs
+        }
+        return patcherWaypoints
+    }
+
+    private val playerDeathRegex = Regex("""^\s*☠\s+(?:\[[^\]\r\n]+\]\s*)*([A-Za-z0-9_]{1,16}) .+\.\s*$""")
+
     private val waypoints = mutableMapOf<String, MutableList<Waypoint>>()
     private class PreparedLine(
         val start: Vec3,
@@ -72,7 +100,7 @@ object WaypointManager {
         }
 
         Register.onChatMessage(
-            Regex("^(?<channel>.*> )?(?<playerName>.+?)[§&][f7]: (?:[§&]r)?(?:\\[SBO\\] )?x: (?<x>[^ ,]+),? y: (?<y>[^ ,]+),? z: (?<z>[^ ,]+)(?<trailing>.*)$")
+            sharedCoordinatesRegex
         ) { _, match ->
             val channel = match.groups["channel"]?.value ?: "Unknown"
             val player = match.groups["playerName"]?.value ?: "Unknown"
@@ -86,16 +114,9 @@ object WaypointManager {
             val pos = floorToGround(world, sentPos)
 
             val trailing = match.groups["trailing"]?.value.orEmpty()
-            val mob = trailing.replace("|", "").trim()
             val selfName = Player.getName().orEmpty()
             if (!channel.contains("Guild")) {
-                val mobType: RareMob? = when (mob) {
-                    "Minos Inquisitor" -> RareMob.INQ
-                    "King Minos" -> RareMob.KING
-                    "Manticore" -> RareMob.MANTICORE
-                    "Sphinx" -> RareMob.SPHINX
-                    else -> null
-                }
+                val mobType = sharedRareMob(trailing)
 
                 // If mobType is not null, handle it as a rare mob waypoint.
                 // Otherwise, the else if falls to patcherWaypoints case.
@@ -122,6 +143,16 @@ object WaypointManager {
 
                     addWaypoint(Waypoint(player, pos.x, pos.y, pos.z, type = "world", ttl = 30))
                 }
+            }
+        }
+
+        Register.onChatMessage(playerDeathRegex, noFormatting = true) { _, match ->
+            val victim = match.groupValues[1]
+            val player = if (victim == "You") Player.getName() ?: return@onChatMessage else victim
+
+            waypoints["rareMob"]?.removeAll { waypoint ->
+                val spawner = waypoint.rareMobSentBy?.removeFormatting()?.substringAfterLast(']')?.trim()
+                spawner.equals(player, ignoreCase = true)
             }
         }
 
@@ -580,14 +611,15 @@ object WaypointManager {
         pos: SboVec,
         mobType: RareMob,
         mobDisplayName: String,
-        isOwnSpawn: Boolean
+        isOwnSpawn: Boolean,
+        showOwner: Boolean = true
     ): Waypoint? {
         if (isOwnSpawn && mobType in hideOwnWaypoints) return null
 
         // Self-spawn still adds the waypoint, even if not in receive list, because hide own waypoints setting controls that, not receive.
         if (!isOwnSpawn && mobType !in RareMobs.ReceiveMobs) return null
 
-        val owner = if (player.isNotEmpty()) " §7($player§7)" else ""
+        val owner = if (showOwner && player.isNotEmpty()) " §7($player§7)" else ""
         val waypoint = Waypoint("$mobDisplayName$owner", pos.x, pos.y, pos.z, type = "rareMob", ttl = 45, rareMobType = mobType, rareMobSentBy = player)
 
         addWaypoint(waypoint)

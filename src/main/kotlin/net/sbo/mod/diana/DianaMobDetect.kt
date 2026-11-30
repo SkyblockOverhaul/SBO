@@ -463,7 +463,14 @@ object DianaMobDetect {
         val playerPos = SboPlayer.getLastPosition()
         val groundedPos = WaypointManager.floorToGround(playerPos)
 
-        val waypoint = WaypointManager.addRareMobWaypoint("", groundedPos, mobType, mobDisplayName, true)
+        val waypoint = WaypointManager.addRareMobWaypoint(
+            player = SboPlayer.getName().orEmpty(),
+            pos = groundedPos,
+            mobType = mobType,
+            mobDisplayName = mobDisplayName,
+            isOwnSpawn = true,
+            showOwner = false
+        )
 
         if (mobType == RareMob.SPHINX && waypoint != null) {
             // After spawning, the stale removal can remove Sphinx waypoint for a self spawn, because it's pending question answer. It would then proceed to re-add it from world-scan, which triggered double rare mob title and custom sound. This fixes it by adding the rare mob here earlier and persisting the rare mob waypoint through the question phase, which makes the world-scan's existing.any check return early, and stale mob removal to not remove this waypoint, preventing duplicate title and sounds.

@@ -94,9 +94,9 @@ afterEvaluate {
     }
 }
 
-// Preprocessor task that runs without cache otherwise. It declares its inputs and outputs already; no reason not to enable the cache, especially since we already set mappings to null above.
+// The preprocessor adds explicit dependencies on these tasks. Its mapping inputs are disabled above.
 tasks.matching { it.name == "generateIdentityMappingsFromSourceMinecraftJars" || it.name == "generateIdentityMappingsFromDestinationMinecraftJars" }.configureEach {
-    outputs.cacheIf { true }
+    enabled = false
 }
 
 // Loom disables caching for this task normally; enabling it speeds up builds when up-to-date check fails but a build cache is available (such as on CI).
@@ -399,13 +399,9 @@ repositories {
 val jarName = project.property("mod.name").toString() + "-" + project.property("mod.version").toString() + "+" + mcProject
 
 afterEvaluate {
-    val newBuildDestinationDirectory by lazy {
-        rootProject.layout.buildDirectory.asFile.get().resolve("versions")
-    }
-
     tasks {
         jar {
-            destinationDirectory.set(newBuildDestinationDirectory)
+            destinationDirectory.set(repositoryDirectory.dir("build/versions"))
             archiveBaseName.set(jarName)
             archiveVersion.set("")
         }
@@ -420,7 +416,7 @@ tasks.withType<KotlinJvmCompile>().configureEach {
     compilerOptions.jvmTarget.set(JvmTarget.fromTarget(versionedProperty("java.version")))
 }
 
-val runDirectory = rootProject.file("run")
+val runDirectory = repositoryDirectory.dir("run").asFile
 runDirectory.mkdirs()
 
 tasks.withType<Test>().configureEach {
@@ -438,7 +434,7 @@ tasks.withType<Test>().configureEach {
     workingDir(file(runDirectory))
     systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
     val gradleJvmProperties = Properties().apply {
-        rootProject.file("gradle.properties").inputStream().use(::load)
+        repositoryDirectory.file("gradle.properties").asFile.inputStream().use(::load)
     }
     val inheritedJvmArgs = gradleJvmProperties.getProperty("org.gradle.jvmargs", "")
         .trim().split(Regex("\\s+")).filter(String::isNotBlank)
@@ -495,7 +491,7 @@ tasks.named<Jar>("jar") {
         )
     }
 
-    from(rootProject.file("LICENSE")) {
+    from(repositoryDirectory.file("LICENSE")) {
         rename { "LICENSE_sbo" }
     }
 }
@@ -527,9 +523,6 @@ tasks.named<ProcessResources>("processResources") {
 
     val mcVersionConstraint = project.findProperty("mc$mcVersion.constraint")?.toString() ?: "~$mcVersion"
 
-    // TODO: remove when dropping 26.1 support
-    val sodiumExtraConstraint = versionedProperty("sodium.extra.breaks.constraint")
-
     inputs.property("mod_name", modName)
     inputs.property("mod_description", modDescription)
     inputs.property("mod_id", modId)
@@ -548,8 +541,6 @@ tasks.named<ProcessResources>("processResources") {
     inputs.property("hm_api_version", hmApiVersion)
     inputs.property("guilib_version", project.property("guilib.version"))
     inputs.property("modmenu_version", modMenuVersion)
-
-    inputs.property("sodium_extra_breaks_constraint", sodiumExtraConstraint)
 
     val expandProperties = mapOf(
         "expanded_files" to expandedFiles,
@@ -570,9 +561,7 @@ tasks.named<ProcessResources>("processResources") {
 
         "hm_api_version" to hmApiVersion,
         "guilib_version" to project.property("guilib.version"),
-        "modmenu_version" to modMenuVersion,
-
-        "sodium_extra_breaks_constraint" to sodiumExtraConstraint
+        "modmenu_version" to modMenuVersion
     ) + inputs.properties
 
     filesMatching(expandedFiles) {
