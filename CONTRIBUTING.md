@@ -4,6 +4,7 @@ Thanks for your interest in contributing! This document will help you get starte
 
 ## Prerequisites
 
+- **JDK 27** (the CI builds with Oracle JDK 27)
 - **Gradle** (included via Gradle Wrapper)
 - **IntelliJ IDEA** (recommended) with Kotlin plugin
 - **Git**
@@ -25,20 +26,24 @@ cd SBO
 ### 3. Run the Mod
 
 ```bash
-./gradlew runClient
+./gradlew :26.2-fabric:runClient
 ```
 
-Or use the **Run** configuration that Gradle generates in IntelliJ.
+Each Minecraft version has its own project (`:26.1.2-fabric`, `:26.2-fabric`, `:26.3-fabric`). IntelliJ also gets a **Minecraft Client** run configuration per version.
 
 ### 4. Build the Mod
 
 ```bash
-# Build for both versions
+# Build all versions
 ./gradlew build
 
-# Build for specific version
+# Build one version
 ./gradlew :26.1.2-fabric:build
 ./gradlew :26.2-fabric:build
+./gradlew :26.3-fabric:build
+
+# Run detekt
+./gradlew detektMain detektTest -PenableDetekt=true
 ```
 
 Built JARs will be in `build/versions/`.
@@ -51,25 +56,37 @@ SBO-Kotlin/
 │   └── main/
 │       └── kotlin/
 │           └── net/sbo/mod/
+│       ├── java/net/sbo/mod/mixin/        # Mixins (Java)
+│       └── kotlin/
+│           └── net/sbo/mod/
 │               ├── SBOKotlin.kt          # Main mod entry point
+│               ├── config/                # Config framework and settings GUI
+│               ├── customizer/            # SBO Customizer
 │               ├── diana/                 # Diana event logic
-│               │   ├── burrows/           # Burrow detection/guessing
+│               │   ├── burrows/           # Burrow detection
+│               │   ├── guesses/           # Spade and arrow guesses
+│               │   ├── guide/             # Diana guide
+│               │   ├── tracker/           # Diana trackers
 │               │   ├── achievements/      # Achievement system
 │               │   └── ...
 │               ├── general/               # General commands
 │               ├── guis/                  # GUI screens
 │               ├── overlays/              # On-screen overlays
 │               ├── partyfinder/           # Party finder feature
-│               ├── settings/              # Config categories
-│               │   └── categories/       # Individual setting groups
+│               ├── profileviewer/         # Profile viewer
+│               ├── qol/                   # QOL features
+│               ├── settings/              # Settings
+│               │   └── categories/        # Setting categories
 │               └── utils/                 # Utilities
-│                   ├── waypoint/         # Waypoint management
-│                   ├── render/           # Rendering helpers
-│                   ├── chat/             # Chat utilities
+│                   ├── waypoint/          # Waypoint management
+│                   ├── render/            # Rendering helpers
+│                   ├── chat/              # Chat utilities
 │                   └── ...
-├── event-processor/                       # Event processing annotation processor
+├── versions/                              # One project per Minecraft version, plus common/
+├── event-processor/                       # KSP processor for @SboEvent
+├── detekt-rules/                          # Own detekt rules
 ├── build.gradle.kts                       # Build configuration
-└── gradle.properties                     # Version and dependency versions
+└── gradle.properties                      # Version and dependency versions
 ```
 
 ## Adding New Features
@@ -79,13 +96,16 @@ SBO-Kotlin/
 Settings are defined in `src/main/kotlin/net/sbo/mod/settings/categories/`. Create or extend a category:
 
 ```kotlin
-object MyCategory : CategoryKt("My Category") {
+object MyCategory : Category("My Category") {
     var mySetting by boolean(true) {
-        this.name = Literal("My Setting")
-        this.description = Literal("Description of my setting")
+        this.name = literal("My Setting")
+        this.since = "0.8.1"
+        this.description = literal("Description of my setting")
     }
 }
 ```
+
+Set `since` to the version the setting first ships in, so What's New lists it. See [DOCS.md](DOCS.md#settings) for all setting types.
 
 Don't forget to register the category in `Settings.kt`:
 
@@ -106,25 +126,19 @@ Register.command("mycommand", "myalias") { args ->
 
 ### 3. Add Keybinds
 
-Add in `SboKeyBinds.kt`:
+Keybinds are settings in `settings/categories/Keybinds.kt`:
 
 ```kotlin
-val myKeyBind: KeyMapping = KeyMapping(
-    "key.sbo-kotlin.my_key",
-    InputConstants.Type.KEYSYM,
-    GLFW.GLFW_KEY_X,  // Replace with your key
-    SBO_CATEGORY
-)
-
-fun register() {
-    // ... existing keybinds
-    KeyBindingHelper.registerKeyBinding(myKeyBind)
+var myKey by keybind {
+    this.name = literal("My Key")
+    this.description = literal("What the key does.")
 }
+```
 
-// Then handle in the keybind listener
-handlePressAction(myKeyBind) {
-    // Action to perform
-}
+Then add an action to the list in `utils/input/SboKeyBinds.kt`:
+
+```kotlin
+Action({ Keybinds.myKey }) { /* action */ },
 ```
 
 ### 4. Add Overlay
@@ -146,8 +160,9 @@ See [DOCS.md](DOCS.md).
 
 - **Language**: Kotlin
 - **Indentation**: 4 spaces (not tabs)
-- **Line endings**: LF (Unix-style)
+- **Line endings**: keep the line endings a file already has
 - **Max line length**: 120 characters (soft guideline)
+- **Detekt**: CI runs detekt on every push and PR, fix its findings
 
 ### Naming Conventions
 
@@ -168,7 +183,7 @@ See [DOCS.md](DOCS.md).
 
 - [ ] Code compiles without errors
 - [ ] Mod runs without crashes
-- [ ] New settings are properly documented
+- [ ] New settings have a description and `since`
 - [ ] New Features are documented in the [README.md](README.md)
 - [ ] No debug print statements left in code
 

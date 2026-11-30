@@ -16,19 +16,22 @@ This document covers the technical details of SBO's internal systems.
   - [Chat](#chat)
   - [World](#world)
   - [Player](#player)
+  - [Other Utilities](#other-utilities)
   - [HTTP](#http)
 - [Settings](#settings)
 - [Mixins](#mixins)
+- [Common Code](#common-code)
+- [Common Patterns](#common-patterns)
 
 ---
 
 ## Event System
 
-SBO uses a custom event bus built on Fabric events. It provides compile-time registration via KSP.
+SBO uses its own event bus. Listeners are registered at compile time by a KSP processor (`event-processor/`).
 
 ### @SboEvent Annotation
 
-The `@SboEvent` annotation automatically registers event listeners at compile time.
+The `@SboEvent` annotation registers an event listener at compile time.
 
 ```kotlin
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -48,7 +51,7 @@ Control execution order with priority:
 
 ```kotlin
 @SboEvent(SboEvent.Priority.HIGH)   // Runs first
-@SboEvent(SboEvent.Priority.NORMAL) // Default, runs in middle
+@SboEvent(SboEvent.Priority.NORMAL) // Default
 @SboEvent(SboEvent.Priority.LOW)    // Runs last
 ```
 
@@ -56,20 +59,22 @@ Control execution order with priority:
 
 - Must be inside an `object` or `companion object`
 - Must have exactly one parameter (the event type)
-- Event type must be from `net.sbo.mod.utils.events.impl.*`
 
 ---
 
 ### Event Categories
 
+All events are in `net.sbo.mod.utils.events.impl`.
+
 | Package | Description | Available Events |
 |---------|-------------|------------------|
-| `impl.entity` | Entity-related events | `DianaMobDeathEvent`, `EntityLoadEvent`, `EntityUnloadEvent`, `EntitiyHitEvent` |
-| `impl.game` | Game state events | `ChatMessageEvent`, `ChatMessageAllowEvent`, `DisconnectEvent`, `GameCloseEvent`, `InventorySlotUpdateEvent`, `TickEvent`, `WorldChangeEvent`, `SentCommandEvent`, `PlayerInteractEvent`, `SentMessageEvent` |
-| `impl.guis` | GUI events | `GuiCloseEvent`, `GuiKeyEvent`, `GuiMouseClickAfter`, `GuiMouseClickBefore`, `GuiOpenEvent`, `GuiRenderEvent`, `GuiPostRenderEvent` |
-| `impl.packets` | Network packet events | `PacketReceiveEvent`, `PacketSendEvent` |
+| `impl.entity` | Entity events | `DianaMobDeathEvent`, `EntityHitEvent`, `EntityLoadEvent`, `EntityUnloadEvent` |
+| `impl.game` | Game state events | `ChatMessageEvent`, `ChatMessageAllowEvent`, `DisconnectEvent`, `GameCloseEvent`, `InventorySlotUpdateEvent`, `ItemDropEvent`, `PlaySoundEvent`, `PlayerInteractEvent`, `SentCommandEvent`, `SentMessageEvent`, `StartAttackingEvent`, `TickEvent`, `WorldChangeEvent` |
+| `impl.guis` | GUI events | `GuiCloseEvent`, `GuiContentRenderEvent`, `GuiKeyEvent`, `GuiMouseClickAfter`, `GuiMouseClickBefore`, `GuiOpenEvent`, `GuiPostRenderEvent`, `GuiRenderEvent` |
+| `impl.packets` | Received packets | `LoginReceiveEvent`, `ParticleReceiveEvent`, `SetTimeReceiveEvent` |
 | `impl.partyfinder` | Party finder events | `PartyFinderOpenEvent`, `PartyFinderRefreshListEvent` |
-| `impl.diana` | Diana-specific events | `BurrowDugEvent` |
+| `impl.diana` | Diana events | `BurrowDugEvent` |
+| `impl.render` | World rendering | `RenderEvent` |
 
 ---
 
@@ -83,7 +88,6 @@ package net.sbo.mod.utils.events.impl.game
 data class MyCustomEvent(
     val playerName: String,
     val message: String,
-    val timestamp: Long = System.currentTimeMillis()
 )
 ```
 
@@ -92,7 +96,6 @@ data class MyCustomEvent(
 ```kotlin
 import net.sbo.mod.utils.events.SBOEvent
 
-// Somewhere in your code
 SBOEvent.emit(MyCustomEvent("Player123", "Hello world!"))
 ```
 
@@ -105,7 +108,7 @@ import net.sbo.mod.utils.events.impl.game.MyCustomEvent
 object MyListener {
     @SboEvent
     fun onMyCustomEvent(event: MyCustomEvent) {
-        println("${event.playerName}: ${event.message}")
+        // ...
     }
 }
 ```
@@ -114,20 +117,19 @@ object MyListener {
 
 ### Manual Registration
 
-If you can't use `@SboEvent` (e.g., in dynamic contexts or lambdas):
+If you can't use `@SboEvent` (e.g. a listener that only lives for a while):
 
 ```kotlin
 import net.sbo.mod.utils.events.SBOEvent
-import net.sbo.mod.utils.events.annotations.SboEvent
 
-// Register with class
+// Register with the class
 val unregister = SBOEvent.on(MyEvent::class) { event ->
-    println("Got event!")
+    // ...
 }
 
-// Or use inline reified version
-val unregister = SBOEvent.on<MyEvent> { event ->
-    println("Got event!")
+// Or the reified version, with an optional priority
+val unregister = SBOEvent.on<MyEvent>(SboEvent.Priority.HIGH) { event ->
+    // ...
 }
 
 // Unregister when done
@@ -144,69 +146,57 @@ Located: `net.sbo.mod.utils.events.Register`
 
 #### Register.command
 
-Create chat commands:
+Registers a client command. The action gets the arguments as `Array<String>`.
 
 ```kotlin
 // Simple command
 Register.command("mycommand") { args ->
-    println("Command executed!")
+    // ...
 }
 
 // With aliases
 Register.command("mycommand", "myalias", "mc") { args ->
-    // args contains any arguments after the command
     if (args.isNotEmpty()) {
-        println("First arg: ${args[0]}")
+        // args[0] is the first word after the command
     }
 }
 
-// With required player context
-Register.command("sbocheck", "sboc") { args ->
-    if (!World.isInSkyblock()) {
-        Chat.chat("§cYou must be in Skyblock!")
-        return@Register.command
-    }
+// argName shows as [<argName>] in the hint above chat, completions gets the words typed before
+Register.command("sbolegacylook", argName = "yes|no", completions = { if (it.isEmpty()) listOf("yes", "no") else emptyList() }) { args ->
     // ...
 }
 ```
 
 #### Register.onTick
 
-Run code every N ticks:
+Runs code every N ticks. The action gets a function that unregisters it.
 
 ```kotlin
 // Run every 20 ticks (1 second)
 Register.onTick(20) { unregister ->
-    println("Ticking...")
-    // Return true to unregister
     if (someCondition) {
         unregister()
     }
-    false // Keep running
 }
 ```
 
 #### Register.onChatMessage
 
-Listen to chat messages:
+Listens to chat messages that match a `Regex`. With `noFormatting = true` the color codes are stripped before matching.
 
 ```kotlin
-import java.util.regex.Pattern
-
-// Listen to messages matching a regex
-Register.onChatMessage(Pattern.compile(".*Diana.*")) { message, match ->
-    println("Matched: ${message.string}")
+Register.onChatMessage(Regex("^Diana (.*)$"), noFormatting = true) { message, match ->
+    val rest = match.groupValues[1]
 }
 ```
 
 #### Register.onChatMessageCancelable
 
-Listen and potentially cancel messages:
+Listens to chat messages that match a `Pattern`. **Return `false` to cancel the message**, `true` to keep it.
 
 ```kotlin
-Register.onChatMessageCancelable(Pattern.compile(".*spammy.*")) { message, match ->
-    // Return true to cancel the message
-    true
+Register.onChatMessageCancelable(Pattern.compile("^spammy.*$"), noFormatting = true) { message, matcher ->
+    false
 }
 ```
 
@@ -219,17 +209,21 @@ Located: `net.sbo.mod.utils.chat.Chat`
 ```kotlin
 import net.sbo.mod.utils.chat.Chat
 
-// Send message to player
-Chat.chat("Hello!")
-
-// Send formatted message (supports color codes)
+// Message only you see (String with § color codes, or a Component)
 Chat.chat("§6This is gold text!")
+Chat.chat(Component.literal("A component"))
 
-// Send message to party
-Chat.say("Message to party")
+// Message to party chat if possible, otherwise only to you
+Chat.pc("Message to party")
 
-// Send system message
-Chat.sendMessage(Component.literal("System message"))
+// Message to the server chat (queued)
+Chat.say("Hello")
+
+// Run a command, without the leading slash
+Chat.command("warp hub")
+
+// Clickable message
+Chat.clickableChat("§eClick me", "§7Hover text") { /* on click */ }
 ```
 
 ---
@@ -241,16 +235,14 @@ Located: `net.sbo.mod.utils.game.World`
 ```kotlin
 import net.sbo.mod.utils.game.World
 
-// Check if in Skyblock
 if (World.isInSkyblock()) {
     // ...
 }
 
-// Get current world name
+// Current area name, as in the tab list
 val worldName = World.getWorld()
 
-// Check location
-val inHub = World.isInHub() // alternatively, World.getWorld() == "Hub"
+val inHub = World.isInHub()
 ```
 
 ---
@@ -261,40 +253,40 @@ Located: `net.sbo.mod.utils.Player`
 
 ```kotlin
 import net.sbo.mod.utils.Player
+import net.sbo.mod.SBOKotlin.mc
 
-// Get last known position
+// Last known position as SboVec (SboVec.ZERO without a player)
 val pos = Player.getLastPosition()
 val x = pos.x
-val y = pos.y
-val z = pos.z
 
-// Get player object
-val player = Player.mc.player
+// Minecraft player
+val player = mc.player
 ```
 
 ---
 
-### Helper
-
-Located: `net.sbo.mod.utils.Helper`
-
-Helper contains various utility functions:
+### Other Utilities
 
 ```kotlin
-import net.sbo.mod.utils.Helper
+import net.sbo.mod.utils.game.ScoreBoard
+import net.sbo.mod.utils.game.InventoryUtils
+import net.sbo.mod.utils.math.NumberUtil
+import net.sbo.mod.utils.game.ServerStats
 
-// Get purse
-val purse = Helper.getPurse()
+// Purse from the scoreboard
+val purse = ScoreBoard.getPurse()
 
-// Read player inventory
-val inventory = Helper.readPlayerInv()
+// Player inventory items
+val inventory = InventoryUtils.readPlayerInv()
 
 // Format numbers
-val formatted = Helper.formatNumber(1000000, true) // "1M"
+val formatted = NumberUtil.formatNumber(1000000, true)
 
-// Get server tps
-val tps = Helper.getTPS()
+// Server TPS as text
+val tps = ServerStats.getTpsString()
 ```
+
+Use `TimeUtil.currentTimeMillis()` (`net.sbo.mod.utils.time`) instead of `System.currentTimeMillis()`, detekt checks it.
 
 ---
 
@@ -308,46 +300,64 @@ import net.sbo.mod.utils.http.Http
 // GET request
 Http.sendGetRequest("https://api.example.com/data")
     .result { response ->
-        val body = response.body?.string
-        println(body)
+        val body = response.body?.string()
     }
     .error { exception ->
-        println("Error: ${exception.message}")
+        // ...
     }
 
 // POST request
 Http.sendPostRequest("https://api.example.com/post", "application/json", "{}")
     .result { response ->
-        println("Status: ${response.code}")
+        if (response.isSuccessful) {
+            // response.code, response.message
+        }
     }
 ```
+
+Calls to the SBO backend go through `SboApi` in the same package.
 
 ---
 
 ## Settings
 
-Settings are defined using ResourcefulConfig. See `net.sbo.mod.settings.categories` for examples.
+Settings use SBO's own config framework in `net.sbo.mod.config`. The categories are in `net.sbo.mod.settings.categories`.
 
 ### Basic Setting
 
 ```kotlin
-object MySettings : CategoryKt("My Settings") {
+import net.sbo.mod.config.Category
+
+object MySettings : Category("My Settings") {
+    override val description = "What this category is for."
+
+    init {
+        sub {
+            this.title = "My Sub"
+        }
+    }
+
     var myBoolean by boolean(false) {
-        this.name = Literal("My Boolean")
-        this.description = Literal("Description here")
+        this.name = literal("My Boolean")
+        this.since = "0.8.1"
+        this.description = literal("Description here")
     }
 
     var myInt by int(10) {
         this.range = 0..100
         this.slider = true
-        this.name = Literal("My Integer")
+        this.name = literal("My Integer")
     }
 
-    var myString by strings("default") {
-        this.name = Literal("My String")
+    var myText by string("default") {
+        this.name = literal("My Text")
     }
 }
 ```
+
+Other types: `long`, `float`, `double`, `color`, `keybind`, `choice`, `strings`, `option` (one enum constant), `options` (a set of enum constants) and `button`.
+
+Every new setting needs `since` set to the version it first ships in, so What's New lists it.
 
 ### Register in Settings
 
@@ -357,16 +367,18 @@ In `Settings.kt`:
 category(MySettings)
 ```
 
+Renamed or moved settings need a step in `SettingsMigration.kt`.
+
 ---
 
 ## Mixins
 
-The mod uses Mixins for Minecraft hooks. Mixin configs are in `src/main/resources/`.
+Mixins are Java classes in `src/main/java/net/sbo/mod/mixin/`. The mixin config is `src/main/resources/sbo.mixins.json`.
 
 ### Adding a New Mixin
 
-1. Create the mixin class in the appropriate package:
-   ```kotlin
+1. Create the mixin class in that package:
+   ```java
    package net.sbo.mod.mixin;
 
    @Mixin(Gui.class)
@@ -375,7 +387,19 @@ The mod uses Mixins for Minecraft hooks. Mixin configs are in `src/main/resource
    }
    ```
 
-2. There is no need to add the Mixin to `sbo.mixins.json`, as we have a Mixin plugin that automatically discovers them.
+2. There is no need to add the mixin to `sbo.mixins.json`. `SBOMixinPlugin` finds all mixins in the package.
+
+---
+
+## Common Code
+
+A Kotlin file marked with `@file:CommonCode` uses no Minecraft or Fabric classes. The `:sbo-common` project compiles these files once and the version projects use that jar. A marked file that imports Minecraft fails the common build.
+
+```kotlin
+@file:CommonCode
+
+package net.sbo.mod.utils.math
+```
 
 ---
 
@@ -387,7 +411,7 @@ The mod uses Mixins for Minecraft hooks. Mixin configs are in `src/main/resource
 object MyFeature {
     @SboEvent
     fun onTick(event: TickEvent) {
-        if (!Settings.myFeatureEnabled) return
+        if (!MySettings.myBoolean) return
         // Feature code
     }
 }
@@ -417,7 +441,6 @@ object MyGUIState {
 object MyFeature {
     @SboEvent
     fun onDisconnect(event: DisconnectEvent) {
-        // Clean up any state
         MyFeatureState.reset()
     }
 }
