@@ -38,6 +38,9 @@
         "adapter": "kotlin",
         "value": "${mod_group}.compat.ModMenuCompat"
       }
+    ],
+    "oneconfig:toggle": [
+      "${mod_group}.compat.oneconfig.SBOToggle"
     ]
   },
   "mixins": [

@@ -3,16 +3,17 @@ package net.sbo.mod.overlays
 import net.minecraft.ChatFormatting.*
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.data.DataManager.sboData
-import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.overlay.DirtyFlushableOverlay
 import net.sbo.mod.utils.overlay.Overlay
 import net.sbo.mod.utils.overlay.OverlayTextLine
-import net.sbo.mod.diana.DianaState
+import net.sbo.mod.utils.overlay.mustHaveSpade
+import net.sbo.mod.utils.overlay.onlyInHub
 
 object MagicFind : DirtyFlushableOverlay() {
     override val overlay = Overlay("Diana MagicFind", 10f, 10f)
         .setCondition { Trackers.magicFindTracker }
-        .setExtraCondition { DianaState.hasSpade && World.isInHub() }
+        .onlyInHub()
+        .mustHaveSpade()
 
     fun init() {
         overlay.init()

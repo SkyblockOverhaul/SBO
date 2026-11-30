@@ -4,10 +4,12 @@ import it.unimi.dsi.fastutil.ints.IntSet
 import net.sbo.mod.settings.categories.RareMobs
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
-import net.sbo.mod.utils.waypoint.WaypointManager
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.waypoint.WaypointManager
+import kotlin.time.Duration
 
 /** Tracks rare-mob combat time separately from the cocoon hatch animation. */
 object RareMobKillTime {
@@ -23,20 +25,33 @@ object RareMobKillTime {
         val mob: String
     )
 
-    private val killTimeMessageRegex: Regex by lazy {
+    // Keep the sender styled for the removal notice, and parse the body as plain text.
+    private val killTimeSenderRegex =
+        Regex("""^(?<prefix>.*?> )?(?<player>.+?)(?:§[0-9a-fk-or])*:(?<body>.*\[SBO\].*)$""")
+
+    private val killTimeBodyRegex: Regex by lazy {
         val rareNamePattern = DianaMobDetect.rareMobNames.joinToString("|") { Regex.escape(it) }
-        Regex("^(?<prefix>.*> )?(?<player>.+?): \\[SBO\\] Took (?<elapsed>.+?) to kill the (?<mob>$rareNamePattern)!.*$")
+        val legacy = "Took (?<legacyElapsed>.+?) to kill the (?<legacyMob>$rareNamePattern)!.*"
+        val duration = """\d+(?:\.\d+)?[dhms](?: \d+[dhms])*"""
+        val hatch = """(?: \(cocoon hatch: $duration\)| \(cocoon hatch time unavailable\))?"""
+        val updated = "(?<mob>$rareNamePattern) killed in (?<elapsed>$duration)$hatch"
+        Regex(""" \[SBO\] (?:$legacy|$updated)""")
     }
 
     internal fun parseKillTimeMessage(message: String): KillTimeMessage? {
-        if (!message.contains("[SBO] ")) return null
-        val match = killTimeMessageRegex.matchEntire(message) ?: return null
+        if (!message.contains("[SBO]")) return null
+        return killTimeSenderRegex.matchEntire(message)?.let(::parseKillTimeMatch)
+    }
+
+    private fun parseKillTimeMatch(sender: MatchResult): KillTimeMessage? {
+        val body = sender.groups["body"]?.value?.removeFormatting() ?: return null
+        val match = killTimeBodyRegex.matchEntire(body) ?: return null
 
         return KillTimeMessage(
-            prefix = match.groups["prefix"]?.value,
-            player = match.groups["player"]?.value ?: return null,
-            elapsed = match.groups["elapsed"]?.value ?: return null,
-            mob = match.groups["mob"]?.value ?: return null
+            prefix = sender.groups["prefix"]?.value?.removeFormatting(),
+            player = sender.groups["player"]?.value?.trim() ?: return null,
+            elapsed = (match.groups["elapsed"] ?: match.groups["legacyElapsed"])?.value ?: return null,
+            mob = (match.groups["mob"] ?: match.groups["legacyMob"])?.value ?: return null
         )
     }
 
@@ -51,10 +66,9 @@ object RareMobKillTime {
             trackCocoonHatches()
         }
 
-        Register.onChatMessage(killTimeMessageRegex, noFormatting = true) { _, match ->
-            val mob = match.groups["mob"]?.value ?: return@onChatMessage
-            val player = match.groups["player"]?.value?.removeFormatting()?.trim() ?: return@onChatMessage
-            WaypointManager.removeRareMobWaypointBySpawner(player, mob)
+        Register.onChatMessage(killTimeSenderRegex) { _, match ->
+            val kill = parseKillTimeMatch(match) ?: return@onChatMessage
+            WaypointManager.removeRareMobWaypointBySpawner(kill.player, kill.mob)
         }
     }
 
@@ -77,12 +91,12 @@ object RareMobKillTime {
         }
 
         val now = System.nanoTime()
-        val tracked = DianaMobDetect.getTrackedRareMobEntities()
+        val tracked = DianaMobDetect.getTrackedRareMobs()
         val iterator = pendingCocoons.iterator()
         while (iterator.hasNext()) {
             val pending = iterator.next()
             val hatched = tracked.firstOrNull { (stand, mob) ->
-                mob == pending.mob && !pending.knownEntityIds.contains(stand.id)
+                mob.display == pending.mob && !pending.knownEntityIds.contains(stand.id)
             }
             if (hatched != null) {
                 val hatchMs = (now - pending.caughtNs).coerceAtLeast(0L) / 1_000_000L
@@ -110,7 +124,8 @@ object RareMobKillTime {
         val elapsed = TimeUtil.formatTime(elapsedNs / 1_000_000L, decimalSeconds = true)
         val hatch = timer.hatchMs?.let { " (cocoon hatch: ${TimeUtil.formatTime(it, decimalSeconds = true)})" }
             ?: if (timer.cocoon) " (cocoon hatch time unavailable)" else ""
-        Chat.chat("§6[SBO] §eTook §6$elapsed §eto kill the $mob!$hatch")
+        val personalBest = personalBestSuffix(mob, elapsedNs, elapsed)
+        Chat.chat("§6[SBO] §e$mob killed in §6$elapsed§e$hatch$personalBest")
         val shareType = when (mob) {
             RareMob.INQ.display -> RareMob.INQ
             RareMob.MANTICORE.display -> RareMob.MANTICORE
@@ -120,7 +135,27 @@ object RareMobKillTime {
         }
         if (shareType != null && shareType in RareMobs.ShareMobs) {
             Chat.pc("[SBO] Took $elapsed to kill the $mob!$hatch")
+            // TODO: Switch to the new party format once most players use a version that accepts both.
+            // Chat.pc("[SBO] $mob killed in $elapsed$hatch")
         }
     }
 
+    private fun personalBestSuffix(mob: String, elapsedNs: Long, elapsed: String): String {
+        val data = DataManager.sboData
+        val previousBest = data.rareMobKillTimeBestsNs[mob]?.let {
+            TimeUtil.formatTime(it / 1_000_000L, decimalSeconds = true)
+        }
+        if (previousBest != null && !isFasterKillTime(elapsed, previousBest)) {
+            return " §8· §7PB: $previousBest"
+        }
+
+        data.rareMobKillTimeBestsNs = data.rareMobKillTimeBestsNs + (mob to elapsedNs)
+        data.save()
+        val oldBest = previousBest?.let { " (was $it)" }.orEmpty()
+        return " §8· §d§lNew PB§r§7$oldBest"
+    }
+
+    // Compare what players see, including the switch to minute and hour units.
+    internal fun isFasterKillTime(elapsed: String, previousBest: String): Boolean =
+        Duration.parse(elapsed) < Duration.parse(previousBest)
 }

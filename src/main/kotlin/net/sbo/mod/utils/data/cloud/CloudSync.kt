@@ -31,6 +31,7 @@ import net.sbo.mod.utils.http.Http.getBoolean
 import net.sbo.mod.utils.http.Http.getString
 import net.sbo.mod.utils.http.SboApi
 import net.sbo.mod.utils.overlay.OverlayManager
+import net.sbo.mod.utils.time.TimeUtil
 import java.io.File
 import java.security.MessageDigest
 import java.util.Base64
@@ -56,14 +57,14 @@ object CloudSync {
     // Longest the game waits on close, for a running and the last upload together
     private const val CLOSE_WAIT_MS = 4_000L
     // The status endpoint allows few requests, known info is reused this long
-    private const val STATUS_MAX_AGE_MS = 5 * 60 * 1000L
+    private val STATUS_MAX_AGE_NANOS = TimeUnit.MINUTES.toNanos(5)
     // Refresh button: at most one request in this time
     private const val REFRESH_COOLDOWN_MS = 30 * 1000L
     private const val AUTO_UPLOAD_MINUTES = 30
     // How often SBO looks for changed settings and data, for Auto Merge
     private const val TRACK_MINUTES = 2
     // Older compares fetch the cloud save again before saving
-    private const val FRESH_COMPARE_MS = 60_000L
+    private val FRESH_COMPARE_NANOS = TimeUnit.MINUTES.toNanos(1)
 
     private val json = Json { ignoreUnknownKeys = true }
     private val gson = Gson()
@@ -97,7 +98,7 @@ object CloudSync {
             val base: Map<String, String>?,
             // When values last changed on both sides
             val times: CloudTimes,
-            val fetchedAt: Long = System.currentTimeMillis(),
+            val fetchedAtNanos: Long = System.nanoTime(),
         ) : CompareResult
 
         data class Failed(val message: String) : CompareResult
@@ -121,11 +122,11 @@ object CloudSync {
     @Volatile private var downloadWaitingForSignKey = false
 
     // Last known cloud save info, kept up to date after our own uploads, downloads and deletes
-    private class CloudInfo(val slot: CloudSlotMeta?, val at: Long)
+    private class CloudInfo(val slot: CloudSlotMeta?, val atNanos: Long)
     @Volatile private var cloudInfo: CloudInfo? = null
 
     private fun remember(slot: CloudSlotMeta?) {
-        cloudInfo = CloudInfo(slot, System.currentTimeMillis())
+        cloudInfo = CloudInfo(slot, System.nanoTime())
     }
 
     @Volatile var question: Question? = null
@@ -149,7 +150,10 @@ object CloudSync {
     private fun changed() = listeners.forEach { it() }
 
     var autoSync: Boolean
-        get() = (state().autoSync ?: legacyAutoSync) == true
+        get() {
+            val configured = state().autoSync ?: legacyAutoSync
+            return configured == true
+        }
         set(value) {
             state().autoSync = value
             DataManager.sboData.save()
@@ -177,7 +181,8 @@ object CloudSync {
     fun init() {
         Register.onTick(20 * 60 * AUTO_UPLOAD_MINUTES) { _ ->
             if (SBOKotlin.mc.level == null || !autoActive()) return@onTick
-            if ((uploadInFlight?.count ?: 0L) > 0L) return@onTick
+            val uploadsRemaining = uploadInFlight?.count ?: 0L
+            if (uploadsRemaining > 0L) return@onTick
             SBOKotlin.logger.info("[CloudSync] periodic auto upload")
             upload(auto = true)
         }
@@ -300,7 +305,7 @@ object CloudSync {
 
     // Known info if fresh, otherwise asks the server; skipped on errors
     private fun withCloudInfo(block: (CloudSlotMeta?) -> Unit) {
-        cloudInfo?.takeIf { System.currentTimeMillis() - it.at < STATUS_MAX_AGE_MS }?.let { return block(it.slot) }
+        cloudInfo?.takeIf { System.nanoTime() - it.atNanos < STATUS_MAX_AGE_NANOS }?.let { return block(it.slot) }
         SboApi.cloudStatus()
             .toJson<CloudStatusResponse>(ignoreUnknownKeys = true) { response ->
                 if (!response.success) return@toJson SBOKotlin.logger.warn("[CloudSync] status response is not successfull: ${response.error}")
@@ -497,7 +502,8 @@ object CloudSync {
         val sbo = runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull() ?: return files to emptyMap()
         val element = sbo.remove(CloudDiff.TIMES_KEY) ?: return files to emptyMap()
         val times = runCatching { element.asJsonObject.entrySet().associate { it.key to it.value.asLong } }.getOrDefault(emptyMap())
-        return (files + (SBO_DATA_FILE to sbo.toString())) to times
+        val filesWithoutTimes = files + (SBO_DATA_FILE to sbo.toString())
+        return filesWithoutTimes to times
     }
 
     private fun withLocalFields(files: Map<String, String>): Map<String, String> {
@@ -508,15 +514,19 @@ object CloudSync {
     }
 
     // Milliseconds until the refresh button may ask the server again
-    fun refreshWaitMs(): Long = maxOf(0L, lastStatusRequest + REFRESH_COOLDOWN_MS - System.currentTimeMillis())
+    fun refreshWaitMs(): Long {
+        val requestedAt = lastStatusRequestNanos ?: return 0L
+        val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - requestedAt)
+        return (REFRESH_COOLDOWN_MS - elapsedMs).coerceAtLeast(0L)
+    }
 
-    @Volatile private var lastStatusRequest = 0L
+    @Volatile private var lastStatusRequestNanos: Long? = null
 
     // Callback on the client thread; asks the server only if the known info is old or refresh is set
     fun fetchStatus(refresh: Boolean = false, callback: (Status) -> Unit) {
-        val known = cloudInfo?.takeIf { System.currentTimeMillis() - it.at < STATUS_MAX_AGE_MS && !(refresh && refreshWaitMs() == 0L) }
+        val known = cloudInfo?.takeIf { System.nanoTime() - it.atNanos < STATUS_MAX_AGE_NANOS && !(refresh && refreshWaitMs() == 0L) }
         if (known != null) return deliverStatus(known.slot, callback)
-        lastStatusRequest = System.currentTimeMillis()
+        lastStatusRequestNanos = System.nanoTime()
         SboApi.cloudStatus()
             .toJson<CloudStatusResponse>(ignoreUnknownKeys = true) { response ->
                 if (!response.success) {
@@ -603,7 +613,7 @@ object CloudSync {
                 return@execute
             }
 
-            val counter = maxOf(System.currentTimeMillis(), state.counter + 1)
+            val counter = maxOf(TimeUtil.currentTimeMillis(), state.counter + 1)
             val sent = withTimes(files, CloudChanges.times(uuid))
             val signature = CloudSyncKeys.key(uuid)?.let { CloudSyncKeys.sign(it, signedBytes(uuid, counter, sent)) }
             val envelope = json.encodeToString(CloudEnvelope(counter = counter, files = sent, sig = signature))
@@ -618,7 +628,7 @@ object CloudSync {
                                 state.hash = hash
                                 DataManager.sboData.save()
                                 CloudBase.save(uuid, response.version, files)
-                                remember(CloudSlotMeta(SLOT, response.version, envelope.toByteArray(Charsets.UTF_8).size, System.currentTimeMillis()))
+                                remember(CloudSlotMeta(SLOT, response.version, envelope.toByteArray(Charsets.UTF_8).size, TimeUtil.currentTimeMillis()))
                                 question = null
                                 SBOKotlin.logger.info("[CloudSync] uploaded version ${response.version} (auto=$auto)")
                                 if (!auto) {
@@ -785,7 +795,7 @@ object CloudSync {
         // Hash of the loaded data, read on the worker like every other hash. Its values changed when they did in the cloud.
         worker.execute {
             val loaded = runCatching { collectFiles() }.getOrNull()
-            state().hash = loaded?.let(::hashOf) ?: ""
+            state().hash = loaded?.let(::hashOf).orEmpty()
             DataManager.sboData.save()
             loaded?.let { CloudChanges.reset(uuid, it, times) }
         }
@@ -829,7 +839,9 @@ object CloudSync {
     // Applies the picked values on this PC, then uploads the result. Reads on the worker, applies on the client thread.
     // A compare left open for a while fetches the cloud save again first, it may have changed since
     fun merge(compared: CompareResult.Ready, choices: Map<String, CloudSide>) {
-        if (System.currentTimeMillis() - compared.fetchedAt < FRESH_COMPARE_MS) return merge(compared, choices, byAutoMerge = false, auto = false)
+        if (System.nanoTime() - compared.fetchedAtNanos < FRESH_COMPARE_NANOS) {
+            return merge(compared, choices, byAutoMerge = false, auto = false)
+        }
         compare { again ->
             when {
                 again is CompareResult.Failed -> notify("error", again.message)

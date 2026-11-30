@@ -11,6 +11,8 @@ import net.sbo.mod.utils.events.Register
 
 /** The player's own stats per party target, for "can I join?". They come from PlayerStatsCache, every category in one request. */
 object OwnStats {
+    private val profileIdRegex = Regex("^Profile ID: ([0-9a-fA-F-]{32,36})$")
+
     // The profile Hypixel named after the last join or switch, null before the first one
     private var profileId: String? = null
 
@@ -22,7 +24,7 @@ object OwnStats {
     fun init() {
         // Hypixel names the profile after every SkyBlock join and every switch. Its API only shows a switch
         // after a while, so the mod sends the profile ID to the SBO server, which then knows about the switch right away.
-        Register.onChatMessage(Regex("^Profile ID: ([0-9a-fA-F-]{32,36})$"), noFormatting = true) { _, match ->
+        Register.onChatMessage(profileIdRegex, noFormatting = true) { _, match ->
             onProfileId(match.groupValues[1])
         }
     }

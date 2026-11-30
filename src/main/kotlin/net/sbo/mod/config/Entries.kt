@@ -84,7 +84,8 @@ open class EntriesBuilder {
         add(Sub(sub.title, sub.description, sub.condition))
     }
 
-    fun <T> observable(entry: ConfigDelegateProvider<T>, onChange: (T, T) -> Unit) = ObservableEntry(entry, onChange)
+    fun <T, E : ConfigEntry<T>> observable(entry: ConfigDelegateProvider<T, E>, onChange: (T, T) -> Unit) =
+        ObservableEntry(entry, onChange)
 
     companion object {
         // Kept from ResourcefulConfigKt so the existing categories compile unchanged
@@ -92,24 +93,25 @@ open class EntriesBuilder {
     }
 }
 
-interface ConfigDelegateProvider<T> {
-    operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): ConfigEntry<T>
+interface ConfigDelegateProvider<T, out E : ConfigEntry<T>> {
+    operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): E
 }
 
-class EntryProvider<T, B : TypeBuilder> @PublishedApi internal constructor(
+class EntryProvider<T, B : TypeBuilder, E : ConfigEntry<T>> @PublishedApi internal constructor(
     private val id: String?,
     private val builderFactory: (String) -> B,
     private val builder: B.() -> Unit,
-    private val create: (String, B) -> ConfigEntry<T>,
-) : ConfigDelegateProvider<T> {
+    private val create: (String, B) -> E,
+) : ConfigDelegateProvider<T, E> {
 
-    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): ConfigEntry<T> {
+    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): E {
         val id = id ?: prop.name
         val built = builderFactory(id).apply(builder)
         val entry = create(id, built)
         entry.requirements = built.requirements
         entry.warning = built.warning
         entry.caution = built.caution
+        if (entry is BooleanEntry) entry.inverted = built.inverted
         entry.since = built.since?.let { requireNotNull(ModVersion.parse(it)) { "Setting $id has an invalid since version: $it" } }
         entries.add(entry)
         return entry
@@ -117,12 +119,12 @@ class EntryProvider<T, B : TypeBuilder> @PublishedApi internal constructor(
 }
 
 // Also called when the file is loaded
-class ObservableEntry<T>(
-    private val entry: ConfigDelegateProvider<T>,
+class ObservableEntry<T, E : ConfigEntry<T>>(
+    private val entry: ConfigDelegateProvider<T, E>,
     private val onChange: (T, T) -> Unit,
-) : ConfigDelegateProvider<T> {
+) : ConfigDelegateProvider<T, E> {
 
-    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): ConfigEntry<T> =
+    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): E =
         entry.provideDelegate(entries, prop).also { it.onChange = onChange }
 }
 
@@ -138,6 +140,12 @@ open class TypeBuilder(val id: String) {
 
     /** Shown in orange with a warning icon below the description. For a setting that can do harm while it is on. */
     var caution: String? = null
+
+    /**
+     * For an on/off setting whose on state stops something, like Disable Achievements. Toggle Everything Off then reads
+     * it as on instead of off.
+     */
+    var inverted: Boolean = false
 
     internal var requirements: List<Requirement> = emptyList()
 

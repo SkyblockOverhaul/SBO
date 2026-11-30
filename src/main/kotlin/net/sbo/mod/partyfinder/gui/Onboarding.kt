@@ -16,6 +16,8 @@ import net.sbo.mod.partyfinder.PartyTarget
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyView
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.time.TimeUtil
+import java.util.concurrent.TimeUnit
 import kotlin.math.floor
 
 internal data class OnboardingStep(
@@ -160,7 +162,7 @@ private const val TIP_WIDTH = 190f
 // The box's real height is only known after it was drawn once
 private const val TIP_HEIGHT = 70f
 // The page needs a moment after switching, before that the old page's elements would match
-private const val SETTLE_MS = 100L
+private val SETTLE_NANOS = TimeUnit.MILLISECONDS.toNanos(100)
 private const val CONTENT_WAIT_MS = 2000L
 
 private data class Spot(val step: Int, val rect: Rect?)
@@ -172,7 +174,7 @@ internal val Onboarding = component<OnboardingProps>("Onboarding") { props ->
     var tipHeight by useState(TIP_HEIGHT)
     val tipRef = useElementRef()
     val scrolledStep = useRef(-1)
-    val stepStart = useRef(System.currentTimeMillis())
+    val stepStartNanos = useRef(System.nanoTime())
     val document = useDocument()
 
     useEffect {
@@ -187,7 +189,7 @@ internal val Onboarding = component<OnboardingProps>("Onboarding") { props ->
     fun go(next: Int) {
         if (next > ONBOARDING_STEPS.lastIndex) return finish()
         val shown = next.coerceAtLeast(0)
-        stepStart.current = System.currentTimeMillis()
+        stepStartNanos.current = System.nanoTime()
         ONBOARDING_STEPS[shown].let { props.onShow(it.page, it.section) }
         step = shown
     }
@@ -196,8 +198,8 @@ internal val Onboarding = component<OnboardingProps>("Onboarding") { props ->
     // Layout changes (window size, loaded parties, scrolling) move the element, so its box is read again and again
     useInterval(50) {
         val current = ONBOARDING_STEPS.getOrNull(step) ?: return@useInterval
-        val waited = System.currentTimeMillis() - stepStart.current
-        if (waited < SETTLE_MS) return@useInterval
+        val waited = System.nanoTime() - stepStartNanos.current
+        if (waited < SETTLE_NANOS) return@useInterval
         // Elements hidden by CSS in small windows still match the selector
         val element = current.selector?.let { document.body.querySelector(it) }
             ?.takeIf { it.getBoundingClientRect().let { r -> r.width > 0 && r.height > 0 } }
@@ -276,7 +278,7 @@ internal fun tourParty(target: PartyTarget, own: MemberView?): PartyView {
         partySize = shown.maxSize,
         memberCount = 2,
         note = "Example party for the tour",
-        createdAt = System.currentTimeMillis() - 3 * 60_000L,
+        createdAt = TimeUtil.currentTimeMillis() - 3 * 60_000L,
         reqs = reqs,
         members = listOf(leader, MemberView("00000000000000000000000000000002", "ExampleMember"))
     )

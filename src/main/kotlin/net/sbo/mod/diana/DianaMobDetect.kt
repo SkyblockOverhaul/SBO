@@ -34,6 +34,8 @@ import net.sbo.mod.utils.Player as SboPlayer
 import net.sbo.mod.utils.TextUtil
 
 object DianaMobDetect {
+    private val cocoonedMobRegex = Regex("^§a§lCAUGHT!.*?You cocooned a (?<name>.+?)!.*$")
+
     private const val MYTHO_MOB_TYPE_CHAR = ""
 
     private const val ANNOUNCE_DELAY_MS = 5_000L
@@ -189,7 +191,7 @@ object DianaMobDetect {
         }
 
         Register.onChatMessage(
-            Regex("^§a§lCAUGHT!.*?You cocooned a (?<name>.+?)!.*$")
+            cocoonedMobRegex
         ) { _, matchResult ->
             val name = matchResult.groups["name"]?.value ?: return@onChatMessage
             val cleanName = name.removeFormatting()
@@ -512,24 +514,13 @@ object DianaMobDetect {
     }
 
     /**
-     * Returns confirmed, active rare Diana mob nametag armor stands.
+     * Returns confirmed rare Diana mob nametag armor stands regardless of waypoint receive settings.
      */
-    internal fun getTrackedRareMobs(): List<Pair<ArmorStand, RareMob>> {
-        return tracked.values.mapNotNull { stand ->
-            val name = stand.customName?.formattedString() ?: return@mapNotNull null
-            val mobType = RareMob.fromName(name) ?: return@mapNotNull null
-
-            if (mobType !in RareMobs.ReceiveMobs) return@mapNotNull null
-
-            stand to mobType
-        }
-    }
-
-    internal fun getTrackedRareMobEntities(): List<Pair<ArmorStand, String>> =
+    internal fun getTrackedRareMobs(): List<Pair<ArmorStand, RareMob>> =
         tracked.values.mapNotNull { stand ->
             val name = stand.customName?.formattedString() ?: return@mapNotNull null
             val mob = RareMob.fromName(name) ?: return@mapNotNull null
-            stand to mob.display
+            stand to mob
         }
 
     internal fun getKnownDianaMobEntityIds(): IntOpenHashSet =

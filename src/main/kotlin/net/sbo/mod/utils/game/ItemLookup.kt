@@ -73,6 +73,10 @@ class ItemLookup(private val stack: ItemStack) {
     val powerScroll: String
         get() = nbt?.getString("power_ability_scroll")?.orElse("").orEmpty()
 
+    /** The petInfo JSON text of a pet item. Empty when the item has none. */
+    val petInfo: String
+        get() = nbt?.getString("petInfo")?.orElse("").orEmpty()
+
     private var cleanLoreListCached: List<String>? = null
     val cleanLoreList: List<String>
         get() = cleanLoreListCached ?: stack[DataComponents.LORE]?.lines?.map { it.string.removeFormatting() }

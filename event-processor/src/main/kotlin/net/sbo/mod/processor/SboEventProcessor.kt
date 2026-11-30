@@ -16,15 +16,6 @@ object @fileName {
 }
 """
 
-private const val TEMPLATE_REGISTRY = """package net.sbo.mod.utils.events
-
-object SboEventGeneratedRegistry {
-    fun registerAll() {
-@functionCalls
-    }
-}
-"""
-
 private fun KSClassDeclaration.getClassHierarchy(): List<KSClassDeclaration> {
     val hierarchy = mutableListOf<KSClassDeclaration>()
     var current: KSClassDeclaration? = this
@@ -43,7 +34,6 @@ class SboEventProcessor(
 ) : SymbolProcessor {
 
     private val generatedObjects = mutableSetOf<String>()
-    private val registrySources = mutableSetOf<KSFile>()
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         val symbols = resolver.getSymbolsWithAnnotation(SBO_EVENT_ANNOTATION)
@@ -169,34 +159,8 @@ class SboEventProcessor(
 
             // Only mark the registrar as generated after successful writing.
             generatedObjects.add(registrarName)
-            registrySources.addAll(dependencies)
         }
 
         return deferredSymbols
     }
-
-    override fun finish() {
-        if (generatedObjects.isEmpty()) return
-
-        val registryFile = codeGenerator.createNewFile(
-            Dependencies(
-                aggregating = true,
-                sources = registrySources.toTypedArray()
-            ),
-            "net.sbo.mod.utils.events",
-            "SboEventGeneratedRegistry"
-        )
-
-        OutputStreamWriter(registryFile, Charsets.UTF_8).use { writer ->
-            writer.write(
-                TEMPLATE_REGISTRY.replace(
-                    "@functionCalls",
-                    generatedObjects.sorted().joinToString("\n") {
-                        "        $it.register()"
-                    }
-                )
-            )
-        }
-    }
 }
-

@@ -22,6 +22,7 @@ import net.sbo.mod.utils.hubcache.ChunkSnapshot
 import net.sbo.mod.utils.hubcache.HubChunkCache
 import net.sbo.mod.utils.hubcache.HubIsland
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.overlay.CachedOverlayText
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
@@ -72,6 +73,7 @@ object HubBoundsScan {
     private var gaps: List<Long> = emptyList()
     /** Cached chunks not read yet. */
     private var pending = 0
+    private var hudLines = emptyList<CachedOverlayText>()
 
     fun init() {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment) return
@@ -88,12 +90,14 @@ object HubBoundsScan {
                     gaps = emptyList()
                     islandChunkCount = 0
                     pending = 0
+                    hudLines = emptyList()
                     scan()
                 }
                 else -> scan()
             }
         }
         Register.onTick(UPDATE_TICKS) { if (active) updateCoverage() }
+        Register.onTick(1) { if (active) updateHudLines() }
     }
 
     /** The Chunk Cache empties on disconnect, so the HUD starts over too. */
@@ -105,6 +109,7 @@ object HubBoundsScan {
             gaps = emptyList()
             islandChunkCount = 0
             pending = 0
+            hudLines = emptyList()
         }
     }
 
@@ -182,9 +187,9 @@ object HubBoundsScan {
             val solid = solidByChunk[chunkKey] ?: return
             val i = (z and 15) * 16 + (x and 15)
             val bit = 1L shl (i and 63)
-            if ((solid[i shr 6] and bit) == 0L) return
+            if (solid[i shr 6] and bit == 0L) return
             val seen = visited.getOrPut(chunkKey) { LongArray(4) }
-            if ((seen[i shr 6] and bit) != 0L) return
+            if (seen[i shr 6] and bit != 0L) return
             seen[i shr 6] = seen[i shr 6] or bit
             queue.add(columnKey(x, z))
         }
@@ -202,11 +207,13 @@ object HubBoundsScan {
         return visited.keys
     }
 
-    /** The scan HUD: island chunks, missed chunks, an arrow to the nearest one and missed chunks per side. */
-    @SboEvent
-    fun onRender(event: RenderEvent) {
-        if (!active) return
-        val player = mc.player ?: return
+    /** Updates the scan text once a tick so drawing doesn't have to scan gaps or lay out new text. */
+    private fun updateHudLines() {
+        val player = mc.player
+        if (player == null) {
+            hudLines = emptyList()
+            return
+        }
         val lines = mutableListOf<String>()
         lines += "§6Hub scan §7$islandChunkCount island chunks, ${if (gaps.isEmpty()) "§a" else "§c"}${gaps.size} missed" +
             if (pending > 0) " §7(reading $pending cached)" else ""
@@ -226,7 +233,7 @@ object HubBoundsScan {
             // Yaw 0 looks at +z and grows clockwise, so this is the target's angle from straight ahead, clockwise.
             val targetYaw = Math.toDegrees(atan2(-dx, dz))
             val relative = Math.floorMod((targetYaw - player.yRot).roundToInt(), 360)
-            val arrow = ARROWS[((relative + 22) / 45) % 8]
+            val arrow = ARROWS[(relative + 22) / 45 % 8]
             lines += "§eNearest missed: §f§l$arrow §e${dist}m §7(x ${centerX(nearest).toInt()}, z ${centerZ(nearest).toInt()})"
 
             // Missed chunks per compass side of the player, north = -z.
@@ -250,18 +257,27 @@ object HubBoundsScan {
             lines += "§aWhole island loaded, /sbodebughubscan stop"
         }
 
+        hudLines = lines.mapIndexed { index, text ->
+            hudLines.getOrNull(index)?.also { it.text = text } ?: CachedOverlayText(text)
+        }
+    }
+
+    @SboEvent
+    fun onRender(event: RenderEvent) {
+        if (!active || mc.player == null || hudLines.isEmpty()) return
+        val font = mc.font
         val x = 6
         var y = mc.window.guiScaledHeight / 3
-        val width = lines.maxOf { mc.font.width(it) } + 6
-        event.context.fill(x - 3, y - 3, x + width - 3, y + lines.size * (mc.font.lineHeight + 1) + 1, 0x90000000.toInt())
-        for (line in lines) {
-            event.context.text(mc.font, line, x, y, -1, true)
-            y += mc.font.lineHeight + 1
+        val width = hudLines.maxOf { it.width(font) } + 6
+        event.context.fill(x - 3, y - 3, x + width - 3, y + hudLines.size * (font.lineHeight + 1) + 1, 0x90000000.toInt())
+        for (line in hudLines) {
+            event.context.text(font, line.orderedText, x, y, -1, true)
+            y += font.lineHeight + 1
         }
     }
 
     /** A block column packed into a long, x in the high and z in the low 32 bits. */
-    private fun columnKey(x: Int, z: Int): Long = (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
+    private fun columnKey(x: Int, z: Int): Long = x.toLong() shl 32 or (z.toLong() and 0xFFFFFFFFL)
     private fun columnX(key: Long): Int = (key shr 32).toInt()
     private fun columnZ(key: Long): Int = key.toInt()
 
@@ -352,8 +368,12 @@ object HubBoundsScan {
                 // Grass is bright (green inside the current bounds, magenta outside), everything else dark grey.
                 val top = grass.firstOrNull()
                 val color = if (top != null) {
-                    val shade = ((top.y - 60).coerceIn(0, 60) * 135 / 60) + 120
-                    if (inBounds(top)) (shade / 3 shl 16) or (shade shl 8) or (shade / 4) else (shade shl 16) or (shade / 5 shl 8) or shade
+                    val shade = (top.y - 60).coerceIn(0, 60) * 135 / 60 + 120
+                    if (inBounds(top)) {
+                        shade / 3 shl 16 or (shade shl 8) or shade / 4
+                    } else {
+                        shade shl 16 or (shade / 5 shl 8) or shade
+                    }
                 } else {
                     ((topY - 50).coerceIn(0, 100) * 50 / 100 + 35) * 0x010101
                 }
@@ -386,11 +406,11 @@ object HubBoundsScan {
             fun pos(g: Grass) = "${g.x} ${g.y} ${g.z}"
             report += "Main island: ${main.size} columns, ${mainGrass.size} grass blocks (${mainGrass.size - open.size} covered)," +
                 " ${mainGrass.count { !inBounds(it) }} outside current bounds"
-            report += "  min X ${mainGrass.minBy { it.x }.let(::pos)}, max X ${mainGrass.maxBy { it.x }.let(::pos)}"
-            report += "  min Z ${mainGrass.minBy { it.z }.let(::pos)}, max Z ${mainGrass.maxBy { it.z }.let(::pos)}"
-            report += "  min Y ${mainGrass.minBy { it.y }.let(::pos)}, max Y ${mainGrass.maxBy { it.y }.let(::pos)}"
+            report += "  min X ${pos(mainGrass.minBy { it.x })}, max X ${pos(mainGrass.maxBy { it.x })}"
+            report += "  min Z ${pos(mainGrass.minBy { it.z })}, max Z ${pos(mainGrass.maxBy { it.z })}"
+            report += "  min Y ${pos(mainGrass.minBy { it.y })}, max Y ${pos(mainGrass.maxBy { it.y })}"
             if (open.isNotEmpty()) {
-                report += "  open sky: min Y ${open.minBy { it.y }.let(::pos)}, max Y ${open.maxBy { it.y }.let(::pos)}"
+                report += "  open sky: min Y ${pos(open.minBy { it.y })}, max Y ${pos(open.maxBy { it.y })}"
             }
         }
         report.forEach { Chat.chat("§6[SBO] §e${it.take(300)}") }

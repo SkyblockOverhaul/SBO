@@ -1,20 +1,22 @@
 package net.sbo.mod.utils.waypoint
 
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
+import net.minecraft.locale.Language
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.network.chat.Component
+import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.burrows.ChainTracker
-import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
+import net.sbo.mod.diana.burrows.OpenBurrowFaces
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Warps
 import net.sbo.mod.settings.categories.Waypoints
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.render.FontMetrics
 import net.sbo.mod.utils.render.RenderUtils3D
-import java.awt.Color
 import java.time.Duration
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -99,6 +101,8 @@ class Waypoint(
     var preventStaleRareMobRemoval = false
 
     private var visualOrderText = EMPTY_FORMATTED_CHAR_SEQUENCE
+    private var visualTextLanguage: Language? = null
+    private var measuredFontGeneration = -1
 
     private var secondaryTextSource: String? = null
     private var secondaryText: Component? = null
@@ -168,21 +172,30 @@ class Waypoint(
     }
 
     private fun updateVisualText() {
-        if (visualTextDirty) {
+        val language = Language.getInstance()
+        val generation = FontMetrics.generation
+        val refreshLabels = language !== visualTextLanguage || generation != measuredFontGeneration
+        if (visualTextDirty || refreshLabels) {
             component = Component.nullToEmpty(formattedText)
             visualOrderText = component.visualOrderText
             textWidth = mc.font.width(visualOrderText)
             visualTextDirty = false
         }
 
-        if (secondaryVisualTextDirty) {
-            val component = Component.nullToEmpty(secondaryTextSource!!)
+        val secondarySource = secondaryTextSource
+        if (secondarySource != null && (secondaryVisualTextDirty || refreshLabels)) {
+            val component = Component.nullToEmpty(secondarySource)
             val visualOrderText = component.visualOrderText
 
             secondaryText = component
             secondaryVisualOrderText = visualOrderText
             secondaryTextWidth = mc.font.width(visualOrderText)
             secondaryVisualTextDirty = false
+        }
+
+        if (refreshLabels) {
+            visualTextLanguage = language
+            measuredFontGeneration = generation
         }
     }
 
@@ -200,9 +213,7 @@ class Waypoint(
         if (isClosest && !hidden) {
             val closest = when {
                 this.type == "rareMob" -> WaypointManager.getFinalClosestWarpToFixedTarget(this.pos)
-                // The warp key doesn't warp to a place near the chain you just finished
-                SpadeGuessOptimizer.isNearChainEnd(this) -> null
-                else -> WaypointManager.getFinalClosestWarp(this.pos)
+                else -> WaypointManager.guessWarp
             }
 
             this.formattedText = closest?.let {
@@ -249,57 +260,25 @@ class Waypoint(
     private fun updateDynamicOpacity(): Float =
         calculateDynamicOpacity(distanceToPlayer)
 
-    private fun getColor(): Color {
+    private fun getColor(): Int {
         if (Burrows.highlightChainEnds && (this.type == "guess" || this.type == "arrow" || this.type == "burrow") && ChainTracker.isChainEnd(this.pos, this.type)) {
-            return Color(Burrows.ChainEndColor)
+            return Burrows.ChainEndColor
         }
-        when (this.type) {
-            "guess", "arrow" -> {
-                if (isClosest) {
-                    return Color(Waypoints.ClosestGuessColor)
-                }
-                return Color(Waypoints.OtherGuessColor)
+        return when (this.type) {
+            "guess", "arrow" -> if (isClosest) Waypoints.ClosestGuessColor else Waypoints.OtherGuessColor
+            "burrow" -> when (this.text) {
+                "Guess" -> if (isClosest) Waypoints.ClosestGuessColor else Waypoints.OtherGuessColor
+                "Start" -> Waypoints.StartColor
+                "Mob" -> Waypoints.MobColor
+                "Treasure" -> Waypoints.TreasureColor
+                else -> 0xFFFFFF
             }
-            "burrow" -> {
-                if (this.text == "Guess") {
-                    return if (isClosest) Color(Waypoints.ClosestGuessColor) else Color(Waypoints.OtherGuessColor)
-                }
-                return when (this.text) {
-                    "Start" -> Color(Waypoints.StartColor)
-                    "Mob" -> Color(Waypoints.MobColor)
-                    "Treasure" -> Color(Waypoints.TreasureColor)
-                    else -> Color(255, 255, 255) // shouldn't happen
-                }
-            }
-            "rareMob" -> {
-                return Color(Waypoints.RareMobColor)
-            }
-            "world" -> {
-                return Color(Waypoints.OtherWaypointColor)
-            }
-            "subGuess" -> {
-                return Color(Waypoints.SubGuessColor)
-            }
-            "spadeSpot" -> {
-                return Color(Burrows.SpadeGuessOptimizerColor)
-            }
-            "debug" -> {
-                return Color(255, 255, 255)
-            }
+            "rareMob" -> Waypoints.RareMobColor
+            "world" -> Waypoints.OtherWaypointColor
+            "subGuess" -> Waypoints.SubGuessColor
+            "spadeSpot" -> Burrows.SpadeGuessOptimizerColor
+            else -> 0xFFFFFF
         }
-        return Color(255, 255, 255) // shouldn't happen
-    }
-
-    private class RgbAndHex(val rgb: FloatArray, val hex: Int)
-
-    private fun getRgbAndHex(): RgbAndHex {
-        val color = getColor()
-
-        val r = color.red / 255f
-        val g = color.green / 255f
-        val b = color.blue / 255f
-
-        return RgbAndHex(floatArrayOf(r, g, b), color.rgb)
     }
 
     fun format(rareMobWaypoints: List<Waypoint>) {
@@ -351,22 +330,18 @@ class Waypoint(
         formatted = true
     }
 
-    private fun applyAlpha(color: Int, alpha: Float): Int {
-        val clampedAlpha = (alpha.coerceIn(0f, 1f) * 255f).toInt()
-        return color and 0x00FFFFFF or (clampedAlpha shl 24)
-    }
-
     fun isOlderThan(duration: Duration): Boolean = this.creationNs + duration.toNanos() < System.nanoTime()
+
+    private fun getOpenFaces(): List<List<Vec3>>? {
+        if (!Burrows.avoidDeadMobHitbox) return null
+        if (type != "burrow" && type != "guess" && type != "arrow") return null
+        return OpenBurrowFaces.find(pos.toBlockPos())
+    }
 
     fun render(context: LevelRenderContext) {
         if (!this.formatted || this.hidden) return
 
         updateVisualText()
-
-        val rgbAndHex = getRgbAndHex()
-
-        val waypointOpacity = this.dynamicOpacity
-        val waypointTextOpacity = (Waypoints.waypointTextOpacity / 100.0).toFloat()
 
         RenderUtils3D.renderWaypoint(
             context,
@@ -386,12 +361,13 @@ class Waypoint(
             //$$ secondaryVisualOrderText,
             //#endif
             this.pos,
-            rgbAndHex.rgb,
-            applyAlpha(rgbAndHex.hex, waypointTextOpacity),
-            waypointOpacity,
+            getColor(),
+            (Waypoints.waypointTextOpacity / 100.0).toFloat(),
+            this.dynamicOpacity,
             this.line,
             Waypoints.dianaLineWidth.toFloat(),
-            if (type == "subGuess") false else Waypoints.showBeaconBeam
+            if (type == "subGuess") false else Waypoints.showBeaconBeam,
+            getOpenFaces()
         )
     }
 }

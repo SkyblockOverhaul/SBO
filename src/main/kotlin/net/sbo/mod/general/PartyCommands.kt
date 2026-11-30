@@ -37,6 +37,7 @@ object PartyCommands {
     // For count+percent: use fmt("Label", count, "ITEM_KEY", "MOB_KEY")
 
     private val commandRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
+    private val commandSeparator = Regex("\\s+")
 
     val settings = PartyCommands
 
@@ -244,7 +245,7 @@ object PartyCommands {
         Register.onChatMessage(commandRegex) { _, matchResult ->
             val unformattedPlayerName = matchResult.groupValues[1]
             val fullMessage = matchResult.groupValues[2]
-            val messageParts = fullMessage.trim().split(Regex("\\s+"))
+            val messageParts = fullMessage.trim().split(commandSeparator)
             val command = messageParts.getOrNull(0)?.lowercase()?.removeFormatting() ?: return@onChatMessage
             val secondArg = messageParts.getOrNull(1)
             val playerName = getPlayerName(unformattedPlayerName)

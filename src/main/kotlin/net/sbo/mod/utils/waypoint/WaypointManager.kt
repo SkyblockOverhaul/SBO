@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.BlockPos
+import net.minecraft.util.ARGB
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockState
@@ -12,6 +13,7 @@ import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.burrows.BurrowDetector
+import net.sbo.mod.diana.burrows.BurrowRoute
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
 import net.sbo.mod.settings.categories.Burrows
@@ -31,7 +33,6 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.render.RenderUtils3D
 import net.sbo.mod.utils.render.WaypointRenderer
-import java.awt.Color
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -68,15 +69,12 @@ object WaypointManager {
         return patcherWaypoints
     }
 
-    private val playerDeathRegex = Regex("""^\s*☠\s+(?:\[[^\]\r\n]+\]\s*)*([A-Za-z0-9_]{1,16}) .+\.\s*$""")
-
     private val waypoints = mutableMapOf<String, MutableList<Waypoint>>()
     private class PreparedLine(
         val start: Vec3,
         val end: Vec3,
-        val rgb: FloatArray,
-        val width: Float,
-        val opacity: Float
+        val color: Int,
+        val width: Float
     )
     private var preparedSubGuessLines: List<PreparedLine> = emptyList()
     private var preparedGuessChainLines: List<PreparedLine> = emptyList()
@@ -146,14 +144,12 @@ object WaypointManager {
             }
         }
 
-        Register.onChatMessage(playerDeathRegex, noFormatting = true) { _, match ->
-            val victim = match.groupValues[1]
-            val player = if (victim == "You") Player.getName() ?: return@onChatMessage else victim
-
-            waypoints["rareMob"]?.removeAll { waypoint ->
-                val spawner = waypoint.rareMobSentBy?.removeFormatting()?.substringAfterLast(']')?.trim()
-                spawner.equals(player, ignoreCase = true)
-            }
+        // The player who dug a rare mob's burrow dying always kills the mob, someone else dying doesn't
+        Register.onChatMessage(Regex("""^\s*☠ (?<player>[A-Za-z0-9_]{1,16}) .+$"""), noFormatting = true) { _, match ->
+            if (!World.isInHub()) return@onChatMessage
+            val dead = match.groups["player"]?.value ?: return@onChatMessage
+            val name = if (dead == "You") Player.getName().orEmpty() else dead
+            if (name.isNotEmpty()) removeRareMobWaypointsOfSpawner(name)
         }
 
         Register.onTick(1) { _ ->
@@ -342,7 +338,11 @@ object WaypointManager {
             // All arrow-guess traversal is finished, so clean up the associated state.
             duplicateArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
 
-            val bestGuessWp = getBestGuess()
+            // The line and the warp text go to the guess the warp is for, after warping another one can be the nearest
+            val nearestGuess = getBestGuess()
+            // The Spade Guess Optimizer's place is near the chain you just finished, no warp needed
+            guessWarp = nearestGuess?.takeUnless { SpadeGuessOptimizer.isNearChainEnd(it) }?.let { getFinalClosestWarp(it.pos) }
+            val bestGuessWp = guessWarp?.let(::getWarpPoint)?.let { getBestGuessAt(it.pos) } ?: nearestGuess
 
             val rareWp = getWaypointsOfType("rareMob")
 
@@ -651,6 +651,20 @@ object WaypointManager {
     }
 
     /**
+     * Removes the rare mob waypoints sent by a player, their mobs die with them.
+     * @param name The player's name, without rank.
+     */
+    private fun removeRareMobWaypointsOfSpawner(name: String) {
+        val waypoints = getWaypointsOfType("rareMob").filter {
+            it.rareMobSentBy?.removeFormatting()?.trim()?.substringAfterLast(' ').equals(name, ignoreCase = true)
+        }
+        for (waypoint in waypoints) {
+            removeWaypoint(waypoint)
+            Chat.chat("§6[SBO] §eRemoved the ${waypoint.rareMobType?.display} waypoint by §r${waypoint.rareMobSentBy}§e since they died.")
+        }
+    }
+
+    /**
      * Renders all waypoints in the management system.
      * @param context The world render context.
      */
@@ -672,7 +686,7 @@ object WaypointManager {
 
     private fun renderSubGuessLines(context: LevelRenderContext) {
         preparedSubGuessLines.forEach { line ->
-            RenderUtils3D.drawLine(context, line.start, line.end, line.rgb, line.width, line.opacity)
+            RenderUtils3D.drawLine(context, line.start, line.end, line.color, line.width)
         }
     }
 
@@ -683,8 +697,7 @@ object WaypointManager {
         val lineWidth = Waypoints.dianaLineWidth.toFloat()
 
         preparedSubGuessLines = if (!Burrows.showArrowSubGuesses) emptyList() else {
-            val color = Color(Waypoints.SubGuessColor)
-            val rgb = floatArrayOf(color.red / 255f, color.green / 255f, color.blue / 255f)
+            val rgb = Waypoints.SubGuessColor
             ArrowGuessBurrow.allGuesses.flatMap { guess ->
                 guess.getVisibleChain().zipWithNext { a, b ->
                     val opacity = (if (dynamicOpacity) calculateDynamicOpacity(playerPos.distanceTo(b.center())) else waypointOpacity)
@@ -692,7 +705,7 @@ object WaypointManager {
                     PreparedLine(
                         a.center().toVec3d().add(0.0, 0.5, 0.0),
                         b.center().toVec3d().add(0.0, 0.5, 0.0),
-                        rgb, lineWidth, opacity
+                        ARGB.color(opacity, rgb), lineWidth
                     )
                 }
             }
@@ -700,8 +713,7 @@ object WaypointManager {
 
         preparedGuessChainLines = if (!Waypoints.drawOptimalOrderLines) emptyList() else {
             val chain = buildGreedyGuessChain(playerPos)
-            val color = Color(Waypoints.OptimalOrderLineColor)
-            val rgb = floatArrayOf(color.red / 255f, color.green / 255f, color.blue / 255f)
+            val rgb = Waypoints.OptimalOrderLineColor
             val width = (lineWidth / 1.6f).coerceIn(1.0f, 20.0f)
             chain.asSequence().zipWithNext().mapIndexedNotNull { index, (a, b) ->
                 val bDistance = playerPos.distanceTo(b.pos)
@@ -712,7 +724,7 @@ object WaypointManager {
                 PreparedLine(
                     a.pos.toVec3d().add(0.5, 1.0, 0.5),
                     b.pos.toVec3d().add(0.5, 1.0, 0.5),
-                    rgb, width, opacity
+                    ARGB.color(opacity, rgb), width
                 )
             }.toList()
         }
@@ -750,7 +762,7 @@ object WaypointManager {
 
     private fun renderGuessChainLines(context: LevelRenderContext) {
         preparedGuessChainLines.forEach { line ->
-            RenderUtils3D.drawLine(context, line.start, line.end, line.rgb, line.width, line.opacity)
+            RenderUtils3D.drawLine(context, line.start, line.end, line.color, line.width)
         }
     }
 
@@ -938,6 +950,10 @@ object WaypointManager {
         return known + arrow + spade
     }
 
+    /** The warp for the closest guess, null if going there without a warp is faster. */
+    var guessWarp: String? = null
+        private set
+
     private fun getBestGuess(): Waypoint? = getBestGuessAt(Player.getLastPosition())
 
     private fun getBestGuessAt(pos: SboVec): Waypoint? {
@@ -946,11 +962,13 @@ object WaypointManager {
         SpadeGuessOptimizer.shownSpot()?.let { return it }
         // Nor a burrow while the place is gone for a spade use there, the next place comes once its guess settled
         if (SpadeGuessOptimizer.hidesBurrows()) return null
-        return getAllGuessesAndBurrows()
-            .asSequence()
-            .filter { !it.hidden }
-            .minByOrNull { if (ignoreYLevel) it.pos.distanceToIgnoringY(pos) else it.pos.distanceTo(pos) }
+        val targets = getAllGuessesAndBurrows().filter { !it.hidden }
+        if (Warps.groupNearbyBurrows || Warps.chainEndsLast) return BurrowRoute.first(pos, targets)
+        return targets.minByOrNull { if (ignoreYLevel) it.pos.distanceToIgnoringY(pos) else it.pos.distanceTo(pos) }
     }
+
+    /** The hub warp and the added warps, if unlocked. */
+    fun allowedWarps(): List<WarpPoint> = (listOf(hubWarpPoint) + Warps.allowedWarps.map { it.warpPoint }).filter { it.unlocked }
 
     /**
      * Gets the closest warp point to a given position.
@@ -1122,10 +1140,7 @@ object WaypointManager {
     }
 
     fun warpToGuess() {
-        val bestGuess = getBestGuess() ?: return
-        // The Spade Guess Optimizer's place is near the chain you just finished, no warp needed
-        if (SpadeGuessOptimizer.isNearChainEnd(bestGuess)) return
-        getFinalClosestWarp(bestGuess.pos)?.let { executeWarpCommand(it) } ?: return
+        guessWarp?.let { executeWarpCommand(it) }
     }
 
     fun warpToRareMob() {
