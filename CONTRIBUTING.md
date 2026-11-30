@@ -158,7 +158,7 @@ See [DOCS.md](DOCS.md).
 
 ## Pull Request Guidelines
 
-1. **Target Branch**: Submit PRs to the `Diana-V2` branch. The `main` branch is not actively developed and only receives changes in rare cases. All development happens on `Diana-V2`.
+1. **Target Branch**: Submit PRs to the `dev` branch. All development happens on `dev`. The `stable` branch holds the released code and only gets `dev` merged in for a release.
 2. **Branch naming**: Use descriptive branch names like `feature/new-tracker` or `fix/burrow-detection`
 3. **Commit messages**: Use clear, concise messages describing what changed
 4. **Testing**: Test your changes in-game before submitting
