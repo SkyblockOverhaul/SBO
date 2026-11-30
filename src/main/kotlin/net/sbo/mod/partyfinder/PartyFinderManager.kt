@@ -48,9 +48,9 @@ object PartyFinderManager {
     const val NOTE_MAX_LINES = 2
     private val JOIN_REQUEST_COOLDOWN = TimeUnit.SECONDS.toNanos(30)
     // Invited players join right away through SBO's auto accept, so after 10 seconds they won't join anymore
-    private val INVITE_HOLD_MS = TimeUnit.SECONDS.toMillis(10)
+    private val INVITE_HOLD_NANOS = TimeUnit.SECONDS.toNanos(10)
     private val partyChatRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
-    private val QUIET_QUEUE_HINT_AFTER = TimeUnit.MINUTES.toMillis(10)
+    private val QUIET_QUEUE_HINT_NANOS = TimeUnit.MINUTES.toNanos(10)
     // The party message needs a moment to reach the player before the kick
     private const val HYPIXEL_KICK_DELAY_MS = 800L
     private const val HYPIXEL_KICK_SETTLE_MS = 1000L
@@ -111,8 +111,8 @@ object PartyFinderManager {
     var createProblems: Pair<String, List<Problem>>? = null
         private set
 
-    // When the party was queued and nobody joined since, 0 once someone joined or the hint was shown
-    private var quietSince = 0L
+    // When the party was queued and nobody joined since, null once someone joined or the hint was shown
+    private var quietSinceNanos: Long? = null
 
     // Join requests come over the socket, private messages are only the fallback, so once per game start is enough
     private var dmHintShown = false
@@ -138,7 +138,7 @@ object PartyFinderManager {
 
     // Roles players picked when they asked to join, by uuid without dashes
     private val memberRoles = mutableMapOf<String, String>()
-    // When a player was invited, by lowercase name. The place stays theirs until they join or INVITE_HOLD_MS is over
+    // When a player was invited, by lowercase name. The place stays theirs until they join or INVITE_HOLD_NANOS is over
     private val invitedAt = mutableMapOf<String, Long>()
     // When a player was invited with a role, by uuid without dashes
     private val roleInvites = mutableMapOf<String, Long>()
@@ -499,7 +499,7 @@ object PartyFinderManager {
             updateRetried = false
             inQueue = true
             queuedParty = party
-            quietSince = System.currentTimeMillis()
+            quietSinceNanos = System.nanoTime()
             SBOEvent.emit(PartyFinderRefreshListEvent())
             if (party.partyType == "kuudra") HypixelPartyFinder.onListedOnSbo()
 
@@ -613,30 +613,31 @@ object PartyFinderManager {
 
     /** Places that are neither taken by party members nor held for a player invited in the last 10 seconds. */
     private fun freePlaces(): Int {
-        val now = System.currentTimeMillis()
-        invitedAt.values.removeIf { now - it >= INVITE_HOLD_MS }
+        val now = System.nanoTime()
+        invitedAt.values.removeIf { now - it >= INVITE_HOLD_NANOS }
         return partySize - partyMemberCount - invitedAt.size
     }
 
     private fun holdPlace(playerName: String) {
-        invitedAt[playerName.lowercase()] = System.currentTimeMillis()
+        invitedAt[playerName.lowercase()] = System.nanoTime()
     }
 
     /** The role has a free place, counting players in the party and the ones invited in the last 10 seconds. */
     private fun roleOpen(role: String, except: String? = null): Boolean {
         val wanted = draft?.wantedRoles.orEmpty()
         if (wanted.isEmpty()) return true
-        val now = System.currentTimeMillis()
+        val now = System.nanoTime()
         val inParty = partyMember.asSequence().map { it.replace("-", "") }.toSet()
         val holders = memberRoles.count { (uuid, r) ->
-            r == role && uuid != except && (uuid in inParty || now - (roleInvites[uuid] ?: 0L) < INVITE_HOLD_MS)
+            val invitedAt = roleInvites[uuid]
+            r == role && uuid != except && (uuid in inParty || invitedAt != null && now - invitedAt < INVITE_HOLD_NANOS)
         }
         return holders < wanted.count { it == role }
     }
 
     private fun holdRole(uuid: String, role: String) {
         memberRoles[uuid] = role
-        roleInvites[uuid] = System.currentTimeMillis()
+        roleInvites[uuid] = System.nanoTime()
     }
 
     private fun openRoleLabels(target: PartyTarget): String {
@@ -820,7 +821,7 @@ object PartyFinderManager {
         if (!inQueue && pause == null) return
         if (!isLeader || !TextUtil.isPlayerName(playerName) || playerName.equals(Player.getName(), ignoreCase = true)) return
         val current = pause?.draft ?: draft ?: return
-        quietSince = 0L
+        quietSinceNanos = null
         hypixelJoinChecks++
         val checkedName = playerName.lowercase()
         joinsBeingChecked += checkedName
@@ -1134,7 +1135,7 @@ object PartyFinderManager {
         val joinedPlayer = partyJoinMatchers.firstNotNullOfOrNull { it.matchGroup(text, 1) }
         if (joinedPlayer != null) {
             invitedAt.remove(TextUtil.getPlayerName(joinedPlayer).lowercase())
-            quietSince = 0L
+            quietSinceNanos = null
             updateBool = true
             partyMemberCount += 1
             match = true
@@ -1199,8 +1200,9 @@ object PartyFinderManager {
     }
 
     private fun checkQuietQueue() {
-        if (!inQueue || quietSince == 0L || System.currentTimeMillis() - quietSince < QUIET_QUEUE_HINT_AFTER) return
-        quietSince = 0L
+        val queuedAt = quietSinceNanos ?: return
+        if (!inQueue || System.nanoTime() - queuedAt < QUIET_QUEUE_HINT_NANOS) return
+        quietSinceNanos = null
         SBOKotlin.toast(
             Component.literal("SBO Party Finder").withStyle(ChatFormatting.GOLD),
             Component.literal("Nobody joined in 10 minutes. Try lowering your requirements.").withStyle(ChatFormatting.YELLOW)

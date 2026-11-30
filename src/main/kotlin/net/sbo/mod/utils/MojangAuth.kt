@@ -11,6 +11,7 @@ import net.sbo.mod.SBOKotlin
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.http.SboApi
+import java.util.concurrent.TimeUnit
 
 /**
  * Mojang login like a server join, gets the SBO key of the playing account without Discord. Only needed
@@ -24,7 +25,7 @@ object MojangAuth {
     private const val SET_UP_TEXT = "Your SBO key was set up automatically."
 
     // Mojang allows 6 joins per 30 s and the player needs them for servers, so no retry loop
-    private const val RETRY_AFTER_MS = 60_000L
+    private val RETRY_AFTER_NANOS = TimeUnit.MINUTES.toNanos(1)
 
     class Failure(val code: String, val message: String)
 
@@ -34,7 +35,7 @@ object MojangAuth {
     private var running = false
     private val waiting = mutableListOf<(String?, Failure?) -> Unit>()
     private var lastFailure: Failure? = null
-    private var failedAt = 0L
+    private var failedAtNanos: Long? = null
 
     /** Runs [block] with the key, logs in with Mojang first when there is none. Callbacks run on any thread. */
     fun ensureKey(onFail: (Failure) -> Unit, block: (String) -> Unit) {
@@ -42,7 +43,7 @@ object MojangAuth {
         var recent: Failure? = null
         var start = false
         synchronized(lock) {
-            recent = lastFailure?.takeIf { System.currentTimeMillis() - failedAt < RETRY_AFTER_MS }
+            recent = lastFailure?.takeIf { failedAtNanos.let { it != null && System.nanoTime() - it < RETRY_AFTER_NANOS } }
             if (recent == null) {
                 waiting += { s, failure -> if (s != null) block(s) else onFail(failure!!) }
                 start = !running
@@ -57,7 +58,7 @@ object MojangAuth {
         val callbacks = synchronized(lock) {
             running = false
             lastFailure = failure
-            if (failure != null) failedAt = System.currentTimeMillis()
+            if (failure != null) failedAtNanos = System.nanoTime()
             waiting.toList().also { waiting.clear() }
         }
         callbacks.forEach { it(key, failure) }

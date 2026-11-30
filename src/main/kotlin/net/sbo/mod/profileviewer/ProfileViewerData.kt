@@ -12,6 +12,7 @@ import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.PlayerStats
 import net.sbo.mod.partyfinder.api.TrackingData
 import net.sbo.mod.utils.Player
+import java.util.concurrent.TimeUnit
 
 internal data class ViewedProfile(
     val uuid: String,
@@ -21,7 +22,7 @@ internal data class ViewedProfile(
     val tracking: TrackingData? = null,
     val profile: String? = null,
     val dataAt: Long? = null,
-    val refreshAt: Long = 0,
+    val refreshAtNanos: Long? = null,
     val networth: Networth? = null,
     val skillAverage: Double? = null,
     val general: GeneralStats? = null,
@@ -29,14 +30,14 @@ internal data class ViewedProfile(
     val byOption: Map<String, Map<String, Map<String, Map<String, Map<String, JsonElement>>>>> = emptyMap(),
     val items: PlayerItems? = null
 ) {
-    constructor(player: PlayerStats, loadedAt: Long) : this(
+    constructor(player: PlayerStats, loadedAtNanos: Long) : this(
         uuid = player.uuid,
         name = player.name,
         stats = player.stats,
         tracking = player.tracking,
         profile = player.profileName.ifBlank { null },
         dataAt = player.dataAt.takeIf { it > 0 },
-        refreshAt = loadedAt + player.refreshIn * 1000L,
+        refreshAtNanos = player.refreshIn.takeIf { it > 0 }?.let { loadedAtNanos + TimeUnit.SECONDS.toNanos(it.toLong()) },
         networth = player.networth,
         skillAverage = player.general?.skillAverage ?: player.skillAverage,
         general = player.general,
@@ -47,6 +48,12 @@ internal data class ViewedProfile(
     fun anyStat(statId: String): JsonElement? = stats.values.asSequence().flatMap { it.values }.firstNotNullOfOrNull { it[statId] }
 
     val ironman: Boolean get() = (anyStat("ironman") as? JsonPrimitive)?.booleanOrNull == true
+
+    fun refreshWaitMillis(): Long {
+        val deadline = refreshAtNanos ?: return 0L
+        val remaining = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+        return remaining.takeIf { it >= 1000 } ?: 0L
+    }
 }
 
 internal data class PerValue(val subType: String, val statId: String, val optionId: String)
@@ -90,7 +97,7 @@ internal object ProfileViewerApi {
         return items
     }
 
-    private fun viewed(stats: PlayerStats) = ViewedProfile(stats, PlayerStatsCache.loadedAt(stats.uuid) ?: System.currentTimeMillis())
+    private fun viewed(stats: PlayerStats) = ViewedProfile(stats, PlayerStatsCache.loadedAtNanos(stats.uuid) ?: System.nanoTime())
 
     fun cached(nameOrUuid: String): ViewedProfile? = PlayerStatsCache.cached(nameOrUuid)?.let(::viewed)
 

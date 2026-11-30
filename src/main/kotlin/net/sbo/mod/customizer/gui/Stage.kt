@@ -35,9 +35,9 @@ internal data class StageProps(val customizer: OwnCustomizerResponse?, val setti
 internal val Stage = component<StageProps>("CustomizerStage") { (customizer, settings, textSizes) ->
     val model = useMemo { FakePlayer.ofLocalPlayer() }
     /** A new frame number draws the stage again; the colors read the time themselves. */
-    val frame = useState(0L)
+    val frame = useState(-1L)
     val moving = settings != null && ALL_PARTS.any { CustomizerEffects.moves(settings.colorOf(it), it) }
-    useInterval(FRAME_MS) { if (moving) frame.value = System.currentTimeMillis() / FRAME_MS }
+    useInterval(FRAME_MS) { if (moving) frame.value = CustomizerEffects.animationTimeMillis() / FRAME_MS }
 
     val preview = if (customizer != null && settings != null) previewOf(customizer, settings) else null
     val name = Player.accountName()

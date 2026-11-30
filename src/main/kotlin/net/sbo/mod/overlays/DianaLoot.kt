@@ -167,23 +167,24 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
     // A shuriken counts once it leaves the inventory shortly after a click with one in hand; drops and
     // moving stacks in a screen only resync the count
-    private const val SHURIKEN_USE_WINDOW_MS = 1500L
-    private var shurikenClickAt = 0L
-    private var shurikenDropAt = 0L
+    private val SHURIKEN_USE_WINDOW_NANOS = TimeUnit.MILLISECONDS.toNanos(1500)
+    private var shurikenClickAtNanos: Long? = null
+    private var shurikenDropAtNanos: Long? = null
     // -1 while no click is being watched
     private var shurikenCount = -1
 
     private fun shurikenTracker() {
         Register.onTick(1) {
             if (shurikenCount < 0) return@onTick
-            val now = System.currentTimeMillis()
-            if (now - shurikenClickAt > SHURIKEN_USE_WINDOW_MS || !isDiana()) {
+            val now = System.nanoTime()
+            if (shurikenClickAtNanos.let { it == null || now - it > SHURIKEN_USE_WINDOW_NANOS } || !isDiana()) {
                 shurikenCount = -1
                 return@onTick
             }
             val count = countShurikens()
             val used = shurikenCount - count
-            val moved = mc.screen != null || now - shurikenDropAt <= SHURIKEN_USE_WINDOW_MS
+            val droppedRecently = shurikenDropAtNanos?.let { now - it <= SHURIKEN_USE_WINDOW_NANOS } == true
+            val moved = mc.screen != null || droppedRecently
             if (used > 0 && !moved) Tracker.trackItem("FAKE_SHURIKEN", used, enforceCooldown = false)
             shurikenCount = count
         }
@@ -203,13 +204,13 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
     @SboEvent
     fun shurikenDrop(event: ItemDropEvent) {
-        shurikenDropAt = System.currentTimeMillis()
+        shurikenDropAtNanos = System.nanoTime()
     }
 
     private fun onShurikenClick() {
         // Counted before the server takes the shuriken away
         if (shurikenCount < 0) shurikenCount = countShurikens()
-        shurikenClickAt = System.currentTimeMillis()
+        shurikenClickAtNanos = System.nanoTime()
     }
 
     private fun countShurikens(): Int {

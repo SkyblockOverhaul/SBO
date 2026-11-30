@@ -10,6 +10,7 @@ import net.minecraft.world.inventory.ContainerInput
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.config.KeybindEntry
 import net.sbo.mod.settings.categories.Keybinds
+import java.util.concurrent.TimeUnit
 
 /**
  * Keys to equip a loadout or change the page in Hypixel's Loadouts menu, without moving the mouse.
@@ -25,12 +26,12 @@ object LoadoutKeybinds {
     private val LOADOUT_SLOTS = intArrayOf(14, 15, 16, 23, 24, 25, 32, 33, 34, 41, 42, 43)
     private const val PREVIOUS_PAGE_SLOT = 17
     private const val NEXT_PAGE_SLOT = 44
-    private const val CLICK_COOLDOWN_MS = 200L
+    private val CLICK_COOLDOWN_NANOS = TimeUnit.MILLISECONDS.toNanos(200)
 
     private val LOCKED = Regex("""Loadout \d+ Locked""")
     private const val UNUSED = "You must customize this loadout"
 
-    private var lastClick = 0L
+    private var lastClickNanos: Long? = null
 
     fun init() {
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
@@ -65,9 +66,10 @@ object LoadoutKeybinds {
             }
         }
 
-        val now = System.currentTimeMillis()
-        if (now - lastClick < CLICK_COOLDOWN_MS) return true
-        lastClick = now
+        val now = System.nanoTime()
+        val lastClick = lastClickNanos
+        if (lastClick != null && now - lastClick < CLICK_COOLDOWN_NANOS) return true
+        lastClickNanos = now
 
         val player = mc.player ?: return true
         mc.gameMode?.handleContainerInput(screen.menu.containerId, slot, 0, ContainerInput.PICKUP, player)

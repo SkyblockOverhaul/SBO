@@ -51,8 +51,9 @@ import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.partyfinder.PartyListFilter
-import java.util.UUID
 import net.sbo.mod.utils.TextUtil
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 internal data class PartiesProps(
     val target: PartyTarget,
@@ -134,12 +135,13 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
         if (autoRefresh > 0) setInterval(autoRefresh * 1000L) { load() }
     }
 
-    val lastManual = useRef(0L)
+    val lastManualNanos = useRef<Long?>(null)
     fun refreshNow() {
-        val now = System.currentTimeMillis()
+        val now = System.nanoTime()
         // The server only allows a limited number of list requests, so spamming F5 shouldn't use them all up
-        if (loading || now - lastManual.current < 2_000) return
-        lastManual.current = now
+        val lastManual = lastManualNanos.current
+        if (loading || lastManual != null && now - lastManual < TimeUnit.SECONDS.toNanos(2)) return
+        lastManualNanos.current = now
         manual.current = true
         refresh.update { it + 1 }
     }
@@ -171,20 +173,20 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
     val ownStatsRefresh = useState(0)
     val ownLoading = useRef(emptySet<String>())
     // Stats that failed to load are retried after 2 minutes
-    val ownFailed = useRef(emptyMap<String, Long>())
+    val ownFailedNanos = useRef(emptyMap<String, Long>())
     fun meFor(party: PartyView, partyTarget: PartyTarget): MemberView? =
         if (OwnStats.statOptions(partyTarget, party.options) == OwnStats.statOptions(partyTarget)) props.ownFor(partyTarget)
         else OwnStats.cached(partyTarget, party.options)
     useEffect(parties) {
-        val now = System.currentTimeMillis()
+        val now = System.nanoTime()
         fun keyOf(partyTarget: PartyTarget, options: Map<String, String>) = "${partyTarget.key}?$options"
         val wanted = parties.orEmpty().asSequence().mapNotNull { party ->
             val partyTarget = target.forParty(party)
             val options = OwnStats.statOptions(partyTarget, party.options)
             val key = keyOf(partyTarget, options)
-            val failedAt = ownFailed.current[key]
+            val failedAt = ownFailedNanos.current[key]
             val skip = (options == OwnStats.statOptions(partyTarget) || OwnStats.cached(partyTarget, options) != null
-                || key in ownLoading.current) || failedAt != null && now - failedAt < 2 * 60_000
+                || key in ownLoading.current) || failedAt != null && now - failedAt < TimeUnit.MINUTES.toNanos(2)
             if (skip) null else partyTarget to options
         }.distinctBy { (partyTarget, options) -> keyOf(partyTarget, options) }
         .toList()
@@ -193,7 +195,7 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
         OwnStats.getMany(wanted, onError = { partyTarget, options, _ ->
             val key = keyOf(partyTarget, options)
             ownLoading.current = ownLoading.current - key
-            ownFailed.current += key to System.currentTimeMillis()
+            ownFailedNanos.current += key to System.nanoTime()
         }) { partyTarget, options, _ ->
             ownLoading.current = ownLoading.current - keyOf(partyTarget, options)
             ownVersion.current++

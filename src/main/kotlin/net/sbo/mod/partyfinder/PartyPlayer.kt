@@ -10,6 +10,7 @@ import net.sbo.mod.utils.data.AchievementStats
 import net.sbo.mod.utils.data.AchievementStatsResponse
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.SboApi
+import net.sbo.mod.utils.time.TimeUtil
 import java.util.concurrent.TimeUnit
 
 object PartyPlayer {
@@ -59,7 +60,7 @@ object PartyPlayer {
 
     /** The message when the force reload is still on cooldown, null when it went through. */
     fun reloadWait(stats: PlayerStats): String? {
-        val minutes = (System.currentTimeMillis() - stats.dataAt) / 60_000
+        val minutes = (TimeUtil.currentTimeMillis() - stats.dataAt) / 60_000
         if (minutes < 1 || stats.refreshIn <= 0) return null
         val wait = if (stats.refreshIn >= 60) "${stats.refreshIn / 60}m ${stats.refreshIn % 60}s" else "${stats.refreshIn}s"
         return "Your stats are from $minutes min ago. SBO loads them from Hypixel at most every 5 minutes, try again in $wait."

@@ -60,6 +60,7 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.partyfinder.FavoritePlayer
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
+import net.sbo.mod.utils.time.TimeUtil
 import java.util.Locale
 import kotlin.random.Random
 import net.sbo.mod.utils.math.NumberUtil
@@ -183,7 +184,7 @@ object ProfileViewerGui {
         var partyError by useState<String?>(null)
         // Bumped when item stacks are built, so the slots draw them
         var stacksBuilt by useState(0)
-        val now = useState(System.currentTimeMillis())
+        val now = useState(TimeUtil.currentTimeMillis())
         useSboScale(UiScale.own(config.uiScale))
         val theme = useSboTheme("profileviewer", config.theme, config.ownFont)
         useBodyClass("pf-hypixel", theme.hypixelColors)
@@ -194,7 +195,7 @@ object ProfileViewerGui {
             PartyCategories.get { loaded -> if (loaded != null) data = loaded else error = "Could not load the categories from the SBO server." }
         }
         useInterval(1000) {
-            now.set(System.currentTimeMillis())
+            now.set(TimeUtil.currentTimeMillis())
             members = partyUuids
             hasParty = inParty
         }
@@ -448,7 +449,7 @@ object ProfileViewerGui {
             profile.profile?.let { span(className = "pf-tag", title = PROFILE_INFO) { +it } }
             if (profile.ironman) span(className = "pf-tag", title = "This profile is an Ironman profile") { +"Ironman" }
             div(className = "pf-spacer")
-            val wait = (profile.refreshAt - System.currentTimeMillis()).takeIf { it >= 1000 } ?: 0
+            val wait = profile.refreshWaitMillis()
             div(className = "pv-age") {
                 profile.dataAt?.let { span(title = "When SBO last loaded this player's data from Hypixel") { +"Updated ${ago(it, now)}" } }
                 if (wait > 0) span(className = "pv-wait") { +minutesSeconds(wait) }

@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
 import net.sbo.mod.customizer.CustomizerEffects.Paint
 import net.sbo.mod.customizer.CustomizerEffects.Segment
+import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
 import net.sbo.mod.customizer.CustomizerEffects.isStill
 import net.sbo.mod.customizer.CustomizerEffects.moved
 import net.sbo.mod.customizer.CustomizerEffects.paints
@@ -263,7 +264,7 @@ internal object CustomizerRecolor {
             }
         }
 
-        val now = System.currentTimeMillis()
+        val now = animationTimeMillis()
 
         fun colorOf(k: Int, i: Int, char: Char): Int {
             val segment = segments[k]
@@ -318,7 +319,7 @@ internal object CustomizerRecolor {
         if (color.to == null && color.effectOf(part) == CustomizerEffect.STATIC && (!moveChars || color.motion.isStill())) {
             return Component.literal(text).withStyle { look(it.withColor(parseHex(color.color))) }
         }
-        val now = System.currentTimeMillis()
+        val now = animationTimeMillis()
         val out = Component.empty()
         if (text.isEmpty()) return out
         val paint = Paint(color, part, color.motion, text.indices)

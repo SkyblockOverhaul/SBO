@@ -196,7 +196,7 @@ object GuideGui {
                         }
                     }
                     div(className = "dg-spacer")
-                    val wait = ((viewed?.refreshAt ?: 0L) - System.currentTimeMillis()).takeIf { it >= 1000 } ?: 0
+                    val wait = viewed?.refreshWaitMillis() ?: 0L
                     span(className = "dg-read", title = "When SBO last loaded your data from Hypixel") { +readText(loading, viewed?.dataAt, now.value) }
                     if (wait > 0) span(className = "dg-read dg-wait") { +minutesSeconds(wait) }
                     button(

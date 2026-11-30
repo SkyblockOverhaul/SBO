@@ -12,6 +12,7 @@ import net.sbo.mod.utils.http.Http.getBoolean
 import net.sbo.mod.utils.http.SboApi
 import net.sbo.mod.utils.hubcache.HubIsland
 import net.sbo.mod.utils.math.SboVec
+import java.util.concurrent.TimeUnit
 import kotlin.math.floor
 import kotlin.time.Duration.Companion.hours
 
@@ -26,7 +27,7 @@ object BurrowMap {
     private const val MAX_PER_UPLOAD = 30
     private const val MAX_QUEUED = 300
     /** A "not collecting" answer is asked again after this, so collection can start while the game runs. */
-    private const val RECHECK_MS = 15 * 60 * 1000L
+    private val RECHECK_NANOS = TimeUnit.MINUTES.toNanos(15)
     /** A burrow lives far shorter; its block is released earlier when it is dug, see [forget]. */
     private val COUNTED_FOR = 1.hours
     private const val MAX_FAILURES = 3
@@ -41,7 +42,7 @@ object BurrowMap {
 
     private val json = Json
     private var state = State.UNKNOWN
-    private var checkedAt = 0L
+    private var checkedAtNanos: Long? = null
     private var sending = false
     private var failures = 0
     private val queue = ArrayDeque<Dig>()
@@ -59,10 +60,10 @@ object BurrowMap {
         if (dig.y !in 0..255 || !HubIsland.contains(dig.x shr 4, dig.z shr 4)) return "outside the Hub island"
         if (dig in counted) return "already counted"
 
-        val now = System.currentTimeMillis()
+        val now = System.nanoTime()
         when (state) {
             State.UNKNOWN -> askCollecting()
-            State.OFF -> if (now - checkedAt >= RECHECK_MS) askCollecting() else return "the server is not collecting"
+            State.OFF -> if (checkedAtNanos.let { it == null || now - it >= RECHECK_NANOS }) askCollecting() else return "the server is not collecting"
             State.ASKING, State.ON -> {}
         }
         if (queue.size >= MAX_QUEUED) return "queue full"
@@ -92,7 +93,7 @@ object BurrowMap {
 
     private fun answered(collecting: Boolean) {
         state = if (collecting) State.ON else State.OFF
-        checkedAt = System.currentTimeMillis()
+        checkedAtNanos = System.nanoTime()
         if (!collecting) queue.clear()
     }
 
