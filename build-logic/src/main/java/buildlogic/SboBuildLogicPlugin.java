@@ -2,7 +2,6 @@ package buildlogic;
 
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
-import org.gradle.api.file.ConfigurableFileTree;
 import org.gradle.api.file.RegularFile;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.TaskProvider;
@@ -37,10 +36,10 @@ public final class SboBuildLogicPlugin implements Plugin<Project> {
                                           final boolean explicitlyRequested,
                                           final boolean infrastructureExplicitlyRequested,
                                           final FingerprintOutputs mixinFingerprint) {
-        final var root = project.getRootProject();
+        final var repositoryDirectory = project.getLayout().getSettingsDirectory();
         final var testSourceFingerprint = project.getTasks().register(
                 "testSourceFingerprint", InputFilesFingerprint.class, task -> {
-                    final var rootTestSources = root.fileTree("src/test");
+                    final var rootTestSources = project.fileTree(repositoryDirectory.dir("src/test"));
                     final var versionTestSources = project.fileTree("src/test");
                     task.getRelevantFiles().from(rootTestSources, versionTestSources);
                     task.getRelevantProperties().set(List.of(project.getName()));
@@ -93,18 +92,18 @@ public final class SboBuildLogicPlugin implements Plugin<Project> {
             return null;
         }
 
-        final var root = project.getRootProject();
+        final var repositoryDirectory = project.getLayout().getSettingsDirectory();
         final var fingerprint = project.getTasks().register(
                 "mixinTestFingerprint", InputFilesFingerprint.class, task -> {
-                    final var mixinSources = root.fileTree("src/main/java");
+                    final var mixinSources = project.fileTree(repositoryDirectory.dir("src/main/java"));
                     mixinSources.include("net/sbo/mod/mixin/**", "net/sbo/mod/mixinbase/**");
-                    final var mixinTestSource = root.fileTree("src/test");
+                    final var mixinTestSource = project.fileTree(repositoryDirectory.dir("src/test"));
                     mixinTestSource.include("**/MixinTest.kt");
-                    final var rootResources = root.fileTree("src/main/resources");
+                    final var rootResources = project.fileTree(repositoryDirectory.dir("src/main/resources"));
                     rootResources.include("fabric.mod.json", "sbo.mixins.json", "sbo.classtweaker");
                     final var versionResources = project.fileTree("src/main/resources");
                     versionResources.include("fabric.mod.json", "sbo.mixins.json", "sbo.classtweaker");
-                    final var buildFiles = root.fileTree(root.getProjectDir());
+                    final var buildFiles = project.fileTree(repositoryDirectory);
                     buildFiles.include("build.gradle.kts", "root.gradle.kts", "settings.gradle.kts",
                             "gradle.properties", "gradle/libs.versions.toml", "versions/mainProject",
                             "build-logic/**/*.java", "build-logic/**/*.gradle.kts", "build-logic/kotlin-compiler.gradle");
