@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.blockentity.BeaconRenderer
 import net.minecraft.gizmos.GizmoStyle
 import net.minecraft.gizmos.Gizmos
 import net.minecraft.network.chat.Component
+import net.minecraft.util.ARGB
 //#if MC > 26.1
 //$$ import net.minecraft.util.FormattedCharSequence
 //#endif
@@ -17,7 +18,6 @@ import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.settings.categories.Waypoints
 import net.sbo.mod.utils.math.SboVec
-import java.awt.Color
 import kotlin.math.max
 import kotlin.math.sqrt
 //#if MC < 26.3
@@ -29,6 +29,8 @@ import org.joml.Matrix4f
 //#endif
 
 object RenderUtils3D {
+    private const val OPEN_FACE_MIN_ALPHA = 0.8f
+
     fun renderWaypoint(
         context: LevelRenderContext,
         renderText: Boolean,
@@ -47,38 +49,36 @@ object RenderUtils3D {
         //$$ secondaryVisualOrderText: FormattedCharSequence?,
         //#endif
         pos: SboVec,
-        colorComponents: FloatArray,
-        hexColor: Int,
+        rgb: Int,
+        textAlpha: Float,
         alpha: Float,
         drawLine: Boolean,
         lineWidth: Float,
-        renderBeam: Boolean
+        renderBeam: Boolean,
+        openFaces: List<List<Vec3>>?
     ) {
-        drawFilledBox(
-            pos,
-            colorComponents,
-            alpha
-        )
+        val waypointColor = ARGB.color(alpha.coerceIn(0f, 1f), rgb)
+        if (openFaces != null) {
+            drawOpenFaces(pos, openFaces, rgb, alpha)
+        } else {
+            drawFilledBox(pos, waypointColor)
+        }
 
         if (drawLine) {
             drawLineFromCursor(
                 context,
                 pos,
-                colorComponents,
-                lineWidth,
-                alpha
+                waypointColor,
+                lineWidth
             )
         }
 
         if (renderBeam) {
-            renderBeaconBeam(
-                context,
-                pos,
-                colorComponents
-            )
+            renderBeaconBeam(context, pos, rgb)
         }
 
         if (renderText) {
+            val textColor = ARGB.color(textAlpha.coerceIn(0f, 1f), rgb)
             drawString(
                 context,
                 pos,
@@ -91,7 +91,7 @@ object RenderUtils3D {
                 //#if MC > 26.1
                 //$$ visualOrderText,
                 //#endif
-                hexColor,
+                textColor,
                 Waypoints.waypointTextShadow,
                 if (Waypoints.lookAlike) 1.5 * Waypoints.waypointTextScale / 12.0 else Waypoints.waypointTextScale / 100.0
             )
@@ -113,7 +113,7 @@ object RenderUtils3D {
                     //#if MC > 26.1
                     //$$ secondaryVisualOrderText,
                     //#endif
-                    hexColor,
+                    textColor,
                     Waypoints.waypointTextShadow,
                     if (Waypoints.lookAlike) 1.7 * Waypoints.waypointTextScale / 12.0 else Waypoints.waypointTextScale / 100.0
                 )
@@ -124,21 +124,40 @@ object RenderUtils3D {
     /**
      * Draws a filled box at the specified world coordinates.
      * @param pos The position in the world where the box should be drawn.
-     * @param colorComponents The RGB color components as a FloatArray (0.0 to 1.0).
-     * @param alpha The alpha value for transparency (0.0 to 1.0).
+     * @param color The packed ARGB color of the box.
      */
     private fun drawFilledBox(
         pos: SboVec,
-        colorComponents: FloatArray,
+        color: Int
+    ) {
+        val bPos = pos.toBlockPos().immutable()
+        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), GizmoStyle.fill(color)).setAlwaysOnTop()
+    }
+
+    /**
+     * Draws the outline of the block at the specified world coordinates and fills only the given parts of its faces.
+     * @param pos The position in the world of the block.
+     * @param openFaces The parts to fill, each one the corners of a convex shape.
+     * @param rgb The RGB color.
+     * @param alpha The alpha value for transparency (0.0 to 1.0), raised so small parts stay easy to see.
+     */
+    private fun drawOpenFaces(
+        pos: SboVec,
+        openFaces: List<List<Vec3>>,
+        rgb: Int,
         alpha: Float,
     ) {
-        val r = (colorComponents[0].coerceIn(0f, 1f) * 255).toInt()
-        val g = (colorComponents[1].coerceIn(0f, 1f) * 255).toInt()
-        val b = (colorComponents[2].coerceIn(0f, 1f) * 255).toInt()
-        val a = (alpha.coerceIn(0f, 1f) * 255).toInt()
-        val argbColor = a shl 24 or (r shl 16) or (g shl 8) or b
         val bPos = pos.toBlockPos().immutable()
-        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), GizmoStyle.fill(argbColor)).setAlwaysOnTop()
+        val outline = GizmoStyle.stroke(ARGB.opaque(rgb))
+        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), outline).setAlwaysOnTop()
+
+        val fill = GizmoStyle.fill(ARGB.color(alpha.coerceIn(OPEN_FACE_MIN_ALPHA, 1f), rgb))
+        for (part in openFaces) {
+            // A fan of quads around the first corner, the last one is a triangle if the number of corners is odd
+            for (i in 1 until part.size - 1 step 2) {
+                Gizmos.rect(part[0], part[i], part[i + 1], part[minOf(i + 2, part.size - 1)], fill).setAlwaysOnTop()
+            }
+        }
     }
 
     //#if MC < 26.2
@@ -394,16 +413,14 @@ object RenderUtils3D {
      * Draws a line from the player's eyes to a target point in the world.
      * @param context The world render context.
      * @param target The target position in the world.
-     * @param color The RGB color of the line as a FloatArray (0.0 to 1.0).
+     * @param color The packed ARGB color of the line.
      * @param lineWidth The width of the line.
-     * @param alpha The alpha value for transparency (0.0 to 1.0).
      */
     private fun drawLineFromCursor(
         context: LevelRenderContext,
         target: SboVec,
-        color: FloatArray,
-        lineWidth: Float,
-        alpha: Float
+        color: Int,
+        lineWidth: Float
     ) {
         val camera = context.getCamera()
 
@@ -422,8 +439,7 @@ object RenderUtils3D {
             startPos,
             endPos,
             color,
-            lineWidth,
-            alpha
+            lineWidth
         )
     }
 
@@ -432,17 +448,15 @@ object RenderUtils3D {
      * @param context The world render context.
      * @param startPos The start position in the world.
      * @param endPos The end position in the world.
-     * @param color The RGB color of the line as a FloatArray (0.0 to 1.0).
+     * @param color The packed ARGB color of the line.
      * @param lineWidth The width of the line.
-     * @param alpha The alpha value for transparency (0.0 to 1.0).
      */
     fun drawLine(
         context: LevelRenderContext,
         startPos: Vec3,
         endPos: Vec3,
-        color: FloatArray,
-        lineWidth: Float,
-        alpha: Float
+        color: Int,
+        lineWidth: Float
     ) {
         val camera = context.getCamera()
 
@@ -479,13 +493,13 @@ object RenderUtils3D {
             consumer
                 .addVertex(pose, start.x.toFloat(), start.y.toFloat(), start.z.toFloat())
                 .setNormal(pose, nx, ny, nz)
-                .setColor(color[0], color[1], color[2], alpha)
+                .setColor(color)
                 .setLineWidth(lineWidth)
 
             consumer
                 .addVertex(pose, end.x.toFloat(), end.y.toFloat(), end.z.toFloat())
                 .setNormal(pose, nx, ny, nz)
-                .setColor(color[0], color[1], color[2], alpha)
+                .setColor(color)
                 .setLineWidth(lineWidth)
         }
     }
@@ -494,12 +508,12 @@ object RenderUtils3D {
      * Renders a beacon beam at the given location.
      * @param ctx The world render context.
      * @param vec The position in the world where the beacon beam should be rendered.
-     * @param colorComponents The RGB color components as a FloatArray (0.0 to
+     * @param rgb The packed RGB color of the beam.
      */
     private fun renderBeaconBeam(
         ctx: LevelRenderContext,
         vec: SboVec,
-        colorComponents: FloatArray
+        rgb: Int
     ) {
         val player = mc.player ?: return
         if (vec.center().distanceTo(player.x, player.y, player.z) < Waypoints.beamDistance) return
@@ -507,7 +521,6 @@ object RenderUtils3D {
         val world = mc.level ?: return
         val partialTicks = mc.deltaTracker.getGameTimeDeltaPartialTick(true)
         val cam = ctx.getCamera().position()
-        val beamColor = floatArrayOf(colorComponents[0], colorComponents[1], colorComponents[2], 1.0f)
 
         ctx.pushPop {
             translate(vec.x - cam.x, vec.y + 1.0 - cam.y, vec.z - cam.z)
@@ -521,11 +534,7 @@ object RenderUtils3D {
                     + partialTicks,
                 0,
                 320,
-                Color(
-                    beamColor[0],
-                    beamColor[1],
-                     beamColor[2]
-                ).rgb,
+                ARGB.opaque(rgb),
                 0.2f,
                 0.25f
             )

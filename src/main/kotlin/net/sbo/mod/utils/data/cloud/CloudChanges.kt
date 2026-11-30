@@ -3,6 +3,7 @@ package net.sbo.mod.utils.data.cloud
 import com.google.gson.Gson
 import net.sbo.mod.SBOKotlin
 import net.sbo.mod.utils.data.LocalStore
+import net.sbo.mod.utils.time.TimeUtil
 
 // When each setting, value or file last changed on this PC, so Auto Merge knows which side changed something last
 object CloudChanges {
@@ -32,7 +33,7 @@ object CloudChanges {
 
     // Notes the time of everything that changed since the last call. Values that are new (e.g. after an update) get no time.
     // A tracker with fewer counts than before was reset (button, command or deleted file), that time is noted as well.
-    fun track(uuid: String, files: Map<String, String>, now: Long = System.currentTimeMillis()) {
+    fun track(uuid: String, files: Map<String, String>, now: Long = TimeUtil.currentTimeMillis()) {
         val saved = load(uuid)
         val hashes = CloudDiff.fingerprints(files)
         val sums = CloudDiff.trackerSums(files)

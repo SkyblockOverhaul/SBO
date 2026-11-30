@@ -14,6 +14,7 @@ import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.utils.MojangAuth
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboKey
+import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.createRefreshingHttpClient
 import java.net.URI
@@ -24,22 +25,22 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.ConcurrentHashMap
-import net.sbo.mod.utils.TextUtil
+import java.util.concurrent.TimeUnit
 
 /** Join requests over `/pf/ws` instead of `/msg`, only connected while the own party is listed or an answer is due. */
 object PartyFinderSocket {
-    private const val PING_MS = 30_000L
-    private const val KEEP_OPEN_MS = 2 * 60_000L
+    private val PING_NANOS = TimeUnit.SECONDS.toNanos(30)
+    private val KEEP_OPEN_NANOS = TimeUnit.MINUTES.toNanos(2)
     // Without "sent" by then the request goes out by /msg instead
-    private const val SENT_WAIT_MS = 10_000L
+    private val SENT_WAIT_NANOS = TimeUnit.SECONDS.toNanos(10)
     private const val CONNECT_WAIT_MS = 10_000L
-    private const val FIRST_RETRY_MS = 2_000L
-    private const val MAX_RETRY_MS = 60_000L
+    private val FIRST_RETRY_NANOS = TimeUnit.SECONDS.toNanos(2)
+    private val MAX_RETRY_NANOS = TimeUnit.MINUTES.toNanos(1)
     // The backend closes with this when the same account connected somewhere else
     private const val REPLACED = 4000
     private const val MAX_MESSAGE_CHARS = 1 shl 20
 
-    private class Pending(val onResult: (String, JsonObject) -> Unit, val sentAt: Long) {
+    private class Pending(val onResult: (String, JsonObject) -> Unit, val sentAtNanos: Long) {
         @Volatile var sent = false
     }
 
@@ -52,10 +53,10 @@ object PartyFinderSocket {
     @Volatile private var socket: WebSocket? = null
     private var connecting = false
     private val waitingForOpen = mutableListOf<(WebSocket?) -> Unit>()
-    @Volatile private var keepOpenUntil = 0L
-    @Volatile private var nextAttempt = 0L
-    private var retryDelay = FIRST_RETRY_MS
-    private var lastPing = 0L
+    @Volatile private var keepOpenUntilNanos: Long? = null
+    @Volatile private var nextAttemptNanos: Long? = null
+    private var retryDelayNanos = FIRST_RETRY_NANOS
+    private var lastPingNanos: Long? = null
     private var sending: CompletableFuture<*> = CompletableFuture.completedFuture(null)
     private val pending = ConcurrentHashMap<String, Pending>()
 
@@ -65,14 +66,14 @@ object PartyFinderSocket {
         Register.onTick(20) { tick() }
     }
 
-    private fun needed(): Boolean = PartyFinderManager.inQueue || System.currentTimeMillis() < keepOpenUntil
+    private fun needed(): Boolean = PartyFinderManager.inQueue || keepOpenUntilNanos?.let { it - System.nanoTime() > 0 } == true
 
     private fun tick() {
-        val now = System.currentTimeMillis()
+        val now = System.nanoTime()
         pending.entries.removeIf { (_, request) ->
-            val late = !request.sent && now - request.sentAt > SENT_WAIT_MS
+            val late = !request.sent && now - request.sentAtNanos > SENT_WAIT_NANOS
             if (late) request.onResult("leader_offline", JsonObject(emptyMap()))
-            late || now - request.sentAt > KEEP_OPEN_MS
+            late || now - request.sentAtNanos > KEEP_OPEN_NANOS
         }
         val ws = socket
         if (!needed()) {
@@ -80,22 +81,23 @@ object PartyFinderSocket {
             return
         }
         if (ws == null) {
-            if (now >= nextAttempt) withSocket { }
+            val retryAt = nextAttemptNanos
+            if (retryAt == null || now - retryAt >= 0) withSocket { }
             return
         }
-        if (now - lastPing >= PING_MS) {
-            lastPing = now
+        if (lastPingNanos.let { it == null || now - it >= PING_NANOS }) {
+            lastPingNanos = now
             send(buildJsonObject { put("type", "ping") })
         }
     }
 
     /** Statuses: sent, invited, declined, failed, leader_offline. */
     fun requestJoin(partyId: String, role: String?, onResult: (String, JsonObject) -> Unit) {
-        keepOpenUntil = System.currentTimeMillis() + KEEP_OPEN_MS
+        keepOpenUntilNanos = System.nanoTime() + KEEP_OPEN_NANOS
         withSocket { ws ->
             if (ws == null) return@withSocket SBOKotlin.mc.execute { onResult("leader_offline", JsonObject(emptyMap())) }
             val requestId = UUID.randomUUID().toString()
-            pending[requestId] = Pending(onResult, System.currentTimeMillis())
+            pending[requestId] = Pending(onResult, System.nanoTime())
             send(buildJsonObject {
                 put("type", "join")
                 put("requestId", requestId)
@@ -127,12 +129,12 @@ object PartyFinderSocket {
         val callbacks = synchronized(lock) {
             connecting = false
             if (ws != null) {
+                retryDelayNanos = FIRST_RETRY_NANOS
+                lastPingNanos = System.nanoTime()
                 socket = ws
-                retryDelay = FIRST_RETRY_MS
-                lastPing = System.currentTimeMillis()
             } else {
-                nextAttempt = System.currentTimeMillis() + retryDelay
-                retryDelay = minOf(retryDelay * 2, MAX_RETRY_MS)
+                nextAttemptNanos = System.nanoTime() + retryDelayNanos
+                retryDelayNanos = minOf(retryDelayNanos * 2, MAX_RETRY_NANOS)
             }
             waitingForOpen.toList().also { waitingForOpen.clear() }
         }
@@ -178,7 +180,7 @@ object PartyFinderSocket {
             if (socket !== ws) return
             socket = null
             // Another game with this account took over, don't fight over the connection
-            nextAttempt = System.currentTimeMillis() + if (code == REPLACED) MAX_RETRY_MS else retryDelay
+            nextAttemptNanos = System.nanoTime() + if (code == REPLACED) MAX_RETRY_NANOS else retryDelayNanos
         }
     }
 
@@ -204,7 +206,9 @@ object PartyFinderSocket {
                 val request = pending[requestId] ?: return
                 val status = message["status"]?.jsonPrimitive?.contentOrNull ?: return
                 if (status == "sent") request.sent = true else pending.remove(requestId)
-                keepOpenUntil = maxOf(keepOpenUntil, System.currentTimeMillis() + KEEP_OPEN_MS)
+                val deadline = System.nanoTime() + KEEP_OPEN_NANOS
+                val previous = keepOpenUntilNanos
+                if (previous == null || deadline - previous > 0) keepOpenUntilNanos = deadline
                 SBOKotlin.mc.execute { request.onResult(status, message) }
             }
         }

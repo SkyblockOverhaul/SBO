@@ -31,8 +31,16 @@ import net.sbo.mod.diana.guide.menus.StatRead
 import net.sbo.mod.diana.guide.menus.StatsMenuReader
 import net.sbo.mod.utils.game.ItemPrices
 
-/** Whether the player has a Magic Find source. Sometimes is for sources that only count some of the time. */
-internal enum class MfState { HAVE, MISSING, UNKNOWN, SOMETIMES }
+/**
+ * Whether the player has a Magic Find source. Partial is a source the player has below its full value like a Pet Score
+ * of 11 out of 13. Sometimes is for sources that only count some of the time.
+ */
+internal enum class MfState {
+    HAVE, PARTIAL, MISSING, UNKNOWN, SOMETIMES;
+
+    /** True when the source adds its value to the total. */
+    val counts: Boolean get() = this == HAVE || this == PARTIAL
+}
 
 /** The group of the /stats sources the guide does not list. */
 private const val OTHER_GROUP = "Other sources in /stats"
@@ -51,6 +59,7 @@ private const val SOMETIMES_GROUP = "Only sometimes"
  * @property priceNote where a price that is not from the bazaar or the auction house comes from
  * @property obtain a short word for how to get a source without a price like "Brew"
  * @property guideValue the value the guide gives the source
+ * @property full the value of the source when it is maxed. Shown on a partial row
  * @property extra the source is on an item but not in the /stats read, like a weapon that was not held. It is added to
  * the /stats total
  */
@@ -67,7 +76,8 @@ internal data class MfRow(
     val buy: String? = null,
     val priceNote: String? = null,
     val obtain: String? = null,
-    val guideValue: Double = 0.0
+    val guideValue: Double = 0.0,
+    val full: Double? = null
 ) {
     val perMf: Double? get() = price?.takeIf { value > 0 }?.let { it / value }
 }
@@ -136,20 +146,22 @@ internal val TRACKING = StatConfig(
     rowTotal = true
 )
 
+/** @property anywhere the slot items from anywhere the player has them, see [GearScan.anywhere] */
 private data class MfProps(
     val config: StatConfig,
     val guide: DianaGuide,
     val scanned: List<ScannedSlot>,
+    val anywhere: List<ScannedSlot>,
     val owned: Set<String>?,
     val now: Long
 )
 
-internal fun NodeBuilder.magicFindTab(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<String>?, now: Long) {
-    StatSourcesView(MfProps(MAGIC_FIND, guide, scanned, owned, now))
+internal fun NodeBuilder.magicFindTab(guide: DianaGuide, scanned: List<ScannedSlot>, anywhere: List<ScannedSlot>, owned: Set<String>?, now: Long) {
+    StatSourcesView(MfProps(MAGIC_FIND, guide, scanned, anywhere, owned, now))
 }
 
 /** The Tracking tab. The guide totals per scenario and then the same table as Magic Find. */
-internal fun NodeBuilder.trackingTab(guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<String>?, now: Long) {
+internal fun NodeBuilder.trackingTab(guide: DianaGuide, scanned: List<ScannedSlot>, anywhere: List<ScannedSlot>, owned: Set<String>?, now: Long) {
     div(className = "dg-toolbar") {
         guide.tracking.scenarios.forEach { scenario ->
             span(className = "dg-stat", key = scenario.name, title = scenario.info) {
@@ -159,7 +171,7 @@ internal fun NodeBuilder.trackingTab(guide: DianaGuide, scanned: List<ScannedSlo
         }
         span(className = "dg-hint", title = "What the guide reaches in each case. Hover a total for what it counts.") { +"guide totals" }
     }
-    StatSourcesView(MfProps(TRACKING, guide, scanned, owned, now))
+    StatSourcesView(MfProps(TRACKING, guide, scanned, anywhere, owned, now))
 }
 
 /**
@@ -168,21 +180,21 @@ internal fun NodeBuilder.trackingTab(guide: DianaGuide, scanned: List<ScannedSlo
  * first click uses the useful direction, the second flips it and the third goes back to the groups. The total is the
  * /stats total plus what the player has that /stats does not show like a held weapon or a Carnival perk.
  */
-private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, guide, scanned, owned, now) ->
+private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, guide, scanned, anywhere, owned, now) ->
     var sort by useState<MfSort?>(null)
     var dir by useState(1)
     var missingOnly by useState(false)
     val reader = config.reader
-    val all = mfRows(config, guide, scanned, owned)
-    val rows = all.filter { !missingOnly || it.state == MfState.MISSING }
-    val counted = all.filter { it.state == MfState.HAVE && it.scope == null && it.group != SOMETIMES_GROUP }
+    val all = mfRows(config, guide, scanned, owned, anywhere)
+    val rows = all.filter { !missingOnly || it.state == MfState.MISSING || it.state == MfState.PARTIAL }
+    val counted = all.filter { it.state.counts && it.scope == null && it.group != SOMETIMES_GROUP }
     val fromProfile = config.sources(guide).any { it.api != null } && GuideApi.dataAt != null && !statsNewer(reader)
     val total = if (config.rowTotal) counted.filter { it.group != OTHER_GROUP }.sumOf { it.value }
     else reader.total?.takeIf { !fromProfile }?.let { it + counted.filter { row -> row.extra }.sumOf { row -> row.value } }
         ?: counted.sumOf { it.value }
     val liveTotal = reader.total?.let { it + counted.filter { row -> row.extra }.sumOf { row -> row.value } } ?: total
     val max = if (config.rowTotal) all.filter { it.scope == null && it.group != SOMETIMES_GROUP && it.group != OTHER_GROUP }
-        .sumOf { maxOf(it.guideValue, if (it.state == MfState.HAVE) it.value else 0.0) }
+        .sumOf { maxOf(it.full ?: it.guideValue, if (it.state.counts) it.value else 0.0) }
     else config.max(guide)
     val readAt = reader.readAt
     val sections = MfSections.of(config.tab)
@@ -348,7 +360,7 @@ private fun NodeBuilder.perMob(guide: DianaGuide, all: List<MfRow>, total: Doubl
     }
     mobs.forEach { (name, mob) ->
         val scoped = all.filter { row ->
-            row.state == MfState.HAVE && row.scope != null && mob.types.any { it.equals(row.scope, ignoreCase = true) }
+            row.state.counts && row.scope != null && mob.types.any { it.equals(row.scope, ignoreCase = true) }
         }.map { it.name to it.value } + fortunes.filter { row ->
             mob.types.any { it.equals(row.attr.magicFindAgainst, ignoreCase = true) }
         }.map { "${it.attr.name} Shard (Level ${it.level})" to (it.level ?: 0) * it.attr.magicFindPerLevel }
@@ -438,9 +450,13 @@ private fun NodeBuilder.mfRow(row: MfRow, config: StatConfig) {
         }
         span(className = "dg-hint") { +row.from }
         span(className = "dg-value") { +"+${number(row.value)}" }
-        span(className = "dg-chip ${row.state.name.lowercase()}") {
+        span(
+            className = "dg-chip ${row.state.name.lowercase()}",
+            title = if (row.state == MfState.PARTIAL) "You have it but not maxed yet" else null
+        ) {
             +when (row.state) {
                 MfState.HAVE -> "✓ Have"
+                MfState.PARTIAL -> "${number(row.value)}/${number(row.full ?: row.guideValue)}"
                 MfState.MISSING -> "Missing"
                 MfState.UNKNOWN -> "? Unknown"
                 MfState.SOMETIMES -> "Reminder"
@@ -448,6 +464,7 @@ private fun NodeBuilder.mfRow(row: MfRow, config: StatConfig) {
         }
         span(className = "dg-value" + if (buy != null) " dg-buy" else "", title = row.priceNote) {
             +when {
+                row.state == MfState.PARTIAL && row.grind -> "Grind"
                 row.state != MfState.MISSING -> "-"
                 row.price != null -> short(row.price.toDouble()) + if (buy != null) " ›" else ""
                 row.grind -> "Grind"
@@ -462,8 +479,20 @@ private fun NodeBuilder.mfRow(row: MfRow, config: StatConfig) {
 /**
  * The guide sources compared with what was read. A /stats source counts as missing only after the full Flat Bonuses
  * page was read. Before that it is unknown.
+ * A slot source counts when the worn or carried item of [scanned] is there. Otherwise the same item from [anywhere]
+ * counts, like a Crown of Avarice in the wardrobe. The Loadout passes nothing there so it keeps only what is worn.
  */
-internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<ScannedSlot>, owned: Set<String>?): List<MfRow> {
+internal fun mfRows(
+    config: StatConfig,
+    guide: DianaGuide,
+    scanned: List<ScannedSlot>,
+    owned: Set<String>?,
+    anywhere: List<ScannedSlot> = emptyList()
+): List<MfRow> {
+    val items = scanned.map { worn ->
+        if (worn.state == SlotState.HAVE) worn
+        else anywhere.firstOrNull { it.slot.key == worn.slot.key && it.state == SlotState.HAVE } ?: worn
+    }
     val read = config.reader.sources
     val attributes = attrRows(guide, AttributeShopping.profileLevels)
     val statsNewer = statsNewer(config.reader)
@@ -493,7 +522,7 @@ internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<Scanned
             }
             else -> null
         }
-        val (state, from) = when {
+        val (found, from) = when {
             profileState != null -> {
                 if (profileState == MfState.HAVE && apiValue != null && apiValue > 0) value = apiValue
                 profileState to "Profile"
@@ -515,7 +544,7 @@ internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<Scanned
                     used += it.key
                     value = it.value
                 }
-                val onItem = if (hit == null && source.slot != null) slotState(source, scanned) else null
+                val onItem = if (hit == null && source.slot != null) slotState(source, items) else null
                 when {
                     hit != null -> MfState.HAVE to "/stats"
                     onItem == MfState.HAVE -> {
@@ -535,8 +564,8 @@ internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<Scanned
             } to "Item"
             source.sometimes -> MfState.SOMETIMES to (source.from ?: "Guide")
             source.slot != null -> {
-                if (source.enchant == null) scanned.firstOrNull { it.slot.key == source.slot }?.magicFind?.toDoubleOrNull()?.let { value = it }
-                slotState(source, scanned) to "Item"
+                if (source.enchant == null) items.firstOrNull { it.slot.key == source.slot }?.magicFind?.toDoubleOrNull()?.let { value = it }
+                slotState(source, items) to "Item"
             }
             source.task != null -> {
                 val read = EventTasksReader.find(source.task)
@@ -560,6 +589,7 @@ internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<Scanned
             }
             else -> MfState.UNKNOWN to "Not in /stats"
         }
+        val state = if (found == MfState.HAVE && source.full != null && value < source.full) MfState.PARTIAL else found
         val attr = source.attribute?.let { key -> attributes.firstOrNull { it.attr.key == key } }
         val price = when {
             state != MfState.MISSING -> null
@@ -575,7 +605,7 @@ internal fun mfRows(config: StatConfig, guide: DianaGuide, scanned: List<Scanned
                 if (ItemPrices.onBazaar(id)) "bz $term" else "ahs $term"
             }
         }
-        MfRow(source.name, source.group, from, value, state, price, source.grind, source.scope, extra, buy, source.priceNote, source.obtain, source.value)
+        MfRow(source.name, source.group, from, value, state, price, source.grind, source.scope, extra, buy, source.priceNote, source.obtain, source.value, source.full)
     }
     val others = read.orEmpty().filterKeys { it !in used }.map { (name, value) ->
         MfRow(name, OTHER_GROUP, "/stats", value, MfState.HAVE, null, false)

@@ -221,6 +221,8 @@ internal data class TechniqueSection(val title: String, val parts: List<Techniqu
  *
  * @property mf the guide value as text like "9 to 10"
  * @property value the guide value as number for sorting and coins per Magic Find
+ * @property full the value of the source when it is maxed. A source the player has below it shows as partial like
+ * a Pet Score of 11 out of 13. Null when any value counts as done
  * @property stats part of the source name in the /stats pages like "Magic Find · Attribute". Several names are split
  * by "|". With [exact] the whole name has to match. Sources without it and without a slot can not be checked
  * @property task part of an event task in /sblevel like "Diana's Favor". A perk with levels counts its part of [value]
@@ -250,6 +252,7 @@ internal data class MfSource(
     val group: String,
     val mf: String,
     val value: Double,
+    val full: Double? = null,
     val stats: String? = null,
     val exact: Boolean = false,
     val slot: String? = null,

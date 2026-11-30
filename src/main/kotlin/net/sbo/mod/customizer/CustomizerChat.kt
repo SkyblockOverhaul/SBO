@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
 import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
 import net.sbo.mod.customizer.CustomizerEffects.changesAt
 import net.sbo.mod.customizer.CustomizerRecolor.colorsMove
 import net.sbo.mod.customizer.CustomizerRecolor.isNameChar
@@ -108,7 +109,7 @@ internal object CustomizerChat {
         val line = animatedLines[text] ?: return null
         return safe(null) {
             val message = line.message
-            val frame = System.currentTimeMillis() / CHAT_FRAME_MS
+            val frame = animationTimeMillis() / CHAT_FRAME_MS
             synchronized(message) {
                 if (message.frame != frame || message.width != line.width) {
                     val decorated = decorateChatOf(message.original, animate = true)
@@ -149,8 +150,11 @@ internal object CustomizerChat {
         else -> null
     }
 
-    private fun shownInChat(name: String): Boolean =
-        name.length <= 16 && (name.lowercase() in byName || name.lowercase() in chatTags) && shown(showInChat, name)
+    private fun shownInChat(name: String): Boolean {
+        if (name.length > 16) return false
+        val lowercaseName = name.lowercase()
+        return (lowercaseName in byName || lowercaseName in chatTags) && shown(showInChat, name)
+    }
 
     /** Your own name while you have a customizer or a team tag in chat. */
     private fun ownName(): String? = own()?.name ?: uuidOf(Player.accountUuid())?.let { team[it] }?.name?.takeIf { it.lowercase() in chatTags }
