@@ -1,5 +1,6 @@
 package net.sbo.mod.diana.guide.tabs
 
+import java.lang.management.ManagementFactory
 import java.util.Locale
 import net.sbo.guilib.core.dom.component
 import net.sbo.guilib.core.dsl.NodeBuilder
@@ -99,8 +100,12 @@ private enum class MfSort(val firstDir: Int, val numeric: Boolean) {
  * A menu the sources tab can open to read it again.
  *
  * @property until where the outline leads like "until Flat Bonuses"
+ * @property readAt when the menu was read last. Null before the first read
  */
-internal class StatMenu(val path: MenuPath, val label: String, val command: String, val until: String)
+internal class StatMenu(val path: MenuPath, val label: String, val command: String, val until: String, val readAt: () -> Long?)
+
+/** When the game was started, in epoch milliseconds like the [StatMenu.readAt] of the menu readers. */
+private val GAME_STARTED_AT: Long = ManagementFactory.getRuntimeMXBean().startTime
 
 /**
  * What a sources tab shows: Magic Find or Tracking. Both use the same table of guide sources.
@@ -129,8 +134,8 @@ internal class StatConfig(
 internal val MAGIC_FIND = StatConfig(
     "Magic Find", "MF", "mf", StatsMenuReader.magicFind, { it.magicFind.sources }, { it.magicFind.max },
     listOf(
-        StatMenu(MenuGuide.MAGIC_FIND, "Update Magic Find", "/stats", "until Flat Bonuses"),
-        StatMenu(MenuGuide.EVENT_TASKS, "Update Event Tasks", "/sblevel", "until the Event Tasks for the Carnival perk and the stews")
+        StatMenu(MenuGuide.MAGIC_FIND, "Update Magic Find", "/stats", "until Flat Bonuses") { StatsMenuReader.magicFind.readAt },
+        StatMenu(MenuGuide.EVENT_TASKS, "Update Event Tasks", "/sblevel", "until the Event Tasks for the Carnival perk and the stews") { EventTasksReader.readAt }
     ),
     perMob = true,
     scopeTags = true,
@@ -140,8 +145,8 @@ internal val MAGIC_FIND = StatConfig(
 internal val TRACKING = StatConfig(
     "Tracking", "Tracking", "tracking", StatsMenuReader.tracking, { it.tracking.sources }, { it.tracking.max },
     listOf(
-        StatMenu(MenuGuide.TRACKING, "Update Tracking", "/stats", "until the Tracking Flat Bonuses"),
-        StatMenu(MenuGuide.EVENT_TASKS, "Update Event Tasks", "/sblevel", "until the Event Tasks for the Carnival perk")
+        StatMenu(MenuGuide.TRACKING, "Update Tracking", "/stats", "until the Tracking Flat Bonuses") { StatsMenuReader.tracking.readAt },
+        StatMenu(MenuGuide.EVENT_TASKS, "Update Event Tasks", "/sblevel", "until the Event Tasks for the Carnival perk") { EventTasksReader.readAt }
     ),
     rowTotal = true
 )
@@ -186,7 +191,7 @@ private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, 
     var missingOnly by useState(false)
     val reader = config.reader
     val all = mfRows(config, guide, scanned, owned, anywhere)
-    val rows = all.filter { !missingOnly || it.state == MfState.MISSING || it.state == MfState.PARTIAL }
+    val rows = all.filter { !missingOnly || it.state == MfState.MISSING || it.state == MfState.PARTIAL || it.state == MfState.UNKNOWN }
     val counted = all.filter { it.state.counts && it.scope == null && it.group != SOMETIMES_GROUP }
     val fromProfile = config.sources(guide).any { it.api != null } && GuideApi.dataAt != null && !statsNewer(reader)
     val total = if (config.rowTotal) counted.filter { it.group != OTHER_GROUP }.sumOf { it.value }
@@ -242,7 +247,7 @@ private val StatSourcesView = component<MfProps>("DianaStatSources") { (config, 
     }, className = "dg-article dg-mf-part", key = "sources") {
         div(className = "dg-toolbar dg-part-bar") {
             button(className = if (!missingOnly) "dg-filter on" else "dg-filter", onClick = { missingOnly = false }) { +"All" }
-            button(className = if (missingOnly) "dg-filter on" else "dg-filter", onClick = { missingOnly = true }) { +"Missing only" }
+            button(className = if (missingOnly) "dg-filter on" else "dg-filter", onClick = { missingOnly = true }) { +"Missing or unknown" }
             div(className = "dg-grow")
             config.menus.forEach { menuButton(it, config.tab) }
         }
@@ -289,9 +294,14 @@ private class MfSections {
     }
 }
 
-/** A button that opens a menu and outlines where to click. The guide opens on [tab] again when the menu is closed. */
+/**
+ * A button that opens a menu and outlines where to click. The guide opens on [tab] again when the menu is closed.
+ * It pulses until the menu was read since the game started. Values saved from an earlier session can be out of date.
+ */
 private fun NodeBuilder.menuButton(menu: StatMenu, tab: String) {
+    val readThisSession = menu.readAt()?.let { it >= GAME_STARTED_AT } == true
     button(
+        className = if (!readThisSession && GearScan.onSkyblock()) "dg-update-due" else null,
         disabled = !GearScan.onSkyblock(),
         key = menu.label,
         title = if (GearScan.onSkyblock()) "Opens ${menu.command} and outlines where to click ${menu.until}. Reading it updates this list" else "Join SkyBlock to open ${menu.command}",
@@ -348,7 +358,7 @@ private fun NodeBuilder.perMob(guide: DianaGuide, all: List<MfRow>, total: Doubl
                 else -> "/stats plus Bestiary plus what only counts against the mob. Bestiary read ${ago(now - readAt)}."
             }
         }
-        menuButton(StatMenu(MenuGuide.BESTIARY, "Update Bestiary", "/bestiary", "until the Mythological Creatures"), "mf")
+        menuButton(StatMenu(MenuGuide.BESTIARY, "Update Bestiary", "/bestiary", "until the Mythological Creatures") { BestiaryReader.readAt }, "mf")
     }
     if (mobs.isNullOrEmpty()) return
     div(className = "dg-mob-row head", key = "mob:head") {
@@ -452,7 +462,13 @@ private fun NodeBuilder.mfRow(row: MfRow, config: StatConfig) {
         span(className = "dg-value") { +"+${number(row.value)}" }
         span(
             className = "dg-chip ${row.state.name.lowercase()}",
-            title = if (row.state == MfState.PARTIAL) "You have it but not maxed yet" else null
+            title = when {
+                row.state == MfState.PARTIAL -> "You have it but not maxed yet"
+                row.state == MfState.UNKNOWN && row.from.startsWith("/") ->
+                    "Not read yet. Press the Update button or open ${row.from} before you buy it."
+                row.state == MfState.UNKNOWN -> "Not known yet. Check it in game before you buy it."
+                else -> null
+            }
         ) {
             +when (row.state) {
                 MfState.HAVE -> "✓ Have"
@@ -465,7 +481,7 @@ private fun NodeBuilder.mfRow(row: MfRow, config: StatConfig) {
         span(className = "dg-value" + if (buy != null) " dg-buy" else "", title = row.priceNote) {
             +when {
                 row.state == MfState.PARTIAL && row.grind -> "Grind"
-                row.state != MfState.MISSING -> "-"
+                row.state != MfState.MISSING && row.state != MfState.UNKNOWN -> "-"
                 row.price != null -> short(row.price.toDouble()) + if (buy != null) " ›" else ""
                 row.grind -> "Grind"
                 row.obtain != null -> row.obtain
@@ -592,7 +608,7 @@ internal fun mfRows(
         val state = if (found == MfState.HAVE && source.full != null && value < source.full) MfState.PARTIAL else found
         val attr = source.attribute?.let { key -> attributes.firstOrNull { it.attr.key == key } }
         val price = when {
-            state != MfState.MISSING -> null
+            state != MfState.MISSING && state != MfState.UNKNOWN -> null
             source.fixedPrice != null -> source.fixedPrice
             attr != null -> attrCoins(attr)
             else -> source.price?.let { ItemPrices.getItemPrice(it).takeIf { p -> p > 0 } }

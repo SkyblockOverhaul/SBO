@@ -288,7 +288,11 @@ internal fun ago(ms: Long): String {
     }
 }
 
-/** A link that opens in the browser. The `a` of GuiLib does not navigate by itself. */
+/**
+ * A link that opens in the browser. The `a` of GuiLib does not navigate by itself. Its tooltip names the site and not
+ * the whole URL. A long URL has no spaces to wrap at and ran off the screen.
+ */
 internal fun NodeBuilder.link(label: String, url: String) {
-    a(className = "dg-link", title = url, onClick = { SBOKotlin.openInBrowser(url) }) { +"$label ↗" }
+    val site = url.substringAfter("://").substringBefore('/')
+    a(className = "dg-link", title = "Opens $site in your browser", onClick = { SBOKotlin.openInBrowser(url) }) { +"$label ↗" }
 }
