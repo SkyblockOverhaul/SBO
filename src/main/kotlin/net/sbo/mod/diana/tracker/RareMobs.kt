@@ -27,7 +27,7 @@ internal object RareMobs {
     private val rareMobs = mapOf(
         "King Minos" to RareMob("King Minos", "a King", SboData::mobsSinceKing, SboData::lastKingDate, SboData::b2bKing, b2bAch = 87, b2b2bAch = 117) {
             kingSinceWool += 1
-            if (kingSinceWool >= 2) { b2bWool = false; b2bWoolLs = false }
+            if (kingSinceWool >= 2) b2bWool = false
         },
         "Manticore" to RareMob("Manticore", "a Manticore", SboData::mobsSinceManti, SboData::lastMantiDate, SboData::b2bManti, b2bAch = 109, b2b2bAch = 110) {
             mantiSinceCore += 1
@@ -74,6 +74,7 @@ internal object RareMobs {
     }
 
     private fun onRareSpawn(mob: String, rare: RareMob) {
+        val previousCount = Counters.totalCount(mob.toItemId())
         DianaMobDetect.onRareSpawn(mob)
         Tracker.trackMob(mob)
         rare.countForDrops(sboData)
@@ -86,14 +87,24 @@ internal object RareMobs {
         }
         rare.lastDate.value = dianaTrackerTotalData.items.TIME
 
-        announceB2b(rare.b2bName, mobsSince, rare.b2b, rare.b2bAch, rare.b2b2bAch)
+        announceB2b(rare.b2bName, mobsSince, previousCount, rare.b2b, rare.b2bAch, rare.b2b2bAch)
         rare.mobsSince.value = 0
     }
 
-    /** "b2b" when the counter is at 1, "b2b2b" when the one before was a b2b already. */
-    fun announceB2b(name: String, since: Int, b2b: KMutableProperty1<SboData, Boolean>, b2bAch: Int?, b2b2bAch: Int?) {
-        if (since != 1) return
-        if (b2b.value) {
+    /** Returns whether the current result continues a streak. The lifetime count excludes the current result. */
+    fun announceB2b(
+        name: String,
+        since: Int,
+        previousCount: Int,
+        b2b: KMutableProperty1<SboData, Boolean>,
+        b2bAch: Int?,
+        b2b2bAch: Int?,
+    ): Boolean {
+        if (previousCount < 1 || since >= 2) b2b.value = false
+        if (since != 1 || previousCount < 1) return false
+
+        // Older versions could set the flag on the very first result.
+        if (b2b.value && previousCount >= 2) {
             Chat.chat("§6[SBO] §cb2b2b $name!")
             b2b2bAch?.let { unlockAchievement(it) }
         } else {
@@ -101,5 +112,6 @@ internal object RareMobs {
             b2bAch?.let { unlockAchievement(it) }
             b2b.value = true
         }
+        return true
     }
 }

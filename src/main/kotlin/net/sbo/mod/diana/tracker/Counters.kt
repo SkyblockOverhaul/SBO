@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.tracker
 
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
+import net.sbo.mod.utils.data.DataManager.dianaTrackerTotalData
 import net.sbo.mod.utils.data.DataManager.sboData
 import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.data.configs.diana.DianaMobsData
@@ -51,6 +52,10 @@ internal object Counters {
 
     /** The count in the mayor tracker, null for an item without a counter. */
     fun mayorCount(itemId: String): Int? = items[itemId]?.get(dianaTrackerMayorData.items)
+
+    fun totalCount(id: String): Int = items[id]?.get(dianaTrackerTotalData.items)
+        ?: mobs[id]?.get(dianaTrackerTotalData.mobs)
+        ?: 0
 
     /** No mob or item counter is above 0, coins and times don't count. */
     fun isEmpty(tracker: DianaTracker): Boolean =

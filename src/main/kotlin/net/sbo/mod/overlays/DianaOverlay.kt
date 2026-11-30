@@ -127,8 +127,8 @@ abstract class DianaOverlay<V : Any>(
     /** Hides or shows the tracker line [key] again, only from the inventory where hidden lines are listed. */
     protected fun toggleHidden(key: String) {
         if (!isCraftingScreenOpen()) return
-        val hideList = DataManager.sboData.hideTrackerLines
-        if (key in hideList) hideList.remove(key) else hideList.add(key)
+        val hidden = DataManager.sboData.hideTrackerLines
+        if (key in hidden) hidden.remove(key) else hidden.add(key)
         updateLines()
     }
 

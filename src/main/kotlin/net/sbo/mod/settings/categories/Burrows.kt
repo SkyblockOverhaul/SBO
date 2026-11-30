@@ -38,6 +38,12 @@ object Burrows : Category("Burrows") {
         this.description = literal("Detects burrow locations when being close to them from the particles when holding shovel to register/update it as a Treasure, Mob or Start burrow. Needs Critical Hit and Enchant particles, and set /particlequality extreme. To reset waypoints type /sboclearburrows.")
     }
 
+    var avoidDeadMobHitbox by boolean(false) {
+        this.name = literal("Avoid Dead Mob Hitbox")
+        this.since = "0.8.1-beta.2"
+        this.description = literal("While a mob that just died still takes your clicks, only the parts of the burrow you can hit past it are highlighted. This includes sides in the ground, as hits go through dirt and other blocks your spade breaks instantly.")
+    }
+
     init {
         sub {
             this.title = "Guesses"
@@ -122,6 +128,7 @@ object Burrows : Category("Burrows") {
 
     var spadeGuessOptimizer by boolean(false) {
         this.name = literal("Spade Guess Optimizer (WIP)")
+        depends(::spadeGuess)
         this.since = "0.8.0"
         this.description = literal("When you finish a chain and using your spade there finds no new chain, shows the best place within Optimizer Detour of your last burrow to use it again. Works with any number of chains. The guess line goes to this place before any burrow. It can be up to 5 blocks farther for every chain you have under 7.")
         this.caution = "Work in progress: it can currently hurt your rates. Only use it if you want to test it and give feedback."
@@ -138,8 +145,9 @@ object Burrows : Category("Burrows") {
 
     var lookForMaxChains by boolean(false) {
         this.name = literal("Look For Max Chains")
+        depends(::spadeGuess)
         this.since = "0.8.0"
-        this.description = literal("After starting your game or /sboclearburrows, shows places across the hub to use your spade until you discover 7 chains. The guess line and warp key go to them during the process until 3 spade guesses in a row fail to discover a new chain, which then the feature stops and redirects you to your guess burrows.")
+        this.description = literal("After starting your game or /sboclearburrows, shows places across the hub to use your spade until you discover 7 chains. The guess line and warp key go to them during the process until 4 spade guesses in a row fail to discover a new chain, which then the feature stops and redirects you to your guess burrows.")
     }
 
     var SpadeGuessOptimizerColor by color(
