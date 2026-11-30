@@ -18,6 +18,7 @@ object General : Category("General") {
 
     var toggleEverythingOff by boolean(false) {
         this.name = literal("Toggle Everything Off")
+        this.since = "0.8.1-beta.2"
         this.description = literal("Temporarily switches off boolean settings and modes with an Off option. Turn it off to resume using your saved settings.")
     }
 
@@ -29,6 +30,7 @@ object General : Category("General") {
 
     var disableNewSettings by boolean(false) {
         this.name = literal("Disable All New Settings")
+        this.inverted = true
         this.description = literal("New features that would be on right after an update start switched off instead. What's New at the top of the settings lists them, with what they do, so you can turn on the ones you want.")
     }
 
@@ -125,6 +127,7 @@ object General : Category("General") {
 
     var disableAchievements by boolean(false) {
         this.name = literal("Disable Achievements")
+        this.inverted = true
         this.description = literal("Disables the SBO Achievements. Note that, internally your achievements will still be tracked and unlocked, just that you won't be notified in chat, via a title, and a sound, when one unlocks, if this option is enabled.")
     }
 

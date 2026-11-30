@@ -199,6 +199,9 @@ class BooleanEntry internal constructor(id: String, default: Boolean, name: Stri
     /** Every setting its requirements point at knows about this one, so a change there drops [cache]. */
     internal var linked = false
 
+    /** Reads as on while the master toggle is on, see [TypeBuilder.inverted]. */
+    internal var inverted = false
+
     override val effectiveValue: Boolean
         get() = readEffectiveValue()
 
@@ -213,7 +216,7 @@ class BooleanEntry internal constructor(id: String, default: Boolean, name: Stri
     }
 
     internal fun computeEffectiveValue(): Boolean {
-        val result = !disabledByMasterToggle && activeValue(ignoreMasterToggle = false)
+        val result = if (disabledByMasterToggle) inverted else activeValue(ignoreMasterToggle = false)
         if (linked) cache = if (result) ON else OFF
         return result
     }

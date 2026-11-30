@@ -22,6 +22,7 @@ object Debug : Category("Debug") {
 
     var disableAutoTweaks by boolean(false) {
         this.name = literal("Disable Auto Tweaks")
+        this.inverted = true
         this.description = literal("Disables automatic tweaks the mod makes for you to have a better experience. §cDo not enable this unless you know what you are doing. §rThis for example will disable automatic pq extreme switch for Diana solver quality. Default disabled meaning automatic tweaks will be done.")
     }
 
