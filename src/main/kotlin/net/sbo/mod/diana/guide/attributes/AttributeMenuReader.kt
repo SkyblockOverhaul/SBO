@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.guide.attributes
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.GuideData
@@ -71,7 +72,7 @@ internal object AttributeMenuReader {
     private val NAME_LEVEL = Regex("\\s([IVX]+|\\d+)$")
     private val ROMAN = mapOf('I' to 1, 'V' to 5, 'X' to 10)
 
-    private val saved = ProfileSaved("attribute-menu.json", AttributeMenuState.serializer(), "Attribute Menu")
+    private val saved = ProfileSaved("attribute-menu.json", serializer<AttributeMenuState>(), "Attribute Menu")
 
     /** Guide attribute key to what the menu showed. Null until the menu was read on this profile. */
     val levels: Map<String, AttributeRead>? get() = current()?.levels

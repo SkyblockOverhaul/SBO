@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.guide.menus
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
@@ -37,7 +38,7 @@ internal data class StatState(
  * @param guideSources the guide sources of the stat. The ones with [MfSource.sometimes] are not saved
  */
 internal class StatRead(val stat: String, fileName: String, private val guideSources: () -> List<MfSource>) {
-    private val saved = ProfileSaved(fileName, StatState.serializer(), stat)
+    private val saved = ProfileSaved(fileName, serializer<StatState>(), stat)
 
     private val state: StatState get() = saved.get() ?: StatState()
 

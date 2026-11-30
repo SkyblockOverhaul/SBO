@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.guide.menus
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
@@ -68,7 +69,7 @@ internal object EquipmentReader {
     private val TITLES = listOf("Stats & Equipment", "Your Equipment")
     private val EQUIPPED = Regex("^You equipped an? (.+)!$")
 
-    private val saved = ProfileSaved("equipment.json", WornState.serializer(), "the worn equipment")
+    private val saved = ProfileSaved("equipment.json", serializer<WornState>(), "the worn equipment")
 
     /** The items held in the main hand during the last seconds with the time they were last held. */
     private val held = ArrayList<Pair<ItemStack, Long>>()

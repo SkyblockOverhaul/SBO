@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.guide.attributes
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
@@ -53,7 +54,7 @@ internal object ShardStock {
     private val OWNED = Regex("^Owned: ([0-9,]+) Shards?")
     private val SENT = Regex("^You sent (an?|[0-9,]+) (.+?) Shards? to your Hunting Box")
 
-    private val huntingBox = ProfileSaved("hunting-box.json", HuntingBoxState.serializer(), "Hunting Box")
+    private val huntingBox = ProfileSaved("hunting-box.json", serializer<HuntingBoxState>(), "Hunting Box")
 
     private var openScreen: AbstractContainerScreen<*>? = null
     private var ticks = 0

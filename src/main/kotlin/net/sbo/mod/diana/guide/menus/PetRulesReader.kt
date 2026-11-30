@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.guide.menus
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
@@ -49,7 +50,7 @@ internal object PetRulesReader {
     private const val MENU_TITLE = "Autopet"
     private const val RULE_LINE = "Autopet Rule #"
 
-    private val saved = ProfileSaved("autopet.json", AutopetState.serializer(), "Autopet rules")
+    private val saved = ProfileSaved("autopet.json", serializer<AutopetState>(), "Autopet rules")
 
     /** Null until the Autopet menu was read on this profile. */
     val rules: List<AutopetRule>? get() = saved.get()?.rules

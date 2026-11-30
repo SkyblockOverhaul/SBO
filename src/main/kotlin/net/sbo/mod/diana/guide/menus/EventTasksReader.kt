@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.guide.menus
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.ProfileSaved
@@ -38,7 +39,7 @@ internal object EventTasksReader {
     private val LINE = Regex("""^([✔✓✖✗])\s*(.+?)(?:\s+\((\d+)/(\d+)\))?$""")
     private val DONE = setOf('✔', '✓')
 
-    private val saved = ProfileSaved("event-tasks.json", EventTasksState.serializer(), "event tasks")
+    private val saved = ProfileSaved("event-tasks.json", serializer<EventTasksState>(), "event tasks")
 
     val readAt: Long? get() = saved.get()?.readAt
 

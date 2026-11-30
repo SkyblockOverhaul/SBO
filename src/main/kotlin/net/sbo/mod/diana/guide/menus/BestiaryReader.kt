@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.guide.menus
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.guide.ProfileSaved
@@ -45,7 +46,7 @@ internal object BestiaryReader {
     private const val MAXED = "(MAX!)"
     private val ROMAN = mapOf('I' to 1, 'V' to 5, 'X' to 10, 'L' to 50, 'C' to 100)
 
-    private val saved = ProfileSaved("bestiary.json", BestiaryState.serializer(), "Bestiary")
+    private val saved = ProfileSaved("bestiary.json", serializer<BestiaryState>(), "Bestiary")
 
     /** Mob name to what the Bestiary showed. Null until the page was read. */
     val mobs: Map<String, BestiaryMob>? get() = saved.get()?.mobs
