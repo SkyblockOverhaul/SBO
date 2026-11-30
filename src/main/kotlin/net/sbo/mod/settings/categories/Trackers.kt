@@ -107,6 +107,7 @@ object Trackers : Category("Trackers") {
     var lootPlaytimeInHours by ObservableEntry(
         boolean(false) {
             this.name = literal("Loot Playtime in Hours")
+            this.since = "0.8.1-beta.2"
             this.description = literal("Shows Diana Loot playtime in hours and minutes for durations under a week.")
             depends(notOff(::lootTracker))
         }
