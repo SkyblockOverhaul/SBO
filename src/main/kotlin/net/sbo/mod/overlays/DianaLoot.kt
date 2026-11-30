@@ -394,7 +394,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             Row(null, "Burrows", null, NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS, withCommas = true), if (burrowsPerHr.isNaN()) null else "$burrowsPerHr/h"),
             Row("coins", "Coins", null, NumberUtil.formatNumber(tracker.items.COINS), if (Trackers.excludeCoinsFromProfit) "Excluded" else null, valueClass = "coins"),
             Row("profit", "Profit", null, NumberUtil.formatNumber(totalProfit), if (profitPerHr > 0.0) "${NumberUtil.formatNumber(profitPerHr)}/h" else null, valueClass = "profit"),
-            Row(null, "Playtime", null, TimeUtil.formatTime(tracker.items.TIME), if (timer.isRunning()) null else "Paused")
+            Row(null, "Playtime", null, formatPlaytime(tracker.items.TIME), if (timer.isRunning()) null else "Paused")
         )
         if (type == Trackers.TrackerMode.TOTAL) rows += Row(null, "Events", null, DataManager.pastDianaEventsData.events.size.toString())
         return rows
@@ -438,7 +438,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val burrowsPerHr = DianaRates.getBurrowsPerHr(tracker, timer)
         val head = CompactLine("Loot", listOfNotNull(
             Entry(null, null, TextUtil.toTitleCase("$type")),
-            Entry(null, null, TimeUtil.formatTime(tracker.items.TIME)),
+            Entry(null, null, formatPlaytime(tracker.items.TIME)),
             if (timer.isRunning()) null else Entry(null, null, "Paused")
         ))
         val profit = CompactLine(null, listOfNotNull(
@@ -692,6 +692,9 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         return profit
     }
 
+    private fun formatPlaytime(milliseconds: Long): String =
+        TimeUtil.formatTime(milliseconds, hoursInsteadOfDays = Trackers.lootPlaytimeInHours)
+
     private fun updateTimerText() {
         val type = Trackers.lootTracker
         val tracker = when (type) {
@@ -714,7 +717,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             }
         }
 
-        val formattedTime = TimeUtil.formatTime(tracker.items.TIME)
+        val formattedTime = formatPlaytime(tracker.items.TIME)
         val text = if (timer.isRunning()) {
             "${YELLOW}Playtime: $AQUA$formattedTime"
         } else {
