@@ -191,7 +191,7 @@ class Overlay(
             val shouldRender = allowedScreens.any { it(mc.screen) }
 
             if (shouldRender) {
-                for (state in lineStates) {
+                lineStates.fastForEach { state ->
                     // Renders hover text after all main text, so it appears on top.
                     state.line.updateMouseInteraction(mouseX, mouseY, state.x * scale, state.y * scale, textRenderer, scale, drawContext)
                 }
