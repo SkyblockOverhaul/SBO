@@ -99,7 +99,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
     fun init() {
         Register.onTick(1) {
-            if (!RareMobs.lootshareDisplay || mc.level == null) {
+            if (!RareMobs.lootshareDisplay || mc.level == null || !World.isInHub()) {
                 clear()
                 return@onTick
             }

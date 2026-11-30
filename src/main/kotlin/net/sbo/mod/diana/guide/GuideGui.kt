@@ -24,6 +24,7 @@ import net.sbo.mod.diana.guide.attributes.AttributeShopping
 import net.sbo.mod.diana.guide.attributes.ShardStock
 import net.sbo.mod.diana.guide.attributes.attributesTab
 import net.sbo.mod.diana.guide.menus.EquipmentReader
+import net.sbo.mod.diana.guide.menus.PetReader
 import net.sbo.mod.diana.guide.tabs.loadoutTab
 import net.sbo.mod.diana.guide.tabs.magicFindTab
 import net.sbo.mod.diana.guide.tabs.petRulesTab
@@ -117,6 +118,7 @@ object GuideGui {
         ShardStock.register()
         AttributeShopping.register()
         EquipmentReader.register()
+        PetReader.register()
         GuideData.fetch()
     }
 
@@ -178,8 +180,9 @@ object GuideGui {
             (System.currentTimeMillis() - openedAt < MIN_LOADING_MS || viewed == null && error == null)
         useEffect(stillLoading) { waiting.set(stillLoading) }
 
-        val scanned = useMemo(profile, stacksBuilt, reload) { GearScan.scan(guide.slots, profile) }
+        val scanned = useMemo(profile, stacksBuilt, reload, PetReader.version) { GearScan.scan(guide.slots, profile) }
         val owned = useMemo(profile, reload) { GearScan.ownedIds(profile) }
+        val anywhere = useMemo(profile, stacksBuilt, reload) { GearScan.anywhere(guide.slots, profile) }
 
         div(className = "dg-window") {
             header(className = "dg-header") {
@@ -227,10 +230,10 @@ object GuideGui {
                 }
                 when (chapter) {
                     "loadout" -> loadoutTab(guide, scanned, owned)
-                    "mf" -> magicFindTab(guide, scanned, owned, now.value)
+                    "mf" -> magicFindTab(guide, scanned, anywhere, owned, now.value)
                     "attributes" -> attributesTab(guide, attributeLevels, now.value)
                     "pets" -> petRulesTab(guide, now.value)
-                    "tracking" -> trackingTab(guide, scanned, owned, now.value)
+                    "tracking" -> trackingTab(guide, scanned, anywhere, owned, now.value)
                     else -> techniqueTab(guide) { id -> openSetting(id, chapter, main.current?.scrollTop ?: 0f) }
                 }
             }

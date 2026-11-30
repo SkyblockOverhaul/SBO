@@ -1,5 +1,6 @@
 package net.sbo.mod.utils.overlay
 
+import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.renderer.RenderPipelines
@@ -9,6 +10,21 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.overlayData
 import net.sbo.mod.utils.data.configs.overlay.OverlayValues
 import java.awt.Color
+import java.util.Locale
+import java.util.function.BooleanSupplier
+
+internal const val HUD_IN_HUB = 1
+internal const val HUD_HAS_SPADE = 2
+
+/** Requires the Hub outside the HUD editor. */
+internal fun <T : HudElement> T.onlyInHub(): T = apply {
+    requiredConditions = requiredConditions or HUD_IN_HUB
+}
+
+/** Requires a Diana spade outside the HUD editor. */
+internal fun <T : HudElement> T.mustHaveSpade(): T = apply {
+    requiredConditions = requiredConditions or HUD_HAS_SPADE
+}
 
 /**
  * Something on the HUD that /sboguis can move and scale: an [Overlay] of text lines or a [GuiLibOverlay].
@@ -27,16 +43,19 @@ abstract class HudElement(
     val allowedScreens: List<(screen: Screen?) -> Boolean>
 ) {
     var selected: Boolean = false
+        set(value) {
+            field = value
+            if (!value) positionLabelSource = null
+        }
 
     // The position it was made with, for /sboresethudpositions
     private val defaultX = x
     private val defaultY = y
 
-    protected var condition: () -> Boolean = { true }
+    protected var condition: BooleanSupplier? = null
+    protected var extraCondition: BooleanSupplier? = null
+    internal var requiredConditions = 0
     private var cachedCondition = true
-
-    protected var extraCondition: () -> Boolean = { true }
-    private var cachedExtraCondition = true
 
     // Where it is drawn: its position, moved back onto the screen if it would be partly off it (like a modpack
     // config made for another resolution). The saved position is left as it is.
@@ -53,7 +72,10 @@ abstract class HudElement(
     /** The full name (hover of the eye) and the 1-3 letters on the collapsed bar. */
     var label: String = defaultLabel(name)
         private set
-    private var shortLabel: String = defaultShortLabel(label)
+    private val shortLabel = CachedOverlayText(defaultShortLabel(label))
+    private data class PositionLabelSource(val x: Int, val y: Int, val scale: Float)
+    private var positionLabelSource: PositionLabelSource? = null
+    private val positionLabel = CachedOverlayText("")
 
     // Where the eye was drawn this frame (GUI px), null while it isn't
     private var eyeBounds: FloatArray? = null
@@ -71,13 +93,13 @@ abstract class HudElement(
 
     fun setLabel(label: String, shortLabel: String = defaultShortLabel(label)) {
         this.label = label
-        this.shortLabel = shortLabel
+        this.shortLabel.text = shortLabel
     }
 
     /** Collapsed with its eye: in the inventory only a tiny bar with [shortLabel] is drawn, so it doesn't cover the items. */
     fun isCollapsed(): Boolean = isCraftingScreenOpen() && name in DataManager.sboData.collapsedOverlays
 
-    private fun collapsedWidth(): Float = EYE_SIZE + 5f + mc.font.width(shortLabel)
+    private fun collapsedWidth(): Float = EYE_SIZE + 5f + shortLabel.width(mc.font)
 
     /** Draws it in the inventory: collapsed as the bar, else as usual with the eye next to it. */
     fun renderInInventory(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
@@ -95,7 +117,7 @@ abstract class HudElement(
         val width = collapsedWidth()
         placeAt(width, COLLAPSED_HEIGHT)
         drawEye(drawContext, renderX, renderY, width, true)
-        drawContext.text(mc.font, shortLabel, (renderX + EYE_SIZE + 3f).toInt(), (renderY + 1f).toInt(), Color(181, 183, 189).rgb, true)
+        drawContext.text(mc.font, shortLabel.orderedText, (renderX + EYE_SIZE + 3f).toInt(), (renderY + 1f).toInt(), Color(181, 183, 189).rgb, true)
     }
 
     // A dark box from [left] [width] wide with the eye icon at its start, open or [closed] (crossed out)
@@ -174,14 +196,29 @@ abstract class HudElement(
         }
     }
 
-    open fun updateConditions() {
-        cachedCondition = condition()
+    internal open fun updateConditions(unmetRequirements: Int, editing: Boolean) {
+        val condition = condition
+        val enabled = condition == null || condition.asBoolean
+        val extraCondition = extraCondition
+        val meetsRequirements = (requiredConditions and unmetRequirements) == 0 &&
+            (extraCondition == null || extraCondition.asBoolean)
+        // The HUD editor bypasses runtime requirements while still respecting config toggles.
+        cachedCondition = enabled && (meetsRequirements || editing)
 
-        // When on the editing screen, show overlays even if extra condition is not met. Some overlays can e.g. only render whilst in The Hub, but the user needs to be able to edit its position outside The Hub as well. The main condition() checks for Config toggle (we don't show these on overlay edit screen), while extraCondition() checks for these dynamic toggles like being in The Hub.
-        cachedExtraCondition = extraCondition() || inEditingScreen()
     }
 
-    fun checkCondition(): Boolean = cachedCondition && cachedExtraCondition
+    protected fun drawPositionLabel(context: GuiGraphicsExtractor, font: Font, x: Int, y: Int) {
+        val labelX = renderX.toInt()
+        val labelY = renderY.toInt()
+        val last = positionLabelSource
+        if (last == null || last.x != labelX || last.y != labelY || last.scale != scale) {
+            positionLabelSource = PositionLabelSource(labelX, labelY, scale)
+            positionLabel.text = "X: $labelX Y: $labelY Scale: ${String.format(Locale.ROOT, "%.1f", scale)}"
+        }
+        context.text(font, positionLabel.orderedText, x, y, POSITION_LABEL_COLOR, true)
+    }
+
+    fun checkCondition(): Boolean = cachedCondition
 
     protected fun inEditingScreen(): Boolean = mc.screen is OverlayEditScreen
 
@@ -218,14 +255,16 @@ abstract class HudElement(
     }
 
     companion object {
+        private val POSITION_LABEL_COLOR = Color(255, 255, 255, 200).rgb
         private const val EYE_SIZE = 8f
         private const val COLLAPSED_HEIGHT = 10f
         private const val EYE_OPEN = "sbo:ui/overlay/eye.svg"
         private const val EYE_CLOSED = "sbo:ui/overlay/eye-off.svg"
+        private val camelCaseBoundary = Regex("([a-z])([A-Z])")
 
         // "bobberOverlay" -> "Bobber"
         private fun defaultLabel(name: String): String =
-            name.removeSuffix("Overlay").replace(Regex("([a-z])([A-Z])"), "$1 $2").split(' ')
+            name.removeSuffix("Overlay").replace(camelCaseBoundary, "$1 $2").split(' ')
                 .joinToString(" ") { it.replaceFirstChar(Char::uppercaseChar) }
 
         // "Diana Loot" -> "DL", a single word -> its first letters

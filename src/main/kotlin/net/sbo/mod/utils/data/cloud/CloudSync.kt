@@ -150,7 +150,10 @@ object CloudSync {
     private fun changed() = listeners.forEach { it() }
 
     var autoSync: Boolean
-        get() = (state().autoSync ?: legacyAutoSync) == true
+        get() {
+            val configured = state().autoSync ?: legacyAutoSync
+            return configured == true
+        }
         set(value) {
             state().autoSync = value
             DataManager.sboData.save()
@@ -178,7 +181,8 @@ object CloudSync {
     fun init() {
         Register.onTick(20 * 60 * AUTO_UPLOAD_MINUTES) { _ ->
             if (SBOKotlin.mc.level == null || !autoActive()) return@onTick
-            if ((uploadInFlight?.count ?: 0L) > 0L) return@onTick
+            val uploadsRemaining = uploadInFlight?.count ?: 0L
+            if (uploadsRemaining > 0L) return@onTick
             SBOKotlin.logger.info("[CloudSync] periodic auto upload")
             upload(auto = true)
         }
@@ -498,7 +502,8 @@ object CloudSync {
         val sbo = runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull() ?: return files to emptyMap()
         val element = sbo.remove(CloudDiff.TIMES_KEY) ?: return files to emptyMap()
         val times = runCatching { element.asJsonObject.entrySet().associate { it.key to it.value.asLong } }.getOrDefault(emptyMap())
-        return (files + (SBO_DATA_FILE to sbo.toString())) to times
+        val filesWithoutTimes = files + (SBO_DATA_FILE to sbo.toString())
+        return filesWithoutTimes to times
     }
 
     private fun withLocalFields(files: Map<String, String>): Map<String, String> {
@@ -790,7 +795,7 @@ object CloudSync {
         // Hash of the loaded data, read on the worker like every other hash. Its values changed when they did in the cloud.
         worker.execute {
             val loaded = runCatching { collectFiles() }.getOrNull()
-            state().hash = loaded?.let(::hashOf) ?: ""
+            state().hash = loaded?.let(::hashOf).orEmpty()
             DataManager.sboData.save()
             loaded?.let { CloudChanges.reset(uuid, it, times) }
         }

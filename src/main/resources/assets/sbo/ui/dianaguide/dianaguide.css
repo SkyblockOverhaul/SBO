@@ -194,6 +194,7 @@ body {
 
 .dg-chip { padding: 0 3px; border-radius: 2px; font-size: 7px; border: 1px solid transparent; background-color: var(--panel-2); white-space: nowrap; }
 .dg-chip.have { color: var(--ok); border-color: var(--ok-border); }
+.dg-chip.partial { color: var(--toast-warning); border-color: var(--toast-warning); }
 .dg-chip.missing { color: var(--text-soft); border-color: var(--bad-border); }
 .dg-chip.unknown { color: var(--muted); }
 .dg-chip.disabled { color: var(--toast-warning); border-color: var(--toast-warning); }

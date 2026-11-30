@@ -44,7 +44,7 @@ object Keybinds : Category("Keybinds") {
 
     var dianaGuideKey by keybind {
         this.name = literal("Diana Guide")
-        this.since = "0.8.1-beta1"
+        this.since = "0.8.1-beta.1"
         this.description = literal("Opens the Diana guide (/sboguide) with your gear next to the guide, pet rules and tips.")
     }
 
