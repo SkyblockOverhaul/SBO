@@ -81,7 +81,7 @@ jobs:
 
   # Pushing a version tag publishes the build. A beta tag (0.7.2-beta.1) becomes a beta version on Modrinth,
   # a release tag (0.7.2) a featured release version on Modrinth and a GitHub release with the jars,
-  # but only when the tagged commit is on main.
+  # but only when the tagged commit is on stable.
   # The changelog is the tag message (git tag -a), or the commit titles since the previous tag for a tag
   # without one (for a release since the previous release, so its betas are in it too).
   # Needs the MODRINTH_TOKEN repository secret (a Modrinth PAT with "Create versions").
@@ -107,12 +107,12 @@ jobs:
           pattern: SBO-*.jar
           merge-multiple: true
           path: jars
-      - name: release only from main
+      - name: release only from stable
         if: ${{ !contains(github.ref_name, '-beta') }}
         run: |
-          # A tag has no branch, so the tagged commit has to be on main; betas can come from any branch
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME is a release tag on a commit that isn't on main. Releases are only made from main, use a -beta tag for other branches."
+          # A tag has no branch, so the tagged commit has to be on stable; betas can come from any branch
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/stable; then
+            echo "::error::$GITHUB_REF_NAME is a release tag on a commit that isn't on stable. Releases are only made from stable, use a -beta tag for other branches."
             exit 1
           fi
       - name: changelog
