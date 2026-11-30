@@ -72,7 +72,7 @@ object Burrows : Category("Burrows") {
 
     var showTitleWhenFailure by boolean(false) {
         this.name = literal("Show Title When Failure")
-        this.description = literal("Shows a title to use spade when the arrow guess fails to solve the next burrow's block from the arrow particles. This might sometimes show wrongfully even if a later attempt of the solver succeeded and added a waypoint. Recommended to keep it disabled, as the title is useless most of the time, since arrow guess automatically runs again next tick when particles are handled again.")
+        this.description = literal("Shows a title to use spade when the arrow guess fails to solve the next burrow's block from the arrow particles, or when the blocks it can be on are too far apart to find it by its particles (the spade guess then picks the right one). A failure might sometimes show wrongfully even if a later attempt of the solver succeeded and added a waypoint. Recommended to keep it disabled, as the title is useless most of the time, since arrow guess automatically runs again next tick when particles are handled again.")
     }
 
     init {
