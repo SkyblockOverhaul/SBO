@@ -125,6 +125,14 @@ object WaypointManager {
             }
         }
 
+        // The player who dug a rare mob's burrow dying always kills the mob, someone else dying doesn't
+        Register.onChatMessage(Regex("""^\s*☠ (?<player>[A-Za-z0-9_]{1,16}) .+$"""), noFormatting = true) { _, match ->
+            if (!World.isInHub()) return@onChatMessage
+            val dead = match.groups["player"]?.value ?: return@onChatMessage
+            val name = if (dead == "You") Player.getName().orEmpty() else dead
+            if (name.isNotEmpty()) removeRareMobWaypointsOfSpawner(name)
+        }
+
         Register.onTick(1) { _ ->
             val inHub = World.isInHub()
             val hasSpade = DianaState.hasSpade
@@ -616,6 +624,20 @@ object WaypointManager {
 
         removeWaypoint(waypoint)
         Chat.chat("§6[SBO] §eRemoved the $mobName waypoint by §r$player§e since the mob died.")
+    }
+
+    /**
+     * Removes the rare mob waypoints sent by a player, their mobs die with them.
+     * @param name The player's name, without rank.
+     */
+    private fun removeRareMobWaypointsOfSpawner(name: String) {
+        val waypoints = getWaypointsOfType("rareMob").filter {
+            it.rareMobSentBy?.removeFormatting()?.trim()?.substringAfterLast(' ').equals(name, ignoreCase = true)
+        }
+        for (waypoint in waypoints) {
+            removeWaypoint(waypoint)
+            Chat.chat("§6[SBO] §eRemoved the ${waypoint.rareMobType?.display} waypoint by §r${waypoint.rareMobSentBy}§e since they died.")
+        }
     }
 
     /**
