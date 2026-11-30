@@ -12,6 +12,7 @@ import kotlin.math.floor
  */
 object BurrowSpots {
     private const val RESOURCE = "/assets/sbo/diana/burrow_spots.txt"
+    private val coordinateSeparator = Regex("[\\s,]+")
 
     private var spots: Set<Long>? = null
     private var loaded = false
@@ -38,7 +39,7 @@ object BurrowSpots {
         for (line in text.lineSequence()) {
             val trimmed = line.trim()
             if (trimmed.isEmpty() || trimmed.startsWith("#")) continue
-            val coords = trimmed.split(Regex("[\\s,]+")).mapNotNull { it.toIntOrNull() }
+            val coords = trimmed.split(coordinateSeparator).mapNotNull { it.toIntOrNull() }
             if (coords.size == 3) blocks.add(key(coords[0], coords[1], coords[2]))
         }
         if (blocks.isNotEmpty()) spots = blocks

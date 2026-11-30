@@ -38,6 +38,7 @@ object TimeUtil {
     @Volatile
     private var baseNanoTime = System.nanoTime()
 
+    @Suppress("NoWallClockTime") // Initial reference for the monotonic, NTP-corrected clock.
     @Volatile
     private var baseTimeMillis = System.currentTimeMillis()
 
@@ -69,6 +70,7 @@ object TimeUtil {
      *
      * This method returns immediately. The network request runs asynchronously.
      */
+    @Suppress("NoThreadConstructor") // This is a one-shot synchronization worker.
     fun start() {
         if (!started.compareAndSet(false, true)) {
             return

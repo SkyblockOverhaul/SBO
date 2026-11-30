@@ -37,6 +37,8 @@ import net.sbo.mod.utils.TextUtil
 
 /** The Diana tracker: reads the chat, pickup log and sacks and counts into the mayor, session and total tracker. */
 object Tracker {
+    private val dugOutMessageRegex = Regex("^(.*?) §eYou just dug out(.*?)$")
+
     private val otherDrops = listOf("ENCHANTED_ANCIENT_CLAW", "ANCIENT_CLAW", "ENCHANTED_GOLD")
     private val sackDrops = listOf("Enchanted Gold", "Ancient Claw", "Enchanted Ancient Claw")
     private val isMobOnCooldown: MutableMap<String, Boolean> = mutableMapOf()
@@ -153,7 +155,7 @@ object Tracker {
             true
         }
 
-        Register.onChatMessage(Regex("^(.*?) §eYou just dug out(.*?)$")) { _, matchResult ->
+        Register.onChatMessage(dugOutMessageRegex) { _, matchResult ->
             if (matchResult.groupValues[2].contains("Myth the Fish")) RareDrops.onMythTheFish()
         }
     }

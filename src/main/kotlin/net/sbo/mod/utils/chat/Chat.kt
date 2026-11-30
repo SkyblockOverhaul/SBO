@@ -252,6 +252,7 @@ object Chat {
         }
         val textRenderer = mc.font
         val chatWidth = ChatComponent.getWidth(mc.options.chatWidth().get())
+        @Suppress("EfficientTextOverloads") // One width measurement per message. The String overload measures directly.
         val separatorWidth = textRenderer.width(separator)
 
         if (separatorWidth <= 0) {

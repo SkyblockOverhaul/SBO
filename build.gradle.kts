@@ -21,8 +21,6 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.SourceSetContainer
-import dev.detekt.gradle.Detekt
-import dev.detekt.gradle.extensions.DetektExtension
 import net.ltgt.gradle.errorprone.errorprone
 import java.util.Properties
 
@@ -72,7 +70,7 @@ plugins {
     alias(libs.plugins.loom)
     alias(libs.plugins.ksp)
     id("com.replaymod.preprocess")
-    id("dev.detekt") version "2.0.0-alpha.6" apply false
+    id("dev.detekt") apply false
     id("net.ltgt.errorprone") version "5.2.0" apply false
 }
 
@@ -232,7 +230,8 @@ tasks.named<JavaCompile>("compileJava") {
     setSource(replaceJavaSources.map { it.outputDirectory })
 }
 
-val commonCodeFiles: Set<String> by rootProject.extra
+@Suppress("UNCHECKED_CAST")
+val commonCodeFiles = rootProject.extra["commonCodeFiles"] as Set<String>
 
 tasks.named<KotlinJvmCompile>("compileKotlin") {
     dependsOn(replaceKotlinSources)
@@ -282,52 +281,9 @@ if (enableErrorprone) {
     }
 }
 
-val enableDetekt = providers.gradleProperty("enableDetekt")
-    .map(String::toBoolean)
-    .getOrElse(false)
-
-if (enableDetekt) {
+if (providers.gradleProperty("enableDetekt").map(String::toBoolean).getOrElse(false)) {
     apply(plugin = "dev.detekt")
-
-    tasks.withType<Detekt>().configureEach {
-        reports {
-            html.required.set(true)
-            sarif.required.set(true)
-        }
-    }
-
-    tasks.named<Detekt>("detektMain") {
-        // Analyze the same transformed sources as compileKotlin.
-        dependsOn(replaceKotlinSources)
-        setSource(replaceKotlinSources.flatMap { it.outputDirectory })
-
-        // Exclude KSP-generated event registration classes.
-        exclude(
-            "**/SboEvent_*_SboEventRegister.kt",
-            "**/SboEventGeneratedRegistry.kt"
-        )
-    }
-
-    extensions.configure<DetektExtension> {
-        parallel = true
-
-        // Detekt rule violations will be reported, but won't fail the build.
-        ignoreFailures = true
-
-        config.setFrom(files("../../detekt.yml"))
-        buildUponDefaultConfig = true
-
-        // Temporarily enable to see compiler errors during analysis if needed.
-        //debug = true
-    }
-
-    tasks.named("compileKotlin") {
-        finalizedBy("detektMain")
-    }
-
-    tasks.named("compileTestKotlin") {
-        finalizedBy("detektTest")
-    }
+    apply(from = repositoryDirectory.file("build-logic/detekt.gradle"))
 }
 
 val disableTests = providers.gradleProperty("disableTests")

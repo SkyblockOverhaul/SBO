@@ -4,6 +4,7 @@ import com.google.gson.annotations.SerializedName
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.achievements.AchievementsView
 
+@Suppress("ConstructorPropertyCouldBeVal") // Gson needs writable fields when it reloads the saved mod data.
 data class SboData(
     var effects: List<Effect> = emptyList(),
     var resetVersion: String = "0.1.3",

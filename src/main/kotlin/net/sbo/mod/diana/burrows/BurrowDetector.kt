@@ -23,6 +23,8 @@ import net.minecraft.core.particles.ParticleTypes as MCParticleTypes
 import net.sbo.mod.diana.DianaState
 
 object BurrowDetector {
+    private val deathMessageRegex = Regex("""^§c ☠ §7You .+$""")
+
     internal val burrows = mutableMapOf<String, Burrow>()
     private val internalStateWaypoints = mutableMapOf<String, Waypoint>()
     private var lastDugOutBurrowPos: SboVec = SboVec.ZERO
@@ -129,7 +131,7 @@ object BurrowDetector {
             }
         }
 
-        Register.onChatMessage(Regex("""^§c ☠ §7You .+$""")) { _, _ ->
+        Register.onChatMessage(deathMessageRegex) { _, _ ->
             if (!World.isInHub()) return@onChatMessage
             refreshBurrows(deathOriginating = true, expectedTimesDug = 1)
         }

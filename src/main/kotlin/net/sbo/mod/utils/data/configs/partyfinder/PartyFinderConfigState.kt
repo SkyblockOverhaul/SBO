@@ -2,6 +2,7 @@ package net.sbo.mod.utils.data.configs.partyfinder
 
 import net.sbo.mod.utils.data.DataManager
 
+@Suppress("ConstructorPropertyCouldBeVal") // Gson needs writable fields when it reloads the saved party finder data.
 data class PartyFinderConfigState(
     // Last used input per party key ("kuudra/infernal")
     var drafts: MutableMap<String, PartyDraft> = mutableMapOf(),
