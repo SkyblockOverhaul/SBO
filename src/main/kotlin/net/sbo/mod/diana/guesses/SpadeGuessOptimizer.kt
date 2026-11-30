@@ -6,6 +6,7 @@ import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.settings.categories.Burrows
+import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
@@ -709,6 +710,18 @@ object SpadeGuessOptimizer {
         waypoint.preventInvalidRemoval = true
         WaypointManager.addWaypoint(waypoint)
         waypoints.add(waypoint)
+    }
+
+    /** Whether a burrow can be on the block. Always true without the spots and on the Alpha Network, its Hub has more grass. */
+    fun isSpot(pos: SboVec): Boolean {
+        if (HypixelModApi.isAlpha) return true
+        if (!spotsLoaded) loadSpots()
+        if (spotX.isEmpty()) return true
+        val x = floor(pos.x).toInt()
+        val y = floor(pos.y).toInt()
+        val z = floor(pos.z).toInt()
+        val spots = spotsByChunk[ChunkPos.pack(x shr 4, z shr 4)] ?: return false
+        return spots.any { spotX[it] == x && spotY[it] == y && spotZ[it] == z }
     }
 
     /**

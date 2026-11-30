@@ -30,6 +30,18 @@ class GuessEntry(private val guesses: MutableList<SboVec>) {
         WaypointManager.removeArrowSubGuess(pos)
     }
 
+    /**
+     * Keeps only one of the guesses that are left.
+     * @param pos The block the burrow is on.
+     */
+    fun keepOnly(pos: SboVec) {
+        removeAllWaypoints()
+        val left = guesses.subList(currentIndex, guesses.size)
+        left.clear()
+        left.add(pos)
+        WaypointManager.addArrowGuess(pos)
+    }
+
     fun removeAllWaypoints() {
         WaypointManager.removeWaypointAt(getCurrent(), "arrow")
 
