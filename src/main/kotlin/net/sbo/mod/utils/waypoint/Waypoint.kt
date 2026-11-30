@@ -17,7 +17,6 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.render.FontMetrics
 import net.sbo.mod.utils.render.RenderUtils3D
-import java.awt.Color
 import java.time.Duration
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -261,57 +260,25 @@ class Waypoint(
     private fun updateDynamicOpacity(): Float =
         calculateDynamicOpacity(distanceToPlayer)
 
-    private fun getColor(): Color {
+    private fun getColor(): Int {
         if (Burrows.highlightChainEnds && (this.type == "guess" || this.type == "arrow" || this.type == "burrow") && ChainTracker.isChainEnd(this.pos, this.type)) {
-            return Color(Burrows.ChainEndColor)
+            return Burrows.ChainEndColor
         }
-        when (this.type) {
-            "guess", "arrow" -> {
-                if (isClosest) {
-                    return Color(Waypoints.ClosestGuessColor)
-                }
-                return Color(Waypoints.OtherGuessColor)
+        return when (this.type) {
+            "guess", "arrow" -> if (isClosest) Waypoints.ClosestGuessColor else Waypoints.OtherGuessColor
+            "burrow" -> when (this.text) {
+                "Guess" -> if (isClosest) Waypoints.ClosestGuessColor else Waypoints.OtherGuessColor
+                "Start" -> Waypoints.StartColor
+                "Mob" -> Waypoints.MobColor
+                "Treasure" -> Waypoints.TreasureColor
+                else -> 0xFFFFFF
             }
-            "burrow" -> {
-                if (this.text == "Guess") {
-                    return if (isClosest) Color(Waypoints.ClosestGuessColor) else Color(Waypoints.OtherGuessColor)
-                }
-                return when (this.text) {
-                    "Start" -> Color(Waypoints.StartColor)
-                    "Mob" -> Color(Waypoints.MobColor)
-                    "Treasure" -> Color(Waypoints.TreasureColor)
-                    else -> Color(255, 255, 255) // shouldn't happen
-                }
-            }
-            "rareMob" -> {
-                return Color(Waypoints.RareMobColor)
-            }
-            "world" -> {
-                return Color(Waypoints.OtherWaypointColor)
-            }
-            "subGuess" -> {
-                return Color(Waypoints.SubGuessColor)
-            }
-            "spadeSpot" -> {
-                return Color(Burrows.SpadeGuessOptimizerColor)
-            }
-            "debug" -> {
-                return Color(255, 255, 255)
-            }
+            "rareMob" -> Waypoints.RareMobColor
+            "world" -> Waypoints.OtherWaypointColor
+            "subGuess" -> Waypoints.SubGuessColor
+            "spadeSpot" -> Burrows.SpadeGuessOptimizerColor
+            else -> 0xFFFFFF
         }
-        return Color(255, 255, 255) // shouldn't happen
-    }
-
-    private class RgbAndHex(val rgb: FloatArray, val hex: Int)
-
-    private fun getRgbAndHex(): RgbAndHex {
-        val color = getColor()
-
-        val r = color.red / 255f
-        val g = color.green / 255f
-        val b = color.blue / 255f
-
-        return RgbAndHex(floatArrayOf(r, g, b), color.rgb)
     }
 
     fun format(rareMobWaypoints: List<Waypoint>) {
@@ -363,11 +330,6 @@ class Waypoint(
         formatted = true
     }
 
-    private fun applyAlpha(color: Int, alpha: Float): Int {
-        val clampedAlpha = (alpha.coerceIn(0f, 1f) * 255f).toInt()
-        return color and 0x00FFFFFF or (clampedAlpha shl 24)
-    }
-
     fun isOlderThan(duration: Duration): Boolean = this.creationNs + duration.toNanos() < System.nanoTime()
 
     private fun getOpenFaces(): List<List<Vec3>>? {
@@ -380,11 +342,6 @@ class Waypoint(
         if (!this.formatted || this.hidden) return
 
         updateVisualText()
-
-        val rgbAndHex = getRgbAndHex()
-
-        val waypointOpacity = this.dynamicOpacity
-        val waypointTextOpacity = (Waypoints.waypointTextOpacity / 100.0).toFloat()
 
         RenderUtils3D.renderWaypoint(
             context,
@@ -404,9 +361,9 @@ class Waypoint(
             //$$ secondaryVisualOrderText,
             //#endif
             this.pos,
-            rgbAndHex.rgb,
-            applyAlpha(rgbAndHex.hex, waypointTextOpacity),
-            waypointOpacity,
+            getColor(),
+            (Waypoints.waypointTextOpacity / 100.0).toFloat(),
+            this.dynamicOpacity,
             this.line,
             Waypoints.dianaLineWidth.toFloat(),
             if (type == "subGuess") false else Waypoints.showBeaconBeam,

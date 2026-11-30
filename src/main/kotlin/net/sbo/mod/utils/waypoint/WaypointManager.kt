@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.BlockPos
+import net.minecraft.util.ARGB
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockState
@@ -32,7 +33,6 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.render.RenderUtils3D
 import net.sbo.mod.utils.render.WaypointRenderer
-import java.awt.Color
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -47,9 +47,8 @@ object WaypointManager {
     private class PreparedLine(
         val start: Vec3,
         val end: Vec3,
-        val rgb: FloatArray,
-        val width: Float,
-        val opacity: Float
+        val color: Int,
+        val width: Float
     )
     private var preparedSubGuessLines: List<PreparedLine> = emptyList()
     private var preparedGuessChainLines: List<PreparedLine> = emptyList()
@@ -667,7 +666,7 @@ object WaypointManager {
 
     private fun renderSubGuessLines(context: LevelRenderContext) {
         preparedSubGuessLines.forEach { line ->
-            RenderUtils3D.drawLine(context, line.start, line.end, line.rgb, line.width, line.opacity)
+            RenderUtils3D.drawLine(context, line.start, line.end, line.color, line.width)
         }
     }
 
@@ -678,8 +677,7 @@ object WaypointManager {
         val lineWidth = Waypoints.dianaLineWidth.toFloat()
 
         preparedSubGuessLines = if (!Burrows.showArrowSubGuesses) emptyList() else {
-            val color = Color(Waypoints.SubGuessColor)
-            val rgb = floatArrayOf(color.red / 255f, color.green / 255f, color.blue / 255f)
+            val rgb = Waypoints.SubGuessColor
             ArrowGuessBurrow.allGuesses.flatMap { guess ->
                 guess.getVisibleChain().zipWithNext { a, b ->
                     val opacity = (if (dynamicOpacity) calculateDynamicOpacity(playerPos.distanceTo(b.center())) else waypointOpacity)
@@ -687,7 +685,7 @@ object WaypointManager {
                     PreparedLine(
                         a.center().toVec3d().add(0.0, 0.5, 0.0),
                         b.center().toVec3d().add(0.0, 0.5, 0.0),
-                        rgb, lineWidth, opacity
+                        ARGB.color(opacity, rgb), lineWidth
                     )
                 }
             }
@@ -695,8 +693,7 @@ object WaypointManager {
 
         preparedGuessChainLines = if (!Waypoints.drawOptimalOrderLines) emptyList() else {
             val chain = buildGreedyGuessChain(playerPos)
-            val color = Color(Waypoints.OptimalOrderLineColor)
-            val rgb = floatArrayOf(color.red / 255f, color.green / 255f, color.blue / 255f)
+            val rgb = Waypoints.OptimalOrderLineColor
             val width = (lineWidth / 1.6f).coerceIn(1.0f, 20.0f)
             chain.asSequence().zipWithNext().mapIndexedNotNull { index, (a, b) ->
                 val bDistance = playerPos.distanceTo(b.pos)
@@ -707,7 +704,7 @@ object WaypointManager {
                 PreparedLine(
                     a.pos.toVec3d().add(0.5, 1.0, 0.5),
                     b.pos.toVec3d().add(0.5, 1.0, 0.5),
-                    rgb, width, opacity
+                    ARGB.color(opacity, rgb), width
                 )
             }.toList()
         }
@@ -745,7 +742,7 @@ object WaypointManager {
 
     private fun renderGuessChainLines(context: LevelRenderContext) {
         preparedGuessChainLines.forEach { line ->
-            RenderUtils3D.drawLine(context, line.start, line.end, line.rgb, line.width, line.opacity)
+            RenderUtils3D.drawLine(context, line.start, line.end, line.color, line.width)
         }
     }
 

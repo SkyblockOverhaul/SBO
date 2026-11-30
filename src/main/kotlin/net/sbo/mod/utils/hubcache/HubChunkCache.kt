@@ -46,7 +46,7 @@ object HubChunkCache {
      *
      * @param area Lowercase tab list area, e.g. "hub".
      */
-    fun cachedChunks(area: String): Map<Long, ChunkSnapshot> = stores[area] ?: emptyMap()
+    fun cachedChunks(area: String): Map<Long, ChunkSnapshot> = stores[area].orEmpty()
 
     @Volatile
     private var manager: FakeChunkManager? = null
