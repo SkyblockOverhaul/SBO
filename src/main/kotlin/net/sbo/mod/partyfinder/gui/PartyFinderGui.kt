@@ -36,6 +36,7 @@ import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
+import net.sbo.mod.utils.time.TimeUtil
 
 object PartyFinderGui {
     private val STYLES = listOf("sbo:ui/partyfinder/partyfinder.css", SboLook.STYLE)
@@ -117,7 +118,7 @@ object PartyFinderGui {
         useBodyClass("pf-recomb", recombobulated)
         useBodyClass("pf-marks", theme.marks)
         // Ticks so countdowns of closed events stay current
-        val clock = useState(System.currentTimeMillis())
+        val clock = useState(TimeUtil.currentTimeMillis())
         var queued by useState(PartyFinderManager.queuedParty)
         var inQueue by useState(PartyFinderManager.inQueue)
         var joinedParties by useState(PartyFinderManager.joinedParties)
@@ -147,7 +148,7 @@ object PartyFinderGui {
             inQueue = PartyFinderManager.inQueue
             joinedParties = PartyFinderManager.joinedParties
         }
-        useInterval(30_000) { clock.set(System.currentTimeMillis()) }
+        useInterval(30_000) { clock.set(TimeUtil.currentTimeMillis()) }
         // The server counts users of the last 5 minutes, so once a minute is enough
         fun loadOnlineUsers() = PartyFinderManager.getActiveUsers(onError = { onlineUsers = null }) { onlineUsers = it }
         useEffect { loadOnlineUsers() }

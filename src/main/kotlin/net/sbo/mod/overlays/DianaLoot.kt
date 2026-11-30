@@ -167,23 +167,24 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
     // A shuriken counts once it leaves the inventory shortly after a click with one in hand; drops and
     // moving stacks in a screen only resync the count
-    private const val SHURIKEN_USE_WINDOW_MS = 1500L
-    private var shurikenClickAt = 0L
-    private var shurikenDropAt = 0L
+    private val SHURIKEN_USE_WINDOW_NANOS = TimeUnit.MILLISECONDS.toNanos(1500)
+    private var shurikenClickAtNanos: Long? = null
+    private var shurikenDropAtNanos: Long? = null
     // -1 while no click is being watched
     private var shurikenCount = -1
 
     private fun shurikenTracker() {
         Register.onTick(1) {
             if (shurikenCount < 0) return@onTick
-            val now = System.currentTimeMillis()
-            if (now - shurikenClickAt > SHURIKEN_USE_WINDOW_MS || !isDiana()) {
+            val now = System.nanoTime()
+            if (shurikenClickAtNanos.let { it == null || now - it > SHURIKEN_USE_WINDOW_NANOS } || !isDiana()) {
                 shurikenCount = -1
                 return@onTick
             }
             val count = countShurikens()
             val used = shurikenCount - count
-            val moved = mc.screen != null || now - shurikenDropAt <= SHURIKEN_USE_WINDOW_MS
+            val droppedRecently = shurikenDropAtNanos?.let { now - it <= SHURIKEN_USE_WINDOW_NANOS } == true
+            val moved = mc.screen != null || droppedRecently
             if (used > 0 && !moved) Tracker.trackItem("FAKE_SHURIKEN", used, enforceCooldown = false)
             shurikenCount = count
         }
@@ -203,13 +204,13 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
     @SboEvent
     fun shurikenDrop(event: ItemDropEvent) {
-        shurikenDropAt = System.currentTimeMillis()
+        shurikenDropAtNanos = System.nanoTime()
     }
 
     private fun onShurikenClick() {
         // Counted before the server takes the shuriken away
         if (shurikenCount < 0) shurikenCount = countShurikens()
-        shurikenClickAt = System.currentTimeMillis()
+        shurikenClickAtNanos = System.nanoTime()
     }
 
     private fun countShurikens(): Int {
@@ -276,9 +277,8 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
         val line = OverlayTextLine(combinedText).onClick { toggleHidden(itemNameBase) }
             .setCondition {
-                val meetsZeroValueCondition = totalAmount > 0 || !Trackers.hideUnobtainedItems
-                val meetsManualHideCondition = !(!isCraftingScreenOpen() && itemNameBase in DataManager.sboData.hideTrackerLines)
-                meetsZeroValueCondition && meetsManualHideCondition
+                (totalAmount > 0 || !Trackers.hideUnobtainedItems) &&
+                    (isCraftingScreenOpen() || itemNameBase !in DataManager.sboData.hideTrackerLines)
             }
             .onHover { drawContext, textRenderer ->
                 val scaleFactor = mc.window.guiScale
@@ -395,7 +395,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             Row(null, "Burrows", null, NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS, withCommas = true), if (burrowsPerHr.isNaN()) null else "$burrowsPerHr/h"),
             Row("coins", "Coins", null, NumberUtil.formatNumber(tracker.items.COINS), if (Trackers.excludeCoinsFromProfit) "Excluded" else null, valueClass = "coins"),
             Row("profit", "Profit", null, NumberUtil.formatNumber(totalProfit), if (profitPerHr > 0.0) "${NumberUtil.formatNumber(profitPerHr)}/h" else null, valueClass = "profit"),
-            Row(null, "Playtime", null, TimeUtil.formatTime(tracker.items.TIME), if (timer.isRunning()) null else "Paused")
+            Row(null, "Playtime", null, formatPlaytime(tracker.items.TIME), if (timer.isRunning()) null else "Paused")
         )
         if (type == Trackers.TrackerMode.TOTAL) rows += Row(null, "Events", null, DataManager.pastDianaEventsData.events.size.toString())
         return rows
@@ -439,7 +439,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val burrowsPerHr = DianaRates.getBurrowsPerHr(tracker, timer)
         val head = CompactLine("Loot", listOfNotNull(
             Entry(null, null, TextUtil.toTitleCase("$type")),
-            Entry(null, null, TimeUtil.formatTime(tracker.items.TIME)),
+            Entry(null, null, formatPlaytime(tracker.items.TIME)),
             if (timer.isRunning()) null else Entry(null, null, "Paused")
         ))
         val profit = CompactLine(null, listOfNotNull(
@@ -693,6 +693,9 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         return profit
     }
 
+    private fun formatPlaytime(milliseconds: Long): String =
+        TimeUtil.formatTime(milliseconds, hoursInsteadOfDays = Trackers.lootPlaytimeInHours)
+
     private fun updateTimerText() {
         val type = Trackers.lootTracker
         val tracker = when (type) {
@@ -715,7 +718,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             }
         }
 
-        val formattedTime = TimeUtil.formatTime(tracker.items.TIME)
+        val formattedTime = formatPlaytime(tracker.items.TIME)
         val text = if (timer.isRunning()) {
             "${YELLOW}Playtime: $AQUA$formattedTime"
         } else {

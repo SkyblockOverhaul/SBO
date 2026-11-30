@@ -73,6 +73,7 @@ object Http {
     private var http3Tainted = false
 
     /** The real time even when the PC clock is wrong, the PC clock until the first response from one of the [TIME_HOSTS]. */
+    @Suppress("NoWallClockTime") // Apply the HTTP Date offset to the same local clock it was measured against.
     fun serverTimeMillis(): Long = System.currentTimeMillis() + clockOffsetMillis
 
     private fun updateClockOffset(host: String?, date: String?) {
@@ -83,6 +84,7 @@ object Http {
         } catch (_: Exception) {
             return
         }
+        @Suppress("NoWallClockTime") // Measure the difference between the local clock and the server Date header.
         val offset = (server - System.currentTimeMillis()).let {
             // The header has whole seconds and the request takes a moment, a clock this close is left as it is
             if (abs(it) < 5_000) 0L else it

@@ -44,8 +44,7 @@ object DianaStats : DianaOverlay<DianaStats.View>("Diana Stats", Trackers.Tracke
 
     private fun createStatLine(name: String, formattedText: String): OverlayTextLine {
         val line = OverlayTextLine(formattedText).onClick { toggleHidden(name) }.setCondition {
-            val meetsManualHideCondition = !(!isCraftingScreenOpen() && name in sboData.hideTrackerLines)
-            meetsManualHideCondition
+            isCraftingScreenOpen() || name !in sboData.hideTrackerLines
         }
         if (name in sboData.hideTrackerLines) {
             line.text = "$GRAY$STRIKETHROUGH${formattedText.removeFormatting()}"

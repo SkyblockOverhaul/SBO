@@ -23,6 +23,7 @@ import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyOption
 import net.sbo.mod.partyfinder.api.ReqDef
 import net.sbo.mod.partyfinder.api.StatDef
+import net.sbo.mod.utils.time.TimeUtil
 import java.util.Locale
 
 internal object StatView {
@@ -253,7 +254,7 @@ internal fun sizeLabel(size: Int): String = when (size) {
 }
 
 /** "5m ago", "2h ago". */
-internal fun ago(epochMs: Long, now: Long = System.currentTimeMillis()): String {
+internal fun ago(epochMs: Long, now: Long = TimeUtil.currentTimeMillis()): String {
     if (epochMs <= 0) return ""
     val minutes = ((now - epochMs) / 60_000).coerceAtLeast(0)
     return when {
@@ -264,7 +265,7 @@ internal fun ago(epochMs: Long, now: Long = System.currentTimeMillis()): String 
 }
 
 /** "2d 4h", "35m". */
-internal fun until(epochMs: Long, now: Long = System.currentTimeMillis()): String {
+internal fun until(epochMs: Long, now: Long = TimeUtil.currentTimeMillis()): String {
     val minutes = ((epochMs - now) / 60_000).coerceAtLeast(0)
     val days = minutes / (60 * 24)
     val hours = minutes / 60 % 24

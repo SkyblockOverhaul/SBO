@@ -2,10 +2,13 @@ package net.sbo.mod.utils.overlay
 
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.utils.render.FontMetrics
+import java.util.function.BooleanSupplier
 
 /**
  * A line of an [Overlay]. In front of the text it can draw an item [icon]: [ICON_SMALL] fits the text line, a bigger
@@ -22,6 +25,7 @@ class OverlayTextLine(
 ) {
     private var orderedText: FormattedCharSequence? = null
     private var orderedTextSource: String? = null
+    private var orderedTextLanguage: Language? = null
 
     private var mouseEnterAction: (() -> Unit)? = null
     private var mouseLeaveAction: (() -> Unit)? = null
@@ -32,21 +36,26 @@ class OverlayTextLine(
     var y: Int = 0
 
     private var cachedTextWidth: Int = -1
+    private var measuredFontGeneration = -1
 
     private val textWidth: Int
         get() {
-            if (text.isEmpty()) return 0
-
             val currentText = text
+            if (currentText.isEmpty()) return 0
 
-            if (orderedTextSource == currentText && cachedTextWidth != -1) {
-                return cachedTextWidth
+            val cachedWidth = cachedTextWidth
+            val generation = FontMetrics.generation
+            val language = Language.getInstance()
+            if (cachedWidth != -1 && generation == measuredFontGeneration &&
+                currentText == orderedTextSource && language === orderedTextLanguage
+            ) {
+                return cachedWidth
             }
 
-            val computedWidth = mc.font.width(getOrderedText())
-            cachedTextWidth = computedWidth
-
-            return computedWidth
+            val width = mc.font.width(getOrderedText(currentText, language))
+            cachedTextWidth = width
+            measuredFontGeneration = generation
+            return width
         }
 
     private val prefixWidth: Int
@@ -60,15 +69,13 @@ class OverlayTextLine(
     val height: Int
         get() = maxOf(mc.font.lineHeight, if (icon != null) iconSize else 0) + 1
 
-    private var condition: () -> Boolean = { true }
+    private var condition: BooleanSupplier? = null
     private var cachedCondition = true
 
-    private fun getOrderedText(): FormattedCharSequence { // we return FormattedCharSequence instead of FormattedCharSequence? so this can't be a property getter
-        val currentText = text
-        val cachedText = orderedTextSource
+    private fun getOrderedText(currentText: String, language: Language): FormattedCharSequence {
         val cachedOrderedText = orderedText
 
-        if (cachedOrderedText != null && currentText == cachedText) {
+        if (cachedOrderedText != null && currentText == orderedTextSource && language === orderedTextLanguage) {
             return cachedOrderedText
         }
 
@@ -76,12 +83,13 @@ class OverlayTextLine(
 
         orderedText = computed
         orderedTextSource = currentText
+        orderedTextLanguage = language
         cachedTextWidth = -1
 
         return computed
     }
 
-    fun setCondition(condition: () -> Boolean): OverlayTextLine {
+    fun setCondition(condition: BooleanSupplier): OverlayTextLine {
         this.condition = condition
         return this
     }
@@ -89,7 +97,8 @@ class OverlayTextLine(
     fun checkCondition(): Boolean = cachedCondition
 
     fun updateCondition() {
-        cachedCondition = condition()
+        val condition = condition ?: return
+        cachedCondition = condition.asBoolean
     }
 
     /**
@@ -190,7 +199,8 @@ class OverlayTextLine(
             currentX += iconSize + GAP
         }
         if (text.isNotEmpty()) {
-            drawContext.text(textRenderer, getOrderedText(), currentX, y + (lineHeight - 1 - textRenderer.lineHeight) / 2, -1, shadow)
+            val ordered = getOrderedText(text, Language.getInstance())
+            drawContext.text(textRenderer, ordered, currentX, y + (lineHeight - 1 - textRenderer.lineHeight) / 2, -1, shadow)
         }
     }
 

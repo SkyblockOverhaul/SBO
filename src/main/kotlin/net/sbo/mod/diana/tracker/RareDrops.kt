@@ -84,26 +84,28 @@ internal object RareDrops {
             drop.contains("Enchanted Book") -> return // a book other than Chimera and Looting 7
 
             drop.contains("Daedalus Stick") -> {
+                val previousCount = Counters.totalCount("DAEDALUS_STICK")
                 DropAnnouncer.playSound(SoundSettingsData::stickSound, SoundSettingsData::stickVolume)
                 MedalIntegration.saveDaedalusStickClip()
                 DropAnnouncer.onRareDrop("Daedalus Stick", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind)
                 val customMsg = DropMessages.checkCustomDropMessage("Daedalus Stick", magicFind, false)
 
                 if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${sboData.minotaursSinceStick} §eMinotaurs to get a Daedalus Stick!")
-                RareMobs.announceB2b("Daedalus Stick", sboData.minotaursSinceStick, SboData::b2bStick, b2bAch = 3, b2b2bAch = 4)
+                RareMobs.announceB2b("Daedalus Stick", sboData.minotaursSinceStick, previousCount, SboData::b2bStick, b2bAch = 3, b2b2bAch = 4)
                 sboData.minotaursSinceStick = 0
 
                 DropAnnouncer.announceDrop("Daedalus Stick", customMsg, magicFind, amount = dianaTrackerMayorData.items.DAEDALUS_STICK)
             }
 
             drop.contains("Minos Relic") -> {
+                val previousCount = Counters.totalCount("MINOS_RELIC")
                 MedalIntegration.saveMinosRelicClip()
                 DropAnnouncer.playSound(SoundSettingsData::relicSound, SoundSettingsData::relicVolume)
                 DropAnnouncer.onRareDrop("Minos Relic", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind)
                 val customMsg = DropMessages.checkCustomDropMessage("Minos Relic", magicFind, isLootShare)
 
                 if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${sboData.champsSinceRelic} §eChampions to get a Minos Relic!")
-                if (sboData.champsSinceRelic == 1) {
+                if (sboData.champsSinceRelic == 1 && previousCount > 0) {
                     Chat.chat("§6[SBO] §cb2b Minos Relic!")
                     unlockAchievement(5) // b2b relic
                 }
@@ -130,6 +132,7 @@ internal object RareDrops {
 
     /** Wool, Manti-core, Fateful Stinger, Chimera, Brain Food and Looting 7: since message and b2b, separately for lootshares. */
     private fun onMobRareDrop(drop: RareDrop, magicFind: Int, isLootShare: Boolean) {
+        val previousCount = Counters.totalCount(if (isLootShare) drop.itemId + "_LS" else drop.itemId)
         drop.clip()
         DropAnnouncer.playSound(drop.sound, drop.volume)
         DropAnnouncer.onRareDrop(drop.name, showMessageOrTitle = true,
@@ -143,14 +146,15 @@ internal object RareDrops {
 
         if (!isLootShare) {
             if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${drop.since.value} §e${drop.droppedBy} to get ${drop.sinceText}!")
-            RareMobs.announceB2b(drop.name, drop.since.value, drop.b2b, drop.b2bAch, drop.b2b2bAch)
-            if (drop.name == "Chimera" && sboData.b2bChim && sboData.b2bInq) unlockAchievement(75) // b2b chim from b2b inq
+            val continuesStreak = RareMobs.announceB2b(drop.name, drop.since.value, previousCount, drop.b2b, drop.b2bAch, drop.b2b2bAch)
+            if (drop.name == "Chimera" && continuesStreak && sboData.b2bInq) unlockAchievement(75) // b2b chim from b2b inq
             drop.since.value = 0
         } else {
             if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${drop.lsSince.value} §e${drop.droppedBy} to lootshare ${drop.sinceText}!")
             sleep(200) {
-                RareMobs.announceB2b("Lootshare ${drop.name}", drop.lsSince.value, drop.lsB2b, drop.lsB2bAch, drop.lsB2b2bAch)
+                RareMobs.announceB2b("Lootshare ${drop.name}", drop.lsSince.value, previousCount, drop.lsB2b, drop.lsB2bAch, drop.lsB2b2bAch)
                 drop.lsSince.value = 0
+                sboData.save()
             }
         }
 

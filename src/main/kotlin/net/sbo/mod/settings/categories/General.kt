@@ -16,6 +16,12 @@ object General : Category("General") {
         SACKS("Sacks", "All sack messages."),
     }
 
+    var toggleEverythingOff by boolean(false) {
+        this.name = literal("Toggle Everything Off")
+        this.since = "0.8.1-beta.2"
+        this.description = literal("Temporarily switches off boolean settings and modes with an Off option. Turn it off to resume using your saved settings.")
+    }
+
     init {
         sub {
             this.title = "New Settings"
@@ -24,6 +30,7 @@ object General : Category("General") {
 
     var disableNewSettings by boolean(false) {
         this.name = literal("Disable All New Settings")
+        this.inverted = true
         this.description = literal("New features that would be on right after an update start switched off instead. What's New at the top of the settings lists them, with what they do, so you can turn on the ones you want.")
     }
 
@@ -107,7 +114,7 @@ object General : Category("General") {
 
     var fastAotvJitter by boolean(false) {
         this.name = literal("Tick Jitter")
-        this.since = "0.8.1-beta1"
+        this.since = "0.8.1-beta.1"
         depends(::fastAotv)
         this.description = literal("Now and then a use takes a tick more or less than the delay above, so the pace isn't perfectly even. 2 ticks then is about 9-10 uses a second, 3 about 6-7. Never faster than 2 ticks. Does nothing on 4 ticks, Minecraft's default.")
     }
@@ -120,6 +127,7 @@ object General : Category("General") {
 
     var disableAchievements by boolean(false) {
         this.name = literal("Disable Achievements")
+        this.inverted = true
         this.description = literal("Disables the SBO Achievements. Note that, internally your achievements will still be tracked and unlocked, just that you won't be notified in chat, via a title, and a sound, when one unlocks, if this option is enabled.")
     }
 

@@ -2,12 +2,14 @@ pluginManagement {
     includeBuild("build-logic")
 
     val kotlinVersion = providers.gradleProperty("kotlin.version").get()
+    val detektVersion = providers.gradleProperty("detekt.version").get()
     val preprocessorVersion = providers.gradleProperty("preprocessor.version").get()
 
     plugins {
         id("org.jetbrains.kotlin.jvm") version kotlinVersion
         id("org.jetbrains.kotlin.plugin.serialization") version kotlinVersion
         id("com.replaymod.preprocess-root") version preprocessorVersion
+        id("dev.detekt") version detektVersion
     }
 
     repositories {
@@ -41,6 +43,10 @@ pluginManagement {
             }
         }
     }
+}
+
+if (providers.gradleProperty("enableDetekt").map(String::toBoolean).getOrElse(false)) {
+    includeBuild("detekt-rules")
 }
 
 rootProject.name = "SBO"

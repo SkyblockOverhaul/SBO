@@ -17,6 +17,18 @@ object Warps : Category("Warps") {
         this.description = literal("Select the warps you want to be able to warp to with the guess and inquisitor warp keys.")
     }
 
+    var groupNearbyBurrows by boolean(false) {
+        this.name = literal("Group Nearby Burrows")
+        this.since = "0.8.1-beta.2"
+        this.description = literal("The guess line and warp key go to the nearest burrow if it is within 130 blocks. If it's farther, they go to burrows close together before a single one only a little nearer, and to a burrow that has waited long before newer ones. Off goes to the nearest one.")
+    }
+
+    var chainEndsLast by boolean(false) {
+        this.name = literal("Chain Ends Last")
+        this.since = "0.8.1-beta.2"
+        this.description = literal("The guess line and warp key leave the last burrow of a chain for after the burrows within 100 blocks of it, if that adds at most 30 blocks to the way. The spade then finds a new chain easier, with no other burrow close by.")
+    }
+
     var dontWarpIfBurrowClose by boolean(true) {
         this.name = literal("Don't Warp If Close")
         this.description = literal("If enabled, the warp key will not warp you if you are already within 60 blocks of a warp target (burrow, guess or rare mob waypoint).")
