@@ -276,9 +276,8 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
         val line = OverlayTextLine(combinedText).onClick { toggleHidden(itemNameBase) }
             .setCondition {
-                val meetsZeroValueCondition = totalAmount > 0 || !Trackers.hideUnobtainedItems
-                val meetsManualHideCondition = !(!isCraftingScreenOpen() && itemNameBase in DataManager.sboData.hideTrackerLines)
-                meetsZeroValueCondition && meetsManualHideCondition
+                (totalAmount > 0 || !Trackers.hideUnobtainedItems) &&
+                    (isCraftingScreenOpen() || itemNameBase !in DataManager.sboData.hideTrackerLines)
             }
             .onHover { drawContext, textRenderer ->
                 val scaleFactor = mc.window.guiScale
