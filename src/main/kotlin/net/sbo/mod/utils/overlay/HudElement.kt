@@ -11,6 +11,20 @@ import net.sbo.mod.utils.data.DataManager.overlayData
 import net.sbo.mod.utils.data.configs.overlay.OverlayValues
 import java.awt.Color
 import java.util.Locale
+import java.util.function.BooleanSupplier
+
+internal const val HUD_IN_HUB = 1
+internal const val HUD_HAS_SPADE = 2
+
+/** Requires the Hub outside the HUD editor. */
+internal fun <T : HudElement> T.onlyInHub(): T = apply {
+    requiredConditions = requiredConditions or HUD_IN_HUB
+}
+
+/** Requires a Diana spade outside the HUD editor. */
+internal fun <T : HudElement> T.mustHaveSpade(): T = apply {
+    requiredConditions = requiredConditions or HUD_HAS_SPADE
+}
 
 /**
  * Something on the HUD that /sboguis can move and scale: an [Overlay] of text lines or a [GuiLibOverlay].
@@ -38,11 +52,10 @@ abstract class HudElement(
     private val defaultX = x
     private val defaultY = y
 
-    protected var condition: () -> Boolean = { true }
+    protected var condition: BooleanSupplier? = null
+    protected var extraCondition: BooleanSupplier? = null
+    internal var requiredConditions = 0
     private var cachedCondition = true
-
-    protected var extraCondition: () -> Boolean = { true }
-    private var cachedExtraCondition = true
 
     // Where it is drawn: its position, moved back onto the screen if it would be partly off it (like a modpack
     // config made for another resolution). The saved position is left as it is.
@@ -183,25 +196,29 @@ abstract class HudElement(
         }
     }
 
-    open fun updateConditions() {
-        cachedCondition = condition()
+    internal open fun updateConditions(unmetRequirements: Int, editing: Boolean) {
+        val condition = condition
+        val enabled = condition == null || condition.asBoolean
+        val extraCondition = extraCondition
+        val meetsRequirements = (requiredConditions and unmetRequirements) == 0 &&
+            (extraCondition == null || extraCondition.asBoolean)
+        // The HUD editor bypasses runtime requirements while still respecting config toggles.
+        cachedCondition = enabled && (meetsRequirements || editing)
 
-        if (selected) {
-            val source = PositionLabelSource(renderX.toInt(), renderY.toInt(), scale)
-            if (source != positionLabelSource) {
-                positionLabelSource = source
-                positionLabel.text = "X: ${source.x} Y: ${source.y} Scale: ${String.format(Locale.ROOT, "%.1f", source.scale)}"
-            }
-        }
-        // When on the editing screen, show overlays even if extra condition is not met. Some overlays can e.g. only render whilst in The Hub, but the user needs to be able to edit its position outside The Hub as well. The main condition() checks for Config toggle (we don't show these on overlay edit screen), while extraCondition() checks for these dynamic toggles like being in The Hub.
-        cachedExtraCondition = extraCondition() || inEditingScreen()
     }
 
     protected fun drawPositionLabel(context: GuiGraphicsExtractor, font: Font, x: Int, y: Int) {
-        if (positionLabelSource != null) context.text(font, positionLabel.orderedText, x, y, POSITION_LABEL_COLOR, true)
+        val labelX = renderX.toInt()
+        val labelY = renderY.toInt()
+        val last = positionLabelSource
+        if (last == null || last.x != labelX || last.y != labelY || last.scale != scale) {
+            positionLabelSource = PositionLabelSource(labelX, labelY, scale)
+            positionLabel.text = "X: $labelX Y: $labelY Scale: ${String.format(Locale.ROOT, "%.1f", scale)}"
+        }
+        context.text(font, positionLabel.orderedText, x, y, POSITION_LABEL_COLOR, true)
     }
 
-    fun checkCondition(): Boolean = cachedCondition && cachedExtraCondition
+    fun checkCondition(): Boolean = cachedCondition
 
     protected fun inEditingScreen(): Boolean = mc.screen is OverlayEditScreen
 

@@ -29,6 +29,8 @@ import net.sbo.mod.utils.game.ItemLookup
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.game.isCrownOfAvarice
 import net.sbo.mod.utils.overlay.isCraftingScreenOpen
+import net.sbo.mod.utils.overlay.mustHaveSpade
+import net.sbo.mod.utils.overlay.onlyInHub
 import net.sbo.mod.utils.render.RenderUtils2D
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.TextUtil
@@ -53,12 +55,16 @@ object CrownOfAvarice {
         stylesheets = listOf("sbo:ui/coa/coa.css")
     )
         .setCondition { Trackers.coaTracker != Trackers.TrackerMode.OFF && !Trackers.isLegacy(Trackers.TrackerLook.COA) }
-        .setExtraCondition { World.isInHub() && DianaState.hasSpade && !primaryCoaUuid.isNullOrEmpty() }
+        .onlyInHub()
+        .mustHaveSpade()
+        .setExtraCondition { !primaryCoaUuid.isNullOrEmpty() }
 
     // The legacy look: Minecraft text lines like the other overlays, slightly better performance
     private val legacyOverlay = Overlay(OVERLAY_NAME, 10f, 10f, allowedScreens = listOf(CRAFTING_PLAYER_INVENTORY_FILTER, CHAT_SCREEN_FILTER))
         .setCondition { Trackers.coaTracker != Trackers.TrackerMode.OFF && Trackers.isLegacy(Trackers.TrackerLook.COA) }
-        .setExtraCondition { World.isInHub() && DianaState.hasSpade && !primaryCoaUuid.isNullOrEmpty() }
+        .onlyInHub()
+        .mustHaveSpade()
+        .setExtraCondition { !primaryCoaUuid.isNullOrEmpty() }
 
     private val changeView = OverlayUtils.createClickableTextLine(
         text = "§eChange View",

@@ -8,6 +8,7 @@ import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.utils.render.FontMetrics
+import java.util.function.BooleanSupplier
 
 /**
  * A line of an [Overlay]. In front of the text it can draw an item [icon]: [ICON_SMALL] fits the text line, a bigger
@@ -68,7 +69,7 @@ class OverlayTextLine(
     val height: Int
         get() = maxOf(mc.font.lineHeight, if (icon != null) iconSize else 0) + 1
 
-    private var condition: () -> Boolean = { true }
+    private var condition: BooleanSupplier? = null
     private var cachedCondition = true
 
     private fun getOrderedText(currentText: String, language: Language): FormattedCharSequence {
@@ -88,7 +89,7 @@ class OverlayTextLine(
         return computed
     }
 
-    fun setCondition(condition: () -> Boolean): OverlayTextLine {
+    fun setCondition(condition: BooleanSupplier): OverlayTextLine {
         this.condition = condition
         return this
     }
@@ -96,7 +97,8 @@ class OverlayTextLine(
     fun checkCondition(): Boolean = cachedCondition
 
     fun updateCondition() {
-        cachedCondition = condition()
+        val condition = condition ?: return
+        cachedCondition = condition.asBoolean
     }
 
     /**

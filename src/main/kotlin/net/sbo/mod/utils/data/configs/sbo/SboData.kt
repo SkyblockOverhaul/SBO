@@ -29,7 +29,7 @@ data class SboData(
     var highestCoreMagicFind: Int = 0,
     var highestStingerMagicFind: Int = 0,
     var highestRelicMagicFind: Int = 0,
-    var hideTrackerLines: MutableList<String> = mutableListOf(),
+    var hideTrackerLines: MutableSet<String> = mutableSetOf(),
     var collapsedOverlays: MutableSet<String> = mutableSetOf(), // overlay names collapsed with their eye, only in the inventory
     var trackerOrder: MutableMap<String, MutableList<String>> = mutableMapOf(), // "loot"/"mobs"/"stats" -> line keys for the "Custom" sort, missing lines go last
     var suppressedMessages: MutableSet<String> = mutableSetOf(),
@@ -115,6 +115,7 @@ data class SboData(
     var currentCoaUuid: String = "",
     // Cloud Sync combines both sides on its own when they both changed. It is uploaded, so it is the same on every PC
     var cloudAutoMerge: Boolean = true,
+    var rareMobKillTimeBestsNs: Map<String, Long> = emptyMap(),
 ) {
     fun save() = DataManager.save(DataManager::sboData)
 }
