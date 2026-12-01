@@ -135,11 +135,11 @@ class SboFolderTest {
     @Test
     fun `accounts are found in the sbo store and the old SBO Data`(@TempDir gameDir: Path) {
         val store = Files.createDirectories(gameDir.resolve(".sbo"))
-        store.resolve("sbo-auth.json").writeText("{\"$accountA\":\"key\"}")
-        store.resolve("bestiary.json").writeText("{\"$accountB:0123456789abcdef0123456789abcdef\":\"{}\"}")
-        store.resolve("guide-data.json").writeText("{\"data\":\"{}\"}")
+        store.resolve("sbo-auth.json").writeText("""{"$accountA":"key"}""")
+        store.resolve("bestiary.json").writeText("""{"$accountB:0123456789abcdef0123456789abcdef":"{}"}""")
+        store.resolve("guide-data.json").writeText("""{"data":"{}"}""")
         val c = "c".repeat(32)
-        file("SboData.json", "{\"cloudSync\":{\"$c\":{}},\"badgeAccess\":{\"dddddddd-dddd-dddd-dddd-dddddddddddd\":true}}")
+        file("SboData.json", """{"cloudSync":{"$c":{}},"badgeAccess":{"dddddddd-dddd-dddd-dddd-dddddddddddd":true}}""")
 
         assertEquals(setOf(accountA, accountB, c, "d".repeat(32)), SboFolder.knownAccounts(root, gameDir))
     }

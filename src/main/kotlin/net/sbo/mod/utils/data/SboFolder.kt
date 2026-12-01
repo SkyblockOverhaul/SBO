@@ -140,7 +140,7 @@ object SboFolder {
                 // A failed copy starts this account empty, the old files stay in config/sbo for the next start
                 runCatching { copyLegacy(root, uuid) }
                     .onSuccess { addOwner(root, uuid) }
-                    .onFailure { it ->
+                    .onFailure {
                         logger.error("[sbo] Could not copy the old SBO files for this account, it starts empty", it)
                         root.resolve("$uuid.copying").takeIf { Files.exists(it) }?.let { dir -> runCatching { deleteRecursively("sbo", dir) } }
                     }
@@ -206,13 +206,15 @@ object SboFolder {
         val files = legacyFiles(root).filter { it.fileName.toString() != "backup" }
         val backupDir = Files.createDirectories(root.resolve("backup"))
         val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
-        ZipOutputStream(Files.newOutputStream(backupDir.resolve("SBOBackup_$timestamp.zip"))).use { zos ->
-            files.forEach { top ->
-                Files.walk(top).use { paths ->
-                    paths.filter { Files.isRegularFile(it) }.forEach { file ->
-                        zos.putNextEntry(ZipEntry(root.relativize(file).toString().replace(File.separatorChar, '/')))
-                        Files.copy(file, zos)
-                        zos.closeEntry()
+        Files.newOutputStream(backupDir.resolve("SBOBackup_$timestamp.zip")).use { out ->
+            ZipOutputStream(out).use { zos ->
+                files.forEach { top ->
+                    Files.walk(top).use { paths ->
+                        paths.filter { Files.isRegularFile(it) }.forEach { file ->
+                            zos.putNextEntry(ZipEntry(root.relativize(file).toString().replace(File.separatorChar, '/')))
+                            Files.copy(file, zos)
+                            zos.closeEntry()
+                        }
                     }
                 }
             }

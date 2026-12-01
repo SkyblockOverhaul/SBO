@@ -72,7 +72,7 @@ internal object ProfileData {
     }
 
     /** Save: the tree of the [current] profile together with all other profiles of the file. */
-    fun join(fileName: String, currentTree: JsonObject): JsonObject = joinTree(baseName(fileName), current, currentTree, othersOf(fileName))
+    fun join(fileName: String, currentTree: JsonObject): JsonObject = joinTree(current, currentTree, othersOf(fileName))
 
     /** Forgets the other profiles of a file, e.g. all sessions when the game restarts. */
     fun clearOthers(fileName: String) = othersOf(fileName).clear()
@@ -87,12 +87,12 @@ internal object ProfileData {
         val copy = tree.deepCopy()
         val profiles = copy.remove(PROFILES) as? JsonObject ?: return copy to emptyMap()
         val all = profiles.entrySet().mapNotNull { (key, value) -> (value as? JsonObject)?.let { key to it } }.toMap()
-        return (all[id] ?: JsonObject()) to (all - id)
+        return (all[id] ?: JsonObject()) to all - id
     }
 
     internal fun hasProfiles(tree: JsonObject) = tree.get(PROFILES) is JsonObject
 
-    internal fun joinTree(fileName: String, id: String, currentTree: JsonObject, others: Map<String, JsonObject>): JsonObject {
+    internal fun joinTree(id: String, currentTree: JsonObject, others: Map<String, JsonObject>): JsonObject {
         val all = LinkedHashMap(others)
         all[id] = currentTree.deepCopy().apply { remove(PROFILES); remove("seal") }
         return JsonObject().apply { add(PROFILES, JsonObject().apply { all.forEach { (key, value) -> add(key, value) } }) }
@@ -163,10 +163,10 @@ internal object ProfileData {
 
     /** True when a tracker, past events or drop counters tree counted nothing. */
     internal fun isEmpty(fileName: String, tree: JsonObject): Boolean {
-        if (baseName(fileName) == PAST_EVENTS) return (tree.get("events") as? JsonArray)?.isEmpty ?: true
+        if (baseName(fileName) == PAST_EVENTS) return (tree.get("events") as? JsonArray)?.isEmpty != false
         if (baseName(fileName) == STATS) return tree.entrySet().all { (_, value) -> isUnset(value) }
         return listOf("items", "mobs").all { part ->
-            (tree.get(part) as? JsonObject)?.entrySet()?.all { (key, value) -> key == "CoA Time" || numberOf(value) <= 0 } ?: true
+            (tree.get(part) as? JsonObject)?.entrySet()?.all { (key, value) -> key == "CoA Time" || numberOf(value) <= 0 } != false
         }
     }
 
@@ -207,7 +207,7 @@ internal object ProfileData {
                 totals.burrows + number(items, "Total Burrows").toLong(),
                 totals.playtimeMs + (playtime ?: number(items, "time").toLong()),
                 totals.resetCount + number(tree, "resetCount").toInt(),
-                totals.edited || (tree.get("edited")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false),
+                totals.edited || tree.get("edited")?.takeIf { it.isJsonPrimitive }?.asBoolean == true,
             )
         }
         add(current, currentPlaytimeMs)

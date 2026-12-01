@@ -14,7 +14,7 @@ import net.sbo.mod.utils.events.Register
 /** The player's own stats per party target, for "can I join?". They come from PlayerStatsCache, every category in one request. */
 object OwnStats {
     private val profileIdRegex = Regex("^Profile ID: ([0-9a-fA-F-]{32,36})$")
-    private val profileNameRegex = Regex("^(?:You are playing on profile|Your profile was changed to): (\\w+)(?: \\(.+\\))?$")
+    private val profileNameRegex = Regex("""^(?:You are playing on profile|Your profile was changed to): (\w+)(?: \(.+\))?$""")
 
     // The profile Hypixel named after the last join or switch, null before the first one
     private var profileId: String? = null

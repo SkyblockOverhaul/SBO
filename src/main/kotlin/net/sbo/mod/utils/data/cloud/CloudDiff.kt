@@ -240,7 +240,7 @@ object CloudDiff {
                 guessArea(id, { pc[it]?.let(::parse) }, { cloud[it]?.let(::parse) })
             }
             // The whole area at once: only when Auto Merge would keep one side for each of its files
-            val keep = conflicts.map { it.file }.distinct().map { file -> wouldKeep[file] }.distinct()
+            val keep = conflicts.asSequence().map { it.file }.distinct().map { file -> wouldKeep[file] }.distinct().toList()
             CloudArea(id, def.label, def.files, false, fields, newer, bothChanged, autoSide = keep.singleOrNull())
         }
         val coaChanged = pc[STATS] != null && cloud[STATS] != null &&
@@ -577,7 +577,7 @@ object CloudDiff {
     private fun storedCoaTime(tracker: JsonObject) {
         val items = tracker.getAsJsonObjectOrNull("items") ?: return
         val coa = longOf(items.get(COA_TIME)) ?: return
-        if (coa == (longOf(items.get("time")) ?: 0L)) items.addProperty(COA_TIME, -1L)
+        if (coa == longOf(items.get("time")) ?: 0L) items.addProperty(COA_TIME, -1L)
     }
 
     private fun longOf(value: JsonElement?): Long? = (value as? JsonPrimitive)?.takeIf { it.isNumber }?.asLong

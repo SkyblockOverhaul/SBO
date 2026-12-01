@@ -347,7 +347,7 @@ object DataManager {
         }
         // A missing seal is fine until the first sealed save, and in alpha copies older versions wrote
         val unsealed = !TrackerSeal.isSealed(tree) && (!sboData.trackersSealed || fileName.contains('/'))
-        fun isEdited(part: JsonObject) = part.get("edited")?.takeIf { it.isJsonPrimitive }?.asBoolean ?: false
+        fun isEdited(part: JsonObject) = part.get("edited")?.takeIf { it.isJsonPrimitive }?.asBoolean == true
         // Already marked: the whole file, or every profile in it
         val profiles = (tree.get("profiles") as? JsonObject)?.entrySet()?.mapNotNull { it.value as? JsonObject }
         val edited = if (profiles != null) profiles.all(::isEdited) else isEdited(tree)

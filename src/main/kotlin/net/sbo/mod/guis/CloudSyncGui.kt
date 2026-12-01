@@ -489,7 +489,8 @@ object CloudSyncGui {
                         span(className = "cs-value", title = "Local") { +(field.pc ?: "(not set)") }
                         span(className = "cs-value", title = "Cloud") { +(field.cloud ?: "(not set)") }
                         if (showAuto) span(className = "cs-value cs-auto", title = "What Auto Merge would pick") {
-                            +(if (field.auto == CloudDiff.AUTO_ASKS) "—" else field.auto ?: "")
+                            val auto = if (field.auto == CloudDiff.AUTO_ASKS) "—" else field.auto.orEmpty()
+                            +auto
                         }
                     }
                 }
@@ -552,7 +553,7 @@ object CloudSyncGui {
                 val next = nextUpload?.let { ms -> if (ms < 60_000) "next in under a minute" else "next in ${(ms + 59_999) / 60_000} min" }
                 if (status != null && status.updatedAt > 0) {
                     div(className = "cs-hint") {
-                        +"Last upload: ${DATE_FORMAT.format(Instant.ofEpochMilli(status.updatedAt))}${next?.let { ", $it" } ?: ""}"
+                        +"Last upload: ${DATE_FORMAT.format(Instant.ofEpochMilli(status.updatedAt))}${next?.let { ", $it" }.orEmpty()}"
                     }
                 } else if (next != null) div(className = "cs-hint") { +"Auto upload $next" }
             }

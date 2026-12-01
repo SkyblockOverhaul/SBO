@@ -215,8 +215,8 @@ object CloudSync {
 
     fun init() {
         Register.onTick(20) { _ ->
-            if (nextAutoUploadAt == 0L || System.currentTimeMillis() < nextAutoUploadAt) return@onTick
-            nextAutoUploadAt = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
+            if (nextAutoUploadAt == 0L || TimeUtil.currentTimeMillis() < nextAutoUploadAt) return@onTick
+            nextAutoUploadAt = TimeUtil.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
             if (SBOKotlin.mc.level == null || !autoActive() || !checkedThisSession) return@onTick
             val uploadsRemaining = uploadInFlight?.count ?: 0L
             if (uploadsRemaining > 0L) return@onTick
@@ -466,7 +466,7 @@ object CloudSync {
     fun onSkyBlockProfile() {
         if (checkedThisSession || !autoActive()) return
         checkedThisSession = true
-        nextAutoUploadAt = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
+        nextAutoUploadAt = TimeUtil.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
         SboApi.cloudStatus()
             .toJson<CloudStatusResponse>(ignoreUnknownKeys = true) { response ->
                 if (!response.success) {
@@ -712,13 +712,13 @@ object CloudSync {
 
     @Volatile private var lastStatusRequestNanos: Long? = null
 
-    // When the next periodic auto upload is due (System.currentTimeMillis), 0 before the first check of this game
+    // When the next periodic auto upload is due (TimeUtil.currentTimeMillis), 0 before the first check of this game
     @Volatile private var nextAutoUploadAt = 0L
 
     /** Milliseconds until the next periodic auto upload, null while Auto Sync does not upload on its own. */
     fun nextAutoUploadMs(): Long? {
         if (nextAutoUploadAt == 0L || !autoActive() || !checkedThisSession) return null
-        return (nextAutoUploadAt - System.currentTimeMillis()).coerceAtLeast(0L)
+        return (nextAutoUploadAt - TimeUtil.currentTimeMillis()).coerceAtLeast(0L)
     }
 
     // Callback on the client thread; asks the server only if the known info is old or refresh is set
@@ -843,7 +843,7 @@ object CloudSync {
                                 question = null
                                 SBOKotlin.logger.info("[CloudSync] uploaded version ${response.version} (auto=$auto)")
                                 // The next periodic upload counts from this one
-                                nextAutoUploadAt = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
+                                nextAutoUploadAt = TimeUtil.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
                                 if (!auto) {
                                     autoPaused = false
                                     notify("success", "Uploaded. Your cloud save is up to date.")

@@ -44,7 +44,7 @@ internal object CloudProfiles {
                 ProfileData.isProfileFile(file) -> {
                     val mine = parse(text) ?: return@mapValues text
                     val others = mergeOthers(file, othersOf(pc[file], id), othersOf(cloud[file], id))
-                    ProfileData.joinTree(file, id, mine, others).toString()
+                    ProfileData.joinTree(id, mine, others).toString()
                 }
                 else -> text
             }

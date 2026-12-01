@@ -23,7 +23,7 @@ class ProfileDataTest {
 
     @Test
     fun `profiles stay apart and older SBO versions read them added up`() {
-        val saved = ProfileData.joinTree(ProfileData.TOTAL, main, tracker(100, 2, time = 1000), mapOf(alt to tracker(50, 1, time = 500, edited = true)))
+        val saved = ProfileData.joinTree(main, tracker(100, 2, time = 1000), mapOf(alt to tracker(50, 1, time = 500, edited = true)))
 
         assertEquals(setOf(main, alt), profiles(saved))
         val old = ProfileData.oldFormat(ProfileData.TOTAL, saved)
@@ -77,8 +77,8 @@ class ProfileDataTest {
 
     @Test
     fun `cloud sync compares the current profile and keeps every other profile`() {
-        val pcTotal = ProfileData.joinTree(ProfileData.TOTAL, main, tracker(100, 2), mapOf(alt to tracker(10, 0)))
-        val cloudTotal = ProfileData.joinTree(ProfileData.TOTAL, main, tracker(120, 2), mapOf(alt to tracker(30, 1), "3".repeat(32) to tracker(5, 0)))
+        val pcTotal = ProfileData.joinTree(main, tracker(100, 2), mapOf(alt to tracker(10, 0)))
+        val cloudTotal = ProfileData.joinTree(main, tracker(120, 2), mapOf(alt to tracker(30, 1), "3".repeat(32) to tracker(5, 0)))
         val pc = mapOf(ProfileData.TOTAL to pcTotal.toString())
         val cloud = mapOf(ProfileData.TOTAL to cloudTotal.toString())
 
@@ -96,7 +96,7 @@ class ProfileDataTest {
 
     @Test
     fun `a cloud save of an older SBO is compared with this PC's profile, not with all profiles added up`() {
-        val pc = mapOf(ProfileData.TOTAL to ProfileData.joinTree(ProfileData.TOTAL, main, tracker(100, 2), mapOf(alt to tracker(10, 0))).toString())
+        val pc = mapOf(ProfileData.TOTAL to ProfileData.joinTree(main, tracker(100, 2), mapOf(alt to tracker(10, 0))).toString())
         val old = mapOf(ProfileData.TOTAL to tracker(110, 2).toString())
         assertEquals(tracker(100, 2), json(CloudProfiles.view(old, main, pc).getValue(ProfileData.TOTAL)))
     }
