@@ -159,7 +159,8 @@ object ArrowGuessBurrow {
         if (!location.isCloseToLastBurrow()) return
 
         val range = getArrowRange(packet.xDist, packet.yDist, packet.zDist) ?: return
-        locations.add(location)
+        // The arrow is drawn again on the same spots, the search would find the same
+        if (!locations.add(location)) return
         range.processArrowDetection()
     }
 
