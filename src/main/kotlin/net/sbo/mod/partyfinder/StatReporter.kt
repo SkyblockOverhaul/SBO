@@ -9,6 +9,8 @@ import net.sbo.mod.utils.SboKey
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.ProfileData
+import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.Mayor
 import kotlin.random.Random
@@ -35,21 +37,25 @@ internal object StatReporter {
     }
 
     internal fun report() {
-        // Burrows on the Alpha Network don't count
-        if (!SboKey.get().startsWith("sbo") || Mayor.mayorElectedYear == 0 || DataManager.alphaActive) return
-        val tracker = DataManager.dianaTrackerMayorData
-        // Until the first burrow after an election the tracker still holds the last event, which was already reported
-        if (tracker.year != Mayor.mayorElectedYear) return
-        val playtimeMs = SboTimerManager.timerMayor.getElapsedMillis()
-        if (tracker.items.TOTAL_BURROWS <= 0 && playtimeMs <= 0) return
+        // Burrows on the Alpha Network don't count, and after an account switch the tracker belongs to the other account
+        if (!SboKey.get().startsWith("sbo") || Mayor.mayorElectedYear == 0 || DataManager.alphaActive || !SboFolder.sameAccount()) return
+        // All SkyBlock profiles together, like the SBO server counts Hypixel's burrows. Until the first burrow after an
+        // election a tracker still holds the last event, which was already reported, so only this event's trackers count.
+        val year = Mayor.mayorElectedYear
+        val totals = ProfileData.eventTotals(
+            year,
+            DataManager.trackerTree(DataManager.dianaTrackerMayorData),
+            SboTimerManager.timerMayor.getElapsedMillis(),
+        )
+        if (totals.burrows <= 0 && totals.playtimeMs <= 0) return
         val mods = BphGuard.foreignMods()
         val next = BphReport(
-            burrows = tracker.items.TOTAL_BURROWS.toLong(),
-            playtimeMs = playtimeMs,
-            mayorYear = tracker.year,
-            resetCount = tracker.resetCount,
+            burrows = totals.burrows,
+            playtimeMs = totals.playtimeMs,
+            mayorYear = year,
+            resetCount = totals.resetCount,
             modified = mods.isNotEmpty(),
-            edited = tracker.edited,
+            edited = totals.edited,
             mods = mods,
         )
         if (next == lastSent) return

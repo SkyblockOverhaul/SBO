@@ -8,6 +8,7 @@ import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.settings.categories.PartyCommands
 import net.sbo.mod.diana.DianaRates.calcPercentOne
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
 import net.sbo.mod.utils.time.TimeUtil.formatTime
 import net.sbo.mod.utils.TextUtil.getPlayerName
@@ -16,7 +17,6 @@ import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
-import net.sbo.mod.utils.data.DataManager.sboData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.ServerStats
 import java.text.DecimalFormat
@@ -205,7 +205,7 @@ object PartyCommands {
             "Mobs: $totalMobs ($perHr/h)"
         },
         PartyCommand(listOf("!mf", "!magicfind"), { settings.dianaPartyCommands }) {
-            "Wool (${sboData.highestWoolMagicFind}% ✯) Manticore (${sboData.highestCoreMagicFind}% ✯) Stinger (${sboData.highestStingerMagicFind}% ✯) Chim (${sboData.highestChimMagicFind}% ✯) Relic (${sboData.highestRelicMagicFind}% ✯) Food (${sboData.highestFoodMagicFind}% ✯) Stick (${sboData.highestStickMagicFind}% ✯)"
+            "Wool (${dianaStatsData.highestWoolMagicFind}% ✯) Manticore (${dianaStatsData.highestCoreMagicFind}% ✯) Stinger (${dianaStatsData.highestStingerMagicFind}% ✯) Chim (${dianaStatsData.highestChimMagicFind}% ✯) Relic (${dianaStatsData.highestRelicMagicFind}% ✯) Food (${dianaStatsData.highestFoodMagicFind}% ✯) Stick (${dianaStatsData.highestStickMagicFind}% ✯)"
         },
         PartyCommand(listOf("!playtime"), { settings.dianaPartyCommands }) {
             "Playtime: ${formatTime(dianaTrackerMayorData.items.TIME)}"
@@ -297,19 +297,19 @@ object PartyCommands {
 
     private fun handleSinceCommand(secondArg: String?) {
         val response = when (secondArg?.lowercase()) {
-            "chimera", "chim", "chims", "chimeras", "book", "books" -> "Inqs since chim: ${sboData.inqsSinceChim}"
-            "stick", "sticks" -> "Minos since stick: ${sboData.minotaursSinceStick}"
-            "relic", "relics" -> "Champs since relic: ${sboData.champsSinceRelic}"
-            "inq", "inqs", "inquisitor", "inquisitors", "inquis" -> "Mobs since inq: ${sboData.mobsSinceInq}"
-            "lschim", "chimls", "lschimera", "chimerals", "lsbook", "bookls", "lootsharechim" -> "Inqs since lootshare chim: ${sboData.inqsSinceLsChim}"
-            "kings", "king" -> "Mobs since king: ${sboData.mobsSinceKing}"
-            "manti" -> "Mobs since manti: ${sboData.mobsSinceManti}"
-            "core", "cores" -> "Mantis since core: ${sboData.mantiSinceCore}"
-            "wool", "wools" -> "Kings since wool: ${sboData.kingSinceWool}"
-            "corels", "lscore" -> "Mantis since lootshare core: ${sboData.mantiSinceLsCore}"
-            "woolls", "lswool" -> "Kings since lootshare wool: ${sboData.kingSinceLsWool}"
-            "looting", "looting7", "loot7" -> "Sphinx since looting 7: ${sboData.sphinxSinceLooting}"
-            "lootingls", "lslooting", "looting7ls" -> "Sphinx since lootshare looting 7: ${sboData.sphinxSinceLsLooting}"
+            "chimera", "chim", "chims", "chimeras", "book", "books" -> "Inqs since chim: ${dianaStatsData.inqsSinceChim}"
+            "stick", "sticks" -> "Minos since stick: ${dianaStatsData.minotaursSinceStick}"
+            "relic", "relics" -> "Champs since relic: ${dianaStatsData.champsSinceRelic}"
+            "inq", "inqs", "inquisitor", "inquisitors", "inquis" -> "Mobs since inq: ${dianaStatsData.mobsSinceInq}"
+            "lschim", "chimls", "lschimera", "chimerals", "lsbook", "bookls", "lootsharechim" -> "Inqs since lootshare chim: ${dianaStatsData.inqsSinceLsChim}"
+            "kings", "king" -> "Mobs since king: ${dianaStatsData.mobsSinceKing}"
+            "manti" -> "Mobs since manti: ${dianaStatsData.mobsSinceManti}"
+            "core", "cores" -> "Mantis since core: ${dianaStatsData.mantiSinceCore}"
+            "wool", "wools" -> "Kings since wool: ${dianaStatsData.kingSinceWool}"
+            "corels", "lscore" -> "Mantis since lootshare core: ${dianaStatsData.mantiSinceLsCore}"
+            "woolls", "lswool" -> "Kings since lootshare wool: ${dianaStatsData.kingSinceLsWool}"
+            "looting", "looting7", "loot7" -> "Sphinx since looting 7: ${dianaStatsData.sphinxSinceLooting}"
+            "lootingls", "lslooting", "looting7ls" -> "Sphinx since lootshare looting 7: ${dianaStatsData.sphinxSinceLsLooting}"
             else -> return
         }
         sendResponse(response)

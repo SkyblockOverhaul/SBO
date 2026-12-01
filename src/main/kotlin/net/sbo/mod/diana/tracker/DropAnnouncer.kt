@@ -9,7 +9,7 @@ import net.sbo.mod.utils.SoundHandler.playCustomSound
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
-import net.sbo.mod.utils.data.configs.sbo.SboData
+import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import net.sbo.mod.utils.medal.MedalIntegration
 import kotlin.reflect.KProperty1
@@ -31,14 +31,14 @@ internal object DropAnnouncer {
     )
 
     private val highestMagicFind = mapOf(
-        "DAEDALUS_STICK" to SboData::highestStickMagicFind,
-        "CHIMERA" to SboData::highestChimMagicFind,
-        "MANTI_CORE" to SboData::highestCoreMagicFind,
-        "SHIMMERING_WOOL" to SboData::highestWoolMagicFind,
-        "FATEFUL_STINGER" to SboData::highestStingerMagicFind,
-        "BRAIN_FOOD" to SboData::highestFoodMagicFind,
-        "LOOTING_7" to SboData::highestLootingMagicFind,
-        "MINOS_RELIC" to SboData::highestRelicMagicFind,
+        "DAEDALUS_STICK" to DianaStatsData::highestStickMagicFind,
+        "CHIMERA" to DianaStatsData::highestChimMagicFind,
+        "MANTI_CORE" to DianaStatsData::highestCoreMagicFind,
+        "SHIMMERING_WOOL" to DianaStatsData::highestWoolMagicFind,
+        "FATEFUL_STINGER" to DianaStatsData::highestStingerMagicFind,
+        "BRAIN_FOOD" to DianaStatsData::highestFoodMagicFind,
+        "LOOTING_7" to DianaStatsData::highestLootingMagicFind,
+        "MINOS_RELIC" to DianaStatsData::highestRelicMagicFind,
     )
 
     private fun mfText(magicFind: Int) = if (magicFind > 0) " (+$magicFind ✯ Magic Find)" else ""

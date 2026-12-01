@@ -107,6 +107,7 @@ body {
     animation: cs-fade 150ms ease-out;
 }
 .cs-wide { width: min(94vw, 420px); height: min(92vh, 340px); }
+.cs-tall { height: min(92vh, 380px); }
 @keyframes cs-fade { from { opacity: 0; transform: translateY(6px); } }
 
 .cs-header {
@@ -118,15 +119,21 @@ body {
     border-bottom: 1px solid var(--border);
 }
 .cs-title { font-weight: bold; color: var(--title); white-space: nowrap; }
+.cs-header-joined { padding-bottom: 0; border-bottom-width: 0; }
+.cs-profile { padding: 0 10px 3px 10px; background-color: var(--panel); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 7px; white-space: nowrap; }
+.cs-profile-name { color: var(--text-strong); font-weight: bold; }
 .cs-spacer { flex-grow: 1; }
 .cs-icon { padding: 1px 5px; background-color: transparent; border-color: transparent; }
 .cs-header .cs-icon:first-child { margin-left: -6px; }
 .cs-close:hover { background-color: var(--danger); }
-.cs-size-label { color: var(--muted); font-size: 7px; }
 .cs-header-button { padding: 0 5px; font-size: 7px; }
 .cs-size { min-width: 46px; padding-top: 0; padding-bottom: 0; }
 
-.cs-body { flex-grow: 1; min-height: 0; padding: 6px 8px 8px 8px; }
+/* The max-height of .cs-window does not reach its children, so the body caps itself and scrolls */
+.cs-body { flex-grow: 1; min-height: 0; max-height: 80vh; padding: 6px 8px 8px 8px; }
+/* Section titles of the Reset Data window */
+.cs-section { margin-top: 6px; margin-bottom: 2px; }
+.cs-section:first-child { margin-top: 0; }
 .cs-center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--subtle); }
 .cs-hint { margin: 1px 0 0 0; color: var(--muted); font-size: 7px; }
 .cs-error { color: var(--bad); }
@@ -229,14 +236,23 @@ body {
 .cs-field-label { color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cs-value { color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cs-pick .guilib-segment { max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Areas picked value by value: both choices are as wide as the Local and Cloud head above them */
+.cs-perfield .cs-pick .guilib-segment { width: 100px; min-width: 100px; max-width: 100px; text-align: center; }
+.cs-pick-head { display: flex; }
+.cs-pick-head span { width: 100px; text-align: center; }
+.cs-field-text { display: flex; flex-direction: column; min-width: 0; }
+.cs-field-sub { display: flex; gap: 6px; }
+.cs-auto { color: var(--toast-warning); font-size: 7px; white-space: nowrap; }
+.cs-area.cs-with-auto:not(.cs-perfield) .cs-field:not(.cs-whole) { grid-template-columns: minmax(0, 1fr) 80px 80px 80px; }
 .cs-more { padding: 2px 6px 3px 6px; }
-.cs-perfield .cs-field { grid-template-columns: minmax(0, 1fr) auto auto; }
+.cs-perfield .cs-field { grid-template-columns: minmax(0, 1fr) auto; }
 .cs-tag { color: var(--title); font-size: 7px; white-space: nowrap; }
 .cs-tag-both { color: var(--toast-warning); }
 .cs-subhead { padding: 3px 6px 1px 6px; border-top: 1px solid var(--border); color: var(--text-strong); font-size: 7px; }
 .cs-filled { margin: 0 2px 4px 2px; }
 .cs-auto-merge { margin-bottom: 4px; }
 .cs-auto-merge .guilib-tooltip-anchor { align-self: flex-start; }
+.cs-auto-sync .guilib-tooltip-anchor { align-self: flex-start; }
 
 .cs-backups-hint { margin: 0 2px 6px 2px; }
 .cs-empty { padding: 12px 0; }
@@ -253,7 +269,7 @@ body {
 .cs-backup:hover { background-color: var(--card-hover); }
 .cs-backup-text { flex-grow: 1; min-width: 0; }
 .cs-backup-date { color: var(--text-strong); }
-.cs-columns { color: var(--muted); font-size: 7px; }
+.cs-columns { color: var(--muted); font-size: 7px; white-space: nowrap; }
 .cs-columns:hover { background-color: transparent; }
 
 .cs-footer {

@@ -8,6 +8,7 @@ import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.data.DataManager.sboData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.medal.MedalIntegration
@@ -40,18 +41,18 @@ internal object Commands {
 
         Register.command("sboresetmayortracker") {
             ConfirmGui.confirmReset("Reset the event tracker?", "The tracker of this Diana event starts from zero, what it has now is kept in the past events.") {
-                MayorReset.reset(true)
+                MayorReset.reset(notifyEvenIfAllZero = true, byPlayer = true)
             }
         }
 
         Register.command("sboresetstatstracker") {
             ConfirmGui.confirmReset("Reset the stats tracker?", "Mobs since Inquisitor, Inquisitors since Chimera and the other counters start from zero, so does the session timer.") {
-                sboData.mobsSinceInq = 0
-                sboData.inqsSinceChim = 0
-                sboData.minotaursSinceStick = 0
-                sboData.champsSinceRelic = 0
-                sboData.inqsSinceLsChim = 0
-                DataManager.save(DataManager::sboData)
+                dianaStatsData.mobsSinceInq = 0
+                dianaStatsData.inqsSinceChim = 0
+                dianaStatsData.minotaursSinceStick = 0
+                dianaStatsData.champsSinceRelic = 0
+                dianaStatsData.inqsSinceLsChim = 0
+                DataManager.save(DataManager::dianaStatsData)
                 SboTimerManager.timerSession.reset()
                 DianaStats.updateLines()
             }

@@ -33,6 +33,8 @@ import net.sbo.mod.diana.guide.GuideGui
 import net.sbo.mod.utils.hubcache.HubChunkCache
 import net.sbo.mod.diana.sphinx.SphinxSolver
 import net.sbo.mod.utils.data.cloud.CloudSync
+import net.sbo.mod.utils.data.SboFolder
+import net.sbo.mod.utils.data.AccountSwitch
 import net.sbo.mod.general.HelpCommand
 import net.sbo.mod.general.PartyCommands
 import net.sbo.mod.general.ModConflicts
@@ -103,13 +105,15 @@ object SBOKotlin : ClientModInitializer {
 	internal const val MOD_ID = "sbo"
 	internal val logger = LoggerFactory.getLogger(MOD_ID)
 
-	// Before the config registers, it drops the options that moved out of it (master volume, auto sync)
+	// Before the config registers, it drops the options that moved out of it (master volume, auto sync).
+	// The account folder comes first, the accounts that used an older version get a copy of its files there.
 	init {
+		SboFolder.migrate()
 		SoundHandler.readLegacyMasterVolume()
 		CloudSync.readLegacyAutoSync()
 	}
 
-	val settings = Settings.apply { load(FabricLoader.getInstance().configDir) }
+	val settings = Settings.apply { load(SboFolder.account) }
 
 	lateinit var version: String
 	lateinit var mcVersion: String
@@ -152,6 +156,7 @@ object SBOKotlin : ClientModInitializer {
 
 		// Load configuration and data
 		DataManager.init()
+		AccountSwitch.init()
 		SettingsChanges.init()
 		SboLook.init()
 

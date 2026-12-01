@@ -5,11 +5,11 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.serialization.json.Json
-import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.sbo.mod.SBOKotlin
 import net.sbo.mod.guis.CloudSyncGui
+import net.sbo.mod.guis.ResetDataGui
 import net.sbo.mod.guis.look.SboThemes
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboKey
@@ -21,12 +21,13 @@ import net.sbo.mod.utils.data.CloudStatusResponse
 import net.sbo.mod.utils.data.CloudUploadRequest
 import net.sbo.mod.utils.data.CloudUploadResponse
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.ProfileData
+import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.data.configs.sbo.CloudSyncState
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.GameCloseEvent
-import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.http.Http.getBoolean
 import net.sbo.mod.utils.http.Http.getString
 import net.sbo.mod.utils.http.SboApi
@@ -34,6 +35,8 @@ import net.sbo.mod.utils.overlay.OverlayManager
 import net.sbo.mod.utils.time.TimeUtil
 import java.io.File
 import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -42,17 +45,49 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 object CloudSync {
-    private const val SLOT = "sbo"
+    /**
+     * Two cloud saves for now, on the SBO server they are slots:
+     * - sbov2: what this version loads and saves, the Diana data per SkyBlock profile (see ProfileData)
+     * - sbo: the same data the way SBO 0.8 and older save it, so they still find it after a downgrade or on another PC.
+     *   This version keeps it updated after every upload, but only reads it while there is no sbov2 save yet.
+     */
+    private const val SLOT = "sbov2"
+    private const val OLD_SLOT = "sbo"
+
+    // From the last status: whether the sbov2 save exists. Until it does, sbo is read and the first upload makes sbov2.
+    @Volatile private var newSlotExists: Boolean? = null
+    private val readSlot: String get() = if (newSlotExists == false) OLD_SLOT else SLOT
+
+    // The slot the version on this PC belongs to, null is the old one (state from before sbov2)
+    private fun syncedSlot(): String = state().slot ?: OLD_SLOT
+
+    /** The version of [slot] this PC last synced with, 0 when it never synced with that save. */
+    private fun syncedVersion(slot: CloudSlotMeta?): Int = if (slot != null && slot.slot == syncedSlot()) state().version else 0
+
+    // The save this version uses, or the old one while there is no new one yet
+    private fun pickSlot(slots: List<CloudSlotMeta>): CloudSlotMeta? {
+        val newSlot = slots.find { it.slot == SLOT }
+        newSlotExists = newSlot != null
+        return newSlot ?: slots.find { it.slot == OLD_SLOT }
+    }
     private const val COMMAND = "sbocloud"
     private const val TITLE = "Cloud Sync"
     private const val OPEN_HINT = "Type /$COMMAND to choose."
 
     private const val SBO_DATA_FILE = "SboData.json"
 
-    private val LOCAL_ONLY = listOf("sboKey", "cloudSync")
+    // Each PC keeps its own: sign key and sync state, the SkyBlock profile its Diana data is loaded for, the profile
+    // names and the answers about the Diana data from before the profiles (DataManager.askAboutOldData)
+    private val LOCAL_ONLY = listOf("sboKey", "cloudSync", "lastProfileId", "oldDataQuestionProfile", "notOldDataProfiles", "profileNames")
 
     private const val PAST_EVENTS_FILE = "pastDianaEvents.json"
     private const val MAX_PAST_EVENTS = 100
+
+    // Set in the uploaded SBO Data since each Minecraft account has its own SBO folder (see SboFolder). A cloud save
+    // without it was made from the data all accounts on that PC shared, so its Diana trackers may be another account's.
+    private const val ACCOUNT_FOLDER_KEY = "sboAccountFolder"
+    // What such an old cloud save does not bring along for an account that did not get the old files of this PC
+    private val SHARED_TRACKER_FILES = listOf("dianaTrackerTotal.json", "dianaTrackerMayor.json", "dianaTrackerSession.json", PAST_EVENTS_FILE, ProfileData.STATS)
 
     // Longest the game waits on close, for a running and the last upload together
     private const val CLOSE_WAIT_MS = 4_000L
@@ -171,7 +206,7 @@ object CloudSync {
         }
 
     fun readLegacyAutoSync() {
-        val config = File(FabricLoader.getInstance().configDir.toFile(), "sbo/config.jsonc")
+        val config = SboFolder.account.resolve("config.jsonc").toFile()
         legacyAutoSync = runCatching {
             JsonParser.parseString(config.readText()).asJsonObject
                 .getAsJsonObject("Cloud Sync")?.get("autoSync")?.asBoolean
@@ -179,8 +214,10 @@ object CloudSync {
     }
 
     fun init() {
-        Register.onTick(20 * 60 * AUTO_UPLOAD_MINUTES) { _ ->
-            if (SBOKotlin.mc.level == null || !autoActive()) return@onTick
+        Register.onTick(20) { _ ->
+            if (nextAutoUploadAt == 0L || System.currentTimeMillis() < nextAutoUploadAt) return@onTick
+            nextAutoUploadAt = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
+            if (SBOKotlin.mc.level == null || !autoActive() || !checkedThisSession) return@onTick
             val uploadsRemaining = uploadInFlight?.count ?: 0L
             if (uploadsRemaining > 0L) return@onTick
             SBOKotlin.logger.info("[CloudSync] periodic auto upload")
@@ -188,13 +225,16 @@ object CloudSync {
         }
 
         Register.onTick(20 * 60 * TRACK_MINUTES) { _ ->
-            if (state().version == 0 || DataManager.alphaActive || SboKey.get().isBlank()) return@onTick
+            if (state().version == 0 || pausedReason() != null || SboKey.get().isBlank()) return@onTick
             val uuid = Player.accountUuid()
             worker.execute { collectOrNull()?.let { trackChanges(uuid, it) } }
         }
 
         Register.command(COMMAND) {
             SBOKotlin.mc.schedule { CloudSyncGui.open() }
+        }
+        Register.command("sboresetdata") {
+            SBOKotlin.mc.schedule { ResetDataGui.open() }
         }
     }
 
@@ -250,7 +290,7 @@ object CloudSync {
         ask(
             text,
             Action("Load cloud save", "Use the settings and data from your cloud save on this PC. A backup is made first.", run = answer { download() }),
-            Action("Keep this PC's data", "Replace your cloud save with the settings and data from this PC. The cloud save is lost.", danger = true, run = answer { upload(force = true) }),
+            Action("Keep local data", "Replace your cloud save with your local settings and data. The cloud save is lost.", danger = true, run = answer { upload(force = true) }),
         )
     }
 
@@ -293,12 +333,12 @@ object CloudSync {
     private fun nextStepAfterSignKey() {
         withCloudInfo { slot ->
             if (slot == null) return@withCloudInfo
-            if (slot.version != state().version) {
+            if (slot.version != syncedVersion(slot)) {
                 ask("Your cloud save has data this PC does not have yet.",
                     Action("Load cloud save", "Use the settings and data from your cloud save on this PC. A backup is made first.", run = answer { download() }))
             } else {
                 ask("Upload once so your cloud save is protected with the sign key too.",
-                    Action("Upload", "Uploads this PC's settings and data again, now protected with your sign key", run = answer { upload() }))
+                    Action("Upload", "Uploads your local settings and data again, now protected with your sign key", run = answer { upload() }))
             }
         }
     }
@@ -309,22 +349,88 @@ object CloudSync {
         SboApi.cloudStatus()
             .toJson<CloudStatusResponse>(ignoreUnknownKeys = true) { response ->
                 if (!response.success) return@toJson SBOKotlin.logger.warn("[CloudSync] status response is not successfull: ${response.error}")
-                val slot = response.slots.find { it.slot == SLOT }
+                val slot = pickSlot(response.slots)
                 remember(slot)
                 block(slot)
             }
             .error { SBOKotlin.logger.warn("[CloudSync] status request failed: ${it.message}") }
     }
 
+    /** After a reset on this PC only (see DataReset): no automatic upload replaces the cloud save until the next Upload or Download. */
+    fun pauseAfterReset() {
+        if (!autoActive()) return
+        pauseAuto("you reset only your local data")
+    }
+
+    /** Copies the cloud save into the backup folder of this PC, then deletes it (see DataReset). Nothing is deleted when the copy fails. */
+    fun backupAndDelete() {
+        busy = "Saving a copy of your cloud save..."
+        changed()
+        // The save of older versions is copied too, it is deleted along with the other one
+        SboApi.cloudDownload(OLD_SLOT)
+            .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { old ->
+                if (old.success && old.data.isNotEmpty()) runCatching {
+                    File(DataManager.backupDir(), "CloudSaveOld_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.json")
+                        .apply { parentFile.mkdirs() }.writeText(old.data)
+                }.onFailure { SBOKotlin.logger.warn("[CloudSync] copy of the old save failed: ${it.message}") }
+            }
+        SboApi.cloudDownload(readSlot)
+            .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { response ->
+                SBOKotlin.mc.schedule {
+                    busy = null
+                    if (!response.success || response.data.isEmpty()) {
+                        changed()
+                        return@schedule notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${friendly(response.error)}")
+                    }
+                    val copy = runCatching {
+                        val file = File(DataManager.backupDir(), "CloudSave_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.json")
+                        file.parentFile.mkdirs()
+                        file.writeText(response.data)
+                        file
+                    }.getOrElse {
+                        changed()
+                        return@schedule notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${it.message}")
+                    }
+                    SBOKotlin.logger.info("[CloudSync] copy of the cloud save in ${copy.path}")
+                    delete()
+                }
+            }
+            .error {
+                SBOKotlin.mc.schedule {
+                    busy = null
+                    changed()
+                    notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${friendly(it.message)}")
+                }
+            }
+    }
+
+    /**
+     * After the player moved the Diana data from before the profiles to their main profile (the question about it):
+     * the cloud save gets it right away, so the old profile does not keep it there until the next upload.
+     */
+    fun onProfilesChanged() {
+        if (autoActive() && checkedThisSession) upload(auto = true)
+    }
+
+    /** After an account switch in the main menu (see AccountSwitch): everything known about the old account's cloud save goes. */
+    fun onAccountSwitch() {
+        cloudInfo = null
+        question = null
+        autoPaused = false
+        checkedThisSession = false
+        legacyAutoSync = null
+        changed()
+    }
+
     // Fresh install: offers the cloud save right after /sbokey, if there is one this PC never used
     fun onSboKeySet() {
         cloudInfo = null
-        if (state().version != 0) return
+        if (state().version != 0 || !SboFolder.sameAccount()) return
         SboApi.cloudStatus()
             .toJson<CloudStatusResponse>(ignoreUnknownKeys = true) { response ->
                 // Not a supporter or no save: nothing to offer
                 if (!response.success) return@toJson
-                val slot = response.slots.find { it.slot == SLOT } ?: return@toJson
+                val slot = pickSlot(response.slots) ?: return@toJson
                 remember(slot)
                 SBOKotlin.mc.schedule {
                     notify("info", "You have a cloud save. Click Load in chat to use it on this PC.")
@@ -336,7 +442,7 @@ object CloudSync {
             .error { SBOKotlin.logger.warn("[CloudSync] status after /sbokey failed: ${it.message}") }
     }
 
-    private fun autoActive(): Boolean = autoSync && !autoPaused && SboKey.get().isNotBlank()
+    private fun autoActive(): Boolean = autoSync && !autoPaused && SboKey.get().isNotBlank() && SboFolder.sameAccount()
 
     // Players without supporter status only hear about it in the window
     private fun pauseQuietly() {
@@ -353,10 +459,14 @@ object CloudSync {
         changed()
     }
 
-    @SboEvent
-    fun onWorldChange(event: WorldChangeEvent) {
+    /**
+     * The check after the first SkyBlock join of a game, called when Hypixel names the profile (see OwnStats). Only then
+     * SBO knows which profile's Diana data to compare. Auto uploads wait for it, so they never skip a newer cloud save.
+     */
+    fun onSkyBlockProfile() {
         if (checkedThisSession || !autoActive()) return
         checkedThisSession = true
+        nextAutoUploadAt = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
         SboApi.cloudStatus()
             .toJson<CloudStatusResponse>(ignoreUnknownKeys = true) { response ->
                 if (!response.success) {
@@ -364,7 +474,7 @@ object CloudSync {
                     else pauseAuto(friendly(response.error))
                     return@toJson
                 }
-                val slot = response.slots.find { it.slot == SLOT }
+                val slot = pickSlot(response.slots)
                 remember(slot)
                 worker.execute { autoDecide(slot) }
             }
@@ -374,14 +484,17 @@ object CloudSync {
     // Worker thread
     private fun autoDecide(slot: CloudSlotMeta?) {
         val dirty = runCatching { hashOf(collectFiles()) != state().hash }.getOrDefault(true)
-        SBOKotlin.logger.info("[CloudSync] join check: cloud=${slot?.version} local=${state().version} dirty=$dirty")
+        val local = syncedVersion(slot)
+        SBOKotlin.logger.info("[CloudSync] join check: cloud=${slot?.slot}/${slot?.version} local=${syncedSlot()}/${state().version} dirty=$dirty")
         when {
             slot == null -> upload(auto = true)
-            slot.version == state().version -> if (dirty) upload(auto = true)
-            !dirty && state().version != 0 -> download(auto = true)
-            state().version == 0 -> {
+            slot.version == local -> if (dirty) upload(auto = true)
+            !dirty && local != 0 -> download(auto = true)
+            // Another PC made the sbov2 save, this one has not changed since it last synced with the old save
+            !dirty && state().version != 0 && slot.slot == SLOT -> download(auto = true)
+            local == 0 -> {
                 autoPaused = true
-                askWhichToKeep("You already have a cloud save from another PC. Load it here? Your current data is backed up first.")
+                askWhichToKeep("You already have a cloud save. Load it instead of your local data? Your local data is backed up first.")
             }
             autoMerge -> autoMergeOrAsk(auto = true)
             else -> {
@@ -391,26 +504,26 @@ object CloudSync {
         }
     }
 
-    private const val BOTH_CHANGED_TEXT = "Your cloud save and this PC both have changes the other one does not have. Compare them or pick one."
+    private const val BOTH_CHANGED_TEXT = "Your cloud save and your local data both have changes the other one does not have. Compare them or pick one."
 
     // Both sides changed: merges on its own if SBO can decide everything, otherwise asks like before
     private fun autoMergeOrAsk(auto: Boolean) {
         // Loading data while the game shuts down could get lost half way
         if (closing) return SBOKotlin.logger.info("[CloudSync] no auto merge while the game closes")
-        compare { result ->
+        compare(decide = true) { result ->
             val ready = result as? CompareResult.Ready
             // A cloud save without the sign key is never merged on its own
             if (ready != null && !ready.unsigned && ready.comparison.areas.isEmpty()) return@compare merge(ready, emptyMap(), byAutoMerge = true, auto = auto)
             SBOKotlin.logger.info("[CloudSync] auto merge needs a choice: ${(result as? CompareResult.Failed)?.message ?: "${ready?.comparison?.areas?.size} areas"}")
             if (auto) autoPaused = true
-            askWhichToKeep(if (ready != null) "Your cloud save and this PC both changed and Auto Merge needs your choice for some of it. Compare them or pick one." else BOTH_CHANGED_TEXT)
+            askWhichToKeep(if (ready != null) "Your cloud save and your local data both changed and Auto Merge needs your choice for some of it. Compare them or pick one." else BOTH_CHANGED_TEXT)
         }
     }
 
     @SboEvent
     fun onDisconnect(event: DisconnectEvent) {
         SBOKotlin.logger.info("[CloudSync] disconnect, auto=${autoActive()}")
-        if (autoActive()) SBOKotlin.mc.schedule { upload(auto = true) }
+        if (autoActive() && checkedThisSession) SBOKotlin.mc.schedule { upload(auto = true) }
     }
 
     @Volatile private var closing = false
@@ -419,7 +532,7 @@ object CloudSync {
     fun onGameClose(event: GameCloseEvent) {
         closing = true
         SBOKotlin.logger.info("[CloudSync] game close, auto=${autoActive()} paused=$autoPaused")
-        if (!autoActive()) return
+        if (!autoActive() || !checkedThisSession) return
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CLOSE_WAIT_MS)
         fun left() = maxOf(0L, deadline - System.nanoTime())
         // Wait for a running upload
@@ -428,13 +541,54 @@ object CloudSync {
         SBOKotlin.logger.info("[CloudSync] game close upload: ${if (finished) "done" else "timed out"}")
     }
 
+    /**
+     * Keeps the save of SBO 0.8 and older (slot sbo) up to date: the same files the way they read them, the Diana data
+     * of all SkyBlock profiles added up (ProfileData.oldFormat). It always replaces that save, this version never
+     * loads it once sbov2 exists. A failure only logs, the sbov2 save is what counts.
+     */
+    private fun uploadOldFormat(uuid: String, counter: Long, sent: Map<String, String>) {
+        val files = runCatching { oldFormat(sent) }.getOrElse {
+            return SBOKotlin.logger.warn("[CloudSync] save for older versions not made: ${it.message}")
+        }
+        val signature = CloudSyncKeys.key(uuid)?.let { CloudSyncKeys.sign(it, signedBytes(uuid, counter, files, OLD_SLOT)) }
+        val envelope = json.encodeToString(CloudEnvelope(counter = counter, files = files, sig = signature))
+        SboApi.cloudUpload(OLD_SLOT, CloudUploadRequest(envelope, 0, true))
+            .toJson<CloudUploadResponse>(ignoreUnknownKeys = true) { response ->
+                if (response.success) SBOKotlin.logger.info("[CloudSync] save for older versions updated, version ${response.version}")
+                else SBOKotlin.logger.warn("[CloudSync] save for older versions not updated: ${response.error}")
+            }
+            .error { SBOKotlin.logger.warn("[CloudSync] save for older versions not updated: ${it.message}") }
+    }
+
+    // The files of an sbov2 save the way SBO 0.8 and older read them
+    private fun oldFormat(files: Map<String, String>): Map<String, String> {
+        // They read the drop counters from SBO Data, the ones of the profile the player is on
+        val stats = files[ProfileData.STATS]?.let { runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull() }
+            ?.let { ProfileData.splitTree(it, ProfileData.current).first }
+        return (files - ProfileData.STATS).mapValues { (file, text) ->
+            when {
+                ProfileData.isProfileFile(file) -> {
+                    val tree = ProfileData.oldFormat(file, JsonParser.parseString(text).asJsonObject)
+                    // Older versions take at most 100 past events
+                    (tree.get("events") as? JsonArray)?.takeIf { it.size() > MAX_PAST_EVENTS }?.let { events ->
+                        tree.add("events", JsonArray().apply { events.toList().takeLast(MAX_PAST_EVENTS).forEach(::add) })
+                    }
+                    tree.toString()
+                }
+                file == SBO_DATA_FILE && stats != null ->
+                    JsonParser.parseString(text).asJsonObject.apply { stats.entrySet().forEach { (name, value) -> add(name, value) } }.toString()
+                else -> text
+            }
+        }
+    }
+
     @Suppress("StringShouldBeRawString")
     private fun canonical(files: Map<String, String>): String =
         files.toSortedMap().entries.joinToString("") { (name, content) -> "$name\n${content.length}\n$content\n" }
 
     @Suppress("StringShouldBeRawString")
-    private fun signedBytes(uuid: String, counter: Long, files: Map<String, String>): ByteArray =
-        "sbo-cloud-v1\n$uuid\n$SLOT\n$counter\n${canonical(files)}".toByteArray(Charsets.UTF_8)
+    private fun signedBytes(uuid: String, counter: Long, files: Map<String, String>, slot: String = SLOT): ByteArray =
+        "sbo-cloud-v1\n$uuid\n$slot\n$counter\n${canonical(files)}".toByteArray(Charsets.UTF_8)
 
     private fun hashOf(files: Map<String, String>): String =
         Base64.getEncoder().encodeToString(
@@ -442,7 +596,7 @@ object CloudSync {
         )
 
     private fun configFile(): File {
-        val base = FabricLoader.getInstance().configDir.resolve(SBOKotlin.settings.file)
+        val base = SboFolder.account.resolve(SBOKotlin.settings.file)
         val json = File("$base.json")
         return if (json.exists()) json else File("$base.jsonc")
     }
@@ -455,12 +609,14 @@ object CloudSync {
         val trees = DataManager.exportJson()
         (trees[SBO_DATA_FILE] as? JsonObject)?.let { sbo -> LOCAL_ONLY.forEach { sbo.remove(it) } }
         (trees[PAST_EVENTS_FILE] as? JsonObject)?.let { past ->
-            val events = past.getAsJsonArray("events") ?: return@let
-            if (events.size() <= MAX_PAST_EVENTS) return@let
-            // Newest events are at the end
-            val newest = JsonArray()
-            events.toList().takeLast(MAX_PAST_EVENTS).forEach(newest::add)
-            past.add("events", newest)
+            // The newest events of every SkyBlock profile and of all of them together, they are at the end
+            fun keepNewest(events: JsonObject) {
+                val list = events.getAsJsonArray("events") ?: return
+                if (list.size() <= MAX_PAST_EVENTS) return
+                events.add("events", JsonArray().apply { list.toList().takeLast(MAX_PAST_EVENTS).forEach(::add) })
+            }
+            keepNewest(past)
+            (past.get("profiles") as? JsonObject)?.entrySet()?.forEach { (_, profile) -> (profile as? JsonObject)?.let(::keepNewest) }
         }
         // Compact json, the data files are pretty printed on disk
         val files = trees.mapValues { (_, tree) -> tree.toString() }.toMutableMap()
@@ -496,20 +652,54 @@ object CloudSync {
         return files + (SBO_DATA_FILE to sbo.toString())
     }
 
-    // Takes the change times out of a cloud save's SBO Data
+    private fun withAccountFolderMark(files: Map<String, String>): Map<String, String> {
+        val raw = files[SBO_DATA_FILE] ?: return files
+        val sbo = JsonParser.parseString(raw).asJsonObject
+        sbo.addProperty(ACCOUNT_FOLDER_KEY, true)
+        return files + (SBO_DATA_FILE to sbo.toString())
+    }
+
+    /** Whether the last cloud save read kept this PC's Diana trackers, see [keepOwnTrackers]. */
+    @Volatile private var keptOwnTrackers = false
+
+    // Takes the change times and the account folder mark out of a cloud save's SBO Data, the drop counters of older
+    // saves go to dianaStats.json
     private fun splitTimes(files: Map<String, String>): Pair<Map<String, String>, Map<String, Long>> {
-        val raw = files[SBO_DATA_FILE] ?: return files to emptyMap()
+        val raw = files[SBO_DATA_FILE] ?: return keepOwnTrackers(files, marked = false) to emptyMap()
         val sbo = runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull() ?: return files to emptyMap()
-        val element = sbo.remove(CloudDiff.TIMES_KEY) ?: return files to emptyMap()
-        val times = runCatching { element.asJsonObject.entrySet().associate { it.key to it.value.asLong } }.getOrDefault(emptyMap())
-        val filesWithoutTimes = files + (SBO_DATA_FILE to sbo.toString())
-        return filesWithoutTimes to times
+        val marked = sbo.remove(ACCOUNT_FOLDER_KEY) != null
+        val element = sbo.remove(CloudDiff.TIMES_KEY)
+        val times = element?.let { runCatching { it.asJsonObject.entrySet().associate { e -> e.key to e.value.asLong } }.getOrNull() }.orEmpty()
+        // The save for SBO 0.8 and older has the drop counters in SBO Data, only the ones of one profile. They become a
+        // file without profiles, like its trackers.
+        val stats = if (files[ProfileData.STATS] != null) null else ProfileData.statsOf(sbo)
+        ProfileData.STATS_FIELDS.forEach { sbo.remove(it) }
+        // A save from before a field became local only may still have it, it never replaces this PC's value
+        LOCAL_ONLY.forEach { sbo.remove(it) }
+        val cleaned = files + (SBO_DATA_FILE to sbo.toString()) + listOfNotNull(stats?.let { ProfileData.STATS to it.toString() })
+        return keepOwnTrackers(cleaned, marked) to times
+    }
+
+    /**
+     * A cloud save from before the account folders holds the trackers all accounts on that PC shared. Only the account
+     * that got the old files of this PC (or of a fresh install) takes them over, every other account keeps its own
+     * trackers and past events. Otherwise a second account would load the first account's burrows and report them.
+     */
+    private fun keepOwnTrackers(cloud: Map<String, String>, marked: Boolean): Map<String, String> {
+        keptOwnTrackers = false
+        if (marked || SboFolder.ownsLegacyFiles()) return cloud
+        val local = collectFiles()
+        keptOwnTrackers = SHARED_TRACKER_FILES.any { cloud[it] != null && cloud[it] != local[it] }
+        if (keptOwnTrackers) SBOKotlin.logger.info("[CloudSync] cloud save from before the account folders, kept the trackers of this account")
+        return cloud + SHARED_TRACKER_FILES.mapNotNull { file -> local[file]?.let { file to it } }
     }
 
     private fun withLocalFields(files: Map<String, String>): Map<String, String> {
         val raw = files[SBO_DATA_FILE] ?: return files
         val sbo = JsonParser.parseString(raw).asJsonObject
-        sbo.add("cloudSync", gson.toJsonTree(DataManager.sboData.cloudSync))
+        // The local only fields are not in the cloud save, they stay as they are on this PC
+        val local = gson.toJsonTree(DataManager.sboData).asJsonObject
+        LOCAL_ONLY.forEach { key -> local.get(key)?.let { sbo.add(key, it) } ?: sbo.remove(key) }
         return files + (SBO_DATA_FILE to sbo.toString())
     }
 
@@ -521,6 +711,15 @@ object CloudSync {
     }
 
     @Volatile private var lastStatusRequestNanos: Long? = null
+
+    // When the next periodic auto upload is due (System.currentTimeMillis), 0 before the first check of this game
+    @Volatile private var nextAutoUploadAt = 0L
+
+    /** Milliseconds until the next periodic auto upload, null while Auto Sync does not upload on its own. */
+    fun nextAutoUploadMs(): Long? {
+        if (nextAutoUploadAt == 0L || !autoActive() || !checkedThisSession) return null
+        return (nextAutoUploadAt - System.currentTimeMillis()).coerceAtLeast(0L)
+    }
 
     // Callback on the client thread; asks the server only if the known info is old or refresh is set
     fun fetchStatus(refresh: Boolean = false, callback: (Status) -> Unit) {
@@ -537,7 +736,7 @@ object CloudSync {
                     }
                 }
                 rememberPremium(true)
-                val slot = response.slots.find { it.slot == SLOT }
+                val slot = pickSlot(response.slots)
                 remember(slot)
                 deliverStatus(slot, callback)
             }
@@ -564,15 +763,23 @@ object CloudSync {
     private fun syncState(slot: CloudSlotMeta): SyncState {
         val dirty = runCatching { hashOf(collectFiles()) != state().hash }.getOrDefault(true)
         return when {
-            state().version == 0 -> SyncState.NOT_USED_HERE
-            slot.version != state().version && dirty -> SyncState.BOTH_CHANGED
-            slot.version != state().version -> SyncState.CLOUD_NEWER
+            syncedVersion(slot) == 0 -> SyncState.NOT_USED_HERE
+            slot.version != syncedVersion(slot) && dirty -> SyncState.BOTH_CHANGED
+            slot.version != syncedVersion(slot) -> SyncState.CLOUD_NEWER
             dirty -> SyncState.PC_CHANGED
             else -> SyncState.SAME
         }
     }
 
     private const val ALPHA_PAUSED = "Cloud sync is paused while the separate Alpha Network data is in use."
+    private const val OTHER_ACCOUNT = "Cloud sync is paused because you switched Minecraft accounts. Restart Minecraft to load the SBO data of this account."
+
+    // The alpha copies and the data of the account SBO was started with must never reach another cloud save
+    private fun pausedReason(): String? = when {
+        DataManager.alphaActive -> ALPHA_PAUSED
+        !SboFolder.sameAccount() -> OTHER_ACCOUNT
+        else -> null
+    }
 
     fun upload(force: Boolean = false) {
         upload(force, auto = false)
@@ -581,9 +788,8 @@ object CloudSync {
     // Done when the upload finished, failed or had nothing to send
     private fun upload(force: Boolean = false, auto: Boolean): CountDownLatch {
         val done = CountDownLatch(1)
-        // The separate alpha data must never reach the cloud save
-        if (DataManager.alphaActive) {
-            if (!auto) notify("error", ALPHA_PAUSED)
+        pausedReason()?.let { reason ->
+            if (!auto) notify("error", reason)
             done.countDown()
             return done
         }
@@ -614,23 +820,30 @@ object CloudSync {
             }
 
             val counter = maxOf(TimeUtil.currentTimeMillis(), state.counter + 1)
-            val sent = withTimes(files, CloudChanges.times(uuid))
+            val sent = withAccountFolderMark(withTimes(files, CloudChanges.times(uuid)))
             val signature = CloudSyncKeys.key(uuid)?.let { CloudSyncKeys.sign(it, signedBytes(uuid, counter, sent)) }
             val envelope = json.encodeToString(CloudEnvelope(counter = counter, files = sent, sig = signature))
 
-            SboApi.cloudUpload(SLOT, CloudUploadRequest(envelope, state.version, force))
+            // The first upload to sbov2 starts it. If another PC made it already, the server says so like for any newer save.
+            val first = syncedSlot() != SLOT
+            SboApi.cloudUpload(SLOT, CloudUploadRequest(envelope, if (first && !force) 0 else state.version, force))
                 .toJson<CloudUploadResponse>(ignoreUnknownKeys = true) { response ->
                     try {
                         when {
                             response.success -> {
                                 state.version = response.version
+                                state.slot = SLOT
                                 state.counter = counter
                                 state.hash = hash
                                 DataManager.sboData.save()
+                                newSlotExists = true
+                                uploadOldFormat(uuid, counter, sent)
                                 CloudBase.save(uuid, response.version, files)
                                 remember(CloudSlotMeta(SLOT, response.version, envelope.toByteArray(Charsets.UTF_8).size, TimeUtil.currentTimeMillis()))
                                 question = null
                                 SBOKotlin.logger.info("[CloudSync] uploaded version ${response.version} (auto=$auto)")
+                                // The next periodic upload counts from this one
+                                nextAutoUploadAt = System.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
                                 if (!auto) {
                                     autoPaused = false
                                     notify("success", "Uploaded. Your cloud save is up to date.")
@@ -667,9 +880,9 @@ object CloudSync {
     }
 
     private fun download(allowOlder: Boolean = false, allowUnsigned: Boolean = false, auto: Boolean) {
-        // Loading it now would replace the alpha copies, not the main data
-        if (DataManager.alphaActive) {
-            if (!auto) notify("error", ALPHA_PAUSED)
+        // Loading it now would replace the alpha copies or the data of the other account
+        pausedReason()?.let { reason ->
+            if (!auto) notify("error", reason)
             return
         }
         if (!auto) {
@@ -680,14 +893,15 @@ object CloudSync {
             if (!auto) busy = null
             changed()
         }
-        SboApi.cloudDownload(SLOT)
+        val from = readSlot
+        SboApi.cloudDownload(from)
             .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { response ->
                 if (!response.success) {
                     if (auto) pauseAuto("download failed: ${friendly(response.error)}")
                     else notify("error", "Download failed: ${friendly(response.error)}")
                     return@toJson finish()
                 }
-                when (val check = verified(response.data, allowOlder, allowUnsigned)) {
+                when (val check = verified(response.data, allowOlder, allowUnsigned, from)) {
                     is Check.Problem -> {
                         if (auto) autoPaused = true
                         if (check.needsSignKey) downloadWaitingForSignKey = true
@@ -695,8 +909,8 @@ object CloudSync {
                         finish()
                     }
                     is Check.Ok -> SBOKotlin.mc.schedule {
-                        remember(CloudSlotMeta(SLOT, response.version, response.data.toByteArray(Charsets.UTF_8).size, response.updatedAt))
-                        apply(check.envelope, response.version, auto)
+                        remember(CloudSlotMeta(from, response.version, response.data.toByteArray(Charsets.UTF_8).size, response.updatedAt))
+                        apply(check.envelope, response.version, auto, from)
                         finish()
                     }
                 }
@@ -708,7 +922,7 @@ object CloudSync {
             }
     }
 
-    private fun verified(data: String, allowOlder: Boolean, allowUnsigned: Boolean): Check {
+    private fun verified(data: String, allowOlder: Boolean, allowUnsigned: Boolean, slot: String = SLOT): Check {
         val envelope = runCatching { json.decodeFromString<CloudEnvelope>(data) }.getOrNull()
         if (envelope == null || CloudDiff.CONFIG !in envelope.files) {
             return Check.Problem(Question("Your cloud save could not be read. Update SBO and try again.", emptyList()))
@@ -730,12 +944,12 @@ object CloudSync {
                 listOf(Action("Load it anyway", "Only do this if you uploaded it yourself from a PC without a sign key", danger = true, run = answer { download(allowUnsigned = true) }))
             ))
         }
-        if (!CloudSyncKeys.verify(key, signedBytes(uuid, envelope.counter, envelope.files), envelope.sig)) {
+        if (!CloudSyncKeys.verify(key, signedBytes(uuid, envelope.counter, envelope.files, slot), envelope.sig)) {
             return Check.Problem(Question("The sign key on this PC is not the one your cloud save was protected with. Enter the sign key from your other PC below and try again.", emptyList()))
         }
         if (envelope.counter < state().counter && !allowOlder) {
             return Check.Problem(Question(
-                "Your cloud save is older than data this PC already had. It was not loaded.",
+                "Your cloud save is older than your local data. It was not loaded.",
                 listOf(Action("Load it anyway", "Replaces your newer settings and data on this PC with the older cloud save. A backup is made first.", danger = true, run = answer { download(allowOlder = true) }))
             ))
         }
@@ -781,7 +995,7 @@ object CloudSync {
         return true
     }
 
-    private fun apply(envelope: CloudEnvelope, version: Int, auto: Boolean) {
+    private fun apply(envelope: CloudEnvelope, version: Int, auto: Boolean, slot: String) {
         val (files, times) = splitTimes(envelope.files)
         if (!applyFiles(files)) {
             if (auto) autoPaused = true
@@ -789,6 +1003,7 @@ object CloudSync {
         }
         val uuid = Player.accountUuid()
         state().version = version
+        state().slot = slot
         state().counter = maxOf(state().counter, envelope.counter)
         CloudBase.save(uuid, version, files)
         question = null
@@ -799,6 +1014,9 @@ object CloudSync {
             DataManager.sboData.save()
             loaded?.let { CloudChanges.reset(uuid, it, times) }
         }
+        if (keptOwnTrackers) {
+            notify("info", "Your cloud save is from an older SBO version that shared its data between all Minecraft accounts on a PC. Your settings were loaded, your Diana trackers on this account stayed as they were.")
+        }
         if (auto) {
             notify("success", "Auto Sync loaded your newer settings and data from your other PC.")
         } else {
@@ -808,24 +1026,31 @@ object CloudSync {
     }
 
     // Callback on the client thread
-    fun compare(callback: (CompareResult) -> Unit) {
-        SboApi.cloudDownload(SLOT)
+    fun compare(decide: Boolean = autoMerge, callback: (CompareResult) -> Unit) {
+        pausedReason()?.let { reason -> return SBOKotlin.mc.schedule { callback(CompareResult.Failed(reason)) } }
+        val from = readSlot
+        SboApi.cloudDownload(from)
             .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { response ->
                 if (!response.success) {
                     return@toJson SBOKotlin.mc.schedule { callback(CompareResult.Failed(friendly(response.error))) }
                 }
-                val check = verified(response.data, allowOlder = true, allowUnsigned = true)
+                val check = verified(response.data, allowOlder = true, allowUnsigned = true, slot = from)
                 if (check is Check.Problem) return@toJson SBOKotlin.mc.schedule { callback(CompareResult.Failed(check.question.text)) }
                 check as Check.Ok
                 worker.execute {
                     val uuid = Player.accountUuid()
                     val (cloud, cloudTimes) = splitTimes(check.envelope.files)
-                    val base = CloudBase.load(uuid, state().version)
+                    // The last sync is only known for the save this PC synced with
+                    val base = if (from == syncedSlot()) CloudBase.load(uuid, state().version) else null
                     val result = runCatching { collectFiles() }.fold(
                         onSuccess = { pc ->
                             trackChanges(uuid, pc)
                             val times = CloudTimes(CloudChanges.times(uuid), cloudTimes)
-                            val compared = CloudDiff.compare(pc, cloud, base, times)
+                            // One tracker per file for CloudDiff: the profile the player is on, see CloudProfiles
+                            val profile = ProfileData.current
+                            val compared = CloudDiff.compare(
+                                CloudProfiles.view(pc, profile), CloudProfiles.view(cloud, profile, pc), base?.let { CloudProfiles.view(it, profile, pc) }, times, decide,
+                            )
                             CompareResult.Ready(compared, pc, cloud, response.version, check.envelope.counter, check.unsigned, base, times)
                         },
                         onFailure = { CompareResult.Failed("Could not read your SBO settings and data: ${it.message}") }
@@ -842,7 +1067,7 @@ object CloudSync {
         if (System.nanoTime() - compared.fetchedAtNanos < FRESH_COMPARE_NANOS) {
             return merge(compared, choices, byAutoMerge = false, auto = false)
         }
-        compare { again ->
+        compare(compared.comparison.autoDecided) { again ->
             when {
                 again is CompareResult.Failed -> notify("error", again.message)
                 again !is CompareResult.Ready -> {}
@@ -854,6 +1079,7 @@ object CloudSync {
     }
 
     private fun merge(compared: CompareResult.Ready, choices: Map<String, CloudSide>, byAutoMerge: Boolean, auto: Boolean) {
+        pausedReason()?.let { reason -> return notify("error", reason) }
         worker.execute {
             val pcNow = runCatching { collectFiles() }.getOrElse {
                 notify("error", "Could not read your SBO settings and data: ${it.message}")
@@ -864,7 +1090,11 @@ object CloudSync {
             var ready = compared.copy(times = compared.times.copy(pc = CloudChanges.times(uuid)))
             if (hashOf(pcNow) != hashOf(compared.pc)) {
                 // Changed while comparing (playing goes on, or a switch in this window): compare the newest data once more
-                val again = CloudDiff.compare(pcNow, compared.cloud, compared.base, ready.times)
+                val profile = ProfileData.current
+                val again = CloudDiff.compare(
+                    CloudProfiles.view(pcNow, profile), CloudProfiles.view(compared.cloud, profile, pcNow),
+                    compared.base?.let { CloudProfiles.view(it, profile, pcNow) }, ready.times, compared.comparison.autoDecided,
+                )
                 // The picks only fit if the same things are still open
                 if (openIds(again) != openIds(compared.comparison)) {
                     if (!byAutoMerge) return@execute notify("warning", "Your data changed while comparing. Compare again.")
@@ -873,13 +1103,18 @@ object CloudSync {
                 }
                 ready = ready.copy(comparison = again, pc = pcNow)
             }
-            val merged = CloudDiff.merge(ready.pc, ready.cloud, ready.comparison, choices)
+            val profile = ProfileData.current
+            val merged = CloudProfiles.rejoin(
+                CloudDiff.merge(CloudProfiles.view(ready.pc, profile), CloudProfiles.view(ready.cloud, profile, ready.pc), ready.comparison, choices),
+                ready.pc, ready.cloud, profile,
+            )
             SBOKotlin.mc.schedule {
                 if (closing) return@schedule
                 if (merged != ready.pc && !applyFiles(merged)) return@schedule
                 question = null
                 // This PC now contains the cloud save, the upload builds on it and always runs
                 state().version = ready.cloudVersion
+                state().slot = if (newSlotExists == true) SLOT else OLD_SLOT
                 state().counter = maxOf(state().counter, ready.cloudCounter)
                 state().hash = ""
                 DataManager.sboData.save()
@@ -888,7 +1123,7 @@ object CloudSync {
                 // Merged values count as changed when they were changed on either side, not now
                 val times = CloudChanges.latest(ready.times.pc, ready.times.cloud)
                 worker.execute { collectOrNull()?.let { CloudChanges.reset(uuid, it, times) } }
-                if (byAutoMerge) notify("success", "Auto Merge combined the changes from this PC and your cloud save.")
+                if (byAutoMerge) notify("success", "Auto Merge combined your local changes and your cloud save.")
                 upload(auto = auto)
             }
         }
@@ -898,16 +1133,22 @@ object CloudSync {
         comparison.areas.flatMap { area -> area.fields.map { it.id } }.toSet()
 
     fun delete() {
+        // The save of older versions goes too, otherwise this version would load it again as long as there is no sbov2
+        SboApi.cloudDelete(OLD_SLOT)
+            .toJsonObject { response -> if (!response.getBoolean("Success")) SBOKotlin.logger.warn("[CloudSync] old save not deleted: ${response.getString("Error")}") }
+            .error { SBOKotlin.logger.warn("[CloudSync] old save not deleted: ${it.message}") }
         SboApi.cloudDelete(SLOT)
             .toJsonObject { response ->
                 if (response.getBoolean("Success")) {
+                    newSlotExists = null
                     state().version = 0
+                    state().slot = null
                     state().hash = ""
                     DataManager.sboData.save()
                     CloudBase.clear(Player.accountUuid())
                     remember(null)
                     question = null
-                    if (autoSync) notify("success", "Cloud save deleted. Auto Sync is on and will upload this PC's data again soon.")
+                    if (autoSync) notify("success", "Cloud save deleted. Auto Sync is on and will upload your local data again soon.")
                     else notify("success", "Cloud save deleted.")
                 } else {
                     notify("error", "Delete failed: ${friendly(response.getString("Error"))}")
