@@ -6,7 +6,6 @@ import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.settings.categories.Burrows
-import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
@@ -663,6 +662,8 @@ object SpadeGuessOptimizer {
                 standable.add(spots.minBy { (spotX[it] - middleX) * (spotX[it] - middleX) + (spotZ[it] - middleZ) * (spotZ[it] - middleZ) })
             }
         }
+        // Some spots are only there on the Alpha Network
+        standable.removeAll { !ArrowGuessBurrow.isInHubBounds(SboVec(spotX[it].toDouble(), spotY[it].toDouble(), spotZ[it].toDouble())) }
         val step = if (radius == null) 1 else (standable.size + MAX_TRIED_SPOTS - 1) / MAX_TRIED_SPOTS
 
         var best: Int? = null
@@ -712,9 +713,8 @@ object SpadeGuessOptimizer {
         waypoints.add(waypoint)
     }
 
-    /** Whether a burrow can be on the block. Always true without the spots and on the Alpha Network, its Hub has more grass. */
+    /** Whether a burrow can be on the block. Always true without the spots. */
     fun isSpot(pos: SboVec): Boolean {
-        if (HypixelModApi.isAlpha) return true
         if (!spotsLoaded) loadSpots()
         if (spotX.isEmpty()) return true
         val x = floor(pos.x).toInt()
@@ -755,7 +755,8 @@ object SpadeGuessOptimizer {
         searched = BooleanArray(spotX.size)
 
         val chunks = HashMap<Long, MutableList<Int>>()
-        for (spot in spotX.indices) chunks.getOrPut(ChunkPos.pack(spotX[spot] shr 4, spotZ[spot] shr 4)) { mutableListOf() }.add(spot)
+        val bounds = ArrowGuessBurrow.HUB_BOUNDS
+        for (spot in spotX.indices) if (spotY[spot] > bounds.minY && spotY[spot] <= bounds.maxY) chunks.getOrPut(ChunkPos.pack(spotX[spot] shr 4, spotZ[spot] shr 4)) { mutableListOf() }.add(spot)
         for ((chunk, spots) in chunks) spotsByChunk[chunk] = spots.toIntArray()
     }
 }
