@@ -28,7 +28,7 @@ class SboFolderTest {
         writeText(text)
     }
 
-    // The files an SBO version before the account folders leaves in config/sbo
+    /** The files an SBO version before the account folders leaves in config/sbo. */
     private fun oldInstall() {
         file("config.jsonc", "{\"General\":{}}")
         file("config.jsonc.bak")
@@ -43,7 +43,7 @@ class SboFolderTest {
 
     private fun names(dir: Path) = dir.listDirectoryEntries().map { it.name }.toSet()
 
-    // Every old file and folder, as an older SBO left them
+    /** Every old file and folder, as an older SBO left them. */
     private val oldNames = setOf(
         "config.jsonc", "config.jsonc.bak", "SboData.json", "dianaTrackerMayor.json", "partyFinderConfigState.json",
         "alpha", "backup", "themes", "sounds",
@@ -144,7 +144,7 @@ class SboFolderTest {
         assertEquals(setOf(accountA, accountB, c, "d".repeat(32)), SboFolder.knownAccounts(root, gameDir))
     }
 
-    // Windows and macOS (by default) do not tell "SBO" and "sbo" apart, Linux does and takes the other branch
+    /** Windows and macOS (by default) do not tell "SBO" and "sbo" apart, Linux does and takes the other branch. */
     private fun caseInsensitive(dir: Path): Boolean {
         val probe = dir.resolve("Probe").apply { writeText("") }
         return dir.resolve("probe").exists().also { Files.delete(probe) }

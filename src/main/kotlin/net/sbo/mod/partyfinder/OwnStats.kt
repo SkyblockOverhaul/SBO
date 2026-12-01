@@ -18,7 +18,7 @@ object OwnStats {
 
     // The profile Hypixel named after the last join or switch, null before the first one
     private var profileId: String? = null
-    // The name of the profile (like Papaya), Hypixel sends it right before the profile ID
+    /** The name of the profile (like Papaya), Hypixel sends it right before the profile ID. */
     private var profileName: String? = null
 
     /** The SkyBlock profile Hypixel named after the last join or switch. Null before the first one. */

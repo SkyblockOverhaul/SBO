@@ -419,6 +419,7 @@ data class BphReport(
     val profiles: List<BphProfileReport> = emptyList(),
 )
 
+/** One SkyBlock profile's event tracker in [BphReport.profiles]. */
 @Serializable
 data class BphProfileReport(
     /** Profile id without dashes, or "unassigned" for the trackers from before the profiles. */

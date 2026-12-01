@@ -397,7 +397,7 @@ object CloudSyncGui {
     private fun allIds(areas: List<CloudArea>): List<String> =
         areas.flatMap { area -> if (area.perField) area.fields.map { it.id } else listOf(area.id) }
 
-    // "Local newer", "Cloud newer", "Both changed", empty if SBO cannot tell
+    /** "Local newer", "Cloud newer", "Both changed", empty if SBO cannot tell. */
     private fun newerText(newer: CloudSide?, bothChanged: Boolean): String = when {
         bothChanged -> "Both changed"
         newer == CloudSide.PC -> "Local newer"
@@ -415,7 +415,7 @@ object CloudSyncGui {
         span(className = classNames("cs-tag", "cs-tag-both" to bothChanged), title = hint) { +text }
     }
 
-    // showAuto: compared without Auto Merge, so each difference also says what Auto Merge would pick
+    /** showAuto: compared without Auto Merge, so each difference also says what Auto Merge would pick. */
     private fun NodeBuilder.areaBlock(area: CloudArea, side: (String) -> CloudSide, pick: (String, CloudSide) -> Unit, showAuto: Boolean) {
         val total = area.fields.size
         val fromCloud = if (area.perField) area.fields.count { side(it.id) == CloudSide.CLOUD } else if (side(area.id) == CloudSide.CLOUD) total else 0

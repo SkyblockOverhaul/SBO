@@ -54,17 +54,19 @@ object CloudSync {
     private const val SLOT = "sbov2"
     private const val OLD_SLOT = "sbo"
 
-    // From the last status: whether the sbov2 save exists. Until it does, sbo is read and the first upload makes sbov2.
+    /**
+     * From the last status: whether the sbov2 save exists. Until it does, sbo is read and the first upload makes sbov2.
+     */
     @Volatile private var newSlotExists: Boolean? = null
     private val readSlot: String get() = if (newSlotExists == false) OLD_SLOT else SLOT
 
-    // The slot the version on this PC belongs to, null is the old one (state from before sbov2)
+    /** The slot the version on this PC belongs to, null is the old one (state from before sbov2) */
     private fun syncedSlot(): String = state().slot ?: OLD_SLOT
 
     /** The version of [slot] this PC last synced with, 0 when it never synced with that save. */
     private fun syncedVersion(slot: CloudSlotMeta?): Int = if (slot != null && slot.slot == syncedSlot()) state().version else 0
 
-    // The save this version uses, or the old one while there is no new one yet
+    /** The save this version uses, or the old one while there is no new one yet. */
     private fun pickSlot(slots: List<CloudSlotMeta>): CloudSlotMeta? {
         val newSlot = slots.find { it.slot == SLOT }
         newSlotExists = newSlot != null
@@ -76,17 +78,21 @@ object CloudSync {
 
     private const val SBO_DATA_FILE = "SboData.json"
 
-    // Each PC keeps its own: sign key and sync state, the SkyBlock profile its Diana data is loaded for, the profile
-    // names and the answers about the Diana data from before the profiles (DataManager.askAboutOldData)
+    /**
+     * Each PC keeps its own: sign key and sync state, the SkyBlock profile its Diana data is loaded for, the profile
+     * names and the answers about the Diana data from before the profiles (DataManager.askAboutOldData)
+     */
     private val LOCAL_ONLY = listOf("sboKey", "cloudSync", "lastProfileId", "oldDataQuestionProfile", "notOldDataProfiles", "profileNames")
 
     private const val PAST_EVENTS_FILE = "pastDianaEvents.json"
     private const val MAX_PAST_EVENTS = 100
 
-    // Set in the uploaded SBO Data since each Minecraft account has its own SBO folder (see SboFolder). A cloud save
-    // without it was made from the data all accounts on that PC shared, so its Diana trackers may be another account's.
+    /**
+     * Set in the uploaded SBO Data since each Minecraft account has its own SBO folder (see SboFolder). A cloud save
+     * without it was made from the data all accounts on that PC shared, so its Diana trackers may be another account's.
+     */
     private const val ACCOUNT_FOLDER_KEY = "sboAccountFolder"
-    // What such an old cloud save does not bring along for an account that did not get the old files of this PC
+    /** What such an old cloud save does not bring along for an account that did not get the old files of this PC. */
     private val SHARED_TRACKER_FILES = listOf("dianaTrackerTotal.json", "dianaTrackerMayor.json", "dianaTrackerSession.json", PAST_EVENTS_FILE, ProfileData.STATS)
 
     // Longest the game waits on close, for a running and the last upload together
@@ -562,7 +568,7 @@ object CloudSync {
             .error { SBOKotlin.logger.warn("[CloudSync] save for older versions not updated: ${it.message}") }
     }
 
-    // The files of an sbov2 save the way SBO 0.8 and older read them
+    /** The files of an sbov2 save the way SBO 0.8 and older read them. */
     private fun oldFormat(files: Map<String, String>): Map<String, String> {
         // They read the drop counters from SBO Data, the ones of the profile the player is on
         val stats = files[ProfileData.STATS]?.let { runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull() }
@@ -664,8 +670,10 @@ object CloudSync {
     /** Whether the last cloud save read kept this PC's Diana trackers, see [keepOwnTrackers]. */
     @Volatile private var keptOwnTrackers = false
 
-    // Takes the change times and the account folder mark out of a cloud save's SBO Data, the drop counters of older
-    // saves go to dianaStats.json
+    /**
+     * Takes the change times and the account folder mark out of a cloud save's SBO Data, the drop counters of older
+     * saves go to dianaStats.json.
+     */
     private fun splitTimes(files: Map<String, String>): Pair<Map<String, String>, Map<String, Long>> {
         val raw = files[SBO_DATA_FILE] ?: return keepOwnTrackers(files, marked = false) to emptyMap()
         val sbo = runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull() ?: return files to emptyMap()
@@ -714,7 +722,7 @@ object CloudSync {
 
     @Volatile private var lastStatusRequestNanos: Long? = null
 
-    // When the next periodic auto upload is due (TimeUtil.currentTimeMillis), 0 before the first check of this game
+    /** When the next periodic auto upload is due (TimeUtil.currentTimeMillis), 0 before the first check of this game. */
     @Volatile private var nextAutoUploadAt = 0L
 
     /** Milliseconds until the next periodic auto upload, null while Auto Sync does not upload on its own. */
@@ -776,7 +784,10 @@ object CloudSync {
     private const val ALPHA_PAUSED = "Cloud sync is paused while the separate Alpha Network data is in use."
     private const val OTHER_ACCOUNT = "Cloud sync is paused because you switched Minecraft accounts. Restart Minecraft to load the SBO data of this account."
 
-    // The alpha copies never go to the cloud or come from it, and the data of the account SBO was started with must never reach another cloud save
+    /**
+     * The alpha copies never go to the cloud or come from it, and the data of the account SBO was started with must never
+     * reach another cloud save.
+     */
     private fun pausedReason(): String? = when {
         DataManager.alphaActive -> ALPHA_PAUSED
         !SboFolder.sameAccount() -> OTHER_ACCOUNT

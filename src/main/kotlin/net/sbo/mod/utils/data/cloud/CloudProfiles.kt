@@ -67,8 +67,10 @@ internal object CloudProfiles {
             }
         }
 
-    // How much a profile counted: its counters added up, for the past events how many there are. The drop counters have
-    // nothing to add up, so this PC's ones win.
+    /**
+     * How much a profile counted: its counters added up, for the past events how many there are. The drop counters have
+     * nothing to add up, so this PC's ones win.
+     */
     private fun weight(file: String, tree: JsonObject): Double {
         if (file.substringAfterLast('/') == ProfileData.PAST_EVENTS) return ((tree.get("events") as? JsonArray)?.size() ?: 0).toDouble()
         return listOf("items", "mobs").sumOf { part ->

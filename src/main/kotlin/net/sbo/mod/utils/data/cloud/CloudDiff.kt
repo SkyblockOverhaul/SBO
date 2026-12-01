@@ -19,7 +19,7 @@ data class CloudField(
     val newer: CloudSide? = null,
     val bothChanged: Boolean = false,
     val group: String? = null,
-    // Compared without Auto Merge: what it would have picked, as text and as a side if it is one of them
+    /** Compared without Auto Merge: what it would have picked, as text and as a side if it is one of them. */
     val auto: String? = null,
     val autoSide: CloudSide? = null,
 )
@@ -33,7 +33,9 @@ data class CloudArea(
     val fields: List<CloudField>,
     val newer: CloudSide? = null,
     val bothChanged: Boolean = false,
-    // Compared without Auto Merge: the side it would have kept for the whole area, null if it would decide value by value or ask
+    /**
+     * Compared without Auto Merge: the side it would have kept for the whole area, null if it would decide value by value or ask.
+     */
     val autoSide: CloudSide? = null,
 ) {
     // Long areas only show their first differences, a pick still covers all of them
@@ -51,8 +53,10 @@ class CloudAuto(val file: String, val path: List<String>, val value: JsonElement
 // When each field (id) or whole file was last changed, on this PC and in the cloud save
 data class CloudTimes(val pc: Map<String, Long> = emptyMap(), val cloud: Map<String, Long> = emptyMap())
 
-// areas still need a choice, auto holds everything SBO decided on its own. coaChanged: the two sides track different CoAs.
-// autoDecided: compared with Auto Merge, otherwise only a file the cloud alone has is taken without asking
+/**
+ * areas still need a choice, auto holds everything SBO decided on its own. coaChanged: the two sides track different CoAs.
+ * autoDecided: compared with Auto Merge, otherwise only a file the cloud alone has is taken without asking.
+ */
 data class CloudComparison(val areas: List<CloudArea>, val auto: List<CloudAuto>, val coaChanged: Boolean = false, val autoDecided: Boolean = true)
 
 // Compares and merges the files of a cloud save, no game code so it can be tested
@@ -60,13 +64,13 @@ object CloudDiff {
     private val camelCaseBoundary = Regex("(?<=[a-z0-9])(?=[A-Z])")
 
     const val CONFIG = "config"
-    // CloudField.auto when Auto Merge could not decide that value and would ask
+    /** CloudField.auto when Auto Merge could not decide that value and would ask. */
     const val AUTO_ASKS = "you pick"
     const val TRACKERS = "dianaTrackers"
     // The player's own theme files by file name, see SboThemes.syncFiles
     const val THEMES = "themes.json"
     private const val SBO_DATA = "SboData.json"
-    // The Diana drop counters of the profile the player is on, see ProfileData
+    /** The Diana drop counters of the profile the player is on, see ProfileData. */
     private const val STATS = "dianaStats.json"
     private const val ACHIEVEMENTS = "sbo_achievements.json"
     private const val PAST_EVENTS = "pastDianaEvents.json"
@@ -458,7 +462,7 @@ object CloudDiff {
         return (if (pcChanged) CloudSide.PC else CloudSide.CLOUD) to false
     }
 
-    // What each area or field starts with: what Auto Merge would pick, the newer side, otherwise this PC
+    /** What each area or field starts with: what Auto Merge would pick, the newer side, otherwise this PC. */
     fun suggested(areas: List<CloudArea>): Map<String, CloudSide> = areas.flatMap { area ->
         if (area.perField) area.fields.map { it.id to (it.autoSide ?: it.newer ?: CloudSide.PC) }
         else listOf(area.id to (area.autoSide ?: area.newer ?: CloudSide.PC))
@@ -542,8 +546,10 @@ object CloudDiff {
     private fun parse(text: String): JsonObject =
         runCatching { JsonParser.parseString(text).asJsonObject }.getOrElse { JsonObject() }
 
-    // A file in the shape it is compared in: empty texts that mean "not set" left out, the real CoA time, past events
-    // keyed by year
+    /**
+     * A file in the shape it is compared in: empty texts that mean "not set" left out, the real CoA time, past events
+     * keyed by year.
+     */
     private fun read(file: String, text: String): JsonObject {
         val json = parse(text)
         EMPTY_IS_UNSET[file]?.forEach { key ->
@@ -566,14 +572,18 @@ object CloudDiff {
         return json
     }
 
-    // A CoA time of -1 is not set yet and means the Diana playtime (DianaItemsData.coaTime), so it is compared as that
+    /**
+     * A CoA time of -1 is not set yet and means the Diana playtime (DianaItemsData.coaTime), so it is compared as that.
+     */
     private fun realCoaTime(tracker: JsonObject) {
         val items = tracker.getAsJsonObjectOrNull("items") ?: return
         val coa = items.get(COA_TIME) as? JsonPrimitive ?: return
         if (coa.isNumber && coa.asLong < 0) items.addProperty(COA_TIME, longOf(items.get("time")) ?: 0L)
     }
 
-    // And back to -1 where it is the Diana playtime, which means the same, so the files only change where values do
+    /**
+     * And back to -1 where it is the Diana playtime, which means the same, so the files only change where values do.
+     */
     private fun storedCoaTime(tracker: JsonObject) {
         val items = tracker.getAsJsonObjectOrNull("items") ?: return
         val coa = longOf(items.get(COA_TIME)) ?: return

@@ -83,7 +83,7 @@ object DataManager {
         }
     }
 
-    // Folder of the account whose data is loaded, relative to the config folder
+    /** Folder of the account whose data is loaded, relative to the config folder. */
     val dataDir: String get() = SboFolder.accountRelative
 
     private val dirtyConfigs = ConcurrentHashMap.newKeySet<String>()
@@ -268,7 +268,7 @@ object DataManager {
         }.onFailure { SBOKotlin.logger.error("[$modName] Could not move the Diana drop counters to ${ProfileData.STATS}", it) }
     }
 
-    // The past events and drop counters: like any other file, but with one tree per SkyBlock profile
+    /** The past events and drop counters: like any other file, but with one tree per SkyBlock profile. */
     private fun loadProfileFile(modName: String, fileName: String, clazz: Class<Any>, defaultSupplier: () -> Any): Any {
         val dataFile = File(File(FabricLoader.getInstance().configDir.toFile(), modName), fileName)
         if (!dataFile.exists()) {
@@ -542,7 +542,7 @@ object DataManager {
         SBOKotlin.logger.info("[sbo] Reset ${parts.joinToString()} on this PC${if (allProfiles) " for all profiles" else ""}")
     }
 
-    // Own theme files are not in the data backups, so they move into a folder of their own there
+    /** Own theme files are not in the data backups, so they move into a folder of their own there. */
     private fun moveThemesToBackup() {
         val themes = SboFolder.account.resolve("themes")
         if (!Files.isDirectory(themes)) return
@@ -591,9 +591,9 @@ object DataManager {
         if (arrived || tookOver) askAboutOldData(id)
     }
 
-    // The profile of the last SkyBlock join in this game, null before the first one
+    /** The profile of the last SkyBlock join in this game, null before the first one. */
     private var joinedProfile: String? = null
-    // Only the newest question is sent, when the player went back and forth before it was due
+    /** Only the newest question is sent, when the player went back and forth before it was due. */
     private var oldDataQuestion = 0
 
     /**
@@ -714,7 +714,7 @@ object DataManager {
         return true
     }
 
-    // Undo of moveOldDataHere: the loaded data goes back to [to], as long as that profile got nothing new since
+    /** Undo of moveOldDataHere: the loaded data goes back to [to], as long as that profile got nothing new since. */
     private fun moveOldDataBack(to: String): Boolean {
         if (hasOtherData(to)) return false
         sboData.notOldDataProfiles -= to
@@ -735,7 +735,9 @@ object DataManager {
         return true
     }
 
-    // Undo of releaseProfile: the loaded profile takes the data back, as long as no other profile took it over since
+    /**
+     * Undo of releaseProfile: the loaded profile takes the data back, as long as no other profile took it over since.
+     */
     private fun takeOldDataBack(): Boolean {
         if (!hasOtherData(ProfileData.UNASSIGNED) || hasOwnData()) return false
         sboData.notOldDataProfiles -= ProfileData.current

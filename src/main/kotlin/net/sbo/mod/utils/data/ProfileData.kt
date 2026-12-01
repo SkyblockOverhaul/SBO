@@ -51,7 +51,7 @@ internal object ProfileData {
     @Volatile var current: String = UNASSIGNED
         internal set
 
-    // File name (without folder) to profile id to that profile's JSON, for every profile but [current]
+    /** File name (without folder) to profile id to that profile's JSON, for every profile but [current]. */
     private val others = ConcurrentHashMap<String, MutableMap<String, JsonObject>>()
 
     fun isProfileFile(fileName: String) = baseName(fileName) in FILES
@@ -132,7 +132,9 @@ internal object ProfileData {
         return out
     }
 
-    // Counters are added up. -1 means "not set" (the CoA time of old data), it only stays when no profile has a value.
+    /**
+     * Counters are added up. -1 means "not set" (the CoA time of old data), it only stays when no profile has a value.
+     */
     private fun addUp(objects: List<JsonObject>): JsonObject {
         val out = JsonObject()
         objects.flatMap { it.keySet() }.distinct().forEach { key ->
@@ -146,7 +148,7 @@ internal object ProfileData {
         return out
     }
 
-    // 0, false, "" or nothing in it
+    /** 0, false, "" or nothing in it. */
     private fun isUnset(value: JsonElement): Boolean = when {
         value.isJsonNull -> true
         value is JsonObject -> value.size() == 0
@@ -170,7 +172,7 @@ internal object ProfileData {
         }
     }
 
-    // What the Crown of Avarice overlay notes as soon as the crown is worn, also on a profile without any Diana data
+    /** What the Crown of Avarice overlay notes as soon as the crown is worn, also on a profile without any Diana data. */
     private val COA_MARKS = setOf("COA Start Coins", "CoA Time")
 
     // === DIANA STATS: the drop counters, in SBO Data before ===
@@ -194,6 +196,7 @@ internal object ProfileData {
 
     // === BPH ===
 
+    /** One profile's event tracker for the BPH report, see [eventProfiles]. */
     internal data class EventProfile(val id: String, val burrows: Long, val playtimeMs: Long, val resetCount: Int, val edited: Boolean)
 
     /**

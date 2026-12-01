@@ -51,7 +51,7 @@ object SboFolder {
     @Volatile var uuid: String = ""
         private set
 
-    // Set by migrate(), it is config/sbo itself for this session when the account folder could not be made
+    /** Set by migrate(), it is config/sbo itself for this session when the account folder could not be made. */
     private var accountDir: Path? = null
 
     /** Folder of the account whose files are loaded, `config/sbo/<uuid>`. */
@@ -86,7 +86,7 @@ object SboFolder {
         Chat.chat("§6[SBO] §eYou switched Minecraft accounts in a world. Go back to the main menu to load the SBO settings and data of this account. Until then SBO does not send your Diana stats or sync with the cloud.")
     }
 
-    // Stays in config/sbo for all accounts
+    /** Stays in config/sbo for all accounts. */
     private const val SOUNDS = "sounds"
     private const val OWNER_FILE = "legacy-owner.txt"
     private const val LEGACY_ACCOUNTS = "legacy-accounts.txt"
@@ -160,8 +160,10 @@ object SboFolder {
         }
     }
 
-    // Copied next to the account folder first, so a crash never leaves half a copy as the account's data. The old
-    // backups stay in config/sbo/backup only.
+    /**
+     * Copied next to the account folder first, so a crash never leaves half a copy as the account's data. The old
+     * backups stay in config/sbo/backup only.
+     */
     private fun copyLegacy(root: Path, uuid: String) {
         val copying = root.resolve("$uuid.copying")
         Files.createDirectories(copying)
@@ -201,13 +203,17 @@ object SboFolder {
         files.filter { !isShared(it.fileName.toString()) }.toList()
     }
 
-    // Account folders and their unfinished copies are skipped too, and hidden files like the .DS_Store of macOS,
-    // which an older SBO never wrote
+    /**
+     * Account folders and their unfinished copies are skipped too, and hidden files like the .DS_Store of macOS,
+     * which an older SBO never wrote.
+     */
     private fun isShared(name: String) =
         name == SOUNDS || name == OWNER_FILE || name == LEGACY_ACCOUNTS || name.startsWith(".") ||
             ACCOUNT_FOLDER.matches(name.substringBefore('.'))
 
-    // One zip of the old files in their backup folder, from before the first copy. Older backups are not zipped again.
+    /**
+     * One zip of the old files in their backup folder, from before the first copy. Older backups are not zipped again.
+     */
     private fun backupLegacy(root: Path) {
         val files = legacyFiles(root).filter { it.fileName.toString() != "backup" }
         val backupDir = Files.createDirectories(root.resolve("backup"))

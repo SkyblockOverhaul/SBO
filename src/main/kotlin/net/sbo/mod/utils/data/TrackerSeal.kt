@@ -62,8 +62,10 @@ internal object TrackerSeal {
         JsonParser.parseString(unpack(plain)).asJsonObject
     }.getOrNull()
 
-    // Binds the seal to the account and the file name. Only the name counts, not the folder: the alpha copy has the same
-    // name, so it may hold the main data. Seals of older versions were made with the name alone (uuid null).
+    /**
+     * Binds the seal to the account and the file name. Only the name counts, not the folder: the alpha copy has the same
+     * name, so it may hold the main data. Seals of older versions were made with the name alone (uuid null).
+     */
     private fun aad(fileName: String, uuid: String?): ByteArray {
         val name = fileName.substringAfterLast('/')
         return (if (uuid == null) name else "$uuid/$name").toByteArray()
