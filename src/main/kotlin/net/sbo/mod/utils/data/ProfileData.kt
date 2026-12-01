@@ -194,27 +194,29 @@ internal object ProfileData {
 
     // === BPH ===
 
-    internal data class EventTotals(val burrows: Long, val playtimeMs: Long, val resetCount: Int, val edited: Boolean)
+    internal data class EventProfile(val id: String, val burrows: Long, val playtimeMs: Long, val resetCount: Int, val edited: Boolean)
 
     /**
-     * The event tracker of [year] over all profiles, for the BPH report. The SBO server compares it with Hypixel's
-     * burrows over all profiles, so switching profiles is no reset. [current] is the tracker of the profile the player is
-     * on, with [currentPlaytimeMs] from its running timer. Profiles still on an older event do not count.
+     * The event tracker of [year] of each profile, for the BPH report: the SBO server judges every profile on its own and
+     * compares it with Hypixel's burrows of that profile. [current] is the tracker of the profile the player is on
+     * ([currentId]), with [currentPlaytimeMs] from its running timer. Profiles still on an older event are left out.
      */
-    internal fun eventTotals(year: Int, current: JsonObject, currentPlaytimeMs: Long, others: Collection<JsonObject> = othersOf(MAYOR).values): EventTotals {
-        var totals = EventTotals(0, 0, 0, false)
-        fun add(tree: JsonObject, playtime: Long?) {
-            if (number(tree, "year").toInt() != year) return
+    internal fun eventProfiles(
+        year: Int,
+        currentId: String,
+        current: JsonObject,
+        currentPlaytimeMs: Long,
+        others: Map<String, JsonObject> = othersOf(MAYOR),
+    ): List<EventProfile> = (listOf(Triple(currentId, current, currentPlaytimeMs)) + others.map { (id, tree) -> Triple(id, tree, null) })
+        .filter { (_, tree, _) -> number(tree, "year").toInt() == year }
+        .map { (id, tree, playtime) ->
             val items = tree.get("items") as? JsonObject ?: JsonObject()
-            totals = EventTotals(
-                totals.burrows + number(items, "Total Burrows").toLong(),
-                totals.playtimeMs + (playtime ?: number(items, "time").toLong()),
-                totals.resetCount + number(tree, "resetCount").toInt(),
-                totals.edited || tree.get("edited")?.takeIf { it.isJsonPrimitive }?.asBoolean == true,
+            EventProfile(
+                id,
+                number(items, "Total Burrows").toLong(),
+                playtime ?: number(items, "time").toLong(),
+                number(tree, "resetCount").toInt(),
+                tree.get("edited")?.takeIf { it.isJsonPrimitive }?.asBoolean == true,
             )
         }
-        add(current, currentPlaytimeMs)
-        others.forEach { add(it, null) }
-        return totals
-    }
 }

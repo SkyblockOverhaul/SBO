@@ -47,21 +47,19 @@ class ProfileDataTest {
     }
 
     @Test
-    fun `the BPH report adds up this event over all profiles, also while one is still on the last event`() {
-        val totals = ProfileData.eventTotals(
-            528, tracker(100, 2, year = 528, time = 1000, resets = 1), currentPlaytimeMs = 5000,
-            others = listOf(tracker(40, 0, year = 528, time = 2000, resets = 2, edited = true), tracker(999, 9, year = 527, time = 9999, resets = 7)),
+    fun `the BPH report sends each profile of this event, not those still on the last event`() {
+        val profiles = ProfileData.eventProfiles(
+            528, main, tracker(100, 2, year = 528, time = 1000, resets = 1), currentPlaytimeMs = 5000,
+            others = mapOf(
+                alt to tracker(40, 0, year = 528, time = 2000, resets = 2, edited = true),
+                "3".repeat(32) to tracker(999, 9, year = 527, time = 9999),
+            ),
         )
-        assertEquals(140, totals.burrows)
         // The running timer of the current profile, the saved time of the others
-        assertEquals(7000, totals.playtimeMs)
-        assertEquals(3, totals.resetCount)
-        assertTrue(totals.edited)
-
-        // The player is on a profile that has not started this event yet
-        val elsewhere = ProfileData.eventTotals(528, tracker(5, 0, year = 527), 0, listOf(tracker(40, 0, year = 528, time = 2000)))
-        assertEquals(40, elsewhere.burrows)
-        assertEquals(2000, elsewhere.playtimeMs)
+        assertEquals(
+            listOf(ProfileData.EventProfile(main, 100, 5000, 1, false), ProfileData.EventProfile(alt, 40, 2000, 2, true)),
+            profiles,
+        )
     }
 
     @Test
