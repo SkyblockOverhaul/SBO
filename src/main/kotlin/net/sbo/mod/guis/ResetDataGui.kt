@@ -39,7 +39,9 @@ object ResetDataGui {
         val toast = useToast()
         useSboScale(UiScale.own(DataManager.sboData.cloudSyncUiScale))
         useSboTheme("cloud")
-        var parts by useState(Part.entries.toSet() - Part.ACHIEVEMENTS)
+        // With the separate Alpha Network data loaded only its copies can be reset, see DataReset
+        val alpha = DataManager.alphaActive
+        var parts by useState(DataReset.available().toSet() - Part.ACHIEVEMENTS)
         var allProfiles by useState(false)
         var where by useState(Where.PC)
         var confirm by useState(false)
@@ -63,10 +65,14 @@ object ResetDataGui {
             }
             scroll(className = "cs-body guilib-autohide") {
                 section("Where") {
-                    segmented(value = where.name, onChange = { where = Where.valueOf(it) }) {
-                        option(Where.PC.name, "Local", title = "Only your local data, your cloud save stays")
-                        option(Where.CLOUD.name, "Cloud", title = "Only your cloud save, your local data stays")
-                        option(Where.BOTH.name, "Both", title = "Your local data, and then the cloud gets your local data")
+                    if (alpha) {
+                        div(className = "cs-hint") { +"Alpha Network: only your separate Alpha data. Your main data and your cloud save stay." }
+                    } else {
+                        segmented(value = where.name, onChange = { where = Where.valueOf(it) }) {
+                            option(Where.PC.name, "Local", title = "Only your local data, your cloud save stays")
+                            option(Where.CLOUD.name, "Cloud", title = "Only your cloud save, your local data stays")
+                            option(Where.BOTH.name, "Both", title = "Your local data, and then the cloud gets your local data")
+                        }
                     }
                 }
 
@@ -74,7 +80,7 @@ object ResetDataGui {
                     if (!local) {
                         div(className = "cs-hint") { +"In the cloud there is no picking: the whole cloud save is deleted." }
                     } else {
-                        Part.entries.forEach { part ->
+                        DataReset.available().forEach { part ->
                             div(className = "cs-setting") {
                                 checkbox(
                                     checked = part in parts,
@@ -109,13 +115,16 @@ object ResetDataGui {
 
         modal(open = confirm, onClose = { confirm = false }, className = "cs-modal") {
             div(className = "cs-modal-title") { +"Reset now?" }
-            summary(parts, allProfiles, where).forEach { line -> div(className = "cs-modal-text") { +line } }
+            summary(parts, allProfiles, where, alpha).forEach { line -> div(className = "cs-modal-text") { +line } }
             div(className = "cs-buttons cs-modal-buttons") {
                 button(onClick = { confirm = false }) { +"Cancel" }
                 button(className = "cs-danger-filled", onClick = {
                     confirm = false
                     DataReset.run(parts, allProfiles, where)
-                    if (where != Where.CLOUD) toast.show("Done. The backup is under Cloud Sync > Backups.", "success", "Reset Data", durationMs = 4000)
+                    when {
+                        alpha -> toast.show("Done.", "success", "Reset Data", durationMs = 4000)
+                        where != Where.CLOUD -> toast.show("Done. The backup is under Cloud Sync > Backups.", "success", "Reset Data", durationMs = 4000)
+                    }
                 }) { +"Reset" }
             }
         }
@@ -127,7 +136,14 @@ object ResetDataGui {
     }
 
     /** What the reset does, in plain words, shown before it runs. */
-    internal fun summary(parts: Set<Part>, allProfiles: Boolean, where: Where): List<String> = buildList {
+    internal fun summary(parts: Set<Part>, allProfiles: Boolean, where: Where, alpha: Boolean): List<String> = buildList {
+        if (alpha) {
+            val profiles = if (allProfiles && parts.any { it.perProfile }) " on all your SkyBlock profiles" else ""
+            add("Alpha Network: ${parts.sortedBy { it.ordinal }.joinToString(", ") { it.label }} of your separate Alpha data go back to the start$profiles.")
+            add("Your main data and your cloud save stay as they are. No backup is made.")
+            add("Never reset: your Total tracker.")
+            return@buildList
+        }
         if (where != Where.CLOUD) {
             if (parts.isEmpty()) {
                 add("Locally: nothing is picked, so nothing is reset.")

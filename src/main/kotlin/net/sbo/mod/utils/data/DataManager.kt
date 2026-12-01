@@ -436,11 +436,14 @@ object DataManager {
         val loaded = DATA_SAVER_EXECUTOR.submit<List<Any>> {
             fields.forEach { write(dataDir, it.get(this), pathOf(it.getAnnotation(DataField::class.java).fileName)) }
             alphaActive = alpha
+            val folder = File(FabricLoader.getInstance().configDir.toFile(), dataDir)
+            // Alpha data of an older SBO has its drop counters in its SBO Data, loading moves them out instead of copying the main ones
+            val oldAlphaData = alpha && File(folder, pathOf("SboData.json")).exists()
             fields.map { field ->
                 val fileName = field.getAnnotation(DataField::class.java).fileName
                 val path = pathOf(fileName)
                 // Seed the alpha copy from the main data the first time
-                if (alpha && !File(File(FabricLoader.getInstance().configDir.toFile(), dataDir), path).exists()) {
+                if (alpha && !File(folder, path).exists() && !(oldAlphaData && fileName == ProfileData.STATS)) {
                     write(dataDir, field.get(this), path)
                 }
                 @Suppress("UNCHECKED_CAST")
@@ -484,11 +487,13 @@ object DataManager {
 
     /**
      * Resets parts of the data on this PC, see DataReset. Client thread only. The backup is made from the data before
-     * the reset, like before a cloud download.
+     * the reset, like before a cloud download. A reset of the alpha copies gets none, the backups hold the main data only.
      */
     fun resetParts(parts: Set<DataReset.Part>, allProfiles: Boolean) {
-        val snapshot = exportAll()
-        DATA_SAVER_EXECUTOR.execute { createBackup(dataDir, snapshot) }
+        if (!alphaActive) {
+            val snapshot = exportAll()
+            DATA_SAVER_EXECUTOR.execute { createBackup(dataDir, snapshot) }
+        }
         SboTimerManager.beforeTrackerSwap()
         for (part in parts) when (part) {
             DataReset.Part.SETTINGS -> {

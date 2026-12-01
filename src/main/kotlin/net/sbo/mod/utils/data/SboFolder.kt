@@ -142,7 +142,13 @@ object SboFolder {
                     .onSuccess { addOwner(root, uuid) }
                     .onFailure {
                         logger.error("[sbo] Could not copy the old SBO files for this account, it starts empty", it)
-                        root.resolve("$uuid.copying").takeIf { Files.exists(it) }?.let { dir -> runCatching { deleteRecursively("sbo", dir) } }
+                        root.resolve("$uuid.copying").takeIf { Files.exists(it) }?.let { dir ->
+                            try {
+                                deleteRecursively("sbo", dir)
+                            } catch (e: IOException) {
+                                logger.warn("[sbo] Could not delete the unfinished copy $dir, the next start tries again", e)
+                            }
+                        }
                     }
             }
             Files.createDirectories(target)

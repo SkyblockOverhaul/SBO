@@ -364,6 +364,7 @@ object CloudSync {
 
     /** Copies the cloud save into the backup folder of this PC, then deletes it (see DataReset). Nothing is deleted when the copy fails. */
     fun backupAndDelete() {
+        pausedReason()?.let { reason -> return notify("error", reason) }
         busy = "Saving a copy of your cloud save..."
         changed()
         // The save of older versions is copied too, it is deleted along with the other one
@@ -460,11 +461,12 @@ object CloudSync {
     }
 
     /**
-     * The check after the first SkyBlock join of a game, called when Hypixel names the profile (see OwnStats). Only then
-     * SBO knows which profile's Diana data to compare. Auto uploads wait for it, so they never skip a newer cloud save.
+     * The check after the first SkyBlock join of a game with the main data loaded, called when Hypixel names the profile
+     * (see OwnStats). Only then SBO knows which profile's Diana data to compare. Auto uploads wait for it, so they never
+     * skip a newer cloud save.
      */
     fun onSkyBlockProfile() {
-        if (checkedThisSession || !autoActive()) return
+        if (checkedThisSession || !autoActive() || pausedReason() != null) return
         checkedThisSession = true
         nextAutoUploadAt = TimeUtil.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
         SboApi.cloudStatus()
@@ -774,7 +776,7 @@ object CloudSync {
     private const val ALPHA_PAUSED = "Cloud sync is paused while the separate Alpha Network data is in use."
     private const val OTHER_ACCOUNT = "Cloud sync is paused because you switched Minecraft accounts. Restart Minecraft to load the SBO data of this account."
 
-    // The alpha copies and the data of the account SBO was started with must never reach another cloud save
+    // The alpha copies never go to the cloud or come from it, and the data of the account SBO was started with must never reach another cloud save
     private fun pausedReason(): String? = when {
         DataManager.alphaActive -> ALPHA_PAUSED
         !SboFolder.sameAccount() -> OTHER_ACCOUNT
@@ -804,6 +806,8 @@ object CloudSync {
             changed()
         }
         worker.execute {
+            // The alpha copies may have been loaded since the check above
+            if (pausedReason() != null) return@execute finish()
             val files = runCatching { collectFiles() }.getOrElse {
                 SBOKotlin.logger.error("Failed to collect data for the cloud upload", it)
                 notify("error", "Could not read your SBO settings and data: ${it.message}")
@@ -958,6 +962,11 @@ object CloudSync {
 
     // false if nothing was changed
     private fun applyFiles(files: Map<String, String>): Boolean {
+        // On the client thread like the alpha switch, so a download or merge that started before it never lands in the alpha copies
+        pausedReason()?.let { reason ->
+            notify("error", reason)
+            return false
+        }
         val config = configFile()
         val backup = backupFile(config)
         try {
@@ -1133,6 +1142,7 @@ object CloudSync {
         comparison.areas.flatMap { area -> area.fields.map { it.id } }.toSet()
 
     fun delete() {
+        pausedReason()?.let { reason -> return notify("error", reason) }
         // The save of older versions goes too, otherwise this version would load it again as long as there is no sbov2
         SboApi.cloudDelete(OLD_SLOT)
             .toJsonObject { response -> if (!response.getBoolean("Success")) SBOKotlin.logger.warn("[CloudSync] old save not deleted: ${response.getString("Error")}") }

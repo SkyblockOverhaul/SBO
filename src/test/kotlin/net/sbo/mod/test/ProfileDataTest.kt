@@ -39,8 +39,11 @@ class ProfileDataTest {
         val (mine, others) = ProfileData.splitTree(saved, alt)
         assertEquals(50, mine.getAsJsonObject("items").get("Total Burrows").asInt)
         assertEquals(setOf(main), others.keys)
-        // A profile the file does not have yet starts empty
-        assertTrue(ProfileData.isEmpty(ProfileData.TOTAL, ProfileData.splitTree(saved, "3".repeat(32)).first))
+        // A profile the file does not have yet starts empty, also after the Crown of Avarice noted its coins there
+        val new = ProfileData.splitTree(saved, "3".repeat(32)).first
+        assertTrue(ProfileData.isEmpty(ProfileData.TOTAL, new))
+        new.add("items", json("""{"COA Start Coins":263502374}"""))
+        assertTrue(ProfileData.isEmpty(ProfileData.TOTAL, new))
     }
 
     @Test

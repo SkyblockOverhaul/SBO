@@ -166,9 +166,12 @@ internal object ProfileData {
         if (baseName(fileName) == PAST_EVENTS) return (tree.get("events") as? JsonArray)?.isEmpty != false
         if (baseName(fileName) == STATS) return tree.entrySet().all { (_, value) -> isUnset(value) }
         return listOf("items", "mobs").all { part ->
-            (tree.get(part) as? JsonObject)?.entrySet()?.all { (key, value) -> key == "CoA Time" || numberOf(value) <= 0 } != false
+            (tree.get(part) as? JsonObject)?.entrySet()?.all { (key, value) -> key in COA_MARKS || numberOf(value) <= 0 } != false
         }
     }
+
+    // What the Crown of Avarice overlay notes as soon as the crown is worn, also on a profile without any Diana data
+    private val COA_MARKS = setOf("COA Start Coins", "CoA Time")
 
     // === DIANA STATS: the drop counters, in SBO Data before ===
 

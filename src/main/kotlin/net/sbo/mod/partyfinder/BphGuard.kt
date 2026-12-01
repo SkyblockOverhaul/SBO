@@ -22,6 +22,7 @@ internal object BphGuard {
         "net.sbo.mod.diana.tracker.DropAnnouncer",
         "net.sbo.mod.diana.tracker.MayorReset",
         "net.sbo.mod.utils.data.DataManager",
+        "net.sbo.mod.utils.data.ProfileData",
         "net.sbo.mod.utils.data.TrackerSeal",
         "net.sbo.mod.utils.data.configs.diana.DianaItemsData",
         "net.sbo.mod.utils.data.configs.diana.DianaTrackerMayorData",

@@ -5,6 +5,7 @@ import net.sbo.mod.partyfinder.api.BphReport
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.StatsReportBody
+import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.SboKey
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
@@ -37,8 +38,9 @@ internal object StatReporter {
     }
 
     internal fun report() {
-        // Burrows on the Alpha Network don't count, and after an account switch the tracker belongs to the other account
-        if (!SboKey.get().startsWith("sbo") || Mayor.mayorElectedYear == 0 || DataManager.alphaActive || !SboFolder.sameAccount()) return
+        // Only from the main network: burrows on the Alpha Network don't count, also with Separate Alpha Data off.
+        // After an account switch the tracker belongs to the other account.
+        if (!SboKey.get().startsWith("sbo") || Mayor.mayorElectedYear == 0 || HypixelModApi.isAlpha || DataManager.alphaActive || !SboFolder.sameAccount()) return
         // All SkyBlock profiles together, like the SBO server counts Hypixel's burrows. Until the first burrow after an
         // election a tracker still holds the last event, which was already reported, so only this event's trackers count.
         val year = Mayor.mayorElectedYear
