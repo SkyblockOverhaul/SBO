@@ -19,6 +19,7 @@ import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.events.impl.packets.ParticleReceiveEvent
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.game.ServerStats
+import net.sbo.mod.utils.hubcache.HubIsland
 import net.sbo.mod.utils.math.RaycastUtils
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
@@ -545,7 +546,7 @@ object ArrowGuessBurrow {
     }
 
     internal fun isBlockValid(pos: SboVec): Boolean {
-        if (!HUB_BOUNDS.isInside(pos)) return false
+        if (!HUB_BOUNDS.isInside(pos) || !isOnHubIsland(pos)) return false
         if (pos in invalidCache) return false
 
         if (!pos.isInLoadedChunk()) return true
@@ -554,11 +555,14 @@ object ArrowGuessBurrow {
 
     /** [isBlockValid] without adding to the invalid block cache, the spade guess checks many blocks per particle. */
     internal fun isBlockValidNoCache(pos: SboVec): Boolean {
-        if (!HUB_BOUNDS.isInside(pos)) return false
+        if (!HUB_BOUNDS.isInside(pos) || !isOnHubIsland(pos)) return false
         if (pos in invalidCache) return false
         if (!pos.isInLoadedChunk()) return true
         return isGroundBlock(pos)
     }
+
+    /** "Render Hub Island Only" keeps the chunks around the island from ever loading, a guess there would stay in the air. */
+    private fun isOnHubIsland(pos: SboVec): Boolean = HubIsland.contains(floor(pos.x).toInt() shr 4, floor(pos.z).toInt() shr 4)
 
     private fun isGroundBlock(pos: SboVec): Boolean {
         val block = pos.getBlockAt()
