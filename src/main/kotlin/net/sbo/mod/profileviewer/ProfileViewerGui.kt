@@ -98,6 +98,12 @@ object ProfileViewerGui {
     private const val NETWORTH_INFO = "What everything on this profile is worth together: items, pets and the coins in purse and bank. " +
         "It is calculated with SkyHelper Networth, which other mods use too, so the numbers are comparable."
     private const val NETWORTH_NOTE = "The museum is not counted."
+    private const val API_OFF = "API off"
+    /** Named like the switches in Hypixel's API settings menu where we know them. */
+    private val API_LABELS = mapOf(
+        "inventory" to "Inventory", "skills" to "Skills", "banking" to "Banking", "collection" to "Collections",
+        "vault" to "Personal Bank and Vault", "museum" to "Museum"
+    )
     private val NETWORTH_PARTS = mapOf(
         "purse" to "Purse", "bank" to "Bank", "inventory" to "Inventory", "armor" to "Armor", "equipment" to "Equipment",
         "wardrobe" to "Wardrobe", "enderchest" to "Ender Chest", "storage" to "Backpacks", "accessories" to "Accessory Bag",
@@ -448,6 +454,7 @@ object ProfileViewerGui {
             supporterLogo(profile.uuid)
             profile.profile?.let { span(className = "pf-tag", title = PROFILE_INFO) { +it } }
             if (profile.ironman) span(className = "pf-tag", title = "This profile is an Ironman profile") { +"Ironman" }
+            apiOffTag(profile, now)
             div(className = "pf-spacer")
             val wait = profile.refreshWaitMillis()
             div(className = "pv-age") {
@@ -465,6 +472,40 @@ object ProfileViewerGui {
         }
     }
 
+    /** One API names itself, several only show their count and the hover lists them. */
+    private fun NodeBuilder.apiOffTag(profile: ViewedProfile, now: Long) {
+        val off = profile.apisOff
+        if (off.isEmpty()) return
+        val label = if (off.size == 1) "${API_LABELS[off[0]] ?: off[0]} API off" else "${off.size} APIs off"
+        tooltip(content = { apiOffInfo(profile, now) }, placement = "bottom", className = "pf-tip") {
+            span(className = "pf-tag api-off") { +label }
+        }
+    }
+
+    private fun NodeBuilder.apiOffInfo(profile: ViewedProfile, now: Long) {
+        div(className = "pf-tip-title") { b { +"API settings the player turned off" } }
+        profile.apisOff.forEach { api ->
+            div(className = "pf-tip-text") {
+                b { +"${API_LABELS[api] ?: api} API: " }
+                +apiOffText(api, profile.oldData[api], now)
+            }
+        }
+    }
+
+    /** What one API setting hides; [oldAt] is when SBO last saw its data, before the player turned the setting off. */
+    private fun apiOffText(api: String, oldAt: Long?, now: Long): String {
+        val age = oldAt?.let { "from ${ago(it, now)}" }
+        return when (api) {
+            "inventory" -> if (age != null) "Items and the stats from them are $age."
+                else "No older data, so items, the stats from them and most of the networth can't be seen."
+            "skills" -> if (age != null) "Skill levels are $age." else "No older data, so skill levels can't be seen."
+            "vault" -> "No older data, so the networth is missing the personal vault."
+            "banking" -> if (age != null) "The shared bank is $age, in the networth too."
+                else "No older data, so the shared bank is missing, in the networth too."
+            else -> if (age != null) "Data is $age." else "No older data."
+        }
+    }
+
     private fun NodeBuilder.generalBox(profile: ViewedProfile, data: CategoriesData?) {
         div(className = "pv-general-box") { profileOverview(profile, data) }
     }
@@ -473,7 +514,7 @@ object ProfileViewerGui {
         val general = profile.general
         div(className = "pv-tiles") {
             tile("sbLevel", "SkyBlock Level", numberPieces("sbLevel", general?.sbLevel))
-            tile("magicalPower", "Magical Power", numberPieces("magicalPower", general?.magicalPower))
+            tile("magicalPower", "Accessory Power", numberPieces("magicalPower", general?.magicalPower))
             tile("skillAverage", "Skill Average", skillAverage(profile), SKILL_AVERAGE_INFO)
             tile("dianaRank", "Diana Rank", dianaRank(profile), PartyCategories.stat("dianaRank")?.info?.ifBlank { null })
             tile("catacombsLevel", "Catacombs", catacombs(profile))
@@ -482,7 +523,7 @@ object ProfileViewerGui {
                 tile("networth", "Networth", listOf(coinsPiece(profile.networth?.total)), infoIcon = true)
             }
             tile("purse", "Purse", listOf(coinsPiece(general?.purse)))
-            tile("bank", "Bank", listOf(coinsPiece(bank(general))))
+            tile("bank", "Bank", listOf(bank(general)?.let { coinsPiece(it) } ?: missingPiece(profile, "banking")))
         }
         div(className = "pv-section") { +"Skills" }
         div(className = "pv-levels") {
@@ -493,7 +534,9 @@ object ProfileViewerGui {
                         +skill
                     }
                     val level = general?.skills?.get(skill.lowercase())?.level
-                    span(className = "pv-level-value") { pieces(numberPieces("${skill.lowercase()}Level", level)) }
+                    span(className = "pv-level-value") {
+                        pieces(if (level == null) listOf(missingPiece(profile, "skills")) else numberPieces("${skill.lowercase()}Level", level))
+                    }
                 }
             }
         }
@@ -816,7 +859,7 @@ object ProfileViewerGui {
         fun anyValue(id: String) = bySub.values.firstNotNullOfOrNull { it[id] }
 
         div(className = "pv-list") {
-            (categoryIds.filter { it !in varying && it !in moved } + moved).forEach { id -> statRow(id, anyValue(id)) }
+            (categoryIds.filter { it !in varying && it !in moved } + moved).forEach { id -> statRow(profile, id, anyValue(id)) }
             ViewerLayout.PER_VALUE[category.id].orEmpty().forEach { perValue(profile, category, it) }
         }
         if (category.id in ViewerLayout.NO_SUBCATEGORIES) return
@@ -829,7 +872,7 @@ object ProfileViewerGui {
                 div(className = "pv-divider-line")
             }
             div(className = "pv-list", key = "list:${sub.id}") {
-                ids.forEach { id -> statRow(id, bySub[sub.id]?.get(id)) }
+                ids.forEach { id -> statRow(profile, id, bySub[sub.id]?.get(id)) }
             }
         }
     }
@@ -848,7 +891,7 @@ object ProfileViewerGui {
         }
     }
 
-    private fun NodeBuilder.statRow(id: String, value: JsonElement?) {
+    private fun NodeBuilder.statRow(profile: ViewedProfile, id: String, value: JsonElement?) {
         // Like the completions per Kuudra tier, one row per entry
         if (value is JsonObject && PartyCategories.stat(id)?.kind == "breakdown") {
             div(className = "pv-row", key = id) { statLabel(id, icons = true) }
@@ -866,7 +909,10 @@ object ProfileViewerGui {
                 "pf-panel-value",
                 "estimated" to StatView.estimated(id),
                 "missing" to (value == null || value === JsonNull)
-            )) { pieces(StatView.valuePieces(id, value)) }
+            )) {
+                val hidden = (value == null || value === JsonNull) && profile.hiddenByApi(id)
+                pieces(if (hidden) listOf(Piece(API_OFF)) else StatView.valuePieces(id, value))
+            }
         }
     }
 
@@ -958,7 +1004,7 @@ object ProfileViewerGui {
                             }
                         }
                         partyLine("sbLevel", "SkyBlock Level", numberPieces("sbLevel", player.general?.sbLevel))
-                        partyLine("magicalPower", "Magical Power", numberPieces("magicalPower", player.general?.magicalPower))
+                        partyLine("magicalPower", "Accessory Power", numberPieces("magicalPower", player.general?.magicalPower))
                         partyLine("catacombsLevel", "Catacombs", catacombs(player))
                         partyLine("skillAverage", "Skill Average", skillAverage(player))
                         tooltip(content = { networthInfo(player.networth) }, placement = "bottom", className = "pf-tip") {
@@ -992,7 +1038,10 @@ object ProfileViewerGui {
         StatView.valuePieces(statId, value?.let { JsonPrimitive(it) })
 
     private fun skillAverage(profile: ViewedProfile): List<Piece> =
-        listOf(Piece(profile.skillAverage?.let { String.format(Locale.US, "%.2f", it) } ?: "no data"))
+        listOf(profile.skillAverage?.let { Piece(String.format(Locale.US, "%.2f", it)) } ?: missingPiece(profile, "skills"))
+
+    /** "API off" instead of "no data" when the player's API settings hide the value. */
+    private fun missingPiece(profile: ViewedProfile, api: String): Piece = Piece(if (api in profile.apisOff) API_OFF else "no data")
 
     private fun coinsPiece(value: Double?): Piece {
         if (value == null) return Piece("no data")
