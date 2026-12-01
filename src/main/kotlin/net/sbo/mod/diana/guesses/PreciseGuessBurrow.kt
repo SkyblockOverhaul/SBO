@@ -5,6 +5,7 @@ import net.sbo.mod.SBOKotlin
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.diana.burrows.ChainTracker
+import net.sbo.mod.diana.burrows.ExpiredChains
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -221,6 +222,13 @@ object PreciseGuessBurrow {
         if (pos == throwGuess) return
         if (ownsThrowGuess) throwGuess?.let { WaypointManager.removeWaypointAt(it, "guess") }
         throwGuess = pos
+        if (throwGuessFits && !BurrowDetector.hasKnownBurrowAt(pos) && ExpiredChains.take(pos)) {
+            ownsThrowGuess = false
+            titleBeforeUse = null
+            SpadeGuessOptimizer.onUseFailed()
+            BurrowDetector.requestSpade("expired")
+            return
+        }
         val existed = WaypointManager.waypointExists("guess", pos).first
         WaypointManager.addSpadeGuess(pos)
         ownsThrowGuess = !existed && WaypointManager.waypointExists("guess", pos).first

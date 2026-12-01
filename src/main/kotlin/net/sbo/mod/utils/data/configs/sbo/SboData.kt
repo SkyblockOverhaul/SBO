@@ -116,6 +116,7 @@ data class SboData(
     var currentCoaUuid: String = "",
     // Cloud Sync combines both sides on its own when they both changed. It is uploaded, so it is the same on every PC
     var cloudAutoMerge: Boolean = true,
+    var chainTargets: List<ChainTarget> = emptyList(),
     var rareMobKillTimeBestsNs: Map<String, Long> = emptyMap(),
 ) {
     fun save() = DataManager.save(DataManager::sboData)

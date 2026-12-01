@@ -49,7 +49,7 @@ object CloudSync {
 
     private const val SBO_DATA_FILE = "SboData.json"
 
-    private val LOCAL_ONLY = listOf("sboKey", "cloudSync")
+    private val LOCAL_ONLY = listOf("sboKey", "cloudSync", "chainTargets")
 
     private const val PAST_EVENTS_FILE = "pastDianaEvents.json"
     private const val MAX_PAST_EVENTS = 100
@@ -510,6 +510,7 @@ object CloudSync {
         val raw = files[SBO_DATA_FILE] ?: return files
         val sbo = JsonParser.parseString(raw).asJsonObject
         sbo.add("cloudSync", gson.toJsonTree(DataManager.sboData.cloudSync))
+        sbo.add("chainTargets", gson.toJsonTree(DataManager.sboData.chainTargets))
         return files + (SBO_DATA_FILE to sbo.toString())
     }
 
