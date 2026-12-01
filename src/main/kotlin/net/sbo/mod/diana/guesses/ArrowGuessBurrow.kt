@@ -42,6 +42,8 @@ object ArrowGuessBurrow {
     private const val SHAFT_STEP = 0.1
     private const val HEAD_OFFSET = 0.08
     private const val PARTICLE_TOLERANCE = 0.005
+    /** How far off the arrow a block can be per block of distance, its particles are rounded to floats. At most 0.0000044 was measured. */
+    private const val MAX_LINE_ERROR = 0.00001
     // TODO: measured with /sbodebughubscan on the live Hub and the Alpha Network (Nov 2026). Alpha's fairy forest has
     //  grass up to x 203, so its max x is 210; on live the Hub ends at 175 and a guess past it would be over the void,
     //  never loaded, and float at the arrow's height. Once the alpha changes are live, use the alpha bounds for both.
@@ -52,7 +54,8 @@ object ArrowGuessBurrow {
     /** The Hub island of the server the player is on, guesses outside of it are never valid. The min is exclusive, the max inclusive. */
     val HUB_BOUNDS: AABB get() = if (HypixelModApi.isAlpha) ALPHA_HUB_BOUNDS else LIVE_HUB_BOUNDS
     private val recentFoundArrows = TimeLimitedSet<RaycastUtils.Ray>(18.seconds)
-    private var spadeTitleShown = false
+    /** The last arrow with no block to point at. It is drawn again and then solved again, see [onReceiveParticle]. */
+    private var failedArrow: RaycastUtils.Ray? = null
     /** The guess the Use Spade title shows for and where its arrow starts, see [isTie]. */
     private var tie: Pair<GuessEntry, SboVec>? = null
     /** The arrow particles around each recently clicked block an arrow can start at. */
@@ -154,7 +157,7 @@ object ArrowGuessBurrow {
 
         val range = getArrowRange(packet.xDist, packet.yDist, packet.zDist) ?: return
         val arrow = findArrow(SboVec(packet.x, packet.y, packet.z)) ?: return
-        findClosestValidBlockToRayNew(arrow, range)
+        if (findClosestValidBlockToRayNew(arrow, range) == null) recentFoundArrows.remove(arrow)
     }
 
     @SboEvent
@@ -269,19 +272,14 @@ object ArrowGuessBurrow {
             val distanceToRay = RaycastUtils.findDistanceToRay(ray, blockCenter)
 
             val distanceFromOrigin = candidatePoint.distance(ray.origin)
+            if (distanceToRay > distanceFromOrigin * MAX_LINE_ERROR) continue
 
             val scaledDistance = distanceToRay * 500000 / distanceFromOrigin
 
             candidates[candidateBlock] = scaledDistance to distanceFromOrigin
         }
-        if (candidates.isEmpty()) return null
 
-        val best = candidates.entries.minWithOrNull(
-            compareBy<Map.Entry<SboVec, Pair<Double, Double>>> { it.value.first }
-                .thenBy { it.value.second }
-        ) ?: return null
-
-        val bestScore = best.value.first
+        val bestScore = candidates.values.minOfOrNull { it.first } ?: 0.0
         val possibilities = candidates.filterValues { abs(it.first - bestScore) <= 1e-6 }
         val inRange = possibilities.filterValues { it.second.toInt() in range }.map { it.key }
         // Blocks that aren't loaded yet have to be spots burrows can be on, unless none of them is
@@ -315,13 +313,12 @@ object ArrowGuessBurrow {
         }
 
         if (Burrows.showTitleWhenFailure) {
-            spadeTitleShown = if (!hasOne) {
-                if (!spadeTitleShown) BurrowDetector.requestSpade("failure")
-                true
-            } else {
-                false
-            }
+            if (!hasOne && failedArrow == null) BurrowDetector.requestSpade("failure")
+            if (hasOne && failedArrow == ray) BurrowDetector.cancelSpade("failure")
         }
+        failedArrow = if (hasOne) null else ray
+        // The block it points at was turned down before
+        if (!hasOne) clearInvalidCache()
 
         return first
     }
