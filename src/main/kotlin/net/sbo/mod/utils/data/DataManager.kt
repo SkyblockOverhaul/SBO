@@ -507,18 +507,18 @@ object DataManager {
                 // It counts as a reset by the player, the BPH report tells the SBO server about it
                 dianaTrackerMayorData.resetCount = resets + 1
                 dianaTrackerSessionData.reset()
-                if (allProfiles) {
-                    ProfileData.clearOthers(ProfileData.MAYOR)
+                if (allProfiles) DATA_SAVER_EXECUTOR.execute {
+                    resetOtherEventTrackers()
                     ProfileData.clearOthers(ProfileData.SESSION)
                 }
             }
             DataReset.Part.PAST_EVENTS -> {
                 pastDianaEventsData.events = emptyList()
-                if (allProfiles) ProfileData.clearOthers(ProfileData.PAST_EVENTS)
+                if (allProfiles) DATA_SAVER_EXECUTOR.execute { ProfileData.clearOthers(ProfileData.PAST_EVENTS) }
             }
             DataReset.Part.DROP_COUNTERS -> {
                 dianaStatsData = DianaStatsData()
-                if (allProfiles) ProfileData.clearOthers(ProfileData.STATS)
+                if (allProfiles) DATA_SAVER_EXECUTOR.execute { ProfileData.clearOthers(ProfileData.STATS) }
             }
             DataReset.Part.ACHIEVEMENTS -> {
                 achievementsData.achievements?.clear()
@@ -540,6 +540,19 @@ object DataManager {
         MagicFind.updateLines()
         CrownOfAvarice.updateLines()
         SBOKotlin.logger.info("[sbo] Reset ${parts.joinToString()} on this PC${if (allProfiles) " for all profiles" else ""}")
+    }
+
+    /**
+     * Resets the event tracker of every other SkyBlock profile like the one of the current profile. Each one keeps its
+     * resetCount plus one. The BPH report then still sees the reset on that profile. Save thread only, so a save never
+     * writes half of the change.
+     */
+    private fun resetOtherEventTrackers() {
+        val year = net.sbo.mod.utils.game.Mayor.mayorElectedYear
+        ProfileData.othersOf(ProfileData.MAYOR).replaceAll { _, tree ->
+            val resets = tree.get("resetCount")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
+            trackerTree(DianaTrackerMayorData(year = year, resetCount = resets + 1))
+        }
     }
 
     /** Own theme files are not in the data backups, so they move into a folder of their own there. */

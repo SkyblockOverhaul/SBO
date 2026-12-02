@@ -422,6 +422,7 @@ object CloudSync {
     /** After an account switch in the main menu (see AccountSwitch): everything known about the old account's cloud save goes. */
     fun onAccountSwitch() {
         cloudInfo = null
+        oldSlotVersion = null
         question = null
         autoPaused = false
         checkedThisSession = false
@@ -550,22 +551,59 @@ object CloudSync {
     }
 
     /**
-     * Keeps the save of SBO 0.8 and older (slot sbo) up to date: the same files the way they read them, the Diana data
-     * of all SkyBlock profiles added up (ProfileData.oldFormat). It always replaces that save, this version never
-     * loads it once sbov2 exists. A failure only logs, the sbov2 save is what counts.
+     * The version of the save for older versions that this game last uploaded. Null until the first upload of this game.
+     * Then the server answers with a conflict and [replaceIfOwn] checks who made that save.
      */
-    private fun uploadOldFormat(uuid: String, counter: Long, sent: Map<String, String>) {
+    @Volatile private var oldSlotVersion: Int? = null
+
+    /**
+     * Keeps the save of SBO 0.8 and older (slot sbo) up to date: the same files the way they read them, the Diana data
+     * of all SkyBlock profiles added up (ProfileData.oldFormat). This version never loads it once sbov2 exists. It only
+     * replaces the save this PC synced with last ([syncedOld], its version while this PC was still on the old save) or
+     * one that a version with the account folders made, see [replaceIfOwn]. A failure only logs, the sbov2 save is what
+     * counts.
+     */
+    private fun uploadOldFormat(uuid: String, counter: Long, sent: Map<String, String>, syncedOld: Int?) {
         val files = runCatching { oldFormat(sent) }.getOrElse {
             return SBOKotlin.logger.warn("[CloudSync] save for older versions not made: ${it.message}")
         }
         val signature = CloudSyncKeys.key(uuid)?.let { CloudSyncKeys.sign(it, signedBytes(uuid, counter, files, OLD_SLOT)) }
         val envelope = json.encodeToString(CloudEnvelope(counter = counter, files = files, sig = signature))
-        SboApi.cloudUpload(OLD_SLOT, CloudUploadRequest(envelope, 0, true))
+        sendOldFormat(envelope, oldSlotVersion ?: syncedOld ?: 0, retry = true)
+    }
+
+    /**
+     * Uploads the save for older versions on top of [baseVersion]. A conflict with [retry] goes to [replaceIfOwn].
+     */
+    private fun sendOldFormat(envelope: String, baseVersion: Int, retry: Boolean) {
+        SboApi.cloudUpload(OLD_SLOT, CloudUploadRequest(envelope, baseVersion))
             .toJson<CloudUploadResponse>(ignoreUnknownKeys = true) { response ->
-                if (response.success) SBOKotlin.logger.info("[CloudSync] save for older versions updated, version ${response.version}")
-                else SBOKotlin.logger.warn("[CloudSync] save for older versions not updated: ${response.error}")
+                when {
+                    response.success -> {
+                        oldSlotVersion = response.version
+                        SBOKotlin.logger.info("[CloudSync] save for older versions updated, version ${response.version}")
+                    }
+                    response.conflict && retry -> replaceIfOwn(envelope, response.version)
+                    else -> SBOKotlin.logger.warn("[CloudSync] save for older versions not updated: ${response.error}")
+                }
             }
             .error { SBOKotlin.logger.warn("[CloudSync] save for older versions not updated: ${it.message}") }
+    }
+
+    /**
+     * The save for older versions changed since this game last uploaded it. It is only replaced when a version with the
+     * account folders made it: its SBO Data has [ACCOUNT_FOLDER_KEY], SBO 0.8 and older drop that key. A save that SBO
+     * 0.8 or older uploaded stays, so a PC that still runs one loses nothing.
+     */
+    private fun replaceIfOwn(envelope: String, version: Int) {
+        SboApi.cloudDownload(OLD_SLOT)
+            .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { response ->
+                val sbo = runCatching { json.decodeFromString<CloudEnvelope>(response.data).files[SBO_DATA_FILE] }.getOrNull()
+                val own = sbo != null && runCatching { JsonParser.parseString(sbo).asJsonObject.has(ACCOUNT_FOLDER_KEY) }.getOrDefault(false)
+                if (own) sendOldFormat(envelope, version, retry = false)
+                else SBOKotlin.logger.info("[CloudSync] save for older versions kept, SBO 0.8 or older uploaded it")
+            }
+            .error { SBOKotlin.logger.warn("[CloudSync] save for older versions not checked: ${it.message}") }
     }
 
     /** The files of an sbov2 save the way SBO 0.8 and older read them. */
@@ -841,6 +879,7 @@ object CloudSync {
 
             // The first upload to sbov2 starts it. If another PC made it already, the server says so like for any newer save.
             val first = syncedSlot() != SLOT
+            val oldBase = if (syncedSlot() == OLD_SLOT) state.version else null
             SboApi.cloudUpload(SLOT, CloudUploadRequest(envelope, if (first && !force) 0 else state.version, force))
                 .toJson<CloudUploadResponse>(ignoreUnknownKeys = true) { response ->
                     try {
@@ -852,7 +891,7 @@ object CloudSync {
                                 state.hash = hash
                                 DataManager.sboData.save()
                                 newSlotExists = true
-                                uploadOldFormat(uuid, counter, sent)
+                                uploadOldFormat(uuid, counter, sent, oldBase)
                                 CloudBase.save(uuid, response.version, files)
                                 remember(CloudSlotMeta(SLOT, response.version, envelope.toByteArray(Charsets.UTF_8).size, TimeUtil.currentTimeMillis()))
                                 question = null
@@ -1162,6 +1201,7 @@ object CloudSync {
             .toJsonObject { response ->
                 if (response.getBoolean("Success")) {
                     newSlotExists = null
+                    oldSlotVersion = null
                     state().version = 0
                     state().slot = null
                     state().hash = ""
