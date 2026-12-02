@@ -284,6 +284,14 @@ object SpadeGuessOptimizer {
         searchThrow()
     }
 
+    /** Called when a spade use failed or pointed at an expired chain: it counts for nothing and the place stays. */
+    fun onUseFailed() {
+        undoThrow()
+        clearThrow()
+        spadeUseTime = 0L
+        shownBeforeUse?.let { if (it !in picked) picked.add(it) }
+    }
+
     /**
      * Whether places to use the spade are shown: always with the optimizer, without it only while Look For Max Chains is
      * looking. Never without Spade Guess, spade uses are not seen then.
@@ -326,8 +334,7 @@ object SpadeGuessOptimizer {
                 spadeUsed = true
                 spadeUseCount++
             } else {
-                // A failed use, the place stays
-                shownBeforeUse?.let { if (it !in picked) picked.add(it) }
+                onUseFailed()
             }
         }
 

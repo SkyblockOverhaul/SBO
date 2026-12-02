@@ -279,7 +279,8 @@ object BurrowDetector {
 
         pendingUseSpadeTitle = "§${color}Use Spade!"
         useSpadeReason = reason
-        Chat.chat("§6[SBO] §${color}Use spade!", true)
+        val message = if (reason == "expired") "The spade pointed at an expired chain, use it again!" else "Use spade!"
+        Chat.chat("§6[SBO] §${color}$message", true)
     }
 
     /** Takes the Use Spade title away if it shows for this reason. */
