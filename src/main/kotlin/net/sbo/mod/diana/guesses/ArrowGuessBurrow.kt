@@ -562,7 +562,7 @@ object ArrowGuessBurrow {
     }
 
     /** "Render Hub Island Only" keeps the chunks around the island from ever loading, a guess there would stay in the air. */
-    private fun isOnHubIsland(pos: SboVec): Boolean = HubIsland.contains(floor(pos.x).toInt() shr 4, floor(pos.z).toInt() shr 4)
+    private fun isOnHubIsland(pos: SboVec): Boolean = pos.toBlockPos().let { HubIsland.contains(it.x shr 4, it.z shr 4) }
 
     private fun isGroundBlock(pos: SboVec): Boolean {
         val block = pos.getBlockAt()
