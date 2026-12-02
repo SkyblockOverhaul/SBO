@@ -71,6 +71,8 @@ object WaypointManager {
     }
 
     private val waypoints = mutableMapOf<String, MutableList<Waypoint>>()
+    /** Whether a waypoint came or went since the last [updateWaypoints]. */
+    private var waypointsChanged = false
     private class PreparedLine(
         val start: Vec3,
         val end: Vec3,
@@ -154,215 +156,11 @@ object WaypointManager {
         }
 
         Register.onTick(1) { _ ->
-            val inHub = World.isInHub()
-            val hasSpade = DianaState.hasSpade
-
-            if (inHub && hasSpade && RareMobs.receiveRareMob) {
+            if (World.isInHub() && DianaState.hasSpade && RareMobs.receiveRareMob) {
                 updateRareMobWaypoints()
             }
 
-            val knownBurrows = waypoints["burrow"] ?: mutableListOf()
-            val shovelGuesses = waypoints["guess"] ?: mutableListOf()
-            val arrowGuesses = waypoints["arrow"] ?: mutableListOf()
-            val subGuesses = waypoints["subGuess"] ?: mutableListOf()
-
-            // These do not change location when using the shovel
-            val allStaticBurrowWaypoints = if (!knownBurrows.isEmpty() || !arrowGuesses.isEmpty()) knownBurrows.asSequence() + arrowGuesses.asSequence() else emptySequence()
-
-            // Remove all TTL expired waypoints
-            val expiredArrowPositions = mutableSetOf<SboVec>()
-            val expiredBurrowPositions = mutableSetOf<SboVec>()
-
-            val currentTime = System.nanoTime()
-
-            this.forEachWaypoint { waypoint ->
-                if (
-                    waypoint.ttl > 0L &&
-                    currentTime - waypoint.creationNs > TimeUnit.SECONDS.toNanos(waypoint.ttl)
-                ) {
-                    when (waypoint.type) {
-                        "arrow" -> expiredArrowPositions.add(waypoint.pos.roundLocationToBlock())
-                        "burrow" -> expiredBurrowPositions.add(waypoint.pos.roundLocationToBlock())
-                    }
-                    true
-                } else {
-                    false
-                }
-            }
-
-            expiredArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
-            expiredBurrowPositions.forEach(BurrowDetector::removeFromInternalState)
-
-            // Burrows and guesses outside the Hub island can never be real.
-            if (inHub) {
-                val invalidArrowPositions = mutableSetOf<SboVec>()
-                val invalidBurrowPositions = mutableSetOf<SboVec>()
-
-                this.forEachWaypoint { waypoint ->
-                    if (waypoint.preventInvalidRemoval || waypoint.type == "world") {
-                        return@forEachWaypoint false
-                    }
-
-                    if (!ArrowGuessBurrow.isInHubBounds(waypoint.pos)) {
-                        when (waypoint.type) {
-                            "arrow" -> invalidArrowPositions.add(waypoint.pos.roundLocationToBlock())
-                            "burrow" -> invalidBurrowPositions.add(waypoint.pos.roundLocationToBlock())
-                        }
-                        true
-                    } else {
-                        false
-                    }
-                }
-
-                // Do not mutate waypoint lists until forEachWaypoint has finished.
-                invalidArrowPositions.forEach(ArrowGuessBurrow::removeOrMoveFromInternalState)
-                invalidBurrowPositions.forEach(BurrowDetector::removeFromInternalState)
-            }
-
-            // Remove shovel guesses pointing to invalid burrow locations
-            if (inHub) {
-                val invalidShovelIterator = shovelGuesses.iterator()
-                while (invalidShovelIterator.hasNext()) {
-                    val shovelGuess = invalidShovelIterator.next()
-                    if (!ArrowGuessBurrow.isBlockValid(shovelGuess.pos)) {
-                        invalidShovelIterator.remove()
-                    }
-                }
-            }
-
-            // Remove arrow guesses pointing to invalid burrow locations after being existing for over 15 seconds (During 15 seconds period, we hide them instead to give time for moveToNext to do its job)
-            if (inHub) {
-                val invalidBlockArrowPositions = mutableSetOf<SboVec>()
-                val invalidArrowIterator = arrowGuesses.iterator()
-
-                while (invalidArrowIterator.hasNext()) {
-                    val arrowGuess = invalidArrowIterator.next()
-
-                    if (!ArrowGuessBurrow.isBlockValid(arrowGuess.pos)) {
-                        if (arrowGuess.isOlderThan(Duration.ofSeconds(15))) {
-                            invalidArrowIterator.remove()
-                            invalidBlockArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
-                        } else {
-                            arrowGuess.hidden = true
-                        }
-                    } else {
-                        arrowGuess.hidden = false
-                    }
-                }
-
-                // Perform state cleanup only after the iterator is no longer active.
-                invalidBlockArrowPositions.forEach(ArrowGuessBurrow::removeOrMoveFromInternalState)
-            }
-
-            // Remove all invalid sub guesses as they can be under many grass blocks and unreachable often
-            if (inHub) {
-                val invalidSubGuessPositions = mutableListOf<SboVec>()
-                val invalidSubGuessIterator = subGuesses.iterator()
-
-                while (invalidSubGuessIterator.hasNext()) {
-                    val subGuess = invalidSubGuessIterator.next()
-
-                    if (!ArrowGuessBurrow.isBlockValid(subGuess.pos)) {
-                        invalidSubGuessIterator.remove()
-                        invalidSubGuessPositions.add(subGuess.pos)
-                    }
-                }
-
-                // Perform internal-state cleanup after the iterator finishes.
-                invalidSubGuessPositions.forEach(ArrowGuessBurrow::removeSubGuessFromInternalState)
-            }
-
-            // Remove the shovel guess if a known burrow, or an arrow guess exists at the same block, or 2 blocks near it (a shovel guess is exact or next to the burrow, so a farther one is a different burrow).
-            // A spade used closer than 15 blocks to the burrow guesses up to ~3 blocks off, 4 blocks for those.
-            // The old spade guess is less precise, 30 blocks for it
-            if (inHub) {
-                val playerPos = Player.getLastPosition()
-                fun shovelMergeDistanceOf(shovelGuess: Waypoint) = when {
-                    !Burrows.curveSpadeGuess -> 30
-                    shovelGuess.pos.distanceTo(playerPos) < CLOSE_SPADE_GUESS_DISTANCE -> 4
-                    else -> 2
-                }
-                val redundantShovelIterator = shovelGuesses.iterator()
-                while (redundantShovelIterator.hasNext()) {
-                    val shovelGuess = redundantShovelIterator.next()
-                    val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
-                    val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
-
-                    allStaticBurrowWaypoints.firstOrNull { staticBurrow ->
-                        val waypointBlock = staticBurrow.pos.roundLocationToBlock()
-
-                        waypointBlock == shovelGuessBlock || waypointBlock.distanceTo(shovelGuessBlock) <= shovelMergeDistance
-                    }?.let { staticBurrow ->
-                        staticBurrow.carryOverState(shovelGuess)
-                        redundantShovelIterator.remove()
-                    }
-                }
-
-                // Remove duplicate shovel guesses that are within 2 blocks of each other (4 close to you, 30 with the old spade guess)
-                val duplicates = mutableSetOf<Waypoint>()
-                for (index in shovelGuesses.indices) {
-                    val shovelGuess = shovelGuesses[index]
-                    val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
-                    val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
-
-                    shovelGuesses.asSequence().drop(index + 1).firstOrNull { otherGuess ->
-                        shovelGuessBlock.distanceTo(otherGuess.pos.roundLocationToBlock()) <= shovelMergeDistance
-                    }?.let { otherGuess ->
-                        val keep = if (shovelGuess.hasStrongerStateThan(otherGuess)) shovelGuess else otherGuess
-                        val remove = if (keep === shovelGuess) otherGuess else shovelGuess
-
-                        keep.carryOverState(remove)
-                        duplicates.add(remove)
-                    }
-                }
-                val duplicateIterator = shovelGuesses.iterator()
-                while (duplicateIterator.hasNext()) {
-                    if (duplicateIterator.next() in duplicates) duplicateIterator.remove()
-                }
-            }
-
-            // Remove the arrow guesses representing the same blocks as an already-known treasure/mob/start burrow, and transfer its state to the known burrow instead if the arrow guess was dug more times than the known burrow
-            if (inHub) {
-                val duplicateArrowPositions = mutableSetOf<SboVec>()
-                val duplicateArrowIterator = arrowGuesses.iterator()
-
-                while (duplicateArrowIterator.hasNext()) {
-                    val arrowGuess = duplicateArrowIterator.next()
-                    val arrowGuessBlock = arrowGuess.pos.roundLocationToBlock()
-
-                    knownBurrows.firstOrNull { knownBurrow ->
-                        knownBurrow.pos.roundLocationToBlock() == arrowGuessBlock
-                    }?.let { knownBurrow ->
-                        knownBurrow.carryOverState(arrowGuess)
-                        duplicateArrowIterator.remove()
-                        duplicateArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
-                    }
-                }
-
-                // All arrow-guess traversal is finished, so clean up the associated state.
-                duplicateArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
-            }
-
-            // The line and the warp text go to the guess the warp is for, after warping another one can be the nearest
-            val nearestGuess = if (inHub) getBestGuess() else null
-            // The Spade Guess Optimizer's place is near the chain you just finished, no warp needed
-            guessWarp = nearestGuess?.takeUnless { SpadeGuessOptimizer.isNearChainEnd(it) }?.let { getFinalClosestWarp(it.pos) }
-            val bestGuessWp = guessWarp?.let(::getWarpPoint)?.let { getBestGuessAt(it.pos) } ?: nearestGuess
-
-            val rareWp = getWaypointsOfType("rareMob")
-
-            this.forEachWaypoint { waypoint ->
-                waypoint.isClosest = waypoint == bestGuessWp
-                waypoint.format(rareWp)
-                false
-            }
-
-            if (inHub && hasSpade) {
-                prepareGuessLines()
-            } else {
-                preparedSubGuessLines = emptyList()
-                preparedGuessChainLines = emptyList()
-            }
+            updateWaypoints()
         }
 
         LevelRenderEvents.COLLECT_SUBMITS.register(WaypointRenderer)
@@ -370,6 +168,219 @@ object WaypointManager {
         //#if MC < 26.2
         LevelRenderEvents.AFTER_TRANSLUCENT_TERRAIN.register(WaypointRenderer)
         //#endif
+    }
+
+    /**
+     * Removes the waypoints that are no longer valid, picks the closest one and formats all of them. Every tick, and before
+     * the next frame after a waypoint came or went: a guess made between two ticks would only show on the next one.
+     */
+    private fun updateWaypoints() {
+        val inHub = World.isInHub()
+        val hasSpade = DianaState.hasSpade
+
+        val knownBurrows = waypoints["burrow"] ?: mutableListOf()
+        val shovelGuesses = waypoints["guess"] ?: mutableListOf()
+        val arrowGuesses = waypoints["arrow"] ?: mutableListOf()
+        val subGuesses = waypoints["subGuess"] ?: mutableListOf()
+
+        // These do not change location when using the shovel
+        val allStaticBurrowWaypoints = if (!knownBurrows.isEmpty() || !arrowGuesses.isEmpty()) knownBurrows.asSequence() + arrowGuesses.asSequence() else emptySequence()
+
+        // Remove all TTL expired waypoints
+        val expiredArrowPositions = mutableSetOf<SboVec>()
+        val expiredBurrowPositions = mutableSetOf<SboVec>()
+
+        val currentTime = System.nanoTime()
+
+        this.forEachWaypoint { waypoint ->
+            if (
+                waypoint.ttl > 0L &&
+                currentTime - waypoint.creationNs > TimeUnit.SECONDS.toNanos(waypoint.ttl)
+            ) {
+                when (waypoint.type) {
+                    "arrow" -> expiredArrowPositions.add(waypoint.pos.roundLocationToBlock())
+                    "burrow" -> expiredBurrowPositions.add(waypoint.pos.roundLocationToBlock())
+                }
+                true
+            } else {
+                false
+            }
+        }
+
+        expiredArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
+        expiredBurrowPositions.forEach(BurrowDetector::removeFromInternalState)
+
+        // Burrows and guesses outside the Hub island can never be real.
+        if (inHub) {
+            val invalidArrowPositions = mutableSetOf<SboVec>()
+            val invalidBurrowPositions = mutableSetOf<SboVec>()
+
+            this.forEachWaypoint { waypoint ->
+                if (waypoint.preventInvalidRemoval || waypoint.type == "world") {
+                    return@forEachWaypoint false
+                }
+
+                if (!ArrowGuessBurrow.isInHubBounds(waypoint.pos)) {
+                    when (waypoint.type) {
+                        "arrow" -> invalidArrowPositions.add(waypoint.pos.roundLocationToBlock())
+                        "burrow" -> invalidBurrowPositions.add(waypoint.pos.roundLocationToBlock())
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
+
+            // Do not mutate waypoint lists until forEachWaypoint has finished.
+            invalidArrowPositions.forEach(ArrowGuessBurrow::removeOrMoveFromInternalState)
+            invalidBurrowPositions.forEach(BurrowDetector::removeFromInternalState)
+        }
+
+        // Remove shovel guesses pointing to invalid burrow locations
+        if (inHub) {
+            val invalidShovelIterator = shovelGuesses.iterator()
+            while (invalidShovelIterator.hasNext()) {
+                val shovelGuess = invalidShovelIterator.next()
+                if (!ArrowGuessBurrow.isBlockValid(shovelGuess.pos)) {
+                    invalidShovelIterator.remove()
+                }
+            }
+        }
+
+        // Remove arrow guesses pointing to invalid burrow locations after being existing for over 15 seconds (During 15 seconds period, we hide them instead to give time for moveToNext to do its job)
+        if (inHub) {
+            val invalidBlockArrowPositions = mutableSetOf<SboVec>()
+            val invalidArrowIterator = arrowGuesses.iterator()
+
+            while (invalidArrowIterator.hasNext()) {
+                val arrowGuess = invalidArrowIterator.next()
+
+                if (!ArrowGuessBurrow.isBlockValid(arrowGuess.pos)) {
+                    if (arrowGuess.isOlderThan(Duration.ofSeconds(15))) {
+                        invalidArrowIterator.remove()
+                        invalidBlockArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
+                    } else {
+                        arrowGuess.hidden = true
+                    }
+                } else {
+                    arrowGuess.hidden = false
+                }
+            }
+
+            // Perform state cleanup only after the iterator is no longer active.
+            invalidBlockArrowPositions.forEach(ArrowGuessBurrow::removeOrMoveFromInternalState)
+        }
+
+        // Remove all invalid sub guesses as they can be under many grass blocks and unreachable often
+        if (inHub) {
+            val invalidSubGuessPositions = mutableListOf<SboVec>()
+            val invalidSubGuessIterator = subGuesses.iterator()
+
+            while (invalidSubGuessIterator.hasNext()) {
+                val subGuess = invalidSubGuessIterator.next()
+
+                if (!ArrowGuessBurrow.isBlockValid(subGuess.pos)) {
+                    invalidSubGuessIterator.remove()
+                    invalidSubGuessPositions.add(subGuess.pos)
+                }
+            }
+
+            // Perform internal-state cleanup after the iterator finishes.
+            invalidSubGuessPositions.forEach(ArrowGuessBurrow::removeSubGuessFromInternalState)
+        }
+
+        // Remove the shovel guess if a known burrow, or an arrow guess exists at the same block, or 2 blocks near it (a shovel guess is exact or next to the burrow, so a farther one is a different burrow).
+        // A spade used closer than 15 blocks to the burrow guesses up to ~3 blocks off, 4 blocks for those.
+        // The old spade guess is less precise, 30 blocks for it
+        if (inHub) {
+            val playerPos = Player.getLastPosition()
+            fun shovelMergeDistanceOf(shovelGuess: Waypoint) = when {
+                !Burrows.curveSpadeGuess -> 30
+                shovelGuess.pos.distanceTo(playerPos) < CLOSE_SPADE_GUESS_DISTANCE -> 4
+                else -> 2
+            }
+            val redundantShovelIterator = shovelGuesses.iterator()
+            while (redundantShovelIterator.hasNext()) {
+                val shovelGuess = redundantShovelIterator.next()
+                val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
+                val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
+
+                allStaticBurrowWaypoints.firstOrNull { staticBurrow ->
+                    val waypointBlock = staticBurrow.pos.roundLocationToBlock()
+
+                    waypointBlock == shovelGuessBlock || waypointBlock.distanceTo(shovelGuessBlock) <= shovelMergeDistance
+                }?.let { staticBurrow ->
+                    staticBurrow.carryOverState(shovelGuess)
+                    redundantShovelIterator.remove()
+                }
+            }
+
+            // Remove duplicate shovel guesses that are within 2 blocks of each other (4 close to you, 30 with the old spade guess)
+            val duplicates = mutableSetOf<Waypoint>()
+            for (index in shovelGuesses.indices) {
+                val shovelGuess = shovelGuesses[index]
+                val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
+                val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
+
+                shovelGuesses.asSequence().drop(index + 1).firstOrNull { otherGuess ->
+                    shovelGuessBlock.distanceTo(otherGuess.pos.roundLocationToBlock()) <= shovelMergeDistance
+                }?.let { otherGuess ->
+                    val keep = if (shovelGuess.hasStrongerStateThan(otherGuess)) shovelGuess else otherGuess
+                    val remove = if (keep === shovelGuess) otherGuess else shovelGuess
+
+                    keep.carryOverState(remove)
+                    duplicates.add(remove)
+                }
+            }
+            val duplicateIterator = shovelGuesses.iterator()
+            while (duplicateIterator.hasNext()) {
+                if (duplicateIterator.next() in duplicates) duplicateIterator.remove()
+            }
+        }
+
+        // Remove the arrow guesses representing the same blocks as an already-known treasure/mob/start burrow, and transfer its state to the known burrow instead if the arrow guess was dug more times than the known burrow
+        if (inHub) {
+            val duplicateArrowPositions = mutableSetOf<SboVec>()
+            val duplicateArrowIterator = arrowGuesses.iterator()
+
+            while (duplicateArrowIterator.hasNext()) {
+                val arrowGuess = duplicateArrowIterator.next()
+                val arrowGuessBlock = arrowGuess.pos.roundLocationToBlock()
+
+                knownBurrows.firstOrNull { knownBurrow ->
+                    knownBurrow.pos.roundLocationToBlock() == arrowGuessBlock
+                }?.let { knownBurrow ->
+                    knownBurrow.carryOverState(arrowGuess)
+                    duplicateArrowIterator.remove()
+                    duplicateArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
+                }
+            }
+
+            // All arrow-guess traversal is finished, so clean up the associated state.
+            duplicateArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
+        }
+
+        // The line and the warp text go to the guess the warp is for, after warping another one can be the nearest
+        val nearestGuess = if (inHub) getBestGuess() else null
+        // The Spade Guess Optimizer's place is near the chain you just finished, no warp needed
+        guessWarp = nearestGuess?.takeUnless { SpadeGuessOptimizer.isNearChainEnd(it) }?.let { getFinalClosestWarp(it.pos) }
+        val bestGuessWp = guessWarp?.let(::getWarpPoint)?.let { getBestGuessAt(it.pos) } ?: nearestGuess
+
+        val rareWp = getWaypointsOfType("rareMob")
+
+        this.forEachWaypoint { waypoint ->
+            waypoint.isClosest = waypoint == bestGuessWp
+            waypoint.format(rareWp)
+            false
+        }
+
+        if (inHub && hasSpade) {
+            prepareGuessLines()
+        } else {
+            preparedSubGuessLines = emptyList()
+            preparedGuessChainLines = emptyList()
+        }
+        waypointsChanged = false
     }
 
     private data class RareMobData(
@@ -680,6 +691,8 @@ object WaypointManager {
             return
         }
 
+        if (waypointsChanged) updateWaypoints()
+
         this.forEachWaypoint { waypoint ->
             waypoint.render(context)
             false
@@ -780,6 +793,7 @@ object WaypointManager {
         val type = waypoint.type
 
         waypoints.getOrPut(type) { mutableListOf() }.add(waypoint)
+        waypointsChanged = true
 
         if (type == "burrow" && playSound) {
             playBurrowFoundSound()
@@ -795,7 +809,7 @@ object WaypointManager {
      * @param waypoint The waypoint to remove.
      */
     fun removeWaypoint(waypoint: Waypoint) {
-        waypoints[waypoint.type]?.remove(waypoint)
+        if (waypoints[waypoint.type]?.remove(waypoint) == true) waypointsChanged = true
     }
 
     /**
@@ -822,6 +836,7 @@ object WaypointManager {
         val waypoint = list?.find { it.pos.roundLocationToBlock() == pos.roundLocationToBlock() }
         if (waypoint != null) {
             list.remove(waypoint)
+            waypointsChanged = true
         }
     }
 
