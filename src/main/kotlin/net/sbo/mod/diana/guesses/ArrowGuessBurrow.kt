@@ -514,9 +514,7 @@ object ArrowGuessBurrow {
 
     private fun checkMoveGuess() {
         if (allGuesses.isEmpty()) return
-        // Where the spade's burrow particles have shown around by now, see BurrowParticleClock
-        val shownFrom = BurrowParticleClock.shownFrom()
-        val burrowLocations = if (shownFrom == null) emptySet() else BurrowDetector.burrows.values.asSequence().map { it.waypoint?.pos ?: SboVec.ZERO }.toHashSet()
+        val burrowLocations = BurrowDetector.burrows.values.asSequence().map { it.waypoint?.pos ?: SboVec.ZERO }.toHashSet()
         val shownRangeSq = BurrowParticleClock.SHOWN_RANGE * BurrowParticleClock.SHOWN_RANGE
         val toRemove = mutableSetOf<GuessEntry>()
 
@@ -528,6 +526,8 @@ object ArrowGuessBurrow {
                 }
                 continue
             }
+            // Where the spade's burrow particles have shown around since the arrow, see BurrowParticleClock
+            val shownFrom = BurrowParticleClock.shownFrom(guess.time)
             if (shownFrom != null) {
                 val isKnownBurrow = current in burrowLocations
                 if (!isKnownBurrow && current.distanceSq(shownFrom) <= shownRangeSq && !guess.moveToNext()) {
