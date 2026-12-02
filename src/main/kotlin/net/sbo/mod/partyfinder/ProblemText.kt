@@ -20,6 +20,9 @@ object ProblemText {
     private const val RELOAD = "/sboreloadstats"
     private val API_NAMES = mapOf("inventory" to "Inventory API", "vault" to "Vault API", "skills" to "Skills API")
 
+    /** The backend's problem for a party member who is banned from SBO. */
+    private const val SBO_BAN = "SBO ban"
+
     /** Player's own stats look wrong. */
     const val OWN_RELOAD_HINT = "Wrong or old stats? Turn on your Hypixel API settings and type $RELOAD."
 
@@ -35,6 +38,7 @@ object ProblemText {
 
     /** E.g. "Tracking: needs 50, has 42". */
     fun describe(problem: Problem, target: PartyTarget?): String = when (problem.stat) {
+        SBO_BAN -> if (problem.name.isEmpty()) "banned from SBO" else "${problem.name} is banned from SBO"
         "ironman" -> if (problem.need.text() == "only") "only for Ironman players" else "not for Ironman players"
         "role" -> {
             val labels = (problem.need as? JsonArray).orEmpty().asSequence().mapNotNull { it.text() }
@@ -77,6 +81,7 @@ object ProblemText {
 
     /** Short enough for one chat message, e.g. "SkyBlock Level 466/470" or "Terminator: missing". */
     fun short(problem: Problem, target: PartyTarget?): String {
+        if (problem.stat == SBO_BAN) return "banned from SBO"
         if (problem.stat == "ironman") return if (problem.need.text() == "only") "Ironman only" else "no Ironman"
         if (problem.stat == "role") {
             return when {
@@ -103,7 +108,8 @@ object ProblemText {
 
     /** Every problem on a line of its own, for hovers. */
     fun details(problems: List<Problem>, target: PartyTarget?): String =
-        problems.joinToString("\n") { if (it.name.isEmpty()) describe(it, target) else "${it.name}: ${describe(it, target)}" }
+        // The ban line already names the player
+        problems.joinToString("\n") { if (it.name.isEmpty() || it.stat == SBO_BAN) describe(it, target) else "${it.name}: ${describe(it, target)}" }
 
     /** What the kicked player reads in party chat. */
     fun kickReason(playerName: String, problems: List<Problem>, target: PartyTarget?): String =
