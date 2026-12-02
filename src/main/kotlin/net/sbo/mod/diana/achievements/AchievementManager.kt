@@ -38,9 +38,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.regex.Pattern
-import java.util.regex.Matcher
 import net.sbo.mod.diana.DianaState
+import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.utils.events.TickScheduler
 import net.sbo.mod.utils.game.InventoryUtils
 
@@ -396,9 +395,6 @@ object AchievementManager {
         }
     }
 
-    // The weird symbol is due to the Hypixel Skyblock Resourcepack
-    private val COA_MF_PATTERN_MATCHER: Matcher = Pattern.compile("\\+([0-9]*\\.?[0-9]+) Magic Find ")!!.matcher("")
-
     private fun trackCOA() {
         if (!World.isInHub() || !DianaState.hasSpade) return
 
@@ -414,44 +410,33 @@ object AchievementManager {
 
         val loreLines = lookup.cleanLoreList
 
-        val mfStr = extractCOAMagicFind(loreLines)
-        val mf = if (mfStr.isNotEmpty()) mfStr.toDouble() else -1
+        // The CoA gives +1 Magic Find per digit of Coins Consumed so 10m is 8, 100m is 9 and 1b is 10
+        val mf = loreLines.firstNotNullOfOrNull { GearScan.LORE_MAGIC_FIND.find(it.trim())?.groupValues?.get(1) }?.toDoubleOrNull()
 
-        if (mf == -1) {
-            Chat.chat("§6[SBO] §cFailed to determine how much Magic Find your CoA gives for the 1B CoA achievement. Logs will have more information.", true)
+        when {
+            mf == null -> {
+                Chat.chat("§6[SBO] §cFailed to determine how much Magic Find your CoA gives for the 1B CoA achievement. Logs will have more information.", true)
 
-            logger.warn("Failed to determine how much Magic Find users CoA gives for the 1B CoA achievement - CoA lore lines:")
+                logger.warn("Failed to determine how much Magic Find users CoA gives for the 1B CoA achievement - CoA lore lines:")
 
-            loreLines.forEach {
-                logger.warn(it)
+                loreLines.forEach {
+                    logger.warn(it)
+                }
             }
-        }
 
-        when (mf) {
-            25.0 -> {
+            mf >= 10 -> {
                 unlockAchievement(124)
                 if (CrownOfAvarice.helmet.isCrownOfAvarice() && CrownOfAvarice.helmet != null &&
                     lookup.uuid == CrownOfAvarice.primaryCoaUuid && Trackers.coaTracker != Trackers.TrackerMode.OFF)
                     Chat.chat("§6[SBO] §aYour CoA just reached 1B Coins! If you buy a new CoA, don't forget to do /sbosetprimarycoa on the new one to continue tracking your CoA stats.", true)
             }
 
-            22.5 -> unlockAchievement(123)
-            20.0 -> unlockAchievement(122)
+            mf >= 9 -> unlockAchievement(123)
+            mf >= 8 -> unlockAchievement(122)
         }
 
         val coaCoins = DataManager.dianaTrackerTotalData.items.COA_COINS
         if (coaCoins >= 3_000_000_000L) unlockAchievement(132)
-    }
-
-    private fun extractCOAMagicFind(loreLines: List<String>): String {
-        for (line in loreLines) {
-            val matcher = COA_MF_PATTERN_MATCHER.reset(line)
-            if (matcher.find()) {
-                return matcher.group(1)
-            }
-        }
-
-        return ""
     }
 
     fun trackWithCheckPlayer(playerInfo: AchievementStats) {
@@ -687,7 +672,7 @@ object AchievementManager {
         addAchievement(121, "Capitalism on top!", "Get a COA", "Rare", repeatable = false)
         addAchievement(122, "Inflation speedrun any%", "Get a 10m coins COA", "Epic", 121, repeatable = false)
         addAchievement(123, "Already? Damn that was fast!", "Get a 100m coins COA", "Legendary", 122, repeatable = false)
-        addAchievement(124, "All of that just for 2.5 mf...", "Get a 1b coins COA", "Mythic", 123, repeatable = false)
+        addAchievement(124, "All of that just for 1 mf...", "Get a 1b coins COA", "Mythic", 123, repeatable = false)
         addAchievement(132, "Three billion reasons to touch grass", "Earn 3b coins on COAs", "Celestial", repeatable = false)
     }
 }
