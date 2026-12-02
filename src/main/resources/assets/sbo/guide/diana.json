@@ -14,7 +14,7 @@
         "details": [
           { "text": "Get the Mythos equipment: necklace, cloak, belt and bracelet. It doubles its stats in the Hub during Diana's Mythological Ritual.", "slots": ["necklace", "belt", "bracelet"] },
           { "text": "Wear a Crown of Greed as your helmet until you can afford a Crown of Avarice.", "items": ["CROWN_OF_GREED", "CROWN_OF_AVARICE"] },
-          { "text": "Build your accessory bag up to about 1500 Magical Power.", "magicalPower": 1500 },
+          { "text": "Build your accessory bag up to about 1500 Accessory Power.", "magicalPower": 1500 },
           { "text": "Get a Griffin pet and swap to it with a Four-Eyed Fish on dig and on kill. The setup is in Pet Rules.", "slots": ["petDig"] },
           { "text": "Get a Daedalus Blade. Its Magic Find grows with your Mythological Bestiary tiers.", "slots": ["weapon"] },
           { "text": "Upgrade your spade to Deific and reforge it Erudite. Every upgrade adds 2 burrows per chain, up to 10.", "slots": ["spade"], "reforge": ["spade"] }
@@ -36,7 +36,7 @@
           { "text": "Get the Infernal Crimson chestplate, leggings and boots. Even at 0 stars they deal about 15 to 20% more damage than Mythos.", "slots": ["chestplate", "leggings", "boots"] },
           { "text": "Swap the Mythos cloak for the Golden Fleece: +5 Magic Find on Mythological mobs and +15 Tracking.", "slots": ["cloak"] },
           { "text": "Get a second Mythic Griffin with a Hephaestus Relic and swap to it when you enter combat. The setup is in Pet Rules.", "slots": ["petCombat"] },
-          { "text": "Reach 1800 Magical Power.", "magicalPower": 1800 },
+          { "text": "Reach 1800 Accessory Power.", "magicalPower": 1800 },
           { "text": "Reforge your armor Ancient and recombobulate every piece.", "reforge": ["helmet", "chestplate", "leggings", "boots"], "recomb": ["helmet", "chestplate", "leggings", "boots"] },
           { "text": "Reforge your Mythos belt Bloodshot.", "reforge": ["belt"] },
           { "text": "Reforge your necklace, cloak and bracelet Strengthened or Menacing to balance your Strength and Crit Damage.", "reforge": ["necklace", "cloak", "bracelet"] },
@@ -48,7 +48,7 @@
       {
         "title": "Minmax",
         "details": [
-          { "text": "Star your armor and keep raising your Magical Power." },
+          { "text": "Star your armor and keep raising your Accessory Power." },
           { "text": "Put Looting VII on your Daedalus Blade for +25 Magic Find.", "enchant": "weapon:looting:7" },
           { "text": "Max the damage enchants on your Daedalus Blade: every enchant shown on it in the Loadout.", "enchants": ["weapon"] },
           { "text": "Put The One V on your Mythos necklace. It is expensive, so it only matters for the max setup.", "enchant": "necklace:ultimate_the_one:5" },

@@ -112,7 +112,7 @@ internal object DropAnnouncer {
             }
         } else {
             highestMagicFind[itemId]?.let { if (magicFind > it.value) it.value = magicFind }
-            trackMagicFind(magicFind, itemId == "CHIMERA")
+            trackMagicFind(magicFind)
         }
 
         Tracker.trackItem(if (trackLootshare && ls) itemId + "_LS" else itemId, amount, enforceCooldown)

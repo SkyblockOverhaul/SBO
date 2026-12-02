@@ -321,6 +321,10 @@ data class PlayerStats(
     val byOption: Map<String, Map<String, Map<String, Map<String, Map<String, JsonElement>>>>> = emptyMap(),
     val reported: Map<String, ReportedStat> = emptyMap(),
     val tracking: TrackingData? = null,
+    /** Every Hypixel API setting the player turned off, e.g. inventory, skills, banking, vault. */
+    val apisOff: List<String> = emptyList(),
+    /** API part to when its data was loaded, for parts the player turned off after SBO last saw them. */
+    val oldData: Map<String, Long> = emptyMap(),
     val stale: Boolean = false
 ) {
     /** The stats of one party target with its fields, like the member check returns them. */

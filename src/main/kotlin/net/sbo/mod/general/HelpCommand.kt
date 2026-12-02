@@ -27,7 +27,7 @@ object HelpCommand {
         mapOf("cmd" to "sbopf", "desc" to "Opens the PartyFinder GUI"),
         mapOf("cmd" to "sbopv [name]", "desc" to "Shows the stats of a player, or of your party with /sbopv party"),
         mapOf("cmd" to "sbopartycommands", "desc" to "Displays all diana partycommands"), // todo: add sbopartycommands command
-        mapOf("cmd" to "sboresetavgmftracker", "desc" to "Resets the avg mf tracker"), // todo: add sboresetavgmftracker command
+        mapOf("cmd" to "sboresetmftracker", "desc" to "Resets the Magic Find tracker (asks first)"),
         mapOf("cmd" to "sboresetstatstracker", "desc" to "Resets the stats tracker"),
         mapOf("cmd" to "sbolegacylook <yes|no>", "desc" to "Switch all trackers to the legacy look (yes) or keep the new one (no)"),
         mapOf("cmd" to "sboKey", "desc" to "Set your sbokey"),
@@ -101,8 +101,8 @@ object HelpCommand {
 
             val items = when (rarity) {
                 "epic" -> listOf("Stick" to "stick", "Relic" to "relic")
-                "legendary" -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food")
-                else -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food", "Wool" to "wool", "Core" to "core", "Stinger" to "stinger")
+                "legendary" -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food", "Looting 7" to "looting")
+                else -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food", "Looting 7" to "looting", "Wool" to "wool", "Core" to "core", "Stinger" to "stinger")
             }
 
             val label = DianaRates.formatMagicFind(mf)

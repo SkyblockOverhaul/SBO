@@ -87,7 +87,7 @@ object OverlayManager {
         if (!World.isInSkyblock() && !inEditScreen) return
         if (mc.options.hideGui || isTabListShown()) return
         if (!inEditScreen && renderScreen != null) return
-        if (!inEditScreen && mc.debugOverlay.showDebugScreen()) return
+        if (!inEditScreen && mc.debugEntries.isOverlayVisible) return
 
         val scaleFactor = mc.window.guiScale
         val mouseX = mc.mouseHandler.xpos() / scaleFactor

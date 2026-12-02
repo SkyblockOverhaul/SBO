@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import net.sbo.mod.partyfinder.OwnStats
+import net.sbo.mod.partyfinder.PartyCategories
 import net.sbo.mod.partyfinder.PartyPlayer
 import net.sbo.mod.partyfinder.PlayerStatsCache
 import net.sbo.mod.partyfinder.api.GeneralStats
@@ -28,7 +29,9 @@ internal data class ViewedProfile(
     val general: GeneralStats? = null,
     // category > subcategory > option > option value > stat: stats that change with an option, e.g. the Kuudra tier
     val byOption: Map<String, Map<String, Map<String, Map<String, Map<String, JsonElement>>>>> = emptyMap(),
-    val items: PlayerItems? = null
+    val items: PlayerItems? = null,
+    val apisOff: List<String> = emptyList(),
+    val oldData: Map<String, Long> = emptyMap()
 ) {
     constructor(player: PlayerStats, loadedAtNanos: Long) : this(
         uuid = player.uuid,
@@ -42,10 +45,15 @@ internal data class ViewedProfile(
         skillAverage = player.general?.skillAverage ?: player.skillAverage,
         general = player.general,
         byOption = player.byOption,
-        items = ProfileViewerApi.items(player.uuid, player.items)
+        items = ProfileViewerApi.items(player.uuid, player.items),
+        apisOff = player.apisOff,
+        oldData = player.oldData
     )
 
     fun anyStat(statId: String): JsonElement? = stats.values.asSequence().flatMap { it.values }.firstNotNullOfOrNull { it[statId] }
+
+    /** Whether a missing value of this stat comes from an API setting the player turned off. */
+    fun hiddenByApi(statId: String): Boolean = PartyCategories.stat(statId)?.apis.orEmpty().any { it in apisOff }
 
     val ironman: Boolean get() = (anyStat("ironman") as? JsonPrimitive)?.booleanOrNull == true
 

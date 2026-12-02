@@ -3,6 +3,7 @@ package net.sbo.mod.diana.tracker
 import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaStats
+import net.sbo.mod.overlays.MagicFind
 import net.sbo.mod.settings.Settings
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.SboTimerManager
@@ -55,6 +56,22 @@ internal object Commands {
                 DataManager.save(DataManager::dianaStatsData)
                 SboTimerManager.timerSession.reset()
                 DianaStats.updateLines()
+            }
+        }
+
+        Register.command("sboresetmftracker") {
+            ConfirmGui.confirmReset("Reset the Magic Find tracker?", "The highest Magic Find of every rare drop starts from zero.") {
+                dianaStatsData.highestChimMagicFind = 0
+                dianaStatsData.highestStickMagicFind = 0
+                dianaStatsData.highestFoodMagicFind = 0
+                dianaStatsData.highestLootingMagicFind = 0
+                dianaStatsData.highestWoolMagicFind = 0
+                dianaStatsData.highestCoreMagicFind = 0
+                dianaStatsData.highestStingerMagicFind = 0
+                dianaStatsData.highestRelicMagicFind = 0
+                DataManager.save(DataManager::dianaStatsData)
+                MagicFind.updateLines()
+                Chat.chat("§6[SBO] §aMagic Find tracker has been reset.")
             }
         }
 
