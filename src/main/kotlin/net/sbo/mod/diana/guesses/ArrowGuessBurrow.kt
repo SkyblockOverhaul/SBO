@@ -54,7 +54,10 @@ object ArrowGuessBurrow {
     /** The Hub island of the server the player is on, guesses outside of it are never valid. The min is exclusive, the max inclusive. */
     val HUB_BOUNDS: AABB get() = if (HypixelModApi.isAlpha) ALPHA_HUB_BOUNDS else LIVE_HUB_BOUNDS
     private val recentFoundArrows = TimeLimitedSet<RaycastUtils.Ray>(18.seconds)
-    /** The last arrow with no block to point at. It is drawn again and then solved again, see [onReceiveParticle]. */
+    /**
+     * The last arrow with no block to point at. It is drawn again and then solved again, see [onReceiveParticle]. The
+     * next dig starts over, so a failed arrow of the next burrow shows the Use Spade title again.
+     */
     private var failedArrow: RaycastUtils.Ray? = null
     /** The guess the Use Spade title shows for and where its arrow starts, see [isTie]. */
     private var tie: Pair<GuessEntry, SboVec>? = null
@@ -169,6 +172,7 @@ object ArrowGuessBurrow {
 
     @SboEvent
     fun onBurrowDug(event: BurrowDugEvent) {
+        failedArrow = null
         if (!Burrows.arrowGuess) return
         endTie()
     }
