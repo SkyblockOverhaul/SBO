@@ -236,11 +236,11 @@ object AchievementManager {
             val burrows = tracker.items.TOTAL_BURROWS.toDouble()
             val burrowsPerHour = (burrows / (time.toDouble() / 3600000.0)).toInt()
             when {
-                burrowsPerHour >= 600 -> unlockAchievement(72)
-                burrowsPerHour >= 500 -> unlockAchievement(71)
-                burrowsPerHour >= 450 -> unlockAchievement(70)
-                burrowsPerHour >= 400 -> unlockAchievement(69)
-                burrowsPerHour >= 350 -> unlockAchievement(68)
+                burrowsPerHour >= 1000 -> unlockAchievement(72)
+                burrowsPerHour >= 900 -> unlockAchievement(71)
+                burrowsPerHour >= 800 -> unlockAchievement(70)
+                burrowsPerHour >= 650 -> unlockAchievement(69)
+                burrowsPerHour >= 500 -> unlockAchievement(68)
             }
         }
 
@@ -296,22 +296,15 @@ object AchievementManager {
         }
     }
 
-    fun trackMagicFind(magicFind: Int, chimera: Boolean = false) {
+    fun trackMagicFind(magicFind: Int) {
         if (!isOnHypixel) return
         if (magicFind == 0) return
 
         when {
-            magicFind >= 600 -> unlockAchievement(42)
-            magicFind >= 500 -> unlockAchievement(41)
-            magicFind >= 400 -> unlockAchievement(40)
-            magicFind >= 300 -> unlockAchievement(39)
-        }
-
-        if (chimera) {
-            when {
-                magicFind < 100 -> unlockAchievement(43)
-                magicFind < 200 -> unlockAchievement(44)
-            }
+            magicFind >= 240 -> unlockAchievement(42)
+            magicFind >= 210 -> unlockAchievement(41)
+            magicFind >= 180 -> unlockAchievement(40)
+            magicFind >= 150 -> unlockAchievement(39)
         }
     }
 
@@ -620,12 +613,10 @@ object AchievementManager {
         addAchievement(38, "Real Diana non", "Download SBO", "Divine", repeatable = false, chatOnly = true)
 
         // Magic Find
-        addAchievement(39, "Fortune seeker", "Get a Diana drop with 300 Magic Find", "Uncommon")
-        addAchievement(40, "Blessed by fortune", "Get a Diana drop with 400 Magic Find", "Epic", 39)
-        addAchievement(41, "Greed knows no bounds", "Get a Diana drop with 500 Magic Find", "Mythic", 40)
-        addAchievement(42, "The principle of luck", "Get a Diana drop with 600 Magic Find", "Divine", 41)
-        addAchievement(44, "Magic Find is overrated", "Drop a Chimera, under 200 Magic Find", "Epic")
-        addAchievement(43, "I don't need Magic Find", "Drop a Chimera, under 100 Magic Find", "Legendary", 44)
+        addAchievement(39, "Fortune seeker", "Get a Diana drop with 150 Magic Find", "Uncommon")
+        addAchievement(40, "Blessed by fortune", "Get a Diana drop with 180 Magic Find", "Epic", 39)
+        addAchievement(41, "Greed knows no bounds", "Get a Diana drop with 210 Magic Find", "Mythic", 40)
+        addAchievement(42, "The principle of luck", "Get a Diana drop with 240 Magic Find", "Divine", 41)
 
         // Bestiary
         addAchievement(45, "Inquisitor Slayer", "Max the Inquisitor Bestiary", "Epic", repeatable = false)
@@ -662,11 +653,11 @@ object AchievementManager {
         addAchievement(64, "Diana is my life", "Top 10 on the kills leaderboard", "Divine", 63, repeatable = false)
 
         // Burrows per hour
-        addAchievement(68, "Dedicated Digger", "Get 350 burrows/hour (5h playtime)", "Uncommon")
-        addAchievement(69, "Burrow Enthusiast", "Get 400 burrows/hour (5h playtime)", "Epic", 68)
-        addAchievement(70, "Shovel Expert", "Get 450 burrows/hour (5h playtime)", "Legendary", 69)
-        addAchievement(71, "Burrow Maniac", "Get 500 burrows/hour (5h playtime)", "Divine", 70)
-        addAchievement(72, "Nice macro!", "Get 600 burrows/hour (5h playtime)", "Impossible", 71, hidden = true)
+        addAchievement(68, "Dedicated Digger", "Get 500 burrows/hour (5h playtime)", "Uncommon")
+        addAchievement(69, "Burrow Enthusiast", "Get 650 burrows/hour (5h playtime)", "Epic", 68)
+        addAchievement(70, "Shovel Expert", "Get 800 burrows/hour (5h playtime)", "Legendary", 69)
+        addAchievement(71, "Burrow Maniac", "Get 900 burrows/hour (5h playtime)", "Divine", 70)
+        addAchievement(72, "Nice macro!", "Get 1000 burrows/hour (5h playtime)", "Impossible", 71, hidden = true)
 
         // Other
         addAchievement(73, "Can I craft a Chimera sword now?", "Get 1 stick & 2 chimeras in 1 event", "Epic")
