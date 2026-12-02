@@ -62,6 +62,7 @@ data class SboData(
     var collapsedSettings: MutableSet<String> = mutableSetOf(), // collapsed subs in the settings, "Diana/Waypoints"
     // Cloud Sync combines both sides on its own when they both changed. It is uploaded, so it is the same on every PC
     var cloudAutoMerge: Boolean = true,
+    var chainTargets: List<ChainTarget> = emptyList(),
     var rareMobKillTimeBestsNs: Map<String, Long> = emptyMap(),
     /** The SkyBlock profile the Diana data is loaded for, "" before the first one. See ProfileData. */
     var lastProfileId: String = "",

@@ -80,9 +80,10 @@ object CloudSync {
 
     /**
      * Each PC keeps its own: sign key and sync state, the SkyBlock profile its Diana data is loaded for, the profile
-     * names and the answers about the Diana data from before the profiles (DataManager.askAboutOldData)
+     * names, the answers about the Diana data from before the profiles (DataManager.askAboutOldData) and where the
+     * chains went on (ExpiredChains)
      */
-    private val LOCAL_ONLY = listOf("sboKey", "cloudSync", "lastProfileId", "oldDataQuestionProfile", "notOldDataProfiles", "profileNames")
+    private val LOCAL_ONLY = listOf("sboKey", "cloudSync", "lastProfileId", "oldDataQuestionProfile", "notOldDataProfiles", "profileNames", "chainTargets")
 
     private const val PAST_EVENTS_FILE = "pastDianaEvents.json"
     private const val MAX_PAST_EVENTS = 100

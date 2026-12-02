@@ -58,6 +58,7 @@ object ChainTracker {
      * @param pos The block dug, if known.
      */
     fun onBurrowDug(current: Int, max: Int, pos: SboVec?) {
+        if (current > 1 && pos != null) ExpiredChains.onBurrowDug(current, max, pos)
         val now = System.nanoTime()
         val dug = if (current > 1 && pos != null) {
             steps.asSequence().filter { it.step == current && it.max == max }.minByOrNull { it.distanceTo(pos) }
@@ -91,6 +92,7 @@ object ChainTracker {
             spadeStep = null
         }
         add(candidates, dig.step + 1, dig.max, dig.chain)
+        ExpiredChains.onArrowGuess(candidates, dig.step + 1, dig.max)
     }
 
     /**
