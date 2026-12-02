@@ -26,6 +26,7 @@ import net.sbo.guilib.core.dsl.useToast
 import net.sbo.guilib.fabric.GuiLib
 import net.sbo.mod.utils.data.Backups
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.ProfileData
 import net.sbo.mod.utils.data.cloud.CloudArea
 import net.sbo.mod.utils.data.cloud.CloudDiff
 import net.sbo.mod.utils.data.cloud.CloudSide
@@ -107,7 +108,11 @@ object CloudSyncGui {
             CloudSync.fetchStatus { status = it }
         }
         // Keeps the refresh button's wait time current
-        useInterval(1000) { refreshWait = CloudSync.refreshWaitMs() }
+        var nextUpload by useState(CloudSync.nextAutoUploadMs())
+        useInterval(1000) {
+            refreshWait = CloudSync.refreshWaitMs()
+            nextUpload = CloudSync.nextAutoUploadMs()
+        }
 
         fun refresh() {
             refreshing = true
@@ -123,9 +128,9 @@ object CloudSyncGui {
         val hasSave = status?.state !in setOf(SyncState.NO_SAVE, SyncState.ERROR, null)
 
         div(className = "cs-window") {
-            windowHeader("Cloud Sync", size, onBackups = onBackups)
+            windowHeader("Cloud Sync", size, onBackups = onBackups, showProfile = true)
             scroll(className = "cs-body guilib-autohide") {
-                statusCard(status, busy, refreshWait, refreshing || busy != null) { refresh() }
+                statusCard(status, busy, refreshWait, nextUpload, refreshing || busy != null) { refresh() }
 
                 // Without supporter status nothing below works, only why and the steps to fix it
                 if (notSupporter) {
@@ -155,7 +160,7 @@ object CloudSyncGui {
                 }
 
                 div(className = "cs-actions") {
-                    button(className = "cs-primary", disabled = locked, title = "Saves this PC's data in the cloud", onClick = { CloudSync.upload() }) { +"Upload" }
+                    button(className = "cs-primary", disabled = locked, title = "Saves your local data in the cloud", onClick = { CloudSync.upload() }) { +"Upload" }
                     button(disabled = locked || !hasSave, title = "Loads your cloud save on this PC. A backup is made first.", onClick = { CloudSync.download() }) { +"Download" }
                     button(disabled = locked || !hasSave, title = "Shows what is different", onClick = { onCompare() }) { +"Compare" }
                     div(className = "cs-spacer")
@@ -167,7 +172,20 @@ object CloudSyncGui {
                     +"These own themes are not saved in the cloud: ${skippedThemes.joinToString(", ")}. Up to 10 theme files with 60 KB together fit, and their names may only use letters, numbers, spaces and _ . ( ) -"
                 }
 
-                setting("Auto Sync", "Saves and loads for you.") {
+                div(className = "cs-setting cs-auto-sync") {
+                    div(className = "cs-setting-text") {
+                        tooltip(content = {
+                            div { +"When you join SkyBlock: loads your cloud save if it is newer, otherwise uploads your changes." }
+                            div(className = "cs-tip-line") { +"Every 30 minutes, when you leave a server and when you close the game: uploads your changes." }
+                            div(className = "cs-tip-line") { +"If your local data and the cloud both changed, Auto Merge combines them or SBO asks you." }
+                        }) {
+                            span(className = "cs-setting-title") {
+                                +"Auto Sync"
+                                img("sbo:ui/partyfinder/info.svg", className = "cs-info-icon")
+                            }
+                        }
+                        div(className = "cs-hint") { +"Saves and loads for you." }
+                    }
                     switch(checked = CloudSync.autoSync, onChange = { CloudSync.autoSync = it.checked })
                 }
 
@@ -203,12 +221,10 @@ object CloudSyncGui {
                 }
 
                 details("How it works", className = "cs-info") {
-                    infoLine("• On join: loads newer data or uploads your changes")
-                    infoLine("• Every 30 min: uploads, only if something changed")
-                    infoLine("• Leaving a server or closing the game: uploads")
-                    infoLine("• Both sides changed: nothing is overwritten, you pick here")
+                    // When Auto Sync runs is in its tooltip
                     infoLine("• Auto Sync off: only Upload and Download")
-                    infoLine("• Saved: settings, trackers, achievements, past Diana events, party finder, overlays, sounds, own themes")
+                    infoLine("• Saved: settings, trackers, drop counters, achievements, past Diana events, party finder, overlays, sounds, own themes")
+                    infoLine("• Trackers, drop counters and past events are kept per SkyBlock profile")
                     infoLine("• Not saved: SBO key and sign key")
                 }
             }
@@ -216,7 +232,7 @@ object CloudSyncGui {
 
         modal(open = confirmDelete, onClose = { confirmDelete = false }, className = "cs-modal") {
             div(className = "cs-modal-title") { +"Delete your cloud save?" }
-            div(className = "cs-modal-text") { +"Your data on this PC stays." }
+            div(className = "cs-modal-text") { +"Your local data stays." }
             div(className = "cs-buttons cs-modal-buttons") {
                 button(onClick = { confirmDelete = false }) { +"Cancel" }
                 button(className = "cs-danger-filled", onClick = {
@@ -234,8 +250,10 @@ object CloudSyncGui {
         var choices by useState(emptyMap<String, CloudSide>())
         var autoMerge by useState(CloudSync.autoMerge)
 
-        useEffect {
-            CloudSync.compare {
+        // Without Auto Merge every difference is shown, so switching it compares again. The old result stays until then.
+        useEffect(autoMerge) {
+            CloudSync.compare(autoMerge) {
+                if (CloudSync.autoMerge != autoMerge) return@compare
                 result = it
                 if (it is CompareResult.Ready) choices = CloudDiff.suggested(it.comparison.areas)
             }
@@ -247,7 +265,7 @@ object CloudSyncGui {
         }
 
         div(className = "cs-window cs-wide") {
-            windowHeader("Compare", size, onBack)
+            windowHeader("Compare", size, onBack, showProfile = true)
             when (val r = result) {
                 null -> div(className = "cs-body cs-center") { +"Loading your cloud save..." }
                 is CompareResult.Failed -> div(className = "cs-body cs-center") {
@@ -262,7 +280,7 @@ object CloudSyncGui {
                         div(className = "cs-setting cs-auto-merge") {
                             div(className = "cs-setting-text") {
                                 tooltip(content = {
-                                    div { +"When this PC and your cloud save both changed, SBO combines them on its own instead of asking." }
+                                    div { +"When your local data and your cloud save both changed, SBO combines them on its own instead of asking." }
                                     div(className = "cs-tip-line") { +"Changes made on only one side are kept, also a tracker you reset. Drops and mobs counted on both PCs are added up, each one counted once. If both changed the same setting, the one changed last wins." }
                                     div(className = "cs-tip-line") { +"If SBO cannot decide something, it asks you here like before. A backup is made first." }
                                     div(className = "cs-tip-line") { +"Saved in your cloud save, so your other PCs use it too after their next sync." }
@@ -280,27 +298,25 @@ object CloudSyncGui {
                             })
                         }
                         if (areas.isEmpty() && decided == 0) {
-                            div(className = "cs-center") { +"No differences. This PC and your cloud save are the same." }
+                            div(className = "cs-center") { +"No differences. Your local data and your cloud save are the same." }
                         } else if (areas.isEmpty()) {
                             div(className = "cs-center") { +"Nothing to pick. $decidedText" }
                         } else {
                             div(className = "cs-compare-head") {
                                 span(className = "cs-count") { +"$count ${if (count == 1) "difference" else "differences"}" }
-                                div(className = "cs-spacer")
-                                span(className = "cs-hint") { +"Left is this PC, right is the cloud. Newer is marked." }
                             }
                             if (decided > 0) div(className = "cs-hint cs-filled") { +decidedText }
                             if (r.unsigned) div(className = "cs-warning") {
                                 +"This cloud save has no sign key, so SBO cannot check that it really comes from you."
                             }
-                            areas.forEach { area -> areaBlock(area, ::side, ::pick) }
+                            areas.forEach { area -> areaBlock(area, ::side, ::pick, showAuto = !r.comparison.autoDecided) }
                         }
                     }
                     if (areas.isNotEmpty() || decided > 0) {
                         div(className = "cs-footer") {
                             if (areas.isNotEmpty()) {
-                                button(title = "Picks the newer side wherever SBO can tell, this PC everywhere else", onClick = { choices = CloudDiff.suggested(areas) }) { +"Use newer" }
-                                button(title = "Keep everything from this PC", onClick = { choices = emptyMap() }) { +"All from PC" }
+                                button(title = "Picks the newer side wherever SBO can tell, local everywhere else", onClick = { choices = CloudDiff.suggested(areas) }) { +"Use newer" }
+                                button(title = "Keep all your local data", onClick = { choices = emptyMap() }) { +"All local" }
                                 button(title = "Take everything from the cloud save", onClick = { choices = allIds(areas).associateWith { CloudSide.CLOUD } }) { +"All from Cloud" }
                             }
                             div(className = "cs-spacer")
@@ -381,10 +397,10 @@ object CloudSyncGui {
     private fun allIds(areas: List<CloudArea>): List<String> =
         areas.flatMap { area -> if (area.perField) area.fields.map { it.id } else listOf(area.id) }
 
-    // "PC newer", "Cloud newer", "Both changed", empty if SBO cannot tell
+    /** "Local newer", "Cloud newer", "Both changed", empty if SBO cannot tell. */
     private fun newerText(newer: CloudSide?, bothChanged: Boolean): String = when {
         bothChanged -> "Both changed"
-        newer == CloudSide.PC -> "PC newer"
+        newer == CloudSide.PC -> "Local newer"
         newer == CloudSide.CLOUD -> "Cloud newer"
         else -> ""
     }
@@ -392,16 +408,21 @@ object CloudSyncGui {
     private fun NodeBuilder.newerTag(newer: CloudSide?, bothChanged: Boolean) {
         val text = newerText(newer, bothChanged)
         val hint = when {
-            bothChanged -> "Changed on this PC and in the cloud since the last sync"
+            bothChanged -> "Changed locally and in the cloud since the last sync"
             text.isEmpty() -> null
             else -> "Changed there since the last sync, or looks newer"
         }
         span(className = classNames("cs-tag", "cs-tag-both" to bothChanged), title = hint) { +text }
     }
 
-    private fun NodeBuilder.areaBlock(area: CloudArea, side: (String) -> CloudSide, pick: (String, CloudSide) -> Unit) {
+    /** showAuto: compared without Auto Merge, so each difference also says what Auto Merge would pick. */
+    private fun NodeBuilder.areaBlock(area: CloudArea, side: (String) -> CloudSide, pick: (String, CloudSide) -> Unit, showAuto: Boolean) {
         val total = area.fields.size
         val fromCloud = if (area.perField) area.fields.count { side(it.id) == CloudSide.CLOUD } else if (side(area.id) == CloudSide.CLOUD) total else 0
+        fun sideName(side: CloudSide) = if (side == CloudSide.PC) "Local" else "Cloud"
+        // The Diana data of the cloud is the one of the profile the player is on, see CloudProfiles
+        val profile = ProfileData.current.takeIf { it != ProfileData.UNASSIGNED }?.let(DataManager::profileName)
+        val cloudHead = if (profile != null && area.files.any(ProfileData::isProfileFile)) "Cloud ($profile)" else "Cloud"
         details(
             summary = {
                 span(className = "cs-area-title") { +area.label }
@@ -410,21 +431,37 @@ object CloudSyncGui {
                 div(className = "cs-spacer")
                 if (fromCloud > 0) span(className = "cs-area-cloud") { +if (area.perField) "$fromCloud from cloud" else "from cloud" }
             },
-            className = classNames("cs-area", "cs-perfield" to area.perField),
+            className = classNames("cs-area", "cs-perfield" to area.perField, "cs-with-auto" to (showAuto && !area.perField)),
             key = area.id
         ) {
             if (!area.perField) {
                 div(className = "cs-field cs-whole") {
-                    span(className = "cs-field-label") { +"Keep" }
+                    span(className = "cs-field-label") {
+                        +"Keep"
+                        if (showAuto) span(className = "cs-auto", title = "What Auto Merge would pick") {
+                            // Here the player only picks the whole side, so a value Auto Merge cannot decide is this choice
+                            val asks = area.fields.any { it.auto == CloudDiff.AUTO_ASKS }
+                            +"  Auto Merge: ${if (asks) "asks you" else area.autoSide?.let { "keeps ${sideName(it)}" } ?: "value by value"}"
+                        }
+                    }
                     segmented(value = side(area.id).name, onChange = { pick(area.id, CloudSide.valueOf(it)) }, className = "cs-pick") {
-                        option(CloudSide.PC.name, "This PC")
+                        option(CloudSide.PC.name, "Local")
                         option(CloudSide.CLOUD.name, "Cloud")
                     }
                 }
                 div(className = "cs-field cs-columns") {
                     span { +"Differences" }
-                    span { +"This PC" }
-                    span { +"Cloud" }
+                    span { +"Local" }
+                    span(title = if (cloudHead != "Cloud") "Your cloud save's Diana data of the profile you are on" else null) { +cloudHead }
+                    if (showAuto) span { +"Auto Merge" }
+                }
+            } else {
+                div(className = "cs-field cs-columns") {
+                    span { +"Differences" }
+                    div(className = "cs-pick-head") {
+                        span { +"Local" }
+                        span(title = if (cloudHead != "Cloud") "Your cloud save's Diana data of the profile you are on" else null) { +cloudHead }
+                    }
                 }
             }
             var group: String? = null
@@ -434,16 +471,27 @@ object CloudSyncGui {
                     div(className = "cs-subhead", key = "group:${field.group}") { +field.group }
                 }
                 div(className = "cs-field", key = field.id) {
-                    span(className = "cs-field-label", title = field.label) { +field.label }
+                    // Newer and Auto Merge go under the name, so the name keeps the whole width
+                    div(className = "cs-field-text") {
+                        span(className = "cs-field-label", title = field.label) { +field.label }
+                        val auto = field.auto?.takeIf { area.perField && showAuto }
+                        if (area.perField && (newerText(field.newer, field.bothChanged).isNotEmpty() || auto != null)) div(className = "cs-field-sub") {
+                            newerTag(field.newer, field.bothChanged)
+                            if (auto != null) span(className = "cs-auto", title = "What Auto Merge would pick") { +"Auto Merge: $auto" }
+                        }
+                    }
                     if (area.perField) {
-                        newerTag(field.newer, field.bothChanged)
                         segmented(value = side(field.id).name, onChange = { pick(field.id, CloudSide.valueOf(it)) }, className = "cs-pick") {
-                            option(CloudSide.PC.name, field.pc ?: "(not set)", title = "This PC")
+                            option(CloudSide.PC.name, field.pc ?: "(not set)", title = "Local")
                             option(CloudSide.CLOUD.name, field.cloud ?: "(not set)", title = "Cloud")
                         }
                     } else {
-                        span(className = "cs-value", title = "This PC") { +(field.pc ?: "(not set)") }
+                        span(className = "cs-value", title = "Local") { +(field.pc ?: "(not set)") }
                         span(className = "cs-value", title = "Cloud") { +(field.cloud ?: "(not set)") }
+                        if (showAuto) span(className = "cs-value cs-auto", title = "What Auto Merge would pick") {
+                            val auto = if (field.auto == CloudDiff.AUTO_ASKS) "—" else field.auto.orEmpty()
+                            +auto
+                        }
                     }
                 }
             }
@@ -451,13 +499,21 @@ object CloudSyncGui {
         }
     }
 
-    private fun NodeBuilder.windowHeader(title: String, size: WindowSize, onBack: (() -> Unit)? = null, onBackups: (() -> Unit)? = null) {
-        header(className = "cs-header") {
+    private fun NodeBuilder.windowHeader(
+        title: String,
+        size: WindowSize,
+        onBack: (() -> Unit)? = null,
+        onBackups: (() -> Unit)? = null,
+        showProfile: Boolean = false,
+    ) {
+        // The Diana data is compared and synced for the profile the player is on, see CloudProfiles
+        val profile = if (showProfile) ProfileData.current.takeIf { it != ProfileData.UNASSIGNED }?.let(DataManager::profileName) else null
+        header(className = classNames("cs-header", "cs-header-joined" to (profile != null))) {
             if (onBack != null) button(className = "cs-icon", title = "Back", onClick = { onBack() }) { +"←" }
             span(className = "cs-title") { +title }
             div(className = "cs-spacer")
             if (onBackups != null) button(className = "cs-header-button", title = "Load one of the backups SBO made on this PC", onClick = { onBackups() }) { +"Backups" }
-            span(className = "cs-size-label") { +"Size" }
+            if (onBackups != null) button(className = "cs-header-button", title = "Reset your local data, your cloud save or both", onClick = { ResetDataGui.open() }) { +"Reset" }
             select(value = UiScale.id(size.scale), onChange = { e -> size.onChange(UiScale.parse(e.value)) }, className = "cs-size") {
                 UiScale.OWN_CHOICES.forEach { scale ->
                     val title = when (scale) {
@@ -470,16 +526,21 @@ object CloudSyncGui {
             }
             button(className = "cs-icon cs-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
         }
+        // A row of its own, so long profile names never push the header buttons out
+        if (profile != null) div(className = "cs-profile", title = "Your Diana trackers are synced for this SkyBlock profile") {
+            span { +"Playing on " }
+            span(className = "cs-profile-name") { +profile }
+        }
     }
 
-    private fun NodeBuilder.statusCard(status: CloudSync.Status?, busy: String?, refreshWait: Long, refreshing: Boolean, onRefresh: () -> Unit) {
+    private fun NodeBuilder.statusCard(status: CloudSync.Status?, busy: String?, refreshWait: Long, nextUpload: Long?, refreshing: Boolean, onRefresh: () -> Unit) {
         val (tone, text) = when (status?.state) {
             null -> "idle" to "Checking..."
             SyncState.NO_SAVE -> "warn" to "No cloud save yet. Click Upload."
             SyncState.NOT_USED_HERE -> "warn" to "Not loaded on this PC yet. Click Download."
-            SyncState.BOTH_CHANGED -> "bad" to "This PC and the cloud both changed. Click Compare."
+            SyncState.BOTH_CHANGED -> "bad" to "Local data and cloud both changed. Click Compare."
             SyncState.CLOUD_NEWER -> "warn" to "The cloud is newer. Click Download."
-            SyncState.PC_CHANGED -> "warn" to "This PC has new changes. Click Upload."
+            SyncState.PC_CHANGED -> "warn" to "Your local data has new changes. Click Upload."
             SyncState.SAME -> "ok" to "Everything is up to date."
             SyncState.ERROR -> if (status.notSupporter) "warn" to "Only for SBO supporters"
                 else "bad" to (status.error?.replaceFirstChar(Char::uppercaseChar) ?: "Something went wrong.")
@@ -488,11 +549,13 @@ object CloudSyncGui {
             div(className = "cs-dot")
             div(className = "cs-status-text") {
                 div(className = "cs-status-title") { +(busy ?: text) }
+                // The next periodic auto upload. Auto Sync also uploads when the player leaves a server or closes the game.
+                val next = nextUpload?.let { ms -> if (ms < 60_000) "next in under a minute" else "next in ${(ms + 59_999) / 60_000} min" }
                 if (status != null && status.updatedAt > 0) {
                     div(className = "cs-hint") {
-                        +"Last upload: ${DATE_FORMAT.format(Instant.ofEpochMilli(status.updatedAt))}"
+                        +"Last upload: ${DATE_FORMAT.format(Instant.ofEpochMilli(status.updatedAt))}${next?.let { ", $it" }.orEmpty()}"
                     }
-                }
+                } else if (next != null) div(className = "cs-hint") { +"Auto upload $next" }
             }
             button(
                 className = "cs-icon cs-refresh",
@@ -529,15 +592,5 @@ object CloudSyncGui {
 
     private fun NodeBuilder.infoLine(text: String) {
         div(className = "cs-info-line") { +text }
-    }
-
-    private fun NodeBuilder.setting(title: String, text: String, control: NodeBuilder.() -> Unit) {
-        div(className = "cs-setting") {
-            div(className = "cs-setting-text") {
-                div(className = "cs-setting-title") { +title }
-                div(className = "cs-hint") { +text }
-            }
-            control()
-        }
     }
 }

@@ -19,6 +19,9 @@ data class CloudField(
     val newer: CloudSide? = null,
     val bothChanged: Boolean = false,
     val group: String? = null,
+    /** Compared without Auto Merge: what it would have picked, as text and as a side if it is one of them. */
+    val auto: String? = null,
+    val autoSide: CloudSide? = null,
 )
 
 // id is the file, or the name of files that are picked together. With perField each field gets its own pick, otherwise the whole area
@@ -30,6 +33,10 @@ data class CloudArea(
     val fields: List<CloudField>,
     val newer: CloudSide? = null,
     val bothChanged: Boolean = false,
+    /**
+     * Compared without Auto Merge: the side it would have kept for the whole area, null if it would decide value by value or ask.
+     */
+    val autoSide: CloudSide? = null,
 ) {
     // Long areas only show their first differences, a pick still covers all of them
     val shown: List<CloudField> get() = if (perField) fields else fields.take(MAX_SHOWN)
@@ -46,18 +53,25 @@ class CloudAuto(val file: String, val path: List<String>, val value: JsonElement
 // When each field (id) or whole file was last changed, on this PC and in the cloud save
 data class CloudTimes(val pc: Map<String, Long> = emptyMap(), val cloud: Map<String, Long> = emptyMap())
 
-// areas still need a choice, auto holds everything SBO decided on its own. coaChanged: the two sides track different CoAs
-data class CloudComparison(val areas: List<CloudArea>, val auto: List<CloudAuto>, val coaChanged: Boolean = false)
+/**
+ * areas still need a choice, auto holds everything SBO decided on its own. coaChanged: the two sides track different CoAs.
+ * autoDecided: compared with Auto Merge, otherwise only a file the cloud alone has is taken without asking.
+ */
+data class CloudComparison(val areas: List<CloudArea>, val auto: List<CloudAuto>, val coaChanged: Boolean = false, val autoDecided: Boolean = true)
 
 // Compares and merges the files of a cloud save, no game code so it can be tested
 object CloudDiff {
     private val camelCaseBoundary = Regex("(?<=[a-z0-9])(?=[A-Z])")
 
     const val CONFIG = "config"
+    /** CloudField.auto when Auto Merge could not decide that value and would ask. */
+    const val AUTO_ASKS = "you pick"
     const val TRACKERS = "dianaTrackers"
     // The player's own theme files by file name, see SboThemes.syncFiles
     const val THEMES = "themes.json"
     private const val SBO_DATA = "SboData.json"
+    /** The Diana drop counters of the profile the player is on, see ProfileData. */
+    private const val STATS = "dianaStats.json"
     private const val ACHIEVEMENTS = "sbo_achievements.json"
     private const val PAST_EVENTS = "pastDianaEvents.json"
     private const val TRACKER_TOTAL = "dianaTrackerTotal.json"
@@ -66,8 +80,9 @@ object CloudDiff {
     private val TRACKER_FILES = setOf(TRACKER_TOTAL, TRACKER_MAYOR, TRACKER_SESSION)
     private const val COA_UUID = "currentCoaUuid"
     private const val COA_START = "COA Start Coins"
+    private const val COA_TIME = "CoA Time"
 
-    private val PER_FIELD = setOf(CONFIG, SBO_DATA, "soundSettingsData.json", THEMES)
+    private val PER_FIELD = setOf(CONFIG, SBO_DATA, STATS, "soundSettingsData.json", THEMES)
     private val IGNORED = setOf("rconfig:version")
     // The running mod sets these itself, so this PC's value is always kept
     private val IGNORED_PATHS = mapOf(
@@ -79,7 +94,7 @@ object CloudDiff {
     // Inside the uploaded SBO Data: when each value last changed, field or file id -> time
     const val TIMES_KEY = "syncChangedAt"
     // Remembered texts where empty means never set, so the other side's text is taken
-    private val EMPTY_IS_UNSET = mapOf(SBO_DATA to setOf("lastStatsProfile", COA_UUID))
+    private val EMPTY_IS_UNSET = mapOf(SBO_DATA to setOf("lastStatsProfile"), STATS to setOf(COA_UUID))
     private const val MAX_TEXT = 40
 
     private class AreaDef(val label: String, val files: List<String>)
@@ -87,6 +102,7 @@ object CloudDiff {
     private val AREAS = linkedMapOf(
         CONFIG to AreaDef("Settings", listOf(CONFIG)),
         SBO_DATA to AreaDef("SBO Data", listOf(SBO_DATA)),
+        STATS to AreaDef("Diana Stats", listOf(STATS)),
         "soundSettingsData.json" to AreaDef("Sounds", listOf("soundSettingsData.json")),
         TRACKERS to AreaDef("Diana Tracker", listOf(TRACKER_TOTAL, TRACKER_MAYOR, TRACKER_SESSION)),
         ACHIEVEMENTS to AreaDef("Achievements", listOf(ACHIEVEMENTS)),
@@ -122,16 +138,18 @@ object CloudDiff {
 
     /**
      * base: the files of the last sync on this PC, if known. times: when values last changed on each side.
-     * Everything SBO can decide safely ends up in auto, the rest in areas.
+     * Everything SBO can decide safely ends up in auto, the rest in areas. Without [decide] (Auto Merge off) every
+     * difference is shown for the player to pick.
      */
     fun compare(
         pc: Map<String, String>,
         cloud: Map<String, String>,
         base: Map<String, String>? = null,
         times: CloudTimes = CloudTimes(),
+        decide: Boolean = true,
     ): CloudComparison {
         val sides = prepare(pc, cloud, base)
-        return compareSides(sides.pc, sides.cloud, sides.base, times)
+        return compareSides(sides.pc, sides.cloud, sides.base, times, decide)
     }
 
     private fun compareSides(
@@ -139,6 +157,7 @@ object CloudDiff {
         cloud: Map<String, String>,
         base: Map<String, String>?,
         times: CloudTimes,
+        decide: Boolean,
     ): CloudComparison {
         val auto = mutableListOf<CloudAuto>()
         val areas = groups(pc.keys + cloud.keys).mapNotNull { (id, def) ->
@@ -148,25 +167,36 @@ object CloudDiff {
             val perField = id in PER_FIELD
             val depth = if (!perField) Int.MAX_VALUE else if (id == CONFIG) 2 else 1
 
+            // Without Auto Merge: what it would have picked, shown next to each difference (null: it would ask)
+            val wouldPick = mutableMapOf<Change, Decided?>()
+            val wouldKeep = mutableMapOf<String, CloudSide?>()
             val conflicts = both.flatMap { file ->
                 val pcJson = read(file, pc.getValue(file))
                 val cloudJson = read(file, cloud.getValue(file))
                 if (pcJson == cloudJson) return@flatMap emptyList()
-                wholeFile(file, pcJson, cloudJson)?.let {
-                    auto += CloudAuto(file, emptyList(), it)
-                    return@flatMap emptyList()
-                }
                 val baseJson = base?.get(file)?.let { read(file, it) }
+                val changes by lazy { diff(file, pcJson, cloudJson, baseJson, baseJson != null, depth) }
+                fun whole(value: JsonObject?): List<Change> {
+                    if (decide) {
+                        auto += CloudAuto(file, emptyList(), value)
+                        return emptyList()
+                    }
+                    wouldKeep[file] = if (value == pcJson) CloudSide.PC else if (value == cloudJson) CloudSide.CLOUD else null
+                    return changes
+                }
+                wholeFile(file, pcJson, cloudJson)?.let { return@flatMap whole(it) }
                 if (file in TRACKER_FILES) when (val tracker = trackerRule(file, pcJson, cloudJson, baseJson, times)) {
                     null -> {}
-                    ASK -> return@flatMap diff(file, pcJson, cloudJson, baseJson, baseJson != null, depth)
-                    else -> {
-                        auto += CloudAuto(file, emptyList(), tracker.value)
-                        return@flatMap emptyList()
-                    }
+                    ASK -> return@flatMap changes.also { if (!decide) wouldKeep[file] = null }
+                    else -> return@flatMap whole(tracker.value as? JsonObject)
                 }
-                diff(file, pcJson, cloudJson, baseJson, baseJson != null, depth).filter { change ->
-                    val decided = resolve(change, pcJson, cloudJson, times) ?: return@filter true
+                changes.filter { change ->
+                    val decided = resolve(change, pcJson, cloudJson, times)
+                    if (!decide) {
+                        wouldPick[change] = decided
+                        return@filter true
+                    }
+                    if (decided == null) return@filter true
                     auto += CloudAuto(file, change.path, decided.value)
                     false
                 }
@@ -175,19 +205,36 @@ object CloudDiff {
 
             val fields = conflicts.map { change ->
                 val (newer, bothChanged) = if (perField) newer(change.pcChanged, change.cloudChanged, change.hasBase) {
-                    if (change.file == SBO_DATA) guessValue(change.pc, change.cloud) else null
+                    // The side that changed it last, like Auto Merge decides, otherwise a guess from the values
+                    laterSide(times.pc[idOf(change.file, change.path)], times.cloud[idOf(change.file, change.path)])
+                        ?: if (change.file == SBO_DATA || change.file == STATS) guessValue(change.pc, change.cloud) else null
                 } else null to false
                 // Theme files show their file name and size
                 val themes = change.file == THEMES
+                fun shown(value: JsonElement): String = if (themes) size(value) else display(value)
+                val (autoText, autoSide) = when {
+                    decide || change !in wouldPick -> null to null
+                    else -> when (val decided = wouldPick[change]) {
+                        null -> AUTO_ASKS to null
+                        else -> when (decided.value) {
+                            change.pc -> "Local" to CloudSide.PC
+                            change.cloud -> "Cloud" to CloudSide.CLOUD
+                            null -> "removed" to null
+                            else -> shown(decided.value) to null
+                        }
+                    }
+                }
                 CloudField(
                     id = idOf(change.file, change.path),
                     file = change.file,
                     label = if (themes) change.path.joinToString(" › ") else change.path.joinToString(" › ") { humanize(it) },
-                    pc = change.pc?.let { if (themes) size(it) else display(it) },
-                    cloud = change.cloud?.let { if (themes) size(it) else display(it) },
+                    pc = change.pc?.let(::shown),
+                    cloud = change.cloud?.let(::shown),
                     newer = newer,
                     bothChanged = bothChanged,
                     group = if (def.files.size > 1) GROUP_LABELS[change.file] ?: label(change.file) else null,
+                    auto = autoText,
+                    autoSide = autoSide,
                 )
             }
             if (perField) return@mapNotNull CloudArea(id, def.label, def.files, true, fields)
@@ -196,11 +243,13 @@ object CloudDiff {
             val (newer, bothChanged) = newer(conflicts.any { it.pcChanged }, conflicts.any { it.cloudChanged }, hasBase) {
                 guessArea(id, { pc[it]?.let(::parse) }, { cloud[it]?.let(::parse) })
             }
-            CloudArea(id, def.label, def.files, false, fields, newer, bothChanged)
+            // The whole area at once: only when Auto Merge would keep one side for each of its files
+            val keep = conflicts.asSequence().map { it.file }.distinct().map { file -> wouldKeep[file] }.distinct().toList()
+            CloudArea(id, def.label, def.files, false, fields, newer, bothChanged, autoSide = keep.singleOrNull())
         }
-        val coaChanged = pc[SBO_DATA] != null && cloud[SBO_DATA] != null &&
-            read(SBO_DATA, pc.getValue(SBO_DATA)).get(COA_UUID) != read(SBO_DATA, cloud.getValue(SBO_DATA)).get(COA_UUID)
-        return CloudComparison(areas, auto, coaChanged)
+        val coaChanged = pc[STATS] != null && cloud[STATS] != null &&
+            read(STATS, pc.getValue(STATS)).get(COA_UUID) != read(STATS, cloud.getValue(STATS)).get(COA_UUID)
+        return CloudComparison(areas, auto, coaChanged, decide)
     }
 
     // A whole file decided at once: the mayor tracker of the newer year wins, the older one is already in the past events.
@@ -413,10 +462,10 @@ object CloudDiff {
         return (if (pcChanged) CloudSide.PC else CloudSide.CLOUD) to false
     }
 
-    // What each area or field starts with: the newer side, otherwise this PC
+    /** What each area or field starts with: what Auto Merge would pick, the newer side, otherwise this PC. */
     fun suggested(areas: List<CloudArea>): Map<String, CloudSide> = areas.flatMap { area ->
-        if (area.perField) area.fields.map { it.id to (it.newer ?: CloudSide.PC) }
-        else listOf(area.id to (area.newer ?: CloudSide.PC))
+        if (area.perField) area.fields.map { it.id to (it.autoSide ?: it.newer ?: CloudSide.PC) }
+        else listOf(area.id to (area.autoSide ?: area.newer ?: CloudSide.PC))
     }.toMap()
 
     // choices maps an area or field id to a side, anything missing stays as on this PC. Everything decided on its own is applied as well.
@@ -497,14 +546,19 @@ object CloudDiff {
     private fun parse(text: String): JsonObject =
         runCatching { JsonParser.parseString(text).asJsonObject }.getOrElse { JsonObject() }
 
-    // A file in the shape it is compared in: empty texts that mean "not set" left out, past events keyed by year
+    /**
+     * A file in the shape it is compared in: empty texts that mean "not set" left out, the real CoA time, past events
+     * keyed by year.
+     */
     private fun read(file: String, text: String): JsonObject {
         val json = parse(text)
         EMPTY_IS_UNSET[file]?.forEach { key ->
             val value = json.get(key) as? JsonPrimitive
             if (value != null && value.isString && value.asString.isEmpty()) json.remove(key)
         }
+        if (file in TRACKER_FILES) realCoaTime(json)
         if (file == PAST_EVENTS) (json.get("events") as? JsonArray)?.let { events ->
+            events.forEach { event -> if (event is JsonObject) realCoaTime(event) }
             val byYear = JsonObject()
             events.forEachIndexed { i, event ->
                 val name = if (event is JsonObject && event.has("year")) "Year ${number(event, "year").toLong()}" else "Entry ${i + 1}"
@@ -518,9 +572,31 @@ object CloudDiff {
         return json
     }
 
+    /**
+     * A CoA time of -1 is not set yet and means the Diana playtime (DianaItemsData.coaTime), so it is compared as that.
+     */
+    private fun realCoaTime(tracker: JsonObject) {
+        val items = tracker.getAsJsonObjectOrNull("items") ?: return
+        val coa = items.get(COA_TIME) as? JsonPrimitive ?: return
+        if (coa.isNumber && coa.asLong < 0) items.addProperty(COA_TIME, longOf(items.get("time")) ?: 0L)
+    }
+
+    /**
+     * And back to -1 where it is the Diana playtime, which means the same, so the files only change where values do.
+     */
+    private fun storedCoaTime(tracker: JsonObject) {
+        val items = tracker.getAsJsonObjectOrNull("items") ?: return
+        val coa = longOf(items.get(COA_TIME)) ?: return
+        if (coa == longOf(items.get("time")) ?: 0L) items.addProperty(COA_TIME, -1L)
+    }
+
+    private fun longOf(value: JsonElement?): Long? = (value as? JsonPrimitive)?.takeIf { it.isNumber }?.asLong
+
     // Back to the shape of the file, past events as a list from old to new
     private fun restore(file: String, json: JsonObject): JsonObject {
+        if (file in TRACKER_FILES) storedCoaTime(json)
         if (file == PAST_EVENTS) (json.get("events") as? JsonObject)?.let { byYear ->
+            byYear.entrySet().forEach { (_, event) -> if (event is JsonObject) storedCoaTime(event) }
             val events = JsonArray()
             byYear.entrySet().map { it.value }
                 .sortedBy { (it as? JsonObject)?.let { event -> number(event, "year") } ?: 0.0 }

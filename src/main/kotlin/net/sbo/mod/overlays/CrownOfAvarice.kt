@@ -192,7 +192,7 @@ object CrownOfAvarice {
 
             // Set primary CoA & currentCoins to the new CoA's values
             val uuid = ItemLookup(helmet!!).uuid
-            DataManager.sboData.currentCoaUuid = uuid
+            DataManager.dianaStatsData.currentCoaUuid = uuid
             primaryCoaUuid = uuid
 
             val startCoins = getCurrentCoins(helmet)
@@ -230,14 +230,14 @@ object CrownOfAvarice {
         }
 
         // Load the saved primary UUID
-        if (primaryCoaUuid == null && DataManager.sboData.currentCoaUuid.isNotEmpty()) {
-            primaryCoaUuid = DataManager.sboData.currentCoaUuid
+        if (primaryCoaUuid == null && DataManager.dianaStatsData.currentCoaUuid.isNotEmpty()) {
+            primaryCoaUuid = DataManager.dianaStatsData.currentCoaUuid
         }
 
         // Set the first detected CoA as the primary one if we don't have a saved one yet
         if (primaryCoaUuid == null && worn != null && tracker != null) {
             primaryCoaUuid = worn.uuid
-            DataManager.sboData.currentCoaUuid = worn.uuid
+            DataManager.dianaStatsData.currentCoaUuid = worn.uuid
 
             // Baseline for ALL trackers, so the starting balance is never counted as profit
             val startCoins = getCurrentCoins(helmet)

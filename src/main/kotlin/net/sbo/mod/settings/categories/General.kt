@@ -3,6 +3,7 @@ package net.sbo.mod.settings.categories
 import net.sbo.mod.config.Category
 import net.sbo.mod.config.Option
 import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.guis.ResetDataGui
 import net.sbo.mod.guis.SoundsGui
 import net.sbo.mod.utils.overlay.OverlayEditScreen
 
@@ -147,6 +148,19 @@ object General : Category("General") {
             description = "Open the sound GUI: sounds, volumes, master volume and the sound folder."
             onClick {
                 SoundsGui.open()
+            }
+        }
+
+        sub {
+            this.title = "Your Data"
+        }
+
+        button {
+            title = "Reset Data"
+            text = "Open"
+            description = "Resets settings, trackers or other data on this PC, in the cloud or both. Also /sboresetdata."
+            onClick {
+                mc.schedule { ResetDataGui.open() }
             }
         }
 

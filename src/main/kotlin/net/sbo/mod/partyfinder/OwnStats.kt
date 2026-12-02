@@ -7,14 +7,19 @@ import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.ProfileBody
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboKey
+import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.cloud.CloudSync
 import net.sbo.mod.utils.events.Register
 
 /** The player's own stats per party target, for "can I join?". They come from PlayerStatsCache, every category in one request. */
 object OwnStats {
     private val profileIdRegex = Regex("^Profile ID: ([0-9a-fA-F-]{32,36})$")
+    private val profileNameRegex = Regex("""^(?:You are playing on profile|Your profile was changed to): (\w+)(?: \(.+\))?$""")
 
     // The profile Hypixel named after the last join or switch, null before the first one
     private var profileId: String? = null
+    /** The name of the profile (like Papaya), Hypixel sends it right before the profile ID. */
+    private var profileName: String? = null
 
     /** The SkyBlock profile Hypixel named after the last join or switch. Null before the first one. */
     fun profileId(): String? = profileId
@@ -24,12 +29,22 @@ object OwnStats {
     fun init() {
         // Hypixel names the profile after every SkyBlock join and every switch. Its API only shows a switch
         // after a while, so the mod sends the profile ID to the SBO server, which then knows about the switch right away.
+        Register.onChatMessage(profileNameRegex, noFormatting = true) { _, match ->
+            profileName = match.groupValues[1]
+        }
         Register.onChatMessage(profileIdRegex, noFormatting = true) { _, match ->
             onProfileId(match.groupValues[1])
         }
     }
 
     private fun onProfileId(id: String) {
+        val key = id.replace("-", "").lowercase()
+        profileName?.let { DataManager.rememberProfileName(key, it) }
+        profileName = null
+        // Diana trackers, past events and drop counters are kept per profile
+        DataManager.switchProfile(key)
+        // Cloud Sync compares the Diana data of this profile, so its first check waits for it
+        CloudSync.onSkyBlockProfile()
         if (id.equals(profileId, ignoreCase = true)) return
         val switched = profileId != null
         profileId = id

@@ -1,20 +1,20 @@
 package net.sbo.mod.diana.tracker
 
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.data.DataManager.dianaTrackerTotalData
-import net.sbo.mod.utils.data.DataManager.sboData
 import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.data.configs.diana.DianaMobsData
+import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.data.configs.diana.DianaTracker
-import net.sbo.mod.utils.data.configs.sbo.SboData
 import kotlin.reflect.KMutableProperty1
 
 internal fun String.toItemId() = uppercase().replace(" ", "_").replace("-", "_")
 
-/** A since counter or b2b flag in sboData, read from the current sboData since it gets replaced on load. */
-internal var <T> KMutableProperty1<SboData, T>.value: T
-    get() = this.get(sboData)
-    set(value) = this.set(sboData, value)
+/** A since counter or b2b flag of the profile the player is on, read from the current stats since they get replaced on load and profile switch. */
+internal var <T> KMutableProperty1<DianaStatsData, T>.value: T
+    get() = this.get(dianaStatsData)
+    set(value) = this.set(dianaStatsData, value)
 
 /**
  * The counters of the Diana trackers by item id. Property references instead of reflection over the fields, unbound

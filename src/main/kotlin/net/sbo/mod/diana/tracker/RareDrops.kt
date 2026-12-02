@@ -3,12 +3,12 @@ package net.sbo.mod.diana.tracker
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
 import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.diana.DianaState.gotLootShareRecently
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
+import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
-import net.sbo.mod.utils.data.DataManager.sboData
-import net.sbo.mod.utils.data.configs.sbo.SboData
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import net.sbo.mod.utils.medal.MedalIntegration
 import kotlin.reflect.KMutableProperty1
@@ -26,10 +26,10 @@ internal object RareDrops {
         val customKey: String,
         val sinceText: String,
         val droppedBy: String,
-        val since: KMutableProperty1<SboData, Int>,
-        val lsSince: KMutableProperty1<SboData, Int>,
-        val b2b: KMutableProperty1<SboData, Boolean>,
-        val lsB2b: KMutableProperty1<SboData, Boolean>,
+        val since: KMutableProperty1<DianaStatsData, Int>,
+        val lsSince: KMutableProperty1<DianaStatsData, Int>,
+        val b2b: KMutableProperty1<DianaStatsData, Boolean>,
+        val lsB2b: KMutableProperty1<DianaStatsData, Boolean>,
         val sound: KProperty1<SoundSettingsData, String>,
         val volume: KProperty1<SoundSettingsData, Float>,
         val clip: () -> Unit,
@@ -43,22 +43,22 @@ internal object RareDrops {
 
     val rareDrops = listOf(
         RareDrop("Shimmering Wool", Regex("Shimmering Wool"), "wool", "Shimmering Wool", "King Minos",
-            SboData::kingSinceWool, SboData::kingSinceLsWool, SboData::b2bWool, SboData::b2bWoolLs,
+            DianaStatsData::kingSinceWool, DianaStatsData::kingSinceLsWool, DianaStatsData::b2bWool, DianaStatsData::b2bWoolLs,
             SoundSettingsData::woolSound, SoundSettingsData::woolVolume, { MedalIntegration.saveWoolClip() }, b2bAch = 81, lsB2bAch = 82),
         RareDrop("Manti-core", Regex("Manti-core"), "core", "Manti-core", "Manticores",
-            SboData::mantiSinceCore, SboData::mantiSinceLsCore, SboData::b2bCore, SboData::b2bCoreLs,
+            DianaStatsData::mantiSinceCore, DianaStatsData::mantiSinceLsCore, DianaStatsData::b2bCore, DianaStatsData::b2bCoreLs,
             SoundSettingsData::coreSound, SoundSettingsData::coreVolume, { MedalIntegration.saveMantiCoreClip() }, b2bAch = 94, lsB2bAch = 95),
         RareDrop("Fateful Stinger", Regex("Fateful Stinger"), "stinger", "Fateful Stinger", "Manticores",
-            SboData::mantiSinceStinger, SboData::mantiSinceLsStinger, SboData::b2bStinger, SboData::b2bStingerLs,
+            DianaStatsData::mantiSinceStinger, DianaStatsData::mantiSinceLsStinger, DianaStatsData::b2bStinger, DianaStatsData::b2bStingerLs,
             SoundSettingsData::stingerSound, SoundSettingsData::stingerVolume, { MedalIntegration.saveFatefulStingerClip() }),
         RareDrop("Chimera", Regex("Enchanted Book.*Chimera"), "chimera", "a Chimera", "Inquisitors",
-            SboData::inqsSinceChim, SboData::inqsSinceLsChim, SboData::b2bChim, SboData::b2bChimLs,
+            DianaStatsData::inqsSinceChim, DianaStatsData::inqsSinceLsChim, DianaStatsData::b2bChim, DianaStatsData::b2bChimLs,
             SoundSettingsData::chimSound, SoundSettingsData::chimVolume, { MedalIntegration.saveChimeraClip() }, b2bAch = 1, b2b2bAch = 2, lsB2bAch = 66, lsB2b2bAch = 67),
         RareDrop("Brain Food", Regex("Brain Food"), "brain food", "Brain Food", "Sphinx",
-            SboData::sphinxSinceFood, SboData::sphinxSinceLsFood, SboData::b2bFood, SboData::b2bFoodLs,
+            DianaStatsData::sphinxSinceFood, DianaStatsData::sphinxSinceLsFood, DianaStatsData::b2bFood, DianaStatsData::b2bFoodLs,
             SoundSettingsData::bfSound, SoundSettingsData::bfVolume, { MedalIntegration.saveBrainFoodClip() }, b2bAch = 97, b2b2bAch = 98, lsB2bAch = 99, lsB2b2bAch = 100),
         RareDrop("Looting 7", Regex("""Enchanted Book.*Looting (7|VII)\b"""), "looting", "a Looting 7", "Sphinx",
-            SboData::sphinxSinceLooting, SboData::sphinxSinceLsLooting, SboData::b2bLooting, SboData::b2bLootingLs,
+            DianaStatsData::sphinxSinceLooting, DianaStatsData::sphinxSinceLsLooting, DianaStatsData::b2bLooting, DianaStatsData::b2bLootingLs,
             SoundSettingsData::lootingSound, SoundSettingsData::lootingVolume, { MedalIntegration.saveLootingClip() }),
     )
 
@@ -90,9 +90,9 @@ internal object RareDrops {
                 DropAnnouncer.onRareDrop("Daedalus Stick", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind)
                 val customMsg = DropMessages.checkCustomDropMessage("Daedalus Stick", magicFind, false)
 
-                if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${sboData.minotaursSinceStick} §eMinotaurs to get a Daedalus Stick!")
-                RareMobs.announceB2b("Daedalus Stick", sboData.minotaursSinceStick, previousCount, SboData::b2bStick, b2bAch = 3, b2b2bAch = 4)
-                sboData.minotaursSinceStick = 0
+                if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${dianaStatsData.minotaursSinceStick} §eMinotaurs to get a Daedalus Stick!")
+                RareMobs.announceB2b("Daedalus Stick", dianaStatsData.minotaursSinceStick, previousCount, DianaStatsData::b2bStick, b2bAch = 3, b2b2bAch = 4)
+                dianaStatsData.minotaursSinceStick = 0
 
                 DropAnnouncer.announceDrop("Daedalus Stick", customMsg, magicFind, amount = dianaTrackerMayorData.items.DAEDALUS_STICK)
             }
@@ -104,8 +104,8 @@ internal object RareDrops {
                 DropAnnouncer.onRareDrop("Minos Relic", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind)
                 val customMsg = DropMessages.checkCustomDropMessage("Minos Relic", magicFind, isLootShare)
 
-                if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${sboData.champsSinceRelic} §eChampions to get a Minos Relic!")
-                if (sboData.champsSinceRelic == 1 && previousCount > 0) {
+                if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${dianaStatsData.champsSinceRelic} §eChampions to get a Minos Relic!")
+                if (dianaStatsData.champsSinceRelic == 1 && previousCount > 0) {
                     Chat.chat("§6[SBO] §cb2b Minos Relic!")
                     unlockAchievement(5) // b2b relic
                 }
@@ -113,7 +113,7 @@ internal object RareDrops {
                     Chat.chat("§6[SBO] §cLootshared a Minos Relic!")
                     unlockAchievement(17) // relic ls
                 }
-                sboData.champsSinceRelic = 0
+                dianaStatsData.champsSinceRelic = 0
 
                 DropAnnouncer.announceDrop("Minos Relic", customMsg, magicFind, amount = dianaTrackerMayorData.items.MINOS_RELIC)
             }
@@ -128,6 +128,7 @@ internal object RareDrops {
             drop.contains("Hilt of Revelations") -> DropAnnouncer.onRareDrop("Hilt of Revelations", showMessageOrTitle = false, trackLootshare = false, magicFind = magicFind)
         }
         DataManager.save(DataManager::sboData)
+        DataManager.save(DataManager::dianaStatsData)
     }
 
     /** Wool, Manti-core, Fateful Stinger, Chimera, Brain Food and Looting 7: since message and b2b, separately for lootshares. */
@@ -147,14 +148,14 @@ internal object RareDrops {
         if (!isLootShare) {
             if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${drop.since.value} §e${drop.droppedBy} to get ${drop.sinceText}!")
             val continuesStreak = RareMobs.announceB2b(drop.name, drop.since.value, previousCount, drop.b2b, drop.b2bAch, drop.b2b2bAch)
-            if (drop.name == "Chimera" && continuesStreak && sboData.b2bInq) unlockAchievement(75) // b2b chim from b2b inq
+            if (drop.name == "Chimera" && continuesStreak && dianaStatsData.b2bInq) unlockAchievement(75) // b2b chim from b2b inq
             drop.since.value = 0
         } else {
             if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${drop.lsSince.value} §e${drop.droppedBy} to lootshare ${drop.sinceText}!")
             sleep(200) {
                 RareMobs.announceB2b("Lootshare ${drop.name}", drop.lsSince.value, previousCount, drop.lsB2b, drop.lsB2bAch, drop.lsB2b2bAch)
                 drop.lsSince.value = 0
-                sboData.save()
+                dianaStatsData.save()
             }
         }
 

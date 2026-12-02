@@ -1,14 +1,18 @@
 package net.sbo.mod.partyfinder
 
 import net.sbo.mod.SBOKotlin.logger
+import net.sbo.mod.partyfinder.api.BphProfileReport
 import net.sbo.mod.partyfinder.api.BphReport
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.StatsReportBody
+import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.SboKey
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.ProfileData
+import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.Mayor
 import kotlin.random.Random
@@ -35,22 +39,32 @@ internal object StatReporter {
     }
 
     internal fun report() {
-        // Burrows on the Alpha Network don't count
-        if (!SboKey.get().startsWith("sbo") || Mayor.mayorElectedYear == 0 || DataManager.alphaActive) return
-        val tracker = DataManager.dianaTrackerMayorData
-        // Until the first burrow after an election the tracker still holds the last event, which was already reported
-        if (tracker.year != Mayor.mayorElectedYear) return
-        val playtimeMs = SboTimerManager.timerMayor.getElapsedMillis()
-        if (tracker.items.TOTAL_BURROWS <= 0 && playtimeMs <= 0) return
+        // Only from the main network: burrows on the Alpha Network don't count, also with Separate Alpha Data off.
+        // After an account switch the tracker belongs to the other account.
+        if (!SboKey.get().startsWith("sbo") || Mayor.mayorElectedYear == 0 || HypixelModApi.isAlpha || DataManager.alphaActive || !SboFolder.sameAccount()) return
+        // Every SkyBlock profile of this event, the SBO server judges each one with Hypixel's burrows of that profile. Until
+        // the first burrow after an election a tracker still holds the last event, which was already reported, so only this
+        // event's trackers count.
+        val year = Mayor.mayorElectedYear
+        val profiles = ProfileData.eventProfiles(
+            year,
+            ProfileData.current,
+            DataManager.trackerTree(DataManager.dianaTrackerMayorData),
+            SboTimerManager.timerMayor.getElapsedMillis(),
+        )
+        if (profiles.none { it.burrows > 0 || it.playtimeMs > 0 }) return
         val mods = BphGuard.foreignMods()
         val next = BphReport(
-            burrows = tracker.items.TOTAL_BURROWS.toLong(),
-            playtimeMs = playtimeMs,
-            mayorYear = tracker.year,
-            resetCount = tracker.resetCount,
+            burrows = profiles.sumOf { it.burrows },
+            playtimeMs = profiles.sumOf { it.playtimeMs },
+            mayorYear = year,
+            resetCount = profiles.sumOf { it.resetCount },
             modified = mods.isNotEmpty(),
-            edited = tracker.edited,
+            edited = profiles.any { it.edited },
             mods = mods,
+            profiles = profiles.map {
+                BphProfileReport(it.id, DataManager.profileName(it.id), it.burrows, it.playtimeMs, it.resetCount, it.edited)
+            },
         )
         if (next == lastSent) return
         PartyFinderApi.reportStats(StatsReportBody(next), onError = { error ->

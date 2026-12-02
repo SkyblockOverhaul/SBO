@@ -15,6 +15,7 @@ import net.sbo.mod.overlays.DianaLoot.totalProfit
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.HypixelModApi.isOnHypixel
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.configs.diana.DianaTrackerMayorData
@@ -23,7 +24,6 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.achievementsData
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.data.DataManager.pastDianaEventsData
-import net.sbo.mod.utils.data.DataManager.sboData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.entity.EntityHitEvent
@@ -275,23 +275,23 @@ object AchievementManager {
         if (!isOnHypixel) return
 
         when {
-            sboData.mobsSinceInq >= 1000 -> unlockAchievement(33)
-            sboData.mobsSinceInq >= 500 -> unlockAchievement(32)
-            sboData.mobsSinceInq >= 250 -> unlockAchievement(31)
+            dianaStatsData.mobsSinceInq >= 1000 -> unlockAchievement(33)
+            dianaStatsData.mobsSinceInq >= 500 -> unlockAchievement(32)
+            dianaStatsData.mobsSinceInq >= 250 -> unlockAchievement(31)
         }
 
         when {
-            sboData.inqsSinceChim >= 100 -> unlockAchievement(37)
-            sboData.inqsSinceChim >= 60 -> unlockAchievement(36)
-            sboData.inqsSinceChim >= 30 -> unlockAchievement(35)
-            sboData.inqsSinceChim >= 15 -> unlockAchievement(34)
+            dianaStatsData.inqsSinceChim >= 100 -> unlockAchievement(37)
+            dianaStatsData.inqsSinceChim >= 60 -> unlockAchievement(36)
+            dianaStatsData.inqsSinceChim >= 30 -> unlockAchievement(35)
+            dianaStatsData.inqsSinceChim >= 15 -> unlockAchievement(34)
         }
 
-        if (sboData.minotaursSinceStick >= 200) unlockAchievement(29)
+        if (dianaStatsData.minotaursSinceStick >= 200) unlockAchievement(29)
 
         when {
-            sboData.champsSinceRelic >= 3000 -> unlockAchievement(65)
-            sboData.champsSinceRelic >= 1000 -> unlockAchievement(30)
+            dianaStatsData.champsSinceRelic >= 3000 -> unlockAchievement(65)
+            dianaStatsData.champsSinceRelic >= 1000 -> unlockAchievement(30)
         }
     }
 
@@ -400,7 +400,7 @@ object AchievementManager {
 
         val helmet = mc.player?.inventory?.getItem(39) ?: return
 
-        if (helmet.isEmpty()) return
+        if (helmet.isEmpty) return
 
         val lookup = ItemLookup(helmet)
 
@@ -480,13 +480,13 @@ object AchievementManager {
                 val customData: CustomData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
                 val nbt: CompoundTag = customData.copyTag()
 
-                val enchants: CompoundTag = nbt.getCompound("enchantments").orElse(CompoundTag())
+                val enchants: CompoundTag = nbt.getCompoundOrEmpty("enchantments")
                 if (enchants.isEmpty) continue
 
-                if (enchants.getInt("ultimate_chimera").orElse(0) == 5) chimV = true
+                if (enchants.getIntOr("ultimate_chimera", 0) == 5) chimV = true
                 // Hypixel moved Looting to looting_new up to VII (old V is new VII), unconverted items keep the old one
-                if (enchants.getInt("looting_new").orElse(0) >= 7 || enchants.getInt("looting").orElse(0) >= 5) lootingV = true
-                if (enchants.getInt("divine_gift").orElse(0) == 3) divineGift3 = true
+                if (enchants.getIntOr("looting_new", 0) >= 7 || enchants.getIntOr("looting", 0) >= 5) lootingV = true
+                if (enchants.getIntOr("divine_gift", 0) == 3) divineGift3 = true
             }
 
             if (chimV) unlockAchievement(52)

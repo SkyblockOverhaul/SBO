@@ -6,6 +6,7 @@ import net.sbo.guilib.core.dsl.NodeBuilder
 import net.sbo.mod.config.nextOption
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.TextUtil.removeFormatting
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.data.DataManager.sboData
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiCloseEvent
@@ -57,18 +58,18 @@ object DianaStats : DianaOverlay<DianaStats.View>("Diana Stats", Trackers.Tracke
     private class Stat(val key: String, val name: String, val short: String, val color: ChatFormatting, val count: () -> Int, val lsCount: (() -> Int)? = null)
 
     private val STATS = listOf(
-        Stat("STATS_MOBS_SINCE_KING", "Mobs since King", "King", RED, { sboData.mobsSinceKing }),
-        Stat("STATS_KINGS_SINCE_WOOL", "Kings since Wool", "Wool", RED, { sboData.kingSinceWool }, { sboData.kingSinceLsWool }),
-        Stat("STATS_MOBS_SINCE_MANTI", "Mobs since Manti", "Manti", RED, { sboData.mobsSinceManti }),
-        Stat("STATS_MANTIS_SINCE_CORE", "Mantis since Core", "Core", RED, { sboData.mantiSinceCore }, { sboData.mantiSinceLsCore }),
-        Stat("STATS_MANTIS_SINCE_STINGER", "Mantis since Stinger", "Sting", RED, { sboData.mantiSinceStinger }, { sboData.mantiSinceLsStinger }),
-        Stat("STATS_MOBS_SINCE_INQ", "Mobs since Inq", "Inq", LIGHT_PURPLE, { sboData.mobsSinceInq }),
-        Stat("STATS_INQS_SINCE_CHIM", "Inqs since Chimera", "Chim", LIGHT_PURPLE, { sboData.inqsSinceChim }, { sboData.inqsSinceLsChim }),
-        Stat("STATS_MOBS_SINCE_SPHINX", "Mobs since Sphinx", "Sphinx", LIGHT_PURPLE, { sboData.mobsSinceSphinx }),
-        Stat("STATS_SPHINXES_SINCE_FOOD", "Sphinxes since Food", "Food", DARK_PURPLE, { sboData.sphinxSinceFood }, { sboData.sphinxSinceLsFood }),
-        Stat("STATS_SPHINXES_SINCE_LOOTING", "Sphinxes since Looting 7", "Loot 7", LIGHT_PURPLE, { sboData.sphinxSinceLooting }, { sboData.sphinxSinceLsLooting }),
-        Stat("STATS_CHAMPS_SINCE_RELIC", "Champs since Relic", "Relic", DARK_PURPLE, { sboData.champsSinceRelic }),
-        Stat("STATS_MINOTAURS_SINCE_STICK", "Minotaurs since Stick", "Stick", GOLD, { sboData.minotaursSinceStick })
+        Stat("STATS_MOBS_SINCE_KING", "Mobs since King", "King", RED, { dianaStatsData.mobsSinceKing }),
+        Stat("STATS_KINGS_SINCE_WOOL", "Kings since Wool", "Wool", RED, { dianaStatsData.kingSinceWool }, { dianaStatsData.kingSinceLsWool }),
+        Stat("STATS_MOBS_SINCE_MANTI", "Mobs since Manti", "Manti", RED, { dianaStatsData.mobsSinceManti }),
+        Stat("STATS_MANTIS_SINCE_CORE", "Mantis since Core", "Core", RED, { dianaStatsData.mantiSinceCore }, { dianaStatsData.mantiSinceLsCore }),
+        Stat("STATS_MANTIS_SINCE_STINGER", "Mantis since Stinger", "Sting", RED, { dianaStatsData.mantiSinceStinger }, { dianaStatsData.mantiSinceLsStinger }),
+        Stat("STATS_MOBS_SINCE_INQ", "Mobs since Inq", "Inq", LIGHT_PURPLE, { dianaStatsData.mobsSinceInq }),
+        Stat("STATS_INQS_SINCE_CHIM", "Inqs since Chimera", "Chim", LIGHT_PURPLE, { dianaStatsData.inqsSinceChim }, { dianaStatsData.inqsSinceLsChim }),
+        Stat("STATS_MOBS_SINCE_SPHINX", "Mobs since Sphinx", "Sphinx", LIGHT_PURPLE, { dianaStatsData.mobsSinceSphinx }),
+        Stat("STATS_SPHINXES_SINCE_FOOD", "Sphinxes since Food", "Food", DARK_PURPLE, { dianaStatsData.sphinxSinceFood }, { dianaStatsData.sphinxSinceLsFood }),
+        Stat("STATS_SPHINXES_SINCE_LOOTING", "Sphinxes since Looting 7", "Loot 7", LIGHT_PURPLE, { dianaStatsData.sphinxSinceLooting }, { dianaStatsData.sphinxSinceLsLooting }),
+        Stat("STATS_CHAMPS_SINCE_RELIC", "Champs since Relic", "Relic", DARK_PURPLE, { dianaStatsData.champsSinceRelic }),
+        Stat("STATS_MINOTAURS_SINCE_STICK", "Minotaurs since Stick", "Stick", GOLD, { dianaStatsData.minotaursSinceStick })
     )
 
     private const val ORDER = "stats"
@@ -141,20 +142,20 @@ object DianaStats : DianaOverlay<DianaStats.View>("Diana Stats", Trackers.Tracke
         lines.add(OverlayTextLine("$YELLOW${BOLD}Diana Stats"))
         // In the order of STATS
         val statLines = listOf(
-            createStatLine("STATS_MOBS_SINCE_KING", "$GRAY - ${RED}Mobs since King: $AQUA${sboData.mobsSinceKing}"),
-            createStatLine("STATS_KINGS_SINCE_WOOL", if (hideLs) "$GRAY - ${RED}Kings since Wool: $AQUA${sboData.kingSinceWool}" else "$GRAY - ${RED}Kings since Wool: $AQUA${sboData.kingSinceWool}$GRAY, ${RED}since §7[§bLS§7]: $AQUA${sboData.kingSinceLsWool}"),
-            createStatLine("STATS_MOBS_SINCE_MANTI", "$GRAY - ${RED}Mobs since Manti: $AQUA${sboData.mobsSinceManti}"),
-            createStatLine("STATS_MANTIS_SINCE_CORE", if (hideLs) "$GRAY - ${RED}Mantis since Core: $AQUA${sboData.mantiSinceCore}" else "$GRAY - ${RED}Mantis since Core: $AQUA${sboData.mantiSinceCore}$GRAY, ${RED}since §7[§bLS§7]: $AQUA${sboData.mantiSinceLsCore}"),
-            createStatLine("STATS_MANTIS_SINCE_STINGER", if (hideLs) "$GRAY - ${RED}Mantis since Stinger: $AQUA${sboData.mantiSinceStinger}" else "$GRAY - ${RED}Mantis since Stinger: $AQUA${sboData.mantiSinceStinger}$GRAY, ${RED}since §7[§bLS§7]: $AQUA${sboData.mantiSinceLsStinger}"),
-            createStatLine("STATS_MOBS_SINCE_INQ", "$GRAY - ${LIGHT_PURPLE}Mobs since Inq: $AQUA${sboData.mobsSinceInq}"),
-            createStatLine("STATS_INQS_SINCE_CHIM", if (hideLs) "$GRAY - ${LIGHT_PURPLE}Inqs since Chimera: $AQUA${sboData.inqsSinceChim}" else "$GRAY - ${LIGHT_PURPLE}Inqs since Chimera: $AQUA${sboData.inqsSinceChim}$GRAY, ${LIGHT_PURPLE}since §7[§bLS§7]: $AQUA${sboData.inqsSinceLsChim}"),
-            createStatLine("STATS_MOBS_SINCE_SPHINX", "$GRAY - ${LIGHT_PURPLE}Mobs since Sphinx: $AQUA${sboData.mobsSinceSphinx}"),
-            createStatLine("STATS_SPHINXES_SINCE_FOOD", if (hideLs) "$GRAY - ${DARK_PURPLE}Sphinxes since Food: $AQUA${sboData.sphinxSinceFood}" else "$GRAY - ${DARK_PURPLE}Sphinxes since Food: $AQUA${sboData.sphinxSinceFood}$GRAY, ${DARK_PURPLE}since §7[§bLS§7]: $AQUA${sboData.sphinxSinceLsFood}"),
-            createStatLine("STATS_SPHINXES_SINCE_LOOTING", if (hideLs) "$GRAY - ${LIGHT_PURPLE}Sphinxes since Looting 7: $AQUA${sboData.sphinxSinceLooting}" else "$GRAY - ${LIGHT_PURPLE}Sphinxes since Looting 7: $AQUA${sboData.sphinxSinceLooting}$GRAY, ${LIGHT_PURPLE}since §7[§bLS§7]: $AQUA${sboData.sphinxSinceLsLooting}"),
-            createStatLine("STATS_CHAMPS_SINCE_RELIC", "$GRAY - ${DARK_PURPLE}Champs since Relic: $AQUA${NumberUtil.formatNumber(sboData.champsSinceRelic,
+            createStatLine("STATS_MOBS_SINCE_KING", "$GRAY - ${RED}Mobs since King: $AQUA${dianaStatsData.mobsSinceKing}"),
+            createStatLine("STATS_KINGS_SINCE_WOOL", if (hideLs) "$GRAY - ${RED}Kings since Wool: $AQUA${dianaStatsData.kingSinceWool}" else "$GRAY - ${RED}Kings since Wool: $AQUA${dianaStatsData.kingSinceWool}$GRAY, ${RED}since §7[§bLS§7]: $AQUA${dianaStatsData.kingSinceLsWool}"),
+            createStatLine("STATS_MOBS_SINCE_MANTI", "$GRAY - ${RED}Mobs since Manti: $AQUA${dianaStatsData.mobsSinceManti}"),
+            createStatLine("STATS_MANTIS_SINCE_CORE", if (hideLs) "$GRAY - ${RED}Mantis since Core: $AQUA${dianaStatsData.mantiSinceCore}" else "$GRAY - ${RED}Mantis since Core: $AQUA${dianaStatsData.mantiSinceCore}$GRAY, ${RED}since §7[§bLS§7]: $AQUA${dianaStatsData.mantiSinceLsCore}"),
+            createStatLine("STATS_MANTIS_SINCE_STINGER", if (hideLs) "$GRAY - ${RED}Mantis since Stinger: $AQUA${dianaStatsData.mantiSinceStinger}" else "$GRAY - ${RED}Mantis since Stinger: $AQUA${dianaStatsData.mantiSinceStinger}$GRAY, ${RED}since §7[§bLS§7]: $AQUA${dianaStatsData.mantiSinceLsStinger}"),
+            createStatLine("STATS_MOBS_SINCE_INQ", "$GRAY - ${LIGHT_PURPLE}Mobs since Inq: $AQUA${dianaStatsData.mobsSinceInq}"),
+            createStatLine("STATS_INQS_SINCE_CHIM", if (hideLs) "$GRAY - ${LIGHT_PURPLE}Inqs since Chimera: $AQUA${dianaStatsData.inqsSinceChim}" else "$GRAY - ${LIGHT_PURPLE}Inqs since Chimera: $AQUA${dianaStatsData.inqsSinceChim}$GRAY, ${LIGHT_PURPLE}since §7[§bLS§7]: $AQUA${dianaStatsData.inqsSinceLsChim}"),
+            createStatLine("STATS_MOBS_SINCE_SPHINX", "$GRAY - ${LIGHT_PURPLE}Mobs since Sphinx: $AQUA${dianaStatsData.mobsSinceSphinx}"),
+            createStatLine("STATS_SPHINXES_SINCE_FOOD", if (hideLs) "$GRAY - ${DARK_PURPLE}Sphinxes since Food: $AQUA${dianaStatsData.sphinxSinceFood}" else "$GRAY - ${DARK_PURPLE}Sphinxes since Food: $AQUA${dianaStatsData.sphinxSinceFood}$GRAY, ${DARK_PURPLE}since §7[§bLS§7]: $AQUA${dianaStatsData.sphinxSinceLsFood}"),
+            createStatLine("STATS_SPHINXES_SINCE_LOOTING", if (hideLs) "$GRAY - ${LIGHT_PURPLE}Sphinxes since Looting 7: $AQUA${dianaStatsData.sphinxSinceLooting}" else "$GRAY - ${LIGHT_PURPLE}Sphinxes since Looting 7: $AQUA${dianaStatsData.sphinxSinceLooting}$GRAY, ${LIGHT_PURPLE}since §7[§bLS§7]: $AQUA${dianaStatsData.sphinxSinceLsLooting}"),
+            createStatLine("STATS_CHAMPS_SINCE_RELIC", "$GRAY - ${DARK_PURPLE}Champs since Relic: $AQUA${NumberUtil.formatNumber(dianaStatsData.champsSinceRelic,
                 withCommas = true
             )}"),
-            createStatLine("STATS_MINOTAURS_SINCE_STICK", "$GRAY - ${GOLD}Minotaurs since Stick: $AQUA${NumberUtil.formatNumber(sboData.minotaursSinceStick,
+            createStatLine("STATS_MINOTAURS_SINCE_STICK", "$GRAY - ${GOLD}Minotaurs since Stick: $AQUA${NumberUtil.formatNumber(dianaStatsData.minotaursSinceStick,
                 withCommas = true
             )}"),
         )
