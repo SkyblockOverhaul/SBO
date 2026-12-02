@@ -11,7 +11,6 @@ import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.collection.TimeLimitedSet
-import net.sbo.mod.utils.events.DianaEvents
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.diana.BurrowDugEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
@@ -29,7 +28,6 @@ import java.util.*
 import java.util.function.BooleanSupplier
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.sign
 import kotlin.time.Duration.Companion.seconds
 
@@ -42,11 +40,11 @@ import kotlin.time.Duration.Companion.seconds
  */
 object ArrowGuessBurrow {
     private const val SHAFT_LENGTH = 20
-    private const val PARTICLE_DETECTION_TOLERANCE = 0.12
-    private const val PARTICLE_DETECTION_TOLERANCE_SQ = PARTICLE_DETECTION_TOLERANCE * PARTICLE_DETECTION_TOLERANCE
-    private const val COUNT_NEAR_TIP = 4
-    private const val COUNT_NEAR_BASE = 2
-    private const val EPSILON = 1e-6
+    private const val SHAFT_STEP = 0.1
+    private const val HEAD_OFFSET = 0.08
+    private const val PARTICLE_TOLERANCE = 0.005
+    /** How far off the arrow a block can be per block of distance, its particles are rounded to floats. At most 0.0000044 was measured. */
+    private const val MAX_LINE_ERROR = 0.00001
     // TODO: measured with /sbodebughubscan on the live Hub and the Alpha Network (Nov 2026). Alpha's fairy forest has
     //  grass up to x 203, so its max x is higher; on live the Hub ends at 175 and a guess past it would be over the void,
     //  never loaded, and float at the arrow's height. Once the alpha changes are live, use the alpha bounds for both.
@@ -58,10 +56,15 @@ object ArrowGuessBurrow {
     /** The Hub island of the server the player is on, guesses outside of it are never valid. The min is exclusive, the max inclusive. */
     val HUB_BOUNDS: AABB get() = if (HypixelModApi.isAlpha) ALPHA_HUB_BOUNDS else LIVE_HUB_BOUNDS
     private val recentFoundArrows = TimeLimitedSet<RaycastUtils.Ray>(18.seconds)
-    private var spadeTitleShown = false
+    /**
+     * The last arrow with no block to point at. It is drawn again and then solved again, see [onReceiveParticle]. The
+     * next dig starts over, so a failed arrow of the next burrow shows the Use Spade title again.
+     */
+    private var failedArrow: RaycastUtils.Ray? = null
     /** The guess the Use Spade title shows for and where its arrow starts, see [isTie]. */
     private var tie: Pair<GuessEntry, SboVec>? = null
-    private val locations = mutableSetOf<SboVec>()
+    /** The arrow particles around each recently clicked block an arrow can start at. */
+    private val arrowParticles = HashMap<SboVec, MutableSet<SboVec>>()
     val recentClickedBlocks = TimeLimitedSet<SboVec>(4.seconds)
     val allGuesses = mutableListOf<GuessEntry>()
     private val toRemove = mutableMapOf<Waypoint, BooleanSupplier>()
@@ -157,12 +160,9 @@ object ArrowGuessBurrow {
         val packet = event.packet
         if (!packet.isRelevant()) return
 
-        val location = SboVec(packet.x, packet.y, packet.z)
-        if (!location.isCloseToLastBurrow()) return
-
         val range = getArrowRange(packet.xDist, packet.yDist, packet.zDist) ?: return
-        locations.add(location)
-        range.processArrowDetection()
+        val arrow = findArrow(SboVec(packet.x, packet.y, packet.z)) ?: return
+        if (findClosestValidBlockToRayNew(arrow, range) == null) recentFoundArrows.remove(arrow)
     }
 
     @SboEvent
@@ -174,15 +174,9 @@ object ArrowGuessBurrow {
 
     @SboEvent
     fun onBurrowDug(event: BurrowDugEvent) {
+        failedArrow = null
         if (!Burrows.arrowGuess) return
         endTie()
-
-        val currentChain = event.currentBurrow
-        val maxChain = event.maxBurrow
-
-        if (currentChain != maxChain) {
-            locations.clear()
-        }
     }
 
     /** After a lobby swap the spade no longer points at the burrow the arrow points at. */
@@ -218,213 +212,42 @@ object ArrowGuessBurrow {
         BurrowDetector.cancelSpade("tie")
     }
 
-    private fun detectArrow(): RaycastUtils.Ray? {
-        val line = findline()
-        if (line.isEmpty()) return null
-        val candidate1 = line[1]
-        val candidate2 = line[line.size - 2]
-        val count1 = getPointsWithinDistance(candidate1)
-        val count2 = getPointsWithinDistance(candidate2)
+    /** Adds the particle to the arrows it can be part of, an arrow starts exactly 2 blocks above a block the player hit. */
+    private fun findArrow(particle: SboVec): RaycastUtils.Ray? {
+        arrowParticles.keys.retainAll { it in recentClickedBlocks }
+        for (block in recentClickedBlocks) {
+            val start = block.add(0.5, 2.0, 0.5)
+            if (particle.distanceTo(start) > SHAFT_STEP * (SHAFT_LENGTH - 1) + PARTICLE_TOLERANCE) continue
 
-        if (!(count1 == COUNT_NEAR_BASE && count2 == COUNT_NEAR_TIP || count1 == COUNT_NEAR_TIP && count2 == COUNT_NEAR_BASE)
-        ) return null
+            val particles = arrowParticles.getOrPut(block) { mutableSetOf() }
+            if (!particles.add(particle)) continue
 
-        val base: SboVec
-        val tip: SboVec
-        if (count1 == COUNT_NEAR_TIP) {
-            base = line.last()
-            tip = line.first()
-        } else {
-            base = line.first()
-            tip = line.last()
+            val arrow = detectArrow(start, particles) ?: continue
+            particles.clear()
+            if (recentFoundArrows.add(arrow)) return arrow
         }
-
-        val adjustedBase = base.down(1.5)
-        val adjustedTip = tip.down(1.5)
-
-        return RaycastUtils.Ray(adjustedBase, adjustedTip.minus(adjustedBase).normalize())
+        return null
     }
 
-    private class LocationCell(@JvmField var x: Int, @JvmField var y: Int, @JvmField var z: Int) : Comparable<LocationCell> {
-        override fun hashCode(): Int = (31 * x + y) * 31 + z
+    private fun detectArrow(start: SboVec, particles: Set<SboVec>): RaycastUtils.Ray? {
+        if (particles.size < SHAFT_LENGTH) return null
 
-        override fun compareTo(other: LocationCell): Int {
-            val xComparison = x.compareTo(other.x)
-            if (xComparison != 0) return xComparison
+        for (tip in particles) {
+            if (abs(tip.distanceTo(start) - SHAFT_STEP * (SHAFT_LENGTH - 1)) > PARTICLE_TOLERANCE) continue
 
-            val yComparison = y.compareTo(other.y)
-            return if (yComparison != 0) yComparison else z.compareTo(other.z)
-        }
-
-        override fun equals(other: Any?): Boolean {
-            if (this === other) return true
-            if (other !is LocationCell) return false
-
-            if (x != other.x) return false
-            if (y != other.y) return false
-
-            return z == other.z
-        }
-    }
-
-    private class IndexedLocation(@JvmField val point: SboVec, @JvmField val order: Int) {
-        // Each line starts at a different location, so its start order identifies the current visit.
-        var visitedFrom = -1
-        var nearbyBuckets: List<List<IndexedLocation>>? = null
-    }
-
-    /** Spatial broad phase for the small-radius neighbor lookups made while extending candidate lines. */
-    private class LocationIndex(locations: Set<SboVec>) {
-        private val cellSize = PARTICLE_DETECTION_TOLERANCE * 2.0
-        private val cells = HashMap<LocationCell, MutableList<IndexedLocation>>()
-
-        val points = locations.mapIndexed { order, point ->
-            val indexed = IndexedLocation(point, order)
-            cells.getOrPut(cellFor(point)) { ArrayList() }.add(indexed)
-            indexed
-        }
-
-        fun closestUnvisitedWithinTolerance(
-            origin: IndexedLocation,
-            start: IndexedLocation,
-            second: SboVec,
-        ): IndexedLocation? {
-            var closest: IndexedLocation? = null
-            var closestOrder = Int.MAX_VALUE
-            var minDistSq = PARTICLE_DETECTION_TOLERANCE_SQ
-
-            val first = start.point
-            val abX = second.x - first.x
-            val abY = second.y - first.y
-            val abZ = second.z - first.z
-
-            // Grid buckets are fixed for this detection and can be reused across candidate lines.
-            val nearbyBuckets = origin.nearbyBuckets ?: findNearbyBuckets(origin.point).also { origin.nearbyBuckets = it }
-            for (bucketIndex in nearbyBuckets.indices) {
-                val bucket = nearbyBuckets[bucketIndex]
-                for (candidateIndex in bucket.indices) {
-                    val candidate = bucket[candidateIndex]
-                    val point = candidate.point
-                    val distSq = origin.point.distanceSq(point)
-
-                    if (distSq > minDistSq) continue
-                    if (distSq == minDistSq && candidate.order >= closestOrder) continue
-                    if (candidate.visitedFrom == start.order) continue
-
-                    val acX = point.x - first.x
-                    val acY = point.y - first.y
-                    val acZ = point.z - first.z
-
-                    val crossX = abY * acZ - abZ * acY
-                    val crossY = abZ * acX - abX * acZ
-                    val crossZ = abX * acY - abY * acX
-
-                    if (!(crossX * crossX + crossY * crossY + crossZ * crossZ < EPSILON)) continue
-
-                    minDistSq = distSq
-                    closest = candidate
-                    closestOrder = candidate.order
-                }
+            val direction = tip.minus(start).normalize()
+            val hasShaft = (0 until SHAFT_LENGTH).all { i ->
+                val point = start + direction * (SHAFT_STEP * i)
+                particles.any { it.distanceTo(point) <= PARTICLE_TOLERANCE }
             }
-            return closest
+            if (!hasShaft) continue
+
+            // Without its head, the shaft of another arrow that points at this block would count as one starting here
+            val neck = start + direction * (SHAFT_STEP * (SHAFT_LENGTH - 2))
+            val headParticles = particles.count { abs(it.distanceTo(neck) - HEAD_OFFSET) <= PARTICLE_TOLERANCE }
+            if (headParticles >= 2) return RaycastUtils.Ray(start.down(1.5), direction)
         }
-
-        private fun findNearbyBuckets(origin: SboVec): List<List<IndexedLocation>> {
-            val tolerance = PARTICLE_DETECTION_TOLERANCE
-            val minX = floor(Math.nextDown(Math.nextDown(origin.x - tolerance) / cellSize)).toInt()
-            val maxX = floor(Math.nextUp(Math.nextUp(origin.x + tolerance) / cellSize)).toInt()
-            val minY = floor(Math.nextDown(Math.nextDown(origin.y - tolerance) / cellSize)).toInt()
-            val maxY = floor(Math.nextUp(Math.nextUp(origin.y + tolerance) / cellSize)).toInt()
-            val minZ = floor(Math.nextDown(Math.nextDown(origin.z - tolerance) / cellSize)).toInt()
-            val maxZ = floor(Math.nextUp(Math.nextUp(origin.z + tolerance) / cellSize)).toInt()
-
-            val nearby = ArrayList<List<IndexedLocation>>(2)
-            // This key is used only for lookups. Keys stored in the map are never mutated.
-            val lookupCell = LocationCell(minX, minY, minZ)
-            for (x in minX..maxX) {
-                lookupCell.x = x
-                for (y in minY..maxY) {
-                    lookupCell.y = y
-                    for (z in minZ..maxZ) {
-                        lookupCell.z = z
-                        val bucket = cells[lookupCell] ?: continue
-                        nearby.add(bucket)
-                    }
-                }
-            }
-
-            return nearby
-        }
-
-        private fun cellFor(point: SboVec) = LocationCell(
-            floor(point.x / cellSize).toInt(),
-            floor(point.y / cellSize).toInt(),
-            floor(point.z / cellSize).toInt()
-        )
-    }
-
-    private fun findline(): List<SboVec> {
-        if (locations.size < SHAFT_LENGTH) return emptyList()
-
-        val locationIndex = LocationIndex(locations)
-        val line = ArrayList<SboVec>(SHAFT_LENGTH)
-        var bestLine = emptyList<SboVec>()
-        var bestScore = Double.POSITIVE_INFINITY
-
-        for (start in locationIndex.points) {
-            line.clear()
-            line.add(start.point)
-            start.visitedFrom = start.order
-            if (!extendLine(line, start, locationIndex)) continue
-
-            // All completed lines have SHAFT_LENGTH points. Equal scores keep the first line.
-            val score = scoreLine(line)
-            if (bestLine.isEmpty() || score.compareTo(bestScore) < 0) {
-                bestLine = line.toList()
-                bestScore = score
-            }
-        }
-        return bestLine
-    }
-
-    private fun scoreLine(line: List<SboVec>): Double {
-        if (line.size < 2) return Double.POSITIVE_INFINITY
-
-        val origin = line.first()
-        val direction = line.last().minus(origin).normalize()
-
-        return line.sumOf { point ->
-            val toPoint = point.minus(origin)
-            val projection = direction.dotProduct(toPoint)
-            val closest = origin.add(
-                direction.x * projection,
-                direction.y * projection,
-                direction.z * projection
-            )
-            point.distanceTo(closest)
-        }
-    }
-
-    private fun extendLine(
-        line: MutableList<SboVec>,
-        start: IndexedLocation,
-        locationIndex: LocationIndex,
-    ): Boolean {
-        var last = start
-        while (line.size < SHAFT_LENGTH) {
-            val second = if (line.size > 1) line[1] else start.point
-            val next = locationIndex.closestUnvisitedWithinTolerance(last, start, second) ?: return false
-            line.add(next.point)
-            next.visitedFrom = start.order
-            last = next
-        }
-
-        return true
-    }
-
-    private fun getPointsWithinDistance(origin: SboVec): Int {
-        val maxDistSq = PARTICLE_DETECTION_TOLERANCE * PARTICLE_DETECTION_TOLERANCE
-        return locations.count { it != origin && it.distanceSq(origin) <= maxDistSq }
+        return null
     }
 
     private fun findClosestValidBlockToRayNew(ray: RaycastUtils.Ray, range: IntRange): SboVec? {
@@ -455,19 +278,14 @@ object ArrowGuessBurrow {
             val distanceToRay = RaycastUtils.findDistanceToRay(ray, blockCenter)
 
             val distanceFromOrigin = candidatePoint.distance(ray.origin)
+            if (distanceToRay > distanceFromOrigin * MAX_LINE_ERROR) continue
 
             val scaledDistance = distanceToRay * 500000 / distanceFromOrigin
 
             candidates[candidateBlock] = scaledDistance to distanceFromOrigin
         }
-        if (candidates.isEmpty()) return null
 
-        val best = candidates.entries.minWithOrNull(
-            compareBy<Map.Entry<SboVec, Pair<Double, Double>>> { it.value.first }
-                .thenBy { it.value.second }
-        ) ?: return null
-
-        val bestScore = best.value.first
+        val bestScore = candidates.values.minOfOrNull { it.first } ?: 0.0
         val possibilities = candidates.filterValues { abs(it.first - bestScore) <= 1e-6 }
         val inRange = possibilities.filterValues { it.second.toInt() in range }.map { it.key }
         // Blocks that aren't loaded yet have to be spots burrows can be on, unless none of them is
@@ -501,13 +319,12 @@ object ArrowGuessBurrow {
         }
 
         if (Burrows.showTitleWhenFailure) {
-            spadeTitleShown = if (!hasOne) {
-                if (!spadeTitleShown) BurrowDetector.requestSpade("failure")
-                true
-            } else {
-                false
-            }
+            if (!hasOne && failedArrow == null) BurrowDetector.requestSpade("failure")
+            if (hasOne && failedArrow == ray) BurrowDetector.cancelSpade("failure")
         }
+        failedArrow = if (hasOne) null else ray
+        // The block it points at was turned down before
+        if (!hasOne) clearInvalidCache()
 
         return first
     }
@@ -603,17 +420,5 @@ object ArrowGuessBurrow {
         if (this.maxSpeed != 1.0f) return false
         val parameters = this.particle
         return parameters is DustParticleOptions
-    }
-
-    private fun SboVec.isCloseToLastBurrow(): Boolean = DianaEvents.lastWaypointClicked?.let { this.distanceTo(it) <= 7 } != false // null at startup then never null, pass condition if its null since we do not know, but it is probably close
-
-    private fun IntRange.processArrowDetection(): IntRange {
-        val arrow = detectArrow() ?: return this
-        if(!recentFoundArrows.add(arrow)) return this
-
-        locations.clear()
-        findClosestValidBlockToRayNew(arrow, this)
-
-        return this
     }
 }
