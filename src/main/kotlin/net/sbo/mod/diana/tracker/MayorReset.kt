@@ -43,7 +43,12 @@ object MayorReset {
         }
     }
 
-    internal fun reset(notifyEvenIfAllZero: Boolean = false) {
+    /**
+     * [byPlayer] is true for /sboresetmayortracker. Only such resets count up resetCount, which the BPH report sends along.
+     * A new event starts at 0, so a profile that joins the event later (see ProfileData) does not look like a reset to the
+     * SBO server.
+     */
+    internal fun reset(notifyEvenIfAllZero: Boolean = false, byPlayer: Boolean = false) {
         // Also called from /sboresetmayortracker, so not only through check
         fixYear()
 
@@ -58,7 +63,7 @@ object MayorReset {
 
         dianaTrackerMayorData.reset()
         dianaTrackerMayorData.year = Mayor.mayorElectedYear
-        dianaTrackerMayorData.resetCount += 1
+        dianaTrackerMayorData.resetCount = if (byPlayer) dianaTrackerMayorData.resetCount + 1 else 0
         DataManager.save(DataManager::dianaTrackerMayorData)
 
         SboTimerManager.timerMayor.reset()

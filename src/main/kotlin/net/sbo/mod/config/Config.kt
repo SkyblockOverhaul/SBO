@@ -61,7 +61,7 @@ open class Category(val id: String) : EntriesBuilder() {
         categories.forEach { (id, category) -> out.add(id, category.values()) }
     }
 
-    private fun resetAll() {
+    internal fun resetAll() {
         subs.forEach { it.setEnabled(true) }
         entries.forEach { it.reset() }
         categories.values.forEach { it.resetAll() }
@@ -137,6 +137,12 @@ open class Config(val file: String) : Category(file) {
 
     fun reload() {
         load(checkNotNull(configDir) { "Config $file was never loaded" })
+    }
+
+    /** Loads the settings of another folder (another Minecraft account): what its file does not have is the default. */
+    fun loadFrom(configDir: Path) {
+        resetAll()
+        load(configDir)
     }
 
     fun save() {

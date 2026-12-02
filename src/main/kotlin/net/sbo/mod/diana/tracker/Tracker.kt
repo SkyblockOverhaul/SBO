@@ -15,6 +15,8 @@ import net.sbo.mod.diana.DianaState.allowSackTracking
 import net.sbo.mod.diana.DianaState.dianaMobDiedRecently
 import net.sbo.mod.diana.DianaState.gotLootShareRecently
 import net.sbo.mod.utils.TextUtil.removeFormatting
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
+import net.sbo.mod.utils.data.ProfileData
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboTimerManager
@@ -25,7 +27,6 @@ import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.data.DataManager.dianaTrackerSessionData
 import net.sbo.mod.utils.data.DataManager.dianaTrackerTotalData
 import net.sbo.mod.utils.data.DataManager.saveTrackerData
-import net.sbo.mod.utils.data.DataManager.sboData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.GameCloseEvent
@@ -160,11 +161,13 @@ object Tracker {
         }
     }
 
-    // Reset before DataManager's normal-priority close listener performs its blocking save.
+    // Reset before the Cloud Sync upload on close and before DataManager's low priority close listener performs its blocking save.
     @SboEvent(SboEvent.Priority.HIGH)
     fun onGameClose(event: GameCloseEvent) {
         if (Trackers.resetSessionOnGameRestart) {
             DianaLoot.resetSession()
+            // The sessions of the other SkyBlock profiles start over as well
+            ProfileData.clearOthers(ProfileData.SESSION)
         }
     }
 
@@ -244,6 +247,7 @@ object Tracker {
         RareMobKillTime.onMobSpawn(mob, fromCocoon)
         RareMobs.countSpawn(mob)
         DataManager.save(DataManager::sboData)
+        DataManager.save(DataManager::dianaStatsData)
     }
 
     internal fun trackMob(item: String) {
@@ -253,7 +257,7 @@ object Tracker {
         trackItem(item, 1)
         trackItem("TOTAL_MOBS", 1)
         RareMobs.countMob(1)
-        DataManager.save(DataManager::sboData)
+        DataManager.save(DataManager::dianaStatsData)
 
         sleep(500) {
             isMobOnCooldown[item] = false
@@ -269,15 +273,15 @@ object Tracker {
         MayorReset.check()
         val itemName = TextUtil.toUpperSnakeCase(item)
         when (itemName) {
-            "MINOS_INQUISITOR_LS" -> sboData.inqsSinceLsChim += 1
-            "KING_MINOS_LS" -> sboData.kingSinceLsWool += 1
+            "MINOS_INQUISITOR_LS" -> dianaStatsData.inqsSinceLsChim += 1
+            "KING_MINOS_LS" -> dianaStatsData.kingSinceLsWool += 1
             "MANTICORE_LS" -> {
-                sboData.mantiSinceLsCore += 1
-                sboData.mantiSinceLsStinger += 1
+                dianaStatsData.mantiSinceLsCore += 1
+                dianaStatsData.mantiSinceLsStinger += 1
             }
             "SPHINX_LS" -> {
-                sboData.sphinxSinceLsFood += 1
-                sboData.sphinxSinceLsLooting += 1
+                dianaStatsData.sphinxSinceLsFood += 1
+                dianaStatsData.sphinxSinceLsLooting += 1
             }
         }
 

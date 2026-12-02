@@ -321,6 +321,10 @@ data class PlayerStats(
     val byOption: Map<String, Map<String, Map<String, Map<String, Map<String, JsonElement>>>>> = emptyMap(),
     val reported: Map<String, ReportedStat> = emptyMap(),
     val tracking: TrackingData? = null,
+    /** Every Hypixel API setting the player turned off, e.g. inventory, skills, banking, vault. */
+    val apisOff: List<String> = emptyList(),
+    /** API part to when its data was loaded, for parts the player turned off after SBO last saw them. */
+    val oldData: Map<String, Long> = emptyMap(),
     val stale: Boolean = false
 ) {
     /** The stats of one party target with its fields, like the member check returns them. */
@@ -414,5 +418,20 @@ data class BphReport(
     val modified: Boolean,
     /** The tracker file was changed outside of SBO. */
     val edited: Boolean,
-    val mods: List<String> = emptyList()
+    val mods: List<String> = emptyList(),
+    /** The same for each SkyBlock profile of the event, the SBO server judges them one by one. The fields above add them up. */
+    val profiles: List<BphProfileReport> = emptyList(),
+)
+
+/** One SkyBlock profile's event tracker in [BphReport.profiles]. */
+@Serializable
+data class BphProfileReport(
+    /** Profile id without dashes, or "unassigned" for the trackers from before the profiles. */
+    val id: String,
+    /** The name Hypixel shows, like Papaya, once SBO saw it. */
+    val name: String? = null,
+    val burrows: Long,
+    val playtimeMs: Long,
+    val resetCount: Int,
+    val edited: Boolean,
 )

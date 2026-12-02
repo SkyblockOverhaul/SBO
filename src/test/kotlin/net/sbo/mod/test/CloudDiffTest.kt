@@ -191,11 +191,11 @@ class CloudDiffTest {
     @Test
     fun otherCoaResetsTheStartCoins() {
         val pcFiles = mapOf(
-            "SboData.json" to """{"currentCoaUuid":"a"}""",
+            "dianaStats.json" to """{"currentCoaUuid":"a"}""",
             "dianaTrackerTotal.json" to """{"items":{"COA Start Coins":100}}""",
         )
         val cloudFiles = mapOf(
-            "SboData.json" to """{"currentCoaUuid":"b"}""",
+            "dianaStats.json" to """{"currentCoaUuid":"b"}""",
             "dianaTrackerTotal.json" to """{"items":{"COA Start Coins":500}}""",
         )
         val result = CloudDiff.compare(pcFiles, cloudFiles)
@@ -204,7 +204,7 @@ class CloudDiffTest {
         assertEquals(-1, json(merged["dianaTrackerTotal.json"]).getAsJsonObject("items").get("COA Start Coins").asInt)
 
         // Same CoA: the start coins only grow
-        val same = mapOf("SboData.json" to """{"currentCoaUuid":"a"}""", "dianaTrackerTotal.json" to """{"items":{"COA Start Coins":500}}""")
+        val same = mapOf("dianaStats.json" to """{"currentCoaUuid":"a"}""", "dianaTrackerTotal.json" to """{"items":{"COA Start Coins":500}}""")
         val sameResult = CloudDiff.compare(pcFiles, same)
         assertFalse(sameResult.coaChanged)
         assertEquals(500, json(mergeAll(pcFiles, same, sameResult)["dianaTrackerTotal.json"]).getAsJsonObject("items").get("COA Start Coins").asInt)

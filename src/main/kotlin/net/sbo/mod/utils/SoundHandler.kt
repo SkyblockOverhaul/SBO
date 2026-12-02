@@ -8,6 +8,7 @@ import net.sbo.mod.openPath
 import net.sbo.mod.SBOKotlin.MOD_ID
 import net.sbo.mod.SBOKotlin.logger
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.game.World
 import java.io.File
 import java.io.FileInputStream
@@ -72,7 +73,7 @@ object SoundHandler {
 
     // Must run before the config registers, ResourcefulConfig drops the old option from config.jsonc
     fun readLegacyMasterVolume() {
-        val config = File(FabricLoader.getInstance().configDir.toFile(), "sbo/config.jsonc")
+        val config = SboFolder.account.resolve("config.jsonc").toFile()
         legacyMasterVolume = runCatching {
             JsonParser.parseString(config.readText()).asJsonObject
                 .getAsJsonObject("Customization")?.get("masterVolume")?.asFloat

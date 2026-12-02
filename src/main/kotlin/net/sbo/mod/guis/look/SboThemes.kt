@@ -4,14 +4,14 @@ import net.sbo.mod.openFolder
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
-import net.fabricmc.loader.api.FabricLoader
+import net.sbo.mod.utils.data.SboFolder
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
 
 /**
- * Looks of all SBO windows: built-in themes plus custom ones from `config/sbo/themes` (a .json with colors or a .css
+ * Looks of all SBO windows: built-in themes plus custom ones from `config/sbo/<uuid>/themes` (a .json with colors or a .css
  * file), and `user.css` there on top of every theme.
  */
 object SboThemes {
@@ -107,7 +107,7 @@ object SboThemes {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; allowTrailingComma = true; allowComments = true }
 
-    private val folder: File get() = FabricLoader.getInstance().configDir.resolve("sbo/themes").toFile()
+    private val folder: File get() = SboFolder.account.resolve("themes").toFile()
 
     @Serializable
     private data class ThemeFile(
@@ -126,7 +126,8 @@ object SboThemes {
     /** Built-in themes first, then the files in the theme folder by name, the examples last. */
     fun all(): List<Theme> {
         prepareFolder()
-        val custom = folder.listFiles { file -> isThemeFile(file) }
+        // Null when the folder can't be read
+        val custom = folder.listFiles { file -> isThemeFile(file) }.orEmpty()
             .asSequence()
             .mapNotNull(::load)
             .sortedWith(compareBy<Theme> { it.example }.thenBy { it.label.lowercase() })

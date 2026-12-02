@@ -248,7 +248,7 @@ internal object GearScan {
         return lore.firstNotNullOfOrNull { LORE_MAGIC_FIND.find(it.trim())?.groupValues?.get(1) }
     }
 
-    private val LORE_MAGIC_FIND = Regex("""^\+([0-9]*\.?[0-9]+)\S* Magic Find""")
+    internal val LORE_MAGIC_FIND = Regex("""^\+([0-9]*\.?[0-9]+)\S* Magic Find""")
 
     private fun fromRoman(text: String): Int? {
         val values = mapOf('I' to 1, 'V' to 5, 'X' to 10, 'L' to 50)

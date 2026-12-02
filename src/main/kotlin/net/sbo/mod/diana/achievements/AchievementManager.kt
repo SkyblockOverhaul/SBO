@@ -15,6 +15,7 @@ import net.sbo.mod.overlays.DianaLoot.totalProfit
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.HypixelModApi.isOnHypixel
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.configs.diana.DianaTrackerMayorData
@@ -23,7 +24,6 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.achievementsData
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.data.DataManager.pastDianaEventsData
-import net.sbo.mod.utils.data.DataManager.sboData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.entity.EntityHitEvent
@@ -38,9 +38,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.regex.Pattern
-import java.util.regex.Matcher
 import net.sbo.mod.diana.DianaState
+import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.utils.events.TickScheduler
 import net.sbo.mod.utils.game.InventoryUtils
 
@@ -236,11 +235,11 @@ object AchievementManager {
             val burrows = tracker.items.TOTAL_BURROWS.toDouble()
             val burrowsPerHour = (burrows / (time.toDouble() / 3600000.0)).toInt()
             when {
-                burrowsPerHour >= 600 -> unlockAchievement(72)
-                burrowsPerHour >= 500 -> unlockAchievement(71)
-                burrowsPerHour >= 450 -> unlockAchievement(70)
-                burrowsPerHour >= 400 -> unlockAchievement(69)
-                burrowsPerHour >= 350 -> unlockAchievement(68)
+                burrowsPerHour >= 1000 -> unlockAchievement(72)
+                burrowsPerHour >= 900 -> unlockAchievement(71)
+                burrowsPerHour >= 800 -> unlockAchievement(70)
+                burrowsPerHour >= 650 -> unlockAchievement(69)
+                burrowsPerHour >= 500 -> unlockAchievement(68)
             }
         }
 
@@ -276,42 +275,35 @@ object AchievementManager {
         if (!isOnHypixel) return
 
         when {
-            sboData.mobsSinceInq >= 1000 -> unlockAchievement(33)
-            sboData.mobsSinceInq >= 500 -> unlockAchievement(32)
-            sboData.mobsSinceInq >= 250 -> unlockAchievement(31)
+            dianaStatsData.mobsSinceInq >= 1000 -> unlockAchievement(33)
+            dianaStatsData.mobsSinceInq >= 500 -> unlockAchievement(32)
+            dianaStatsData.mobsSinceInq >= 250 -> unlockAchievement(31)
         }
 
         when {
-            sboData.inqsSinceChim >= 100 -> unlockAchievement(37)
-            sboData.inqsSinceChim >= 60 -> unlockAchievement(36)
-            sboData.inqsSinceChim >= 30 -> unlockAchievement(35)
-            sboData.inqsSinceChim >= 15 -> unlockAchievement(34)
+            dianaStatsData.inqsSinceChim >= 100 -> unlockAchievement(37)
+            dianaStatsData.inqsSinceChim >= 60 -> unlockAchievement(36)
+            dianaStatsData.inqsSinceChim >= 30 -> unlockAchievement(35)
+            dianaStatsData.inqsSinceChim >= 15 -> unlockAchievement(34)
         }
 
-        if (sboData.minotaursSinceStick >= 200) unlockAchievement(29)
+        if (dianaStatsData.minotaursSinceStick >= 200) unlockAchievement(29)
 
         when {
-            sboData.champsSinceRelic >= 3000 -> unlockAchievement(65)
-            sboData.champsSinceRelic >= 1000 -> unlockAchievement(30)
+            dianaStatsData.champsSinceRelic >= 3000 -> unlockAchievement(65)
+            dianaStatsData.champsSinceRelic >= 1000 -> unlockAchievement(30)
         }
     }
 
-    fun trackMagicFind(magicFind: Int, chimera: Boolean = false) {
+    fun trackMagicFind(magicFind: Int) {
         if (!isOnHypixel) return
         if (magicFind == 0) return
 
         when {
-            magicFind >= 600 -> unlockAchievement(42)
-            magicFind >= 500 -> unlockAchievement(41)
-            magicFind >= 400 -> unlockAchievement(40)
-            magicFind >= 300 -> unlockAchievement(39)
-        }
-
-        if (chimera) {
-            when {
-                magicFind < 100 -> unlockAchievement(43)
-                magicFind < 200 -> unlockAchievement(44)
-            }
+            magicFind >= 240 -> unlockAchievement(42)
+            magicFind >= 210 -> unlockAchievement(41)
+            magicFind >= 180 -> unlockAchievement(40)
+            magicFind >= 150 -> unlockAchievement(39)
         }
     }
 
@@ -403,15 +395,12 @@ object AchievementManager {
         }
     }
 
-    // The weird symbol is due to the Hypixel Skyblock Resourcepack
-    private val COA_MF_PATTERN_MATCHER: Matcher = Pattern.compile("\\+([0-9]*\\.?[0-9]+) Magic Find ")!!.matcher("")
-
     private fun trackCOA() {
         if (!World.isInHub() || !DianaState.hasSpade) return
 
         val helmet = mc.player?.inventory?.getItem(39) ?: return
 
-        if (helmet.isEmpty()) return
+        if (helmet.isEmpty) return
 
         val lookup = ItemLookup(helmet)
 
@@ -421,44 +410,33 @@ object AchievementManager {
 
         val loreLines = lookup.cleanLoreList
 
-        val mfStr = extractCOAMagicFind(loreLines)
-        val mf = if (mfStr.isNotEmpty()) mfStr.toDouble() else -1
+        // The CoA gives +1 Magic Find per digit of Coins Consumed so 10m is 8, 100m is 9 and 1b is 10
+        val mf = loreLines.firstNotNullOfOrNull { GearScan.LORE_MAGIC_FIND.find(it.trim())?.groupValues?.get(1) }?.toDoubleOrNull()
 
-        if (mf == -1) {
-            Chat.chat("§6[SBO] §cFailed to determine how much Magic Find your CoA gives for the 1B CoA achievement. Logs will have more information.", true)
+        when {
+            mf == null -> {
+                Chat.chat("§6[SBO] §cFailed to determine how much Magic Find your CoA gives for the 1B CoA achievement. Logs will have more information.", true)
 
-            logger.warn("Failed to determine how much Magic Find users CoA gives for the 1B CoA achievement - CoA lore lines:")
+                logger.warn("Failed to determine how much Magic Find users CoA gives for the 1B CoA achievement - CoA lore lines:")
 
-            loreLines.forEach {
-                logger.warn(it)
+                loreLines.forEach {
+                    logger.warn(it)
+                }
             }
-        }
 
-        when (mf) {
-            25.0 -> {
+            mf >= 10 -> {
                 unlockAchievement(124)
                 if (CrownOfAvarice.helmet.isCrownOfAvarice() && CrownOfAvarice.helmet != null &&
                     lookup.uuid == CrownOfAvarice.primaryCoaUuid && Trackers.coaTracker != Trackers.TrackerMode.OFF)
                     Chat.chat("§6[SBO] §aYour CoA just reached 1B Coins! If you buy a new CoA, don't forget to do /sbosetprimarycoa on the new one to continue tracking your CoA stats.", true)
             }
 
-            22.5 -> unlockAchievement(123)
-            20.0 -> unlockAchievement(122)
+            mf >= 9 -> unlockAchievement(123)
+            mf >= 8 -> unlockAchievement(122)
         }
 
         val coaCoins = DataManager.dianaTrackerTotalData.items.COA_COINS
         if (coaCoins >= 3_000_000_000L) unlockAchievement(132)
-    }
-
-    private fun extractCOAMagicFind(loreLines: List<String>): String {
-        for (line in loreLines) {
-            val matcher = COA_MF_PATTERN_MATCHER.reset(line)
-            if (matcher.find()) {
-                return matcher.group(1)
-            }
-        }
-
-        return ""
     }
 
     fun trackWithCheckPlayer(playerInfo: AchievementStats) {
@@ -502,13 +480,13 @@ object AchievementManager {
                 val customData: CustomData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
                 val nbt: CompoundTag = customData.copyTag()
 
-                val enchants: CompoundTag = nbt.getCompound("enchantments").orElse(CompoundTag())
+                val enchants: CompoundTag = nbt.getCompoundOrEmpty("enchantments")
                 if (enchants.isEmpty) continue
 
-                if (enchants.getInt("ultimate_chimera").orElse(0) == 5) chimV = true
+                if (enchants.getIntOr("ultimate_chimera", 0) == 5) chimV = true
                 // Hypixel moved Looting to looting_new up to VII (old V is new VII), unconverted items keep the old one
-                if (enchants.getInt("looting_new").orElse(0) >= 7 || enchants.getInt("looting").orElse(0) >= 5) lootingV = true
-                if (enchants.getInt("divine_gift").orElse(0) == 3) divineGift3 = true
+                if (enchants.getIntOr("looting_new", 0) >= 7 || enchants.getIntOr("looting", 0) >= 5) lootingV = true
+                if (enchants.getIntOr("divine_gift", 0) == 3) divineGift3 = true
             }
 
             if (chimV) unlockAchievement(52)
@@ -620,12 +598,10 @@ object AchievementManager {
         addAchievement(38, "Real Diana non", "Download SBO", "Divine", repeatable = false, chatOnly = true)
 
         // Magic Find
-        addAchievement(39, "Fortune seeker", "Get a Diana drop with 300 Magic Find", "Uncommon")
-        addAchievement(40, "Blessed by fortune", "Get a Diana drop with 400 Magic Find", "Epic", 39)
-        addAchievement(41, "Greed knows no bounds", "Get a Diana drop with 500 Magic Find", "Mythic", 40)
-        addAchievement(42, "The principle of luck", "Get a Diana drop with 600 Magic Find", "Divine", 41)
-        addAchievement(44, "Magic Find is overrated", "Drop a Chimera, under 200 Magic Find", "Epic")
-        addAchievement(43, "I don't need Magic Find", "Drop a Chimera, under 100 Magic Find", "Legendary", 44)
+        addAchievement(39, "Fortune seeker", "Get a Diana drop with 150 Magic Find", "Uncommon")
+        addAchievement(40, "Blessed by fortune", "Get a Diana drop with 180 Magic Find", "Epic", 39)
+        addAchievement(41, "Greed knows no bounds", "Get a Diana drop with 210 Magic Find", "Mythic", 40)
+        addAchievement(42, "The principle of luck", "Get a Diana drop with 240 Magic Find", "Divine", 41)
 
         // Bestiary
         addAchievement(45, "Inquisitor Slayer", "Max the Inquisitor Bestiary", "Epic", repeatable = false)
@@ -662,11 +638,11 @@ object AchievementManager {
         addAchievement(64, "Diana is my life", "Top 10 on the kills leaderboard", "Divine", 63, repeatable = false)
 
         // Burrows per hour
-        addAchievement(68, "Dedicated Digger", "Get 350 burrows/hour (5h playtime)", "Uncommon")
-        addAchievement(69, "Burrow Enthusiast", "Get 400 burrows/hour (5h playtime)", "Epic", 68)
-        addAchievement(70, "Shovel Expert", "Get 450 burrows/hour (5h playtime)", "Legendary", 69)
-        addAchievement(71, "Burrow Maniac", "Get 500 burrows/hour (5h playtime)", "Divine", 70)
-        addAchievement(72, "Nice macro!", "Get 600 burrows/hour (5h playtime)", "Impossible", 71, hidden = true)
+        addAchievement(68, "Dedicated Digger", "Get 500 burrows/hour (5h playtime)", "Uncommon")
+        addAchievement(69, "Burrow Enthusiast", "Get 650 burrows/hour (5h playtime)", "Epic", 68)
+        addAchievement(70, "Shovel Expert", "Get 800 burrows/hour (5h playtime)", "Legendary", 69)
+        addAchievement(71, "Burrow Maniac", "Get 900 burrows/hour (5h playtime)", "Divine", 70)
+        addAchievement(72, "Nice macro!", "Get 1000 burrows/hour (5h playtime)", "Impossible", 71, hidden = true)
 
         // Other
         addAchievement(73, "Can I craft a Chimera sword now?", "Get 1 stick & 2 chimeras in 1 event", "Epic")
@@ -696,7 +672,7 @@ object AchievementManager {
         addAchievement(121, "Capitalism on top!", "Get a COA", "Rare", repeatable = false)
         addAchievement(122, "Inflation speedrun any%", "Get a 10m coins COA", "Epic", 121, repeatable = false)
         addAchievement(123, "Already? Damn that was fast!", "Get a 100m coins COA", "Legendary", 122, repeatable = false)
-        addAchievement(124, "All of that just for 2.5 mf...", "Get a 1b coins COA", "Mythic", 123, repeatable = false)
+        addAchievement(124, "All of that just for 1 mf...", "Get a 1b coins COA", "Mythic", 123, repeatable = false)
         addAchievement(132, "Three billion reasons to touch grass", "Earn 3b coins on COAs", "Celestial", repeatable = false)
     }
 }
