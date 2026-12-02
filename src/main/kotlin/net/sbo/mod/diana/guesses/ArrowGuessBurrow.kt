@@ -61,6 +61,12 @@ object ArrowGuessBurrow {
     private var spadeTitleShown = false
     /** The guess the Use Spade title shows for and where its arrow starts, see [isTie]. */
     private var tie: Pair<GuessEntry, SboVec>? = null
+    // An arrow comes at most 0.11 s after its dig (563 arrows), 0.5 to 1.4 s when particles queue up (/particlequality 5).
+    //  Later than 3 s it's not from that dig, like when the dig message is hidden.
+    private val LATE_ARROW_NANOS = 300_000_000L..3_000_000_000L
+    private var lastDig = 0L
+    /** The last arrow came late after its dig, so the burrow particles come late too and can't drop a guess. */
+    private var particlesLate = false
     private val locations = mutableSetOf<SboVec>()
     val recentClickedBlocks = TimeLimitedSet<SboVec>(4.seconds)
     val allGuesses = mutableListOf<GuessEntry>()
@@ -176,6 +182,7 @@ object ArrowGuessBurrow {
     fun onBurrowDug(event: BurrowDugEvent) {
         if (!Burrows.arrowGuess) return
         endTie()
+        lastDig = System.nanoTime()
 
         val currentChain = event.currentBurrow
         val maxChain = event.maxBurrow
@@ -484,6 +491,7 @@ object ArrowGuessBurrow {
             }
 
             allGuesses.add(entry)
+            particlesLate = entry.time - lastDig in LATE_ARROW_NANOS
             ChainTracker.onArrowGuess(ray.origin, withinRange)
 
             WaypointManager.addArrowGuess(entry.getCurrent())
@@ -527,7 +535,7 @@ object ArrowGuessBurrow {
                 continue
             }
             // Where the spade's burrow particles have shown around since the arrow, see BurrowParticleClock
-            val shownFrom = BurrowParticleClock.shownFrom(guess.time)
+            val shownFrom = if (particlesLate) null else BurrowParticleClock.shownFrom(guess.time)
             if (shownFrom != null) {
                 val isKnownBurrow = current in burrowLocations
                 if (!isKnownBurrow && current.distanceSq(shownFrom) <= shownRangeSq && !guess.moveToNext()) {
