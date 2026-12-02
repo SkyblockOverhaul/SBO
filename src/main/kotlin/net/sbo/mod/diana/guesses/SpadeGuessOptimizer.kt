@@ -184,7 +184,8 @@ object SpadeGuessOptimizer {
 
     /**
      * Clears all searched spots, called when a chain is finished and on /sboclearburrows.
-     * @param chainFinished Whether a chain was finished, otherwise Look For Max Chains starts again.
+     * @param chainFinished Whether a chain was finished, otherwise Look For Max Chains starts again. The spade still
+     *  points at the next burrow of the chain you were digging then.
      */
     fun reset(chainFinished: Boolean = false) {
         searched.fill(false)
@@ -193,7 +194,6 @@ object SpadeGuessOptimizer {
         picked.clear()
         lastPickKey = null
         clearThrow()
-        pointsAtNearest = true
         chainEnd = null
         titled = null
         spadeUsed = false
@@ -201,6 +201,7 @@ object SpadeGuessOptimizer {
         hiddenForUse = false
         waitingForSpade = chainFinished
         if (chainFinished) {
+            pointsAtNearest = true
             chainEnd = mc.player?.let { SboVec(it.x, it.y, it.z) }
         } else {
             startup = true
