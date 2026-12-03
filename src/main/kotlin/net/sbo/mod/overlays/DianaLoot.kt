@@ -438,7 +438,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val profitPerHr = profitPerHour(tracker, totalProfit)
         val rows = mutableListOf(
             Row(null, "Burrows", null, NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS, withCommas = true), if (burrowsPerHr.isNaN()) null else "$burrowsPerHr/h"),
-            Row("coins", "Coins", null, NumberUtil.formatNumber(tracker.items.COINS), if (Trackers.excludeCoinsFromProfit) "Excluded" else null, valueClass = "coins"),
+            Row("coins", "Coins", null, NumberUtil.formatNumber(tracker.items.COINS), null, valueClass = "coins"),
             Row("profit", "Profit", null, NumberUtil.formatNumber(totalProfit), if (profitPerHr > 0.0) "${NumberUtil.formatNumber(profitPerHr)}/h" else null, valueClass = "profit"),
             Row(null, "Playtime", null, formatPlaytime(tracker.items.TIME), if (timer.isRunning()) null else "Paused")
         )
@@ -682,7 +682,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     }
 
     private fun createCoinLine(tracker: DianaTracker): OverlayTextLine {
-        return OverlayTextLine("${GOLD}Total Coins: $AQUA${NumberUtil.formatNumber(tracker.items.COINS)}" + if (Trackers.excludeCoinsFromProfit) " $GRAY[${RED}EXCLUDED$GRAY]" else "")
+        return OverlayTextLine("${GOLD}Total Coins: $AQUA${NumberUtil.formatNumber(tracker.items.COINS)}")
             .onHover { drawContext, textRenderer ->
                 val scaleFactor = mc.window.guiScale
                 val mouseX = mc.mouseHandler.xpos() / scaleFactor
@@ -706,10 +706,8 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             }
     }
 
-    fun totalProfit(tracker: DianaTracker): Long {
-        val totalProfit = profitByItem(tracker).values.sum()
-        return if (Trackers.excludeCoinsFromProfit) totalProfit else totalProfit + tracker.items.COINS
-    }
+    /** The item profit plus the coins. Coins a CoA consumed are never tracked, see [CrownOfAvarice.consumesCoins]. The CoA profit is not in here, see [shownProfit]. */
+    fun totalProfit(tracker: DianaTracker): Long = profitByItem(tracker).values.sum() + tracker.items.COINS
 
     /** The id of the CoA Coins line, the tracker field with the coins leveled into any CoA. */
     private const val COA_ID = "COA_COINS"

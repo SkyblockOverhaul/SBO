@@ -500,6 +500,9 @@ object CrownOfAvarice {
     // Infinite while nothing was earned yet
     private fun maxedIn(coins: Long): Double = (MAX_COINS - coins.coerceAtLeast(0L)) / getCoinsPerHour()
 
+    /** True while a CoA that is not maxed is worn. It consumes the coins you get, so the loot tracker does not count them as coins. */
+    fun consumesCoins(): Boolean = getCurrentCoins() in 0L until MAX_COINS
+
     /** Current COA's coins, or -1 if the item isn't a CoA */
     private fun getCurrentCoins(item: ItemStack? = null): Long {
         val helmet = item ?: helmet

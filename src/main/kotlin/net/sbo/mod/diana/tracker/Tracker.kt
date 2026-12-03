@@ -34,6 +34,7 @@ import net.sbo.mod.utils.game.World.isInSkyblock
 import net.sbo.mod.utils.http.Http
 import net.sbo.mod.utils.time.TimeUtil
 import java.util.regex.Pattern
+import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.utils.TextUtil
 
 /** The Diana tracker: reads the chat, pickup log and sacks and counts into the mayor, session and total tracker. */
@@ -81,7 +82,7 @@ object Tracker {
                 allowScavTracking = true
             }
             val coins = matchResult.group(1).replace(",", "").toIntOrNull() ?: 0
-            if (coins > 0) trackItem("COINS", coins)
+            if (coins > 0 && !CrownOfAvarice.consumesCoins()) trackItem("COINS", coins)
             General.HiddenMessage.DIANA !in General.hideMessages
         }
 
@@ -101,7 +102,7 @@ object Tracker {
         Register.onChatMessageCancelable(Pattern.compile("^§eYou (.*?) Griffin [Bb]urrow(.*?)$")) { _, matchResult ->
             if (matchResult.group(2).removeFormatting().contains("(1/")) lastBurrow = BurrowType.START // The first one is always Start
             trackItem("TOTAL_BURROWS", 1)
-            if (Trackers.fourEyedFish) {
+            if (Trackers.fourEyedFish && !CrownOfAvarice.consumesCoins()) {
                 val fishCoins = if (lastBurrow != BurrowType.START) 4000 else 2000
                 trackItem("FISH_COINS", fishCoins)
                 trackItem("COINS", fishCoins)
@@ -236,7 +237,7 @@ object Tracker {
     fun trackScavengerCoins(amount: Long) {
         if (amount <= 0) return
         if (!dianaMobDiedRecently(4)) return
-        if (amount > 150000 || !allowScavTracking) return
+        if (amount > 150000 || !allowScavTracking || CrownOfAvarice.consumesCoins()) return
         trackItem("SCAVENGER_COINS", amount.toInt())
         trackItem("COINS", amount.toInt())
     }

@@ -368,11 +368,6 @@ object Trackers : Category("Trackers") {
         this.description = literal("Bazaar setting to set the price for loot.")
     }
 
-    var excludeCoinsFromProfit by boolean(false) {
-        this.name = literal("Exclude Coins from Profit")
-        this.description = literal("Excludes coins from the loot tracker's profit calculation when enabled, useful if using a non-1B crown since coins are consumed.")
-    }
-
     var excludeCoaFromProfit by boolean(false) {
         this.name = literal("Exclude CoA from Profit")
         this.since = "0.8.1-beta.4"

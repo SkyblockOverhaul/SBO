@@ -22,7 +22,6 @@ import net.sbo.guilib.core.dsl.useToast
 import net.sbo.guilib.fabric.GuiLib
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.overlays.DianaLoot
-import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.diana.DianaTracker
 import net.sbo.mod.utils.data.configs.diana.DianaTrackerMayorData
@@ -51,13 +50,13 @@ object EventsGui {
 
     /** An event in the list, with the numbers the list sorts and marks by. */
     private class Entry(val key: String, val year: Int, val data: DianaTracker, val current: Boolean) {
-        /** Profit split like [PARTS]: chimeras, sticks & relics, other drops, coins (0 when coins don't count). */
+        /** Profit split like [PARTS]: chimeras, sticks & relics, other drops, coins. */
         val parts: List<Long> = DianaLoot.profitByItem(data).let { byItem ->
             val chimeras = byItem["CHIMERA"] ?: 0L
             val sticksRelics = (byItem["DAEDALUS_STICK"] ?: 0L) + (byItem["MINOS_RELIC"] ?: 0L)
             // Shurikens come off the other drops, a bar part can't be negative
             val otherDrops = (byItem.values.sum() - chimeras - sticksRelics).coerceAtLeast(0L)
-            listOf(chimeras, sticksRelics, otherDrops, if (Trackers.excludeCoinsFromProfit) 0L else data.items.COINS)
+            listOf(chimeras, sticksRelics, otherDrops, data.items.COINS)
         }
         val profit = parts.sum()
         val profitPerHour = perHour(profit.toDouble(), data.items.TIME)
