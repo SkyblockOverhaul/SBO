@@ -376,7 +376,7 @@ object Trackers : Category("Trackers") {
     var excludeCoaFromProfit by boolean(false) {
         this.name = literal("Exclude CoA from Profit")
         this.since = "0.8.1-beta.4"
-        this.description = literal("Excludes the Crown of Avarice profit from the loot tracker profit, profit/h and profit/burrow. The Crown of Avarice line still shows it.")
+        this.description = literal("Excludes the Crown of Avarice profit from the loot tracker profit, profit/h and profit/burrow. The CoA Coins line still shows it.")
     }
 
     val npcOnlyPrices: Boolean get() = priceSource == PriceSource.NPC_ONLY
