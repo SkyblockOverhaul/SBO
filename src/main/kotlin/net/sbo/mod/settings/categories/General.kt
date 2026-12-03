@@ -11,10 +11,14 @@ object General : Category("General") {
     override val description = "Everything that isn't only for Diana: overlays, chat, achievements, sounds and the chunk cache."
 
     enum class HiddenMessage(override val label: String, override val description: String) : Option {
-        DIANA("Diana spam", "The treasure arrow hint, ability cooldown, Warping... and blocks in the way messages."),
+        DIANA("Diana spam", "The treasure arrow hint, ability cooldown, Warping..., blocks in the way, no burrow found, burrow defenders, burrow dug, Griffin Feather, Mythos Fragment and dug out coins messages."),
         AUTOPET("Autopet", "All autopet messages."),
         IMPLOSION("Implosion", "All implosion messages."),
         SACKS("Sacks", "All sack messages."),
+        KILL_COMBO("Kill Combo", "The Kill Combo gain and expired messages."),
+        LOOTSHARE("Lootshare", "The lootshare party messages of SBO users."),
+        CHARM("Charm", "The CHARM shard messages of Diana mobs."),
+        COCOON("Cocoon", "The CAUGHT cocoon messages."),
     }
 
     var toggleEverythingOff by boolean(false) {
@@ -76,7 +80,7 @@ object General : Category("General") {
     // Was one Hide ... Messages switch each
     var hideMessages by options<HiddenMessage> {
         this.name = literal("Hide Messages")
-        this.since = "0.7.2-beta.2"
+        this.since = "0.8.1-beta.4"
         this.description = literal("Chat messages to hide, hover an option for which ones.")
     }
 

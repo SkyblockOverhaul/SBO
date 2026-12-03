@@ -20,6 +20,8 @@ import net.sbo.mod.utils.overlay.OverlayEditScreen
 import net.sbo.mod.utils.overlay.OverlayExamples
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import java.util.UUID
+import java.util.regex.Pattern
+import net.sbo.mod.settings.categories.General
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
 
@@ -39,7 +41,7 @@ object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trac
     // How long the overlay stays after the last rare mob is gone
     private val LINGER_NS = TimeUnit.SECONDS.toNanos(10L)
 
-    private val partyChatRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
+    private val partyChatRegex = Pattern.compile("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
     // Older SBO versions send "[SBO] Lootshared <mob>!", newer ones any text ending in the marker
     private val lootsharedRegex = Regex("""^\[SBO] Lootshared .+!$|.*${Regex.escape(LootshareDisplay.MARKER)}$""")
     // The rare mob share from DianaMobDetect.onRareSpawn: "x: 1, y: 2, z: 3 | King Minos"
@@ -64,14 +66,18 @@ object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trac
 
         HypixelModApi.onPartyInfo { _, _, members -> memberUuids = members }
 
-        Register.onChatMessage(partyChatRegex) { _, match ->
-            val sender = TextUtil.getPlayerName(match.groupValues[1]).lowercase()
-            val text = match.groupValues[2].removeFormatting().trim()
+        Register.onChatMessageCancelable(partyChatRegex) { _, match ->
+            val sender = TextUtil.getPlayerName(match.group(1)).lowercase()
+            val text = match.group(2).removeFormatting().trim()
             val now = System.nanoTime()
             when {
-                lootsharedRegex.matches(text) -> lootshared[sender] = now
+                lootsharedRegex.matches(text) -> {
+                    lootshared[sender] = now
+                    return@onChatMessageCancelable General.HiddenMessage.LOOTSHARE !in General.hideMessages
+                }
                 RareMob.fromName(spawnShareRegex.find(text)?.groupValues?.get(1).orEmpty()) != null -> spawners[sender] = now
             }
+            true
         }
 
         Register.onTick(5) { update() }

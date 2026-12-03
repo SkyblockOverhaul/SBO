@@ -82,7 +82,7 @@ object Tracker {
             }
             val coins = matchResult.group(1).replace(",", "").toIntOrNull() ?: 0
             if (coins > 0) trackItem("COINS", coins)
-            true
+            General.HiddenMessage.DIANA !in General.hideMessages
         }
 
         Register.onChatMessageCancelable(Pattern.compile("(.*?) §efound a §cPhoenix §epet!(.*?)$")) { _, matchResult ->
@@ -119,7 +119,10 @@ object Tracker {
         Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! §eYou dug out a (.*?)§e!$")) { _, matchResult ->
             if (!(lastBurrow == BurrowType.MOB && lastSpawnedMob == "Sphinx")) lastBurrow = BurrowType.TREASURE
             when (val drop = matchResult.group(1).drop(2)) {
-                "Griffin Feather", "Mythos Fragment" -> trackItem(drop, 1)
+                "Griffin Feather", "Mythos Fragment" -> {
+                    trackItem(drop, 1)
+                    return@onChatMessageCancelable General.HiddenMessage.DIANA !in General.hideMessages
+                }
                 "Braided Griffin Feather" -> RareDrops.onBraidedFeather()
             }
             true
@@ -144,7 +147,7 @@ object Tracker {
             )
         ) { _, matchResult ->
             trackShard(matchResult.group(3), matchResult.group(2))
-            true
+            General.HiddenMessage.CHARM !in General.hideMessages
         }
 
         Register.onChatMessageCancelable(

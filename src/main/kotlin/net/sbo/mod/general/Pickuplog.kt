@@ -52,7 +52,7 @@ object Pickuplog {
         }
 
         Register.onChatMessageCancelable(
-            Pattern.compile("""^.*Sacks.*\s+(?:§.)?\+\d+ items\..*\(Last \d+s\.\)(?:§.)*$""")
+            Pattern.compile("""^.*Sacks.*\s+(?:§.)?\+[\d,]+ items?\..*\(Last \d+s\.\)(?:§.)*$""")
         ) { message, _ ->
             var cancel = true
             if (World.isInSkyblock()) {

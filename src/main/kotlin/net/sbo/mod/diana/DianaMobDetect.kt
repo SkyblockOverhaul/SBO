@@ -29,12 +29,14 @@ import net.sbo.mod.utils.overlay.OverlayExamples
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
+import net.sbo.mod.settings.categories.General
 import kotlin.math.roundToInt
 import net.sbo.mod.utils.Player as SboPlayer
 import net.sbo.mod.utils.TextUtil
 
 object DianaMobDetect {
-    private val cocoonedMobRegex = Regex("^§a§lCAUGHT!.*?You cocooned a (?<name>.+?)!.*$")
+    private val cocoonedMobRegex = Pattern.compile("^§a§lCAUGHT!.*?You cocooned a (?<name>.+?)!.*$")
 
     private const val MYTHO_MOB_TYPE_CHAR = ""
 
@@ -190,10 +192,10 @@ object DianaMobDetect {
             }
         }
 
-        Register.onChatMessage(
+        Register.onChatMessageCancelable(
             cocoonedMobRegex
         ) { _, matchResult ->
-            val name = matchResult.groups["name"]?.value ?: return@onChatMessage
+            val name = matchResult.group("name")
             val cleanName = name.removeFormatting()
 
             val rare = RareMob.fromName(cleanName)
@@ -217,6 +219,7 @@ object DianaMobDetect {
                 // Cocooned a rare mob, so announce it
                 announceCocoon(displayName)
             }
+            General.HiddenMessage.COCOON !in General.hideMessages
         }
 
         Register.onTick(1) {
