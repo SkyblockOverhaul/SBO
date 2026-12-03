@@ -95,6 +95,9 @@ object CrownOfAvarice {
     private var lastHelmet: ItemStack? = null
     private var lastTrackerOn = false
     private var lastAlphaBlocked = false
+
+    /** False while outside the hub or without a Diana spade. Coins gained then do not count, see [resetBaselines]. */
+    private var wasDiana = false
     private var lastRateTime = 0L
 
     // Set by updateLines, the overlay is refreshed on the next tick: never while the game is still starting, and
@@ -131,9 +134,17 @@ object CrownOfAvarice {
         // world change), so comparing the reference each tick finds every change without reading the lore.
         // Rates (/h, maxed in) move with the playtime, they are refreshed every few seconds while it runs.
         Register.onTick(1) {
-            if (!World.isInHub() || !DianaState.hasSpade) return@onTick
+            if (!World.isInHub() || !DianaState.hasSpade) {
+                wasDiana = false
+                return@onTick
+            }
 
             val stack = mc.player?.inventory?.getItem(39)
+            if (!wasDiana) {
+                wasDiana = true
+                resetBaselines()
+                lastHelmet = null
+            }
             val trackerOn = tracker != null
             val blocked = alphaBlocked
             // Turning the tracker on or the alpha data coming in or going reads the worn CoA again
@@ -211,7 +222,11 @@ object CrownOfAvarice {
         }
     }
 
-    // Reads the worn CoA and counts its gained coins, only when the helmet changed (see the tick in init)
+    /**
+     * Reads the worn CoA and counts its gained coins, only when the helmet changed (see the tick in init).
+     * A worn CoA that is not the primary one becomes the primary one. Its coins are the new baseline.
+     * So every CoA leveled counts, not only the first one.
+     */
     private fun onHelmetChanged(stack: ItemStack?) {
         helmet = stack
         val worn = if (helmet.isCrownOfAvarice()) ItemLookup(helmet!!) else null
@@ -234,8 +249,7 @@ object CrownOfAvarice {
             primaryCoaUuid = DataManager.dianaStatsData.currentCoaUuid
         }
 
-        // Set the first detected CoA as the primary one if we don't have a saved one yet
-        if (primaryCoaUuid == null && worn != null && tracker != null) {
+        if (worn != null && tracker != null && worn.uuid != primaryCoaUuid) {
             primaryCoaUuid = worn.uuid
             DataManager.dianaStatsData.currentCoaUuid = worn.uuid
 
@@ -246,9 +260,6 @@ object CrownOfAvarice {
                 DataManager.dianaTrackerMayorData,
                 DataManager.dianaTrackerSessionData
             ).forEach { it.items.CURRENT_COA_START_COINS = startCoins }
-
-            Chat.chat("§6[SBO] §aYour worn CoA was automatically set as your primary CoA. It's used to track your coins and profit/h.", true)
-            Chat.chat("§6[SBO] §7Wearing a different CoA? Use §e/sbosetprimarycoa §7to switch.", true)
         }
 
         // Only trust the coins if the CoA on our head is the primary one.
@@ -285,6 +296,18 @@ object CrownOfAvarice {
         }
 
         updateLines()
+    }
+
+    /**
+     * Sets the baseline of all trackers to unset. The next read of the worn CoA sets it again without counting.
+     * Called when Diana starts again, so coins the CoA gained outside of Diana never count.
+     */
+    private fun resetBaselines() {
+        listOf(
+            DataManager.dianaTrackerTotalData,
+            DataManager.dianaTrackerMayorData,
+            DataManager.dianaTrackerSessionData
+        ).forEach { it.items.CURRENT_COA_START_COINS = -1L }
     }
 
     private fun isSameItemSameComponents(previous: ItemStack, current: ItemStack): Boolean {
@@ -452,9 +475,12 @@ object CrownOfAvarice {
     }
 
     /** Profit/h = total CoA profit / hours played */
-    fun getProfitPerHour(): Double {
+    fun getProfitPerHour(): Double = getProfitPerHour(tracker)
+
+    /** CoA profit per hour of CoA playtime of [tracker]. The loot overlay passes its own tracker here. */
+    fun getProfitPerHour(tracker: DianaTracker?): Double {
         val hours = (tracker?.items?.coaTime ?: 0L) / 3_600_000.0
-        return if (hours > 0.0) getProfit() / hours else 0.0
+        return if (hours > 0.0) getProfit(tracker) / hours else 0.0
     }
 
     /** Total profit from leveling COAs with this tracker */
