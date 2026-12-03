@@ -388,7 +388,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
     private fun statRows(tracker: DianaTracker, type: Trackers.TrackerMode): List<Row> {
         val timer = timer(type)
-        val totalProfit = totalProfit(tracker)
+        val totalProfit = shownProfit(tracker)
         val burrowsPerHr = DianaRates.getBurrowsPerHr(tracker, timer)
         val profitPerHr = profitPerHour(tracker, totalProfit)
         val rows = mutableListOf(
@@ -434,7 +434,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             Entry(data.short, data.color, NumberUtil.formatNumber(amount, withCommas = true) + ls)
         }
         val timer = timer(type)
-        val totalProfit = totalProfit(tracker)
+        val totalProfit = shownProfit(tracker)
         val profitPerHr = profitPerHour(tracker, totalProfit)
         val burrowsPerHr = DianaRates.getBurrowsPerHr(tracker, timer)
         val head = CompactLine("Loot", listOfNotNull(
@@ -479,8 +479,8 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         return when (val row = rowId(id)) {
             "coins" -> coinBreakdown(tracker)
             "profit" -> {
-                val totalProfit = totalProfit(tracker)
-                profitBreakdown(NumberUtil.formatNumber(profitPerHour(tracker, totalProfit)), profitPerBurrow(tracker, totalProfit), CrownOfAvarice.getProfitPerHour())
+                val totalProfit = shownProfit(tracker)
+                profitBreakdown(NumberUtil.formatNumber(profitPerHour(tracker, totalProfit)), profitPerBurrow(tracker, totalProfit), CrownOfAvarice.getProfit(tracker))
             }
             null -> null
             // The lootshare count of a combined line
@@ -494,11 +494,15 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         else -> SboTimerManager.timerMayor
     }
 
-    // Item profit per hour played plus the CoA profit per hour
+    /** Profit per hour of Diana playtime. [totalProfit] already holds the CoA profit, see [shownProfit]. */
     private fun profitPerHour(tracker: DianaTracker, totalProfit: Long): Double {
         val playTimeHrs = tracker.items.TIME.toDouble() / TimeUnit.HOURS.toMillis(1)
-        return (if (playTimeHrs > 0) totalProfit / playTimeHrs else 0.0) + CrownOfAvarice.getProfitPerHour()
+        return if (playTimeHrs > 0) totalProfit / playTimeHrs else 0.0
     }
+
+    /** The profit the overlay shows. It is the item profit plus the CoA profit of the same tracker. */
+    private fun shownProfit(tracker: DianaTracker): Long =
+        totalProfit(tracker) + CrownOfAvarice.getProfit(tracker).toLong()
 
     private fun profitPerBurrow(tracker: DianaTracker, totalProfit: Long): Any {
         val totalBurrows = tracker.items.TOTAL_BURROWS
@@ -513,10 +517,10 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         ${GOLD}Scavenger: $AQUA${NumberUtil.formatNumber(tracker.items.SCAVENGER_COINS)}
         """.trimIndent()
 
-    private fun profitBreakdown(profitPerHr: Any, profitPerBurrow: Any, coaProfitPerHr: Number): String =
+    private fun profitBreakdown(profitPerHr: Any, profitPerBurrow: Any, coaProfit: Number): String =
         "$GOLD$profitPerHr coins/hr\n" +
             "$GOLD$profitPerBurrow coins/burrow\n" +
-            "$GOLD${NumberUtil.formatNumber(coaProfitPerHr)} coa coins/hr"
+            "$GOLD${NumberUtil.formatNumber(coaProfit)} from CoA"
 
     private fun lsDetails(data: LootItemData, tracker: DianaTracker): String {
         val itemNameLs = "${data.id}_LS"
@@ -594,7 +598,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             else -> SboTimerManager.timerMayor
         }
         val totalBurrows = tracker.items.TOTAL_BURROWS
-        val totalProfitValue = totalProfit(tracker)
+        val totalProfitValue = shownProfit(tracker)
         val playTimeHrs = tracker.items.TIME.toDouble() / TimeUnit.HOURS.toMillis(1)
         val totalEvents = DataManager.pastDianaEventsData.events.size
 
@@ -602,14 +606,14 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val bphText = if (burrowsPerHr.isNaN()) "" else " $GRAY[$AQUA$burrowsPerHr$GRAY/${AQUA}hr$GRAY]"
         val editedText = if (tracker.edited) " $GRAY(edited)" else ""
 
-        val coaProfitPerHr = CrownOfAvarice.getProfitPerHour()
-        val profitPerHr = NumberUtil.formatNumber((if (playTimeHrs > 0) totalProfitValue / playTimeHrs else 0.0) + coaProfitPerHr)
+        val coaProfit = CrownOfAvarice.getProfit(tracker)
+        val profitPerHr = NumberUtil.formatNumber(if (playTimeHrs > 0) totalProfitValue / playTimeHrs else 0.0)
         val profitPerBurrow = if (totalBurrows > 0) NumberUtil.formatNumber(totalProfitValue / totalBurrows) else 0.0
 
         val stats = mutableListOf(
             OverlayTextLine("${GRAY}Total Burrows: $AQUA${NumberUtil.formatNumber(totalBurrows, withCommas = true)}$bphText$editedText"),
             createCoinLine(tracker),
-            createProfitLine(totalProfitValue, profitPerHr, profitPerBurrow, coaProfitPerHr)
+            createProfitLine(totalProfitValue, profitPerHr, profitPerBurrow, coaProfit)
         )
 
         stats.add(timerLine)
@@ -632,7 +636,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             }
     }
 
-    private fun createProfitLine(totalProfitValue: Long, profitPerHr: Any, profitPerBurrow: Any, coaProfitPerHr: Number): OverlayTextLine {
+    private fun createProfitLine(totalProfitValue: Long, profitPerHr: Any, profitPerBurrow: Any, coaProfit: Number): OverlayTextLine {
         val pphText = if (profitPerHr == "NaN" || profitPerHr == "0.0") "" else "$GRAY[$AQUA$profitPerHr$GRAY/${AQUA}hr$GRAY]"
         return OverlayTextLine("${YELLOW}Total Profit: $AQUA${NumberUtil.formatNumber(totalProfitValue)} $pphText")
             .onHover { drawContext, textRenderer ->
@@ -642,7 +646,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
                 RenderUtils2D.drawHoveringString(drawContext,
                     "$GOLD$profitPerHr coins/hr\n" +
                             "$GOLD$profitPerBurrow coins/burrow\n" +
-                            "$GOLD${NumberUtil.formatNumber(coaProfitPerHr)} coa coins/hr",
+                            "$GOLD${NumberUtil.formatNumber(coaProfit)} from CoA",
                     mouseX, mouseY, textRenderer)
             }
     }
