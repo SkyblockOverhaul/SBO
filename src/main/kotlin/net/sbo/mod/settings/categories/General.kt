@@ -16,7 +16,7 @@ object General : Category("General") {
         IMPLOSION("Implosion", "All implosion messages."),
         SACKS("Sacks", "All sack messages."),
         KILL_COMBO("Kill Combo", "The Kill Combo gain and expired messages."),
-        LOOTSHARE("Lootshare", "The lootshare party messages of SBO users."),
+        LOOTSHARE("Lootshare", "Only hides the lootshare party messages of SBO users in chat. The lootshare party overlay still sees them and keeps working."),
         CHARM("Charm", "The CHARM shard messages of Diana mobs."),
         COCOON("Cocoon", "The CAUGHT cocoon messages."),
     }
