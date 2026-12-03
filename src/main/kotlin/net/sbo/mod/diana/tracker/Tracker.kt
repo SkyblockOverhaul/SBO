@@ -134,7 +134,8 @@ object Tracker {
         }
 
         Register.onChatMessageCancelable(
-            Pattern.compile("^§d§lWOW! (.*?) §6found a §2Mythological Dye.*$")
+            Pattern.compile("^[A-Z ]*WOW! (.*?) \\w+ a Mythological Dye.*$"),
+            noFormatting = true
         ) { _, matchResult ->
             val player = matchResult.group(1).removeFormatting().lowercase().trim()
             if (player.contains(Player.getName()?.lowercase()?.trim().orEmpty())) RareDrops.onMythologicalDye()
