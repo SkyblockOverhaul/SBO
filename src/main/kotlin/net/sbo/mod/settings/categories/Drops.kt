@@ -29,6 +29,23 @@ object Drops : Category("Drops") {
         CRETAN_URN("Cretan Urn"),
     }
 
+    /** The drops with a chat, title or party announce. The constant name is the item id. */
+    enum class AnnounceDrop(override val label: String) : Option {
+        CHIMERA("Chimera"),
+        SHIMMERING_WOOL("Shimmering Wool"),
+        BRAIN_FOOD("Brain Food"),
+        LOOTING_7("Looting 7"),
+        MINOS_RELIC("Minos Relic"),
+        MANTI_CORE("Manti-core"),
+        FATEFUL_STINGER("Fateful Stinger"),
+        DAEDALUS_STICK("Daedalus Stick"),
+        BRAIDED_GRIFFIN_FEATHER("Braided Griffin Feather"),
+        MYTHOLOGICAL_DYE("Mythological Dye"),
+        MYTH_THE_FISH("Myth the Fish"),
+        CROWN_OF_GREED("Crown of Greed"),
+        HILT_OF_REVELATIONS("Hilt of Revelations"),
+    }
+
     init {
         sub {
             this.title = "Announcer"
@@ -58,6 +75,12 @@ object Drops : Category("Drops") {
     var lootAnnouncerParty by boolean(true) {
         this.name = literal("Loot Party Announcer")
         this.description = literal("Announces chimera/wool/stinger/food in party chat.")
+    }
+
+    var announcedDrops by options(AnnounceDrop.entries) {
+        this.name = literal("Announced Drops")
+        this.since = "0.8.1-beta.4"
+        this.description = literal("The drops that get a chat, screen and party announce. Deselected drops are still tracked.")
     }
 
     var sendSinceMessage by boolean(true) {
