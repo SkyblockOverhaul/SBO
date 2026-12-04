@@ -43,49 +43,47 @@ class SboFolderTest {
 
     private fun names(dir: Path) = dir.listDirectoryEntries().map { it.name }.toSet()
 
-    /** Every old file and folder, as an older SBO left them. */
-    private val oldNames = setOf(
-        "config.jsonc", "config.jsonc.bak", "SboData.json", "dianaTrackerMayor.json", "partyFinderConfigState.json",
-        "alpha", "backup", "themes", "sounds",
-    )
+    /** What stays in config/sbo for every account after the old files moved out. */
+    private val sharedNames = setOf("config.jsonc", "config.jsonc.bak", "themes", "sounds", "migration-backups")
+
+    private fun zipEntries(zip: Path) = ZipFile(zip.toFile()).use { file -> file.entries().toList().map { it.name }.toSet() }
+
+    private val migration get() = root.resolve("migration-backups/account-folders")
 
     @Test
-    fun `the first account gets a copy, the old files stay for a downgrade`() {
+    fun `the first account gets a copy, the old files go into a zip with a readme`() {
         oldInstall()
         val used = SboFolder.migrate(root, accountA)
 
         val account = root.resolve(accountA)
         assertEquals(account, used)
-        assertEquals(oldNames + setOf("legacy-owner.txt", "legacy-accounts.txt", accountA), names(root))
+        assertEquals(sharedNames + accountA, names(root))
         assertEquals("{\"mobsSinceInq\":12}", account.resolve("SboData.json").readText())
         assertEquals("{\"year\":528}", account.resolve("dianaTrackerMayor.json").readText())
         assertTrue(account.resolve("alpha/dianaTrackerMayor.json").exists())
-        assertTrue(account.resolve("themes/mine.json").exists())
-        assertTrue(account.resolve("config.jsonc.bak").exists())
+        // Settings and own themes are the same for every account, they stay in config/sbo
+        assertFalse(account.resolve("themes").exists())
+        assertFalse(account.resolve("config.jsonc").exists())
         assertFalse(account.resolve("sounds").exists())
-        // The old backups stay where the older SBO has them
+        // The old backups stay in the zip only
         assertFalse(account.resolve("backup").exists())
-        // What an older SBO reads after a downgrade is unchanged
-        assertEquals("{\"mobsSinceInq\":12}", root.resolve("SboData.json").readText())
         assertTrue(SboFolder.ownsLegacyFiles(root, accountA))
         assertFalse(SboFolder.ownsLegacyFiles(root, accountB))
 
-        // One zip of the old files next to the old backups, without the old backups
-        val zips = root.resolve("backup").listDirectoryEntries("*.zip").map { it.name }
-        assertEquals(2, zips.size)
-        val newZip = root.resolve("backup").resolve(zips.single { it != "SBOBackup_20261101_120000.zip" })
-        val entries = ZipFile(newZip.toFile()).use { zip -> zip.entries().toList().map { it.name }.toSet() }
+        // Everything an older SBO needs after a downgrade, unzipped next to the settings
+        assertEquals(setOf("files.zip", "README.txt", "accounts.txt", "copied.txt"), names(migration))
         assertEquals(
             setOf(
-                "config.jsonc", "config.jsonc.bak", "SboData.json", "dianaTrackerMayor.json",
-                "partyFinderConfigState.json", "alpha/dianaTrackerMayor.json", "themes/mine.json",
+                "SboData.json", "dianaTrackerMayor.json", "partyFinderConfigState.json", "alpha/dianaTrackerMayor.json",
+                "backup/SBOBackup_20261101_120000.zip",
             ),
-            entries,
+            zipEntries(migration.resolve("files.zip")),
         )
+        assertTrue(migration.resolve("README.txt").readText().contains("Unzip files.zip into config/sbo"))
     }
 
     @Test
-    fun `a downgrade and a new update lose nothing of the account data`() {
+    fun `a downgrade and a new update lose nothing, the older version's files go into a folder of their own`() {
         oldInstall()
         SboFolder.migrate(root, accountA)
         file("$accountA/SboData.json", "{\"mobsSinceInq\":40}")
@@ -96,7 +94,12 @@ class SboFolderTest {
 
         assertEquals(root.resolve(accountA), SboFolder.migrate(root, accountA))
         assertEquals("{\"mobsSinceInq\":40}", root.resolve(accountA).resolve("SboData.json").readText())
-        assertEquals("{\"mobsSinceInq\":13}", root.resolve("SboData.json").readText())
+        assertEquals(sharedNames + accountA, names(root))
+        val leftovers = root.resolve("migration-backups").listDirectoryEntries("leftovers-*").single()
+        assertEquals(setOf("SboData.json", "dianaTrackerMayor.json"), zipEntries(leftovers.resolve("files.zip")))
+        assertTrue(leftovers.resolve("README.txt").exists())
+        // The first zip is untouched, it still holds the files from before the update
+        assertTrue("dianaTrackerMayor.json" in zipEntries(migration.resolve("files.zip")))
     }
 
     @Test
@@ -124,12 +127,41 @@ class SboFolderTest {
             val dir = root.resolve(account)
             assertEquals("{\"mobsSinceInq\":12}", dir.resolve("SboData.json").readText())
             assertEquals("{\"year\":528}", dir.resolve("dianaTrackerMayor.json").readText())
-            assertTrue(dir.resolve("themes/mine.json").exists())
             assertTrue(SboFolder.ownsLegacyFiles(root, account))
         }
         assertTrue(root.resolve(accountC).listDirectoryEntries().isEmpty())
         assertFalse(SboFolder.ownsLegacyFiles(root, accountC))
-        assertEquals("{\"mobsSinceInq\":12}", root.resolve("SboData.json").readText())
+        assertEquals(sharedNames + setOf(accountA, accountB, accountC), names(root))
+    }
+
+    @Test
+    fun `the folders of 0_8_1-beta_3 move out of config sbo, a waiting account still gets its copy`() {
+        // beta.3 left the old files in config/sbo, gave account A its copy and kept its lists there
+        oldInstall()
+        file("$accountA/SboData.json", """{"mobsSinceInq":30}""")
+        file("legacy-accounts.txt", "$accountA\n$accountB")
+        file("legacy-owner.txt", accountA)
+
+        SboFolder.migrate(root, accountB)
+
+        assertEquals(sharedNames + setOf(accountA, accountB), names(root))
+        assertEquals("{\"mobsSinceInq\":12}", root.resolve(accountB).resolve("SboData.json").readText())
+        assertEquals("{\"mobsSinceInq\":30}", root.resolve(accountA).resolve("SboData.json").readText())
+        assertTrue(SboFolder.ownsLegacyFiles(root, accountA))
+        assertTrue(SboFolder.ownsLegacyFiles(root, accountB))
+    }
+
+    @Test
+    fun `a fresh install keeps only the shared files, its first account counts as the one with the old files`() {
+        file("sounds/inq.ogg", "sound")
+
+        SboFolder.migrate(root, accountA)
+        SboFolder.migrate(root, accountB)
+
+        assertEquals(setOf("sounds", "migration-backups", accountA, accountB), names(root))
+        assertEquals(setOf("README.txt", "accounts.txt", "copied.txt"), names(migration))
+        assertTrue(SboFolder.ownsLegacyFiles(root, accountA))
+        assertFalse(SboFolder.ownsLegacyFiles(root, accountB))
     }
 
     @Test
@@ -169,5 +201,27 @@ class SboFolderTest {
         SboFolder.normalizeConfigDir("sbo", config, "SBO", "sbo", caseSensitive = false)
         assertEquals(setOf("sbo"), names(config))
         assertEquals("x", config.resolve("sbo/marker.txt").readText())
+    }
+
+    @Test
+    fun `the newest settings of an account folder become the shared ones, own themes are copied over`() {
+        file("config.jsonc", "{\"old\":1}").toFile().setLastModified(1_000_000L)
+        file("$accountA/config.jsonc", "{\"a\":1}").toFile().setLastModified(2_000_000L)
+        file("$accountB/config.jsonc", "{\"b\":1}").toFile().setLastModified(3_000_000L)
+        file("$accountA/themes/mine.json", """{"from":"a"}""")
+        file("$accountB/themes/mine.json", """{"from":"b"}""")
+        file("themes/kept.json", "{}")
+
+        SboFolder.shareSettings(root)
+        assertEquals("{\"b\":1}", root.resolve("config.jsonc").readText())
+        assertTrue(root.resolve("themes/kept.json").exists())
+        assertTrue(root.resolve("themes/mine.json").exists())
+        // The account folders keep theirs for a downgrade
+        assertEquals("{\"a\":1}", root.resolve("$accountA/config.jsonc").readText())
+
+        // Saved since: the shared settings are newer and stay
+        file("config.jsonc", "{\"shared\":1}").toFile().setLastModified(4_000_000L)
+        SboFolder.shareSettings(root)
+        assertEquals("{\"shared\":1}", root.resolve("config.jsonc").readText())
     }
 }

@@ -51,6 +51,7 @@ import net.sbo.mod.partyfinder.PartyEventHints
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.partyfinder.PartyFinderSocket
 import net.sbo.mod.partyfinder.OwnStats
+import net.sbo.mod.partyfinder.EventRecord
 import net.sbo.mod.partyfinder.StatReporter
 import net.sbo.mod.partyfinder.gui.PartyFinderGui
 import net.sbo.mod.profileviewer.ProfileViewerGui
@@ -106,14 +107,15 @@ object SBOKotlin : ClientModInitializer {
 	internal val logger = LoggerFactory.getLogger(MOD_ID)
 
 	// Before the config registers, it drops the options that moved out of it (master volume, auto sync).
-	// The account folder comes first, the accounts that used an older version get a copy of its files there.
+	// The account folder comes first, the accounts that used an older version get a copy of its files there, and settings
+	// an earlier version kept in an account folder become the shared ones.
 	init {
 		SboFolder.migrate()
 		SoundHandler.readLegacyMasterVolume()
 		CloudSync.readLegacyAutoSync()
 	}
 
-	val settings = Settings.apply { load(SboFolder.account) }
+	val settings = Settings.apply { load(SboFolder.shared) }
 
 	lateinit var version: String
 	lateinit var mcVersion: String
@@ -209,6 +211,7 @@ object SBOKotlin : ClientModInitializer {
 		PartyFinderSocket.init()
 		OwnStats.init()
 		StatReporter.init()
+		EventRecord.init()
 		BurrowDetector.init()
 		BurrowMap.init()
 		PreciseGuessBurrow.init()

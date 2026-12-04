@@ -6,6 +6,8 @@ import org.spongepowered.asm.mixin.transformer.meta.MixinMerged
 
 /**
  * Finds other mods that hook into the Diana tracker, so the report can name them. Checked once per game.
+ *
+ * Modifying this code can get you banned from the SBO API.
  */
 internal object BphGuard {
     private const val MAX_MODS = 10
@@ -23,11 +25,11 @@ internal object BphGuard {
         "net.sbo.mod.diana.tracker.MayorReset",
         "net.sbo.mod.utils.data.DataManager",
         "net.sbo.mod.utils.data.ProfileData",
-        "net.sbo.mod.utils.data.TrackerSeal",
         "net.sbo.mod.utils.data.configs.diana.DianaItemsData",
         "net.sbo.mod.utils.data.configs.diana.DianaTrackerMayorData",
         "net.sbo.mod.utils.game.Mayor",
         "net.sbo.mod.partyfinder.StatReporter",
+        "net.sbo.mod.partyfinder.EventRecord",
         "net.sbo.mod.partyfinder.BphGuard",
     )
 

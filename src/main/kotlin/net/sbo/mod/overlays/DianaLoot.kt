@@ -8,6 +8,7 @@ import net.sbo.mod.config.nextOption
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.overlays.OverlayUtils.LootItemData
+import net.sbo.mod.partyfinder.StatReporter
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.diana.DianaRates.calcPercentOneReflectively
 import net.sbo.mod.utils.TextUtil.removeFormatting
@@ -443,6 +444,8 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             Row(null, "Playtime", null, formatPlaytime(tracker.items.TIME), if (timer.isRunning()) null else "Paused")
         )
         if (type == Trackers.TrackerMode.TOTAL) rows += Row(null, "Events", null, DataManager.pastDianaEventsData.events.size.toString())
+        // What other players see in the party finder, counted by the SBO server from the reports of this event
+        if (type == Trackers.TrackerMode.EVENT) StatReporter.partyFinderBph?.let { rows += Row(null, "Party Finder", null, "$it/h") }
         return rows
     }
 
@@ -664,13 +667,12 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
         val burrowsPerHr = DianaRates.getBurrowsPerHr(tracker, timer)
         val bphText = if (burrowsPerHr.isNaN()) "" else " $GRAY[$AQUA$burrowsPerHr$GRAY/${AQUA}hr$GRAY]"
-        val editedText = if (tracker.edited) " $GRAY(edited)" else ""
 
         val profitPerHr = NumberUtil.formatNumber(if (playTimeHrs > 0) totalProfitValue / playTimeHrs else 0.0)
         val profitPerBurrow = if (totalBurrows > 0) NumberUtil.formatNumber(totalProfitValue / totalBurrows) else 0.0
 
         val stats = mutableListOf(
-            OverlayTextLine("${GRAY}Total Burrows: $AQUA${NumberUtil.formatNumber(totalBurrows, withCommas = true)}$bphText$editedText"),
+            OverlayTextLine("${GRAY}Total Burrows: $AQUA${NumberUtil.formatNumber(totalBurrows, withCommas = true)}$bphText"),
             createCoinLine(tracker),
             createProfitLine(totalProfitValue, profitPerHr, profitPerBurrow, tracker)
         )

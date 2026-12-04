@@ -5,6 +5,7 @@ import net.sbo.mod.diana.DianaStats
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.partyfinder.PartyFinderManager
+import net.sbo.mod.partyfinder.StatReporter
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.settings.categories.PartyCommands
 import net.sbo.mod.diana.DianaRates.calcPercentOne
@@ -127,8 +128,8 @@ object PartyCommands {
         PartyCommand(listOf("!burrows", "!burrow"), { settings.dianaPartyCommands }) {
             val burrows = dianaTrackerMayorData.items.TOTAL_BURROWS
             val perHr = DianaRates.getBurrowsPerHr(dianaTrackerMayorData, SboTimerManager.timerMayor)
-            val edited = if (dianaTrackerMayorData.edited) " (edited)" else ""
-            "Burrows: ${formatNumber(burrows, withCommas = true)} ($perHr/h)$edited"
+            val partyFinder = StatReporter.partyFinderBph?.let { " | Party Finder: $it/h" }.orEmpty()
+            "Burrows: ${formatNumber(burrows, withCommas = true)} ($perHr/h)$partyFinder"
         },
         PartyCommand(listOf("!relic", "!relics"), { settings.dianaPartyCommands }) {
             fmt("Relics", dianaTrackerMayorData.items.MINOS_RELIC, dianaTrackerMayorData.mobs.MINOS_CHAMPION)

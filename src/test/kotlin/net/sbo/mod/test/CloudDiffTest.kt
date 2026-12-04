@@ -129,8 +129,8 @@ class CloudDiffTest {
 
     @Test
     fun olderMayorTrackerLoses() {
-        val pcFiles = mapOf("dianaTrackerMayor.json" to """{"year":527,"items":{"CHIMERA":1},"resetCount":3}""")
-        val cloudFiles = mapOf("dianaTrackerMayor.json" to """{"year":526,"items":{"CHIMERA":5},"resetCount":6}""")
+        val pcFiles = mapOf("dianaTrackerMayor.json" to """{"year":527,"items":{"CHIMERA":1}}""")
+        val cloudFiles = mapOf("dianaTrackerMayor.json" to """{"year":526,"items":{"CHIMERA":5}}""")
         val result = CloudDiff.compare(pcFiles, cloudFiles)
         assertTrue(result.areas.isEmpty())
         val merged = mergeAll(pcFiles, cloudFiles, result)
@@ -302,11 +302,11 @@ class CloudDiffTest {
     fun resetOnOneSideIsKept() {
         val base = mapOf(
             "sbo_achievements.json" to """{"lastEventYear":527,"currentEventAchievements":{"1":true},"totalAchievements":{"1":2}}""",
-            "dianaTrackerMayor.json" to """{"year":527,"items":{"CHIMERA":5},"edited":true}""",
+            "dianaTrackerMayor.json" to """{"year":527,"items":{"CHIMERA":5}}""",
         )
         val pcFiles = mapOf(
             "sbo_achievements.json" to """{"lastEventYear":-1,"currentEventAchievements":{},"totalAchievements":{}}""",
-            "dianaTrackerMayor.json" to """{"year":0,"items":{"CHIMERA":0},"edited":false}""",
+            "dianaTrackerMayor.json" to """{"year":0,"items":{"CHIMERA":0}}""",
         )
         val result = CloudDiff.compare(pcFiles, base, base)
         assertTrue(result.areas.isEmpty())
@@ -317,7 +317,6 @@ class CloudDiffTest {
         val mayor = json(merged["dianaTrackerMayor.json"])
         assertEquals(0, mayor.get("year").asInt)
         assertEquals(0, mayor.getAsJsonObject("items").get("CHIMERA").asInt)
-        assertFalse(mayor.get("edited").asBoolean)
     }
 
     @Test
@@ -352,9 +351,9 @@ class CloudDiffTest {
 
     private val session = "dianaTrackerSession.json"
     private val resetKey = CloudDiff.resetKey(session)
-    private val sessionBase = mapOf(session to """{"items":{"CHIMERA":10,"time":5000},"mobs":{"INQ":40},"edited":false}""")
-    private val sessionReset = mapOf(session to """{"items":{"CHIMERA":1,"time":300},"mobs":{"INQ":2},"edited":false}""")
-    private val sessionPlayed = mapOf(session to """{"items":{"CHIMERA":12,"time":6000},"mobs":{"INQ":45},"edited":false}""")
+    private val sessionBase = mapOf(session to """{"items":{"CHIMERA":10,"time":5000},"mobs":{"INQ":40}}""")
+    private val sessionReset = mapOf(session to """{"items":{"CHIMERA":1,"time":300},"mobs":{"INQ":2}}""")
+    private val sessionPlayed = mapOf(session to """{"items":{"CHIMERA":12,"time":6000},"mobs":{"INQ":45}}""")
 
     @Test
     fun sessionResetOnOnePcIsKept() {
@@ -372,7 +371,7 @@ class CloudDiffTest {
     @Test
     fun deletedTrackerFileStaysReset() {
         // A deleted file comes back empty when SBO starts
-        val deleted = mapOf(session to """{"items":{"CHIMERA":0,"time":0},"mobs":{"INQ":0},"edited":false}""")
+        val deleted = mapOf(session to """{"items":{"CHIMERA":0,"time":0},"mobs":{"INQ":0}}""")
         val result = CloudDiff.compare(deleted, sessionBase, sessionBase)
         assertTrue(result.areas.isEmpty())
         assertEquals(0, json(mergeAll(deleted, sessionBase, result)[session]).getAsJsonObject("items").get("CHIMERA").asInt)
@@ -422,8 +421,8 @@ class CloudDiffTest {
 
     private val mayor = "dianaTrackerMayor.json"
     private val past = "pastDianaEvents.json"
-    private fun mayorOf(year: Int, chimeras: Int, time: Int, resets: Int = 4, at: Long = 0) =
-        """{"year":$year,"items":{"CHIMERA":$chimeras,"time":$time,"COA Start Coins":-1},"mobs":{"INQ":${chimeras * 10}},"edited":false,"resetCount":$resets,"lastTrackedAt":$at}"""
+    private fun mayorOf(year: Int, chimeras: Int, time: Int, at: Long = 0) =
+        """{"year":$year,"items":{"CHIMERA":$chimeras,"time":$time,"COA Start Coins":-1},"mobs":{"INQ":${chimeras * 10}},"lastTrackedAt":$at}"""
     private fun pastOf(vararg events: String) = """{"events":[${events.joinToString(",")}]}"""
     private fun chimeras(tracker: JsonObject) = tracker.getAsJsonObject("items").get("CHIMERA").asInt
     private fun pastEvent(merged: Map<String, String>, year: Int) =
@@ -433,8 +432,8 @@ class CloudDiffTest {
     fun newMayorOnBothPcsAddsBothEvents() {
         // At the last sync year 527 had 10 chimeras. Both PCs played on, then the election moved both to 528.
         val base = mapOf(mayor to mayorOf(527, 10, 1000, at = 100), past to pastOf())
-        val pcFiles = mapOf(mayor to mayorOf(528, 2, 200, resets = 5, at = 900), past to pastOf(mayorOf(527, 12, 1200, resets = 0, at = 300)))
-        val cloudFiles = mapOf(mayor to mayorOf(528, 3, 300, resets = 5, at = 800), past to pastOf(mayorOf(527, 15, 1500, resets = 0, at = 400)))
+        val pcFiles = mapOf(mayor to mayorOf(528, 2, 200, at = 900), past to pastOf(mayorOf(527, 12, 1200, at = 300)))
+        val cloudFiles = mapOf(mayor to mayorOf(528, 3, 300, at = 800), past to pastOf(mayorOf(527, 15, 1500, at = 400)))
         val result = CloudDiff.compare(pcFiles, cloudFiles, base)
         assertTrue(result.areas.isEmpty())
         val merged = mergeAll(pcFiles, cloudFiles, result)
@@ -456,7 +455,7 @@ class CloudDiffTest {
     @Test
     fun newMayorOnOnePcKeepsTheOtherPcsCounts() {
         val base = mapOf(mayor to mayorOf(527, 10, 1000), past to pastOf())
-        val moved = mapOf(mayor to mayorOf(528, 2, 200, resets = 5), past to pastOf(mayorOf(527, 12, 1200, resets = 0)))
+        val moved = mapOf(mayor to mayorOf(528, 2, 200), past to pastOf(mayorOf(527, 12, 1200)))
         val stayed = mapOf(mayor to mayorOf(527, 15, 1500), past to pastOf())
 
         // This PC is in the new year, the cloud still has the old one with 5 more chimeras
@@ -478,8 +477,8 @@ class CloudDiffTest {
     @Test
     fun newMayorWithoutLastSync() {
         // A new PC in the new year, the cloud still holds last year's event
-        val fresh = mapOf(mayor to mayorOf(528, 0, 0, resets = 0), past to pastOf())
-        val cloudFiles = mapOf(mayor to mayorOf(527, 15, 1500), past to pastOf(mayorOf(526, 4, 400, resets = 0)))
+        val fresh = mapOf(mayor to mayorOf(528, 0, 0), past to pastOf())
+        val cloudFiles = mapOf(mayor to mayorOf(527, 15, 1500), past to pastOf(mayorOf(526, 4, 400)))
         val result = CloudDiff.compare(fresh, cloudFiles)
         assertTrue(result.areas.isEmpty())
         val merged = mergeAll(fresh, cloudFiles, result)
@@ -489,16 +488,28 @@ class CloudDiffTest {
     }
 
     @Test
+    fun fieldsOfOlderVersionsDropOutWithoutAsking() {
+        val base = mapOf(mayor to """{"year":527,"items":{"CHIMERA":10},"edited":false,"resetCount":2}""")
+        val pcFiles = mapOf(mayor to """{"year":527,"items":{"CHIMERA":10}}""")
+        val cloudFiles = mapOf(mayor to """{"year":527,"items":{"CHIMERA":10},"edited":true,"resetCount":5,"seal":"x"}""")
+        for (last in listOf(base, null)) {
+            val result = CloudDiff.compare(pcFiles, cloudFiles, last)
+            assertTrue(result.areas.isEmpty())
+            val merged = json(mergeAll(pcFiles, cloudFiles, result)[mayor])
+            assertFalse(merged.has("edited") || merged.has("resetCount") || merged.has("seal"))
+        }
+    }
+
+    @Test
     fun sameMayorYearAddsCounts() {
         val base = mapOf(mayor to mayorOf(527, 10, 1000, at = 100))
-        val pcFiles = mapOf(mayor to mayorOf(527, 12, 1200, resets = 5, at = 300))
-        val cloudFiles = mapOf(mayor to mayorOf(527, 15, 1500, resets = 6, at = 200))
+        val pcFiles = mapOf(mayor to mayorOf(527, 12, 1200, at = 300))
+        val cloudFiles = mapOf(mayor to mayorOf(527, 15, 1500, at = 200))
         val result = CloudDiff.compare(pcFiles, cloudFiles, base)
         assertTrue(result.areas.isEmpty())
         val merged = json(mergeAll(pcFiles, cloudFiles, result)[mayor])
         assertEquals(17, chimeras(merged))
         assertEquals(1700, merged.getAsJsonObject("items").get("time").asInt)
-        assertEquals(6, merged.get("resetCount").asInt)
         assertEquals(300, merged.get("lastTrackedAt").asInt)
     }
 

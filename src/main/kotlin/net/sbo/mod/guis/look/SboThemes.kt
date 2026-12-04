@@ -107,7 +107,7 @@ object SboThemes {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; allowTrailingComma = true; allowComments = true }
 
-    private val folder: File get() = SboFolder.account.resolve("themes").toFile()
+    private val folder: File get() = SboFolder.shared.resolve("themes").toFile()
 
     @Serializable
     private data class ThemeFile(

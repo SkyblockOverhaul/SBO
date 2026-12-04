@@ -128,7 +128,7 @@ All trackers move with `/sboguis`.
 | **Look** | New box look with font, background, opacity and outline options, or the legacy text look (`/sbolegacylook`) |
 | **Prices** | Bazaar & AH, NPC for some items, or NPC only (Ironman). Instasell or sell offer for bazaar items |
 | **Past Events** | View the trackers of past Diana events with `/sboevents` |
-| **AFK Timeout** | Pauses the trackers after inactivity (15 to 900 seconds) |
+| **AFK Pause** | The trackers pause after 15 seconds without a tracked burrow, mob or drop |
 | **Assume All LS** | Assumes loot share on all Kings, Inquisitors and Manticores |
 
 ### Loot Announcers
@@ -317,8 +317,10 @@ Set them in the **Keybinds** category of the SBO settings. All are unbound by de
 
 ## Configuration
 
-- **Config Location**: `config/sbo/`
+- **Config Location**: `config/sbo/`, settings and themes there are the same for every Minecraft account
+- **Account Data**: `config/sbo/<account UUID>/`, trackers and the rest of the data of each Minecraft account
 - **Sounds Folder**: `config/sbo/sounds/`
+- **Old Files**: `config/sbo/migration-backups/`, the files of older SBO versions as a zip, with a README on how to go back
 - **Overlays**: move them with `/sboguis`
 
 All settings are in:

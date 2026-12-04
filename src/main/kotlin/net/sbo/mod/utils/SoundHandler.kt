@@ -73,7 +73,7 @@ object SoundHandler {
 
     // Must run before the config registers, ResourcefulConfig drops the old option from config.jsonc
     fun readLegacyMasterVolume() {
-        val config = SboFolder.account.resolve("config.jsonc").toFile()
+        val config = SboFolder.shared.resolve("config.jsonc").toFile()
         legacyMasterVolume = runCatching {
             JsonParser.parseString(config.readText()).asJsonObject
                 .getAsJsonObject("Customization")?.get("masterVolume")?.asFloat

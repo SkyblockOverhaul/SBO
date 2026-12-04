@@ -90,8 +90,14 @@ object PartyFinderApi {
     fun reportParty(body: PartyReportBody, onError: (PfError) -> Unit, onSuccess: () -> Unit) =
         SboApi.authedPost("/pf/parties/report", json.encodeToString(body)).handle<JsonElement>(onError) { onSuccess() }
 
-    fun reportStats(body: StatsReportBody, onError: (PfError) -> Unit, onSuccess: () -> Unit) =
-        SboApi.authedPost("/pf/stats/report", json.encodeToString(body)).handle<JsonElement>(onError) { onSuccess() }
+    internal fun reportStats(body: StatsReportBody, onError: (PfError) -> Unit, onSuccess: (StatsReportAnswer) -> Unit) =
+        SboApi.authedPost("/pf/stats/report", json.encodeToString(body)).handle<JsonElement>(onError) { data ->
+            onSuccess(if (data is JsonObject) json.decodeFromJsonElement<StatsReportAnswer>(data) else StatsReportAnswer())
+        }
+
+    /** The server's copy of the account's event record, see EventRecord. */
+    internal fun eventRecord(onError: (PfError) -> Unit, onSuccess: (EventRecordData) -> Unit) =
+        SboApi.authedGet("/pf/stats/eventRecord").handle(onError, onSuccess)
 
     /** Reads a `/pf` answer; [onSuccess] gets `data` (JsonNull for calls without data). */
     @PublishedApi
