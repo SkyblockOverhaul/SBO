@@ -579,7 +579,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     private fun coaDetails(tracker: DianaTracker): String {
         val excluded = if (Trackers.excludeCoaFromProfit) " $GRAY(excluded)" else ""
         return "$YELLOW${BOLD}CoA Coins\n" +
-            "${GOLD}Coins leveled into your CoAs: $AQUA${NumberUtil.formatNumber(tracker.items.COA_COINS, withCommas = true)}\n" +
+            "${GOLD}Coins leveled into your CoAs: $AQUA${NumberUtil.formatNumber(tracker.items.COA_COINS)}\n" +
             "${GOLD}Profit: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfit(tracker))}$excluded\n" +
             "${GOLD}Profit/h: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfitPerHour(tracker))}"
     }
@@ -722,7 +722,8 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         "FISH_COINS",
         "COA_COINS",
         "CURRENT_COA_START_COINS",
-        "COA_TIME"
+        "COA_TIME",
+        "COA_MAXED"
     )
 
     /** Used up items (shurikens), their worth counts against the profit. */

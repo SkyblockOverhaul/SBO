@@ -75,7 +75,7 @@ object PartyCommands {
     }
 
     private val helpCommands = listOf(
-        "!chim", "!chimls", "!stick", "!relic", "!feathers",
+        "!chim", "!chimls", "!stick", "!relic", "!dye", "!feathers",
         "!profit", "!playtime", "!mobs", "!burrows", "!mf",
         "!stats <playername>",
         "!since (chim, chimls, relic, stick, inq, king, manti, core, corels, wool, woolls)"

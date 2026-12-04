@@ -261,7 +261,6 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sboresetstatstracker` | - | Reset the stats tracker |
 | `/sboreloadstats` | - | Reload the stats from the data file |
 | `/sbolegacylook <yes\|no>` | - | Switch all trackers to the legacy look or keep the new one |
-| `/sbosetprimarycoa` | - | Set the equipped helmet as your primary Crown of Avarice |
 | `/sboresetcoasession` | - | Reset the CoA session tracker |
 | `/sboresetcoaevent` | - | Reset the CoA event tracker |
 | `/sbosounds` | - | Open the custom sounds window |
