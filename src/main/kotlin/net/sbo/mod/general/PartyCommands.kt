@@ -128,7 +128,7 @@ object PartyCommands {
         PartyCommand(listOf("!burrows", "!burrow"), { settings.dianaPartyCommands }) {
             val burrows = dianaTrackerMayorData.items.TOTAL_BURROWS
             val perHr = DianaRates.getBurrowsPerHr(dianaTrackerMayorData, SboTimerManager.timerMayor)
-            val partyFinder = StatReporter.partyFinderBph?.let { " | Party Finder: $it/h" } ?: ""
+            val partyFinder = StatReporter.partyFinderBph?.let { " | Party Finder: $it/h" }.orEmpty()
             "Burrows: ${formatNumber(burrows, withCommas = true)} ($perHr/h)$partyFinder"
         },
         PartyCommand(listOf("!relic", "!relics"), { settings.dianaPartyCommands }) {

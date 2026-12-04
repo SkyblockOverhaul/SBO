@@ -15,6 +15,7 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.GameCloseEvent
 import net.sbo.mod.utils.game.Mayor
+import net.sbo.mod.utils.time.TimeUtil
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
@@ -74,7 +75,7 @@ internal object EventRecord {
 
     /** Something was tracked: [burrows] dug (0 for a mob or a drop), at [now]. */
     @Synchronized
-    internal fun onTracked(burrows: Int, now: Long = System.currentTimeMillis()) {
+    internal fun onTracked(burrows: Int, now: Long = TimeUtil.currentTimeMillis()) {
         if (!counting()) return
         ensureLoaded()
         val key = ProfileData.current to Mayor.mayorElectedYear
@@ -110,7 +111,7 @@ internal object EventRecord {
      * Once per game and account: the server's copy of the record replaces a lower local count, e.g. on a second PC or
      * after the file was lost. [then] runs afterwards in any case, a failure keeps the local counts.
      */
-    internal fun syncWithServer(now: Long = System.currentTimeMillis(), then: () -> Unit) {
+    internal fun syncWithServer(now: Long = TimeUtil.currentTimeMillis(), then: () -> Unit) {
         if (synced || now - syncTriedAt < SYNC_RETRY_MS) return then()
         syncTriedAt = now
         PartyFinderApi.eventRecord(onError = { error ->
@@ -123,7 +124,7 @@ internal object EventRecord {
                 copy.profiles.forEach { remote ->
                     val years = profiles.getOrPut(remote.id) { mutableMapOf() }
                     val server = Counts(remote.burrows, remote.playtimeMs)
-                    years[year] = merged(years[year] ?: Counts(), server, (remote.id to year) in startedHere)
+                    years[year] = merged(years[year] ?: Counts(), server, remote.id to year in startedHere)
                 }
                 synced = true
                 dirty = true
@@ -196,7 +197,7 @@ internal object EventRecord {
 
     /** The higher of two counts of the same profile and term, never their sum: both counted the same play. */
     internal fun higher(a: Counts, b: Counts): Counts =
-        if (b.burrows > a.burrows || (b.burrows == a.burrows && b.playtimeMs > a.playtimeMs)) b else a
+        if (b.burrows > a.burrows || b.burrows == a.burrows && b.playtimeMs > a.playtimeMs) b else a
 
     /** Only the current and the last mayor term. */
     internal fun prune(all: Map<String, Map<Int, Counts>>, year: Int): Map<String, Map<Int, Counts>> =

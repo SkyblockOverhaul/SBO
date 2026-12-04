@@ -17,6 +17,7 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.GameCloseEvent
 import net.sbo.mod.utils.game.Mayor
+import net.sbo.mod.utils.time.TimeUtil
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
@@ -46,7 +47,7 @@ internal object StatReporter {
     private const val TRIGGER_CLOSE = "close"
 
     private val jitterMs = Random.nextLong(MAX_JITTER_MS)
-    private val startedAt = System.currentTimeMillis()
+    private val startedAt = TimeUtil.currentTimeMillis()
 
     @Volatile private var lastSent: BphReport? = null
     /** When the last report went out, and when the last one was taken. A failed one is tried again after a minute. */
@@ -70,7 +71,7 @@ internal object StatReporter {
         Register.onTick(20) { tick() }
     }
 
-    private fun tick(now: Long = System.currentTimeMillis()) {
+    private fun tick(now: Long = TimeUtil.currentTimeMillis()) {
         // Leaving SkyBlock (lobby, another game): the last numbers go out now
         if (wasOnSkyblock && !HypixelModApi.isOnSkyblock) report(TRIGGER_LEAVE, now)
         wasOnSkyblock = HypixelModApi.isOnSkyblock
@@ -80,7 +81,7 @@ internal object StatReporter {
                 startSent = true
                 report(TRIGGER_START, now)
             }
-            now - lastOkAt >= (paceMs ?: (INTERVAL_MS + jitterMs)) -> report(TRIGGER_SCHEDULED, now)
+            now - lastOkAt >= paceMs ?: INTERVAL_MS + jitterMs -> report(TRIGGER_SCHEDULED, now)
             hourDue() -> report(TRIGGER_HOUR, now)
         }
     }
@@ -109,7 +110,7 @@ internal object StatReporter {
     }
 
     /** Sends the event record if it changed since the last report. [trigger] says why, see [StatsReportBody.trigger]. */
-    internal fun report(trigger: String, now: Long = System.currentTimeMillis()) {
+    internal fun report(trigger: String, now: Long = TimeUtil.currentTimeMillis()) {
         // Only from the main network: burrows on the Alpha Network don't count. After an account switch the record belongs
         // to the other account.
         if (!SboKey.get().startsWith("sbo") || Mayor.mayorElectedYear == 0 || HypixelModApi.isAlpha || DataManager.alphaActive || !SboFolder.sameAccount()) return

@@ -138,7 +138,7 @@ class SboFolderTest {
     fun `the folders of 0_8_1-beta_3 move out of config sbo, a waiting account still gets its copy`() {
         // beta.3 left the old files in config/sbo, gave account A its copy and kept its lists there
         oldInstall()
-        file("$accountA/SboData.json", "{\"mobsSinceInq\":30}")
+        file("$accountA/SboData.json", """{"mobsSinceInq":30}""")
         file("legacy-accounts.txt", "$accountA\n$accountB")
         file("legacy-owner.txt", accountA)
 
@@ -208,8 +208,8 @@ class SboFolderTest {
         file("config.jsonc", "{\"old\":1}").toFile().setLastModified(1_000_000L)
         file("$accountA/config.jsonc", "{\"a\":1}").toFile().setLastModified(2_000_000L)
         file("$accountB/config.jsonc", "{\"b\":1}").toFile().setLastModified(3_000_000L)
-        file("$accountA/themes/mine.json", "{\"from\":\"a\"}")
-        file("$accountB/themes/mine.json", "{\"from\":\"b\"}")
+        file("$accountA/themes/mine.json", """{"from":"a"}""")
+        file("$accountB/themes/mine.json", """{"from":"b"}""")
         file("themes/kept.json", "{}")
 
         SboFolder.shareSettings(root)
