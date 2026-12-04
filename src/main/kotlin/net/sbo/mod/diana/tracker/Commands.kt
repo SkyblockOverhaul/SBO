@@ -42,7 +42,7 @@ internal object Commands {
 
         Register.command("sboresetmayortracker") {
             ConfirmGui.confirmReset("Reset the event tracker?", "The tracker of this Diana event starts from zero, what it has now is kept in the past events.") {
-                MayorReset.reset(notifyEvenIfAllZero = true, byPlayer = true)
+                MayorReset.reset(notifyEvenIfAllZero = true)
             }
         }
 

@@ -37,7 +37,6 @@ object AccountSwitch {
         val from = SboFolder.uuid
         SBOKotlin.settings.save()
         DataManager.switchAccount { SboFolder.switchAccount() }
-        SBOKotlin.settings.loadFrom(SboFolder.account)
         CloudSync.onAccountSwitch()
         OverlayManager.reloadPositions()
         SBOKotlin.logger.info("[sbo] Switched the SBO settings and data from account $from to ${SboFolder.uuid}")

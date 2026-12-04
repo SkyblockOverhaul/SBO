@@ -15,8 +15,6 @@ data class SboData(
     var whatsNewOpenedVersion: String = "",
     var whatsNewChatVersion: String = "",
     var downloadMsg: Boolean = false,
-    /** Set once the Diana trackers were saved with a seal, from then on a missing seal means an edited file. */
-    internal var trackersSealed: Boolean = false,
     var hideTrackerLines: MutableSet<String> = mutableSetOf(),
     var collapsedOverlays: MutableSet<String> = mutableSetOf(), // overlay names collapsed with their eye, only in the inventory
     var trackerOrder: MutableMap<String, MutableList<String>> = mutableMapOf(), // "loot"/"mobs"/"stats" -> line keys for the "Custom" sort, missing lines go last

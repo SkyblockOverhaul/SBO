@@ -381,12 +381,6 @@ object Trackers : Category("Trackers") {
         }
     }
 
-    var afkTimeout by int(60) {
-        this.name = literal("AFK Timeout")
-        this.description = literal("Pause the trackers if it is not modified for this amount of seconds. Minimum 15, maximum 900 seconds is allowed.")
-        this.range = 15..900
-    }
-
     var assumeAllLS by boolean(false) {
         this.name = literal("Assume All LS")
         this.description = literal("Assumes you get loot share on all Kings, Inquisitors and Manticores. This works around the LOOT SHARE! message not being always sent by the server, but might inflate your numbers if you don't actually do enough damage to these mobs for lootshare. To reduce false positives a bit (not fully!), you need to be 32 blocks nearby the rare mob when it died.")

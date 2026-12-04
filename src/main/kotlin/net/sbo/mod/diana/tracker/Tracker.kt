@@ -19,6 +19,7 @@ import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.data.ProfileData
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.Player
+import net.sbo.mod.partyfinder.EventRecord
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.Item
@@ -295,6 +296,7 @@ object Tracker {
         DianaMobs.updateLines()
         DianaLoot.updateLines()
         SboTimerManager.updateAllActivity()
+        EventRecord.onTracked(if (itemName == "TOTAL_BURROWS") amount else 0)
         AchievementManager.trackAchievementsItem(dianaTrackerMayorData)
         AchievementManager.trackSince()
 

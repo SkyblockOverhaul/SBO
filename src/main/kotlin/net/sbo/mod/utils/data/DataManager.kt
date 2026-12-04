@@ -186,17 +186,13 @@ object DataManager {
         val modConfigDir = File(FabricLoader.getInstance().configDir.toFile(), modName)
         val dataFile = File(modConfigDir, fileName)
         dataFile.parentFile.mkdirs()
-        // Compared without the seal, its random IV would make every save of a tracker look changed
         val tree = fileTree(data as Any, fileName)
         val content = tree.toString()
         if (lastWritten[dataFile.path] == content && dataFile.exists()) return
-        if (writeJsonAtomically(dataFile, if (data is DianaTracker) TrackerSeal.sealed(tree.asJsonObject, fileName) else tree)) {
+        if (writeJsonAtomically(dataFile, tree)) {
             lastWritten[dataFile.path] = content
         }
     }
-
-    // The seal is made from the same tree that gets written, the timers change the tracker while it saves
-    private fun sealedTree(data: DianaTracker, fileName: String) = TrackerSeal.sealed(fileTree(data, fileName).asJsonObject, fileName)
 
     /** What a data object looks like in its file: the Diana files also hold the other SkyBlock profiles, see ProfileData. */
     private fun fileTree(data: Any, fileName: String): JsonElement {
@@ -227,8 +223,6 @@ object DataManager {
                 field.set(this, data)
                 if (data is SboData) ProfileData.current = data.lastProfileId.ifEmpty { ProfileData.UNASSIGNED }
             }
-        // The save right after loading seals the trackers
-        sboData.trackersSealed = true
         SBOKotlin.logger.info("All data loaded successfully.")
     }
 
@@ -293,7 +287,7 @@ object DataManager {
         if (!dataFile.exists()) {
             ProfileData.clearOthers(fileName)
             val data = defaultSupplier()
-            writeJsonAtomically(dataFile, sealedTree(data, fileName))
+            writeJsonAtomically(dataFile, fileTree(data, fileName))
             return data
         }
 
@@ -311,56 +305,24 @@ object DataManager {
                 if (oldTime > 0 && !ProfileData.hasProfiles(tree)) {
                     tree = tree.deepCopy().apply { remove("seal"); getAsJsonObject("items").addProperty("time", oldTime) }
                     SBOKotlin.logger.info("[$modName] Old DianaTracker time format detected and migrated.")
-                    writeJsonAtomically(dataFile, TrackerSeal.sealed(tree.deepCopy(), fileName))
+                    writeJsonAtomically(dataFile, tree)
                 }
             }
 
-            tree = checkSeal(modName, tree, dataFile, fileName)
             gson.fromJson(ProfileData.split(fileName, tree), clazz)
         } catch (_: JsonSyntaxException) {
             SBOKotlin.logger.error("[$modName] Error parsing JSON in $fileName, resetting to default tracker data.")
             ProfileData.clearOthers(fileName)
             val data = defaultSupplier()
-            writeJsonAtomically(dataFile, sealedTree(data, fileName))
+            writeJsonAtomically(dataFile, fileTree(data, fileName))
             data
         } catch (e: Exception) {
             SBOKotlin.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
             ProfileData.clearOthers(fileName)
             val data = defaultSupplier()
-            writeJsonAtomically(dataFile, sealedTree(data, fileName))
+            writeJsonAtomically(dataFile, fileTree(data, fileName))
             data
         }
-    }
-
-    /**
-     * Checks the seal of a whole tracker file, all SkyBlock profiles in it together. Changes made outside SBO are undone
-     * with the sealed copy. A file without a usable seal stays as it is and every profile in it is marked as edited.
-     * Returns the tree to load.
-     */
-    private fun checkSeal(modName: String, tree: JsonObject, dataFile: File, fileName: String): JsonObject {
-        val original = TrackerSeal.original(tree, fileName)
-        if (original != null) {
-            if (!TrackerSeal.changed(tree, original)) return tree
-            SBOKotlin.logger.warn("[$modName] $fileName was changed outside of SBO, restored the last saved values")
-            writeJsonAtomically(dataFile, TrackerSeal.sealed(original.deepCopy(), fileName))
-            return original
-        }
-        // A missing seal is fine until the first sealed save, and in alpha copies older versions wrote
-        val unsealed = !TrackerSeal.isSealed(tree) && (!sboData.trackersSealed || fileName.contains('/'))
-        fun isEdited(part: JsonObject) = part.get("edited")?.takeIf { it.isJsonPrimitive }?.asBoolean == true
-        // Already marked: the whole file, or every profile in it
-        val profiles = (tree.get("profiles") as? JsonObject)?.entrySet()?.mapNotNull { it.value as? JsonObject }
-        val edited = if (profiles != null) profiles.all(::isEdited) else isEdited(tree)
-        if (unsealed || edited) return tree
-        val marked = tree.deepCopy().apply {
-            remove("seal")
-            val all = get("profiles") as? JsonObject
-            if (all == null) addProperty("edited", true)
-            else all.entrySet().forEach { (_, profile) -> (profile as? JsonObject)?.addProperty("edited", true) }
-        }
-        SBOKotlin.logger.warn("[$modName] $fileName has no usable seal, the tracker is marked as edited")
-        writeJsonAtomically(dataFile, TrackerSeal.sealed(marked.deepCopy(), fileName))
-        return marked
     }
 
     private fun saveAllData() {
@@ -501,11 +463,8 @@ object DataManager {
                 SBOKotlin.settings.save()
             }
             DataReset.Part.TRACKERS -> {
-                val resets = dianaTrackerMayorData.resetCount
                 dianaTrackerMayorData.reset()
                 dianaTrackerMayorData.year = net.sbo.mod.utils.game.Mayor.mayorElectedYear
-                // It counts as a reset by the player, the BPH report tells the SBO server about it
-                dianaTrackerMayorData.resetCount = resets + 1
                 dianaTrackerSessionData.reset()
                 if (allProfiles) DATA_SAVER_EXECUTOR.execute {
                     resetOtherEventTrackers()
@@ -543,21 +502,17 @@ object DataManager {
     }
 
     /**
-     * Resets the event tracker of every other SkyBlock profile like the one of the current profile. Each one keeps its
-     * resetCount plus one. The BPH report then still sees the reset on that profile. Save thread only, so a save never
-     * writes half of the change.
+     * Resets the event tracker of every other SkyBlock profile like the one of the current profile. Save thread only, so
+     * a save never writes half of the change.
      */
     private fun resetOtherEventTrackers() {
         val year = net.sbo.mod.utils.game.Mayor.mayorElectedYear
-        ProfileData.othersOf(ProfileData.MAYOR).replaceAll { _, tree ->
-            val resets = tree.get("resetCount")?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
-            trackerTree(DianaTrackerMayorData(year = year, resetCount = resets + 1))
-        }
+        ProfileData.othersOf(ProfileData.MAYOR).replaceAll { _, _ -> trackerTree(DianaTrackerMayorData(year = year)) }
     }
 
     /** Own theme files are not in the data backups, so they move into a folder of their own there. */
     private fun moveThemesToBackup() {
-        val themes = SboFolder.account.resolve("themes")
+        val themes = SboFolder.shared.resolve("themes")
         if (!Files.isDirectory(themes)) return
         val target = backupDir().toPath().resolve("themes-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")))
         Files.createDirectories(target.parent)
@@ -840,7 +795,6 @@ object DataManager {
         // Snapshot before the swap, the single thread executor backs it up before the next save
         val snapshot = exportAll()
         DATA_SAVER_EXECUTOR.execute { createBackup(dataDir, snapshot) }
-        val resets = dianaTrackerMayorData.resetCount
         // The timers write their playtime into the trackers, so they have to move over to the restored ones
         SboTimerManager.beforeTrackerSwap()
         parsed.forEach { (field, value) ->
@@ -848,8 +802,6 @@ object DataManager {
             field.set(this, value)
         }
         otherProfiles.forEach { (fileName, rest) -> ProfileData.othersOf(fileName).apply { clear(); putAll(rest) } }
-        // A restore counts as a reset of the tracker
-        dianaTrackerMayorData.resetCount = maxOf(resets, dianaTrackerMayorData.resetCount) + 1
         SboTimerManager.afterTrackerSwap()
         saveAllDataThreaded()
     }

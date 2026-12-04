@@ -54,7 +54,7 @@ object SboApi {
     internal fun authedPost(path: String, body: String = "{}"): HttpRequestHandle =
         authed { headers -> Http.sendPostRequest("$API_URL$path", body, headers) }
 
-    private fun authedGet(path: String): HttpRequestHandle =
+    internal fun authedGet(path: String): HttpRequestHandle =
         authed { headers -> Http.sendGetRequest("$API_URL$path", headers) }
 
     /**

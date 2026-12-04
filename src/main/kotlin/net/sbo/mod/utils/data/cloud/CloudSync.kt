@@ -213,7 +213,7 @@ object CloudSync {
         }
 
     fun readLegacyAutoSync() {
-        val config = SboFolder.account.resolve("config.jsonc").toFile()
+        val config = SboFolder.shared.resolve("config.jsonc").toFile()
         legacyAutoSync = runCatching {
             JsonParser.parseString(config.readText()).asJsonObject
                 .getAsJsonObject("Cloud Sync")?.get("autoSync")?.asBoolean
@@ -643,7 +643,7 @@ object CloudSync {
         )
 
     private fun configFile(): File {
-        val base = SboFolder.account.resolve(SBOKotlin.settings.file)
+        val base = SboFolder.shared.resolve(SBOKotlin.settings.file)
         val json = File("$base.json")
         return if (json.exists()) json else File("$base.jsonc")
     }

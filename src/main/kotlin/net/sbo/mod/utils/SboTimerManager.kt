@@ -1,7 +1,5 @@
 package net.sbo.mod.utils
 
-import net.sbo.mod.settings.categories.Trackers
-import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.data.configs.diana.DianaTracker
 import net.sbo.mod.utils.data.DataManager
@@ -11,11 +9,14 @@ import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KMutableProperty1
 
-internal fun getInactivityLimitNanos(): Long {
-    return TimeUnit.SECONDS.toNanos(
-        Trackers.afkTimeout.toLong().coerceAtLeast(15L)
-    )
-}
+/**
+ * The trackers pause after this many seconds without a tracked burrow, mob or drop, the same for everyone.
+ *
+ * Modifying this value can get you banned from the SBO API.
+ */
+internal const val AFK_TIMEOUT_SECONDS = 15L
+
+internal fun getInactivityLimitNanos(): Long = TimeUnit.SECONDS.toNanos(AFK_TIMEOUT_SECONDS)
 
 object SboTimerManager {
     private val activeTimers = mutableSetOf<SBOTimer>()
@@ -146,10 +147,6 @@ object SboTimerManager {
                 }
 
                 storedTimeMs = TimeUnit.NANOSECONDS.toMillis(elapsedNanoTime)
-
-                if (this == timerTotal) { // message is sent three times otherwise for each timer
-                    Chat.chat("§6[SBO] §ePausing playtime timer due to inactivity threshold of ${TimeUnit.NANOSECONDS.toSeconds(inactivityLimit)} seconds being reached.", true)
-                }
 
                 pauseWithoutRemoving()
                 return false
