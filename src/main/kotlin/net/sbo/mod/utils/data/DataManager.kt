@@ -789,8 +789,8 @@ object DataManager {
     /**
      * Stores the current Diana data as profile `storeAs` and loads the data of `loadFrom` (null: empty data) for profile
      * `newId`. [pick] gets the current profile and the file names and returns those three. With [keepOwn] a file that
-     * `loadFrom` has nothing in keeps what `newId` has, like its drop counters. True when the loaded data came from the
-     * data without a profile.
+     * `loadFrom` has nothing in keeps what `newId` has, and the drop counters of both come together (ProfileData.merge).
+     * True when the loaded data came from the data without a profile.
      */
     private fun moveProfiles(keepOwn: Boolean = false, pick: (old: String, files: List<String>) -> Triple<String, String, String?>): Boolean =
         swapTrackers { fields, files ->
@@ -803,7 +803,13 @@ object DataManager {
             val trees = files.map { file ->
                 val taken = loadFrom?.let { ProfileData.othersOf(file).remove(it) }
                 val own = ProfileData.othersOf(file)[newId]
-                if (keepOwn && own != null && (taken == null || ProfileData.isEmpty(file, taken))) own else taken ?: JsonObject()
+                when {
+                    !keepOwn || own == null -> taken ?: JsonObject()
+                    taken == null || ProfileData.isEmpty(file, taken) -> own
+                    // The drop counters of both, like an answer "Add to this profile"
+                    !ProfileData.countsAsOwnData(file) -> ProfileData.merge(file, own, taken)
+                    else -> taken
+                }
             }
             // The new profile is loaded now, an empty copy of it among the others would only come back later
             files.forEach { file -> ProfileData.othersOf(file).remove(newId) }
