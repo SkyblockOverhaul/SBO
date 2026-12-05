@@ -365,6 +365,9 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     private const val ORDER = "loot"
     private val ITEM_IDS = LOOT_ITEMS.map { it.id }
 
+    /** The stat lines that only have a hover and can't be hidden. */
+    private val TOOLTIP_ROWS = setOf("burrows", "coins", "profit")
+
     private fun itemOf(row: Row): String? = row.id?.removeSuffix("_LS")
 
     data class View(
@@ -438,14 +441,12 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val burrowsPerHr = DianaRates.getBurrowsPerHr(tracker, timer)
         val profitPerHr = profitPerHour(tracker, totalProfit)
         val rows = mutableListOf(
-            Row(null, "Burrows", null, NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS, withCommas = true), if (burrowsPerHr.isNaN()) null else "$burrowsPerHr/h"),
+            Row("burrows", "Burrows", null, NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS, withCommas = true), if (burrowsPerHr.isNaN()) null else "$burrowsPerHr/h"),
             Row("coins", "Coins", null, NumberUtil.formatNumber(tracker.items.COINS), null, valueClass = "coins"),
             Row("profit", "Profit", null, NumberUtil.formatNumber(totalProfit), if (profitPerHr > 0.0) "${NumberUtil.formatNumber(profitPerHr)}/h" else null, valueClass = "profit"),
             Row(null, "Playtime", null, formatPlaytime(tracker.items.TIME), if (timer.isRunning()) null else "Paused")
         )
         if (type == Trackers.TrackerMode.TOTAL) rows += Row(null, "Events", null, DataManager.pastDianaEventsData.events.size.toString())
-        // What other players see in the party finder, counted by the SBO server from the reports of this event
-        if (type == Trackers.TrackerMode.EVENT) StatReporter.partyFinderText?.let { rows += Row(null, "Party Finder", null, it) }
         return rows
     }
 
@@ -517,14 +518,15 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
                 updateLines()
             }
             "reset" -> askResetSession()
-            // Coins and profit only have a tooltip
-            else -> rowId(id)?.takeIf { it != "coins" && it != "profit" }?.let(::toggleHidden)
+            // Burrows, coins and profit only have a tooltip
+            else -> rowId(id)?.takeIf { it !in TOOLTIP_ROWS }?.let(::toggleHidden)
         }
     }
 
     override fun tooltip(id: String): String? {
         val tracker = getDianaTracker(Trackers.lootTracker) ?: return null
         return when (val row = rowId(id)) {
+            "burrows" -> verifiedBph()
             "coins" -> coinBreakdown(tracker)
             "profit" -> {
                 val totalProfit = shownProfit(tracker)
@@ -559,6 +561,16 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     private fun profitPerBurrow(tracker: DianaTracker, totalProfit: Long): Any {
         val totalBurrows = tracker.items.TOTAL_BURROWS
         return if (totalBurrows > 0) NumberUtil.formatNumber(totalProfit / totalBurrows) else 0.0
+    }
+
+    /**
+     * The hover of the Burrows line in the Event tracker: what other players see in the party finder, counted by the SBO
+     * server from the reports of this event. Null in the other trackers and before the server sent a value.
+     */
+    private fun verifiedBph(): String? {
+        if (Trackers.lootTracker != Trackers.TrackerMode.EVENT) return null
+        val text = StatReporter.partyFinderText ?: return null
+        return "$YELLOW${BOLD}Burrows/h\n${GOLD}Verified: $AQUA$text"
     }
 
     private fun coinBreakdown(tracker: DianaTracker): String =
