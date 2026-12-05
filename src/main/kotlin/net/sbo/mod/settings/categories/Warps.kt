@@ -29,6 +29,12 @@ object Warps : Category("Warps") {
         this.description = literal("The guess line and warp key leave the last burrow of a chain for after the burrows within 100 blocks of it, if that adds at most 30 blocks to the way. The spade then finds a new chain easier, with no other burrow close by.")
     }
 
+    var warpByTravelTime by boolean(false) {
+        this.name = literal("Warp By Travel Time")
+        this.since = "0.8.1-beta.4"
+        this.description = literal("The warp key warps when that gets you to the burrow faster than flying. SBO learns from your trips how fast you fly, also over hills and trees, and how long each warp takes you, /sbotravel shows it. Off compares the distances with the settings below.")
+    }
+
     var dontWarpIfBurrowClose by boolean(true) {
         this.name = literal("Don't Warp If Close")
         this.description = literal("If enabled, the warp key will not warp you if you are already within 60 blocks of a warp target (burrow, guess or rare mob waypoint).")
@@ -38,6 +44,7 @@ object Warps : Category("Warps") {
         this.range = 0..60
         this.slider = true
         this.name = literal("Warp Block Difference")
+        dependsOff(::warpByTravelTime)
         this.description = literal("The additional block difference to consider when warping to a waypoint. (0 to disable)")
     }
 
@@ -49,6 +56,7 @@ object Warps : Category("Warps") {
     var badWarpDistance by int(0) {
         this.range = 0..150
         this.name = literal("Bad Warp Distance")
+        dependsOff(::warpByTravelTime)
         this.description = literal("Blocks at which good warps are prioritized over bad ones (0 to disable). For example if you set it to 100 and Crypt is the closest burrow while Castle is the second closest, and Crypt is less than 100 blocks closer than Castle, then Castle will be chosen instead. This is because it's faster to AOTV out of Castle to reach that burrow due to the time needed to exit the Crypt area.")
     }
 

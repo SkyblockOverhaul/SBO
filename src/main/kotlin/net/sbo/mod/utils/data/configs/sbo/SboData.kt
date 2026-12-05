@@ -70,6 +70,10 @@ data class SboData(
     var oldDataQuestionProfile: String = "",
     /** The names Hypixel shows for the SkyBlock profiles (like Papaya), by profile id. */
     var profileNames: MutableMap<String, String> = mutableMapOf(),
+    /** How long flying takes this player compared to the default, learned by TravelTime. */
+    var travelFlyScale: Double = 1.0,
+    /** What each warp costs this player over flying from where it lands, in seconds, learned by TravelTime. */
+    var travelWarpSeconds: MutableMap<String, Double> = mutableMapOf(),
 ) {
     fun save() = DataManager.save(DataManager::sboData)
 }
