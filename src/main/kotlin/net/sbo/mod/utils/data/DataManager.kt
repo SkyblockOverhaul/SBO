@@ -30,6 +30,7 @@ import net.sbo.mod.utils.data.configs.partyfinder.PartyFinderConfigState
 import net.sbo.mod.utils.data.configs.sbo.SboData
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import java.io.*
+import java.lang.reflect.Field
 import java.nio.file.*
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -576,15 +577,21 @@ object DataManager {
      * profile without Diana data of its own it moves it there. It comes every time the player comes to a profile until
      * they answer, a little after the join, so it does not get lost between Hypixel's join messages. Every answer has
      * an undo, which asks again right away.
+     *
+     * Data from before the profiles that no profile took over, e.g. old files copied in after the player had tracked
+     * on every profile, is asked about on each profile with trackers of its own: the first button adds it to them.
      */
     private fun askAboutOldData(id: String, delayMs: Long = 15_000) {
         val owner = sboData.oldDataQuestionProfile
-        if (owner.isEmpty()) return
+        // No profile has it: the data waits for a profile, but the player came to every profile with trackers of its own
+        fun waitsForThisProfile() = id !in sboData.notOldDataProfiles && hasOwnData() && hasOtherData(ProfileData.UNASSIGNED)
+        if (owner.isEmpty() && !waitsForThisProfile()) return
         val question = ++oldDataQuestion
         TickScheduler.sleep(delayMs) {
             // Only while the player is still on that profile, the buttons act on the current one
             if (question != oldDataQuestion || ProfileData.current != id || sboData.oldDataQuestionProfile != owner || SBOKotlin.mc.player == null) return@sleep
-            if (id != owner && (id in sboData.notOldDataProfiles || hasOwnData() || !hasOtherData(owner))) return@sleep
+            if (owner.isEmpty() && !waitsForThisProfile()) return@sleep
+            if (owner.isNotEmpty() && id != owner && (id in sboData.notOldDataProfiles || hasOwnData() || !hasOtherData(owner))) return@sleep
             // Only the first click counts, and only on that profile
             var answered = false
             fun answer(action: () -> Unit) = ClickActionManager.registerAction {
@@ -613,6 +620,27 @@ object DataManager {
                     Chat.textComponent("§6[SBO] §e$text "),
                     Chat.textComponent("§7[Undo]", "Takes your answer back and asks again.", "/__sbo_run_clickable_action $action"),
                 )
+            }
+            if (owner.isEmpty()) {
+                val add = answer {
+                    val undo = addOldDataHere() ?: return@answer
+                    done("Your old trackers are added to $here.", undo)
+                }
+                val notHere = answer {
+                    sboData.notOldDataProfiles += id
+                    sboData.save()
+                    done("SBO won't ask on $here again. Your old trackers wait for your other profile.") { sboData.notOldDataProfiles -= id; true }
+                }
+                Chat.chat(
+                    Chat.textComponent("§6[SBO] §eDiana trackers are now kept per SkyBlock profile. SBO found trackers from before that are on no profile yet. Do they belong to $here?\n"),
+                    Chat.textComponent("§7[§aAdd to $here§7]", "Adds them to the trackers of this profile.", "/__sbo_run_clickable_action $add"),
+                    Chat.textComponent(
+                        " §7[§cOther profile§7]",
+                        "Leaves them for your other profile and does not ask on this profile again.",
+                        "/__sbo_run_clickable_action $notHere",
+                    ),
+                )
+                return@sleep
             }
             fun keep(text: String) = answer {
                 if (sboData.oldDataQuestionProfile == owner) sboData.oldDataQuestionProfile = ""
@@ -691,6 +719,42 @@ object DataManager {
         return true
     }
 
+    /**
+     * Adds the Diana data from before the profiles to the loaded profile, which has data of its own (ProfileData.merge).
+     * Returns the undo, null when no data waits for a profile anymore.
+     */
+    private fun addOldDataHere(): (() -> Boolean)? {
+        if (!hasOtherData(ProfileData.UNASSIGNED)) {
+            Chat.chat("§6[SBO] §eThose trackers are on another profile now, so nothing was added.")
+            return null
+        }
+        val (own, old, added) = swapTrackers { fields, files ->
+            val own = fields.map { trackerTree(it.get(this)) }
+            val old = files.map { ProfileData.othersOf(it).remove(ProfileData.UNASSIGNED) }
+            val loaded = files.indices.map { i ->
+                gson.fromJson(old[i]?.let { ProfileData.merge(files[i], own[i], it) } ?: own[i], fields[i].type)
+            }
+            loaded to Triple(own, old, loaded.map(::trackerTree))
+        }
+        CloudSync.onProfilesChanged()
+        return { takeOldDataOut(own, old, added) }
+    }
+
+    /**
+     * Undo of addOldDataHere: the profile gets back what it had and the old data waits again, as long as the trackers
+     * counted nothing since. Playtime does not count, the timers add it all the time.
+     */
+    private fun takeOldDataOut(own: List<JsonObject>, old: List<JsonObject?>, added: List<JsonObject>): Boolean {
+        fun counts(tree: JsonObject) = tree.deepCopy().apply { getAsJsonObject("items")?.apply { remove("time"); remove("CoA Time") } }
+        if (profileFields().map { trackerTree(it.get(this)) }.zip(added).any { (now, then) -> counts(now) != counts(then) }) return false
+        swapTrackers { fields, files ->
+            files.zip(old).forEach { (file, tree) -> tree?.let { ProfileData.othersOf(file)[ProfileData.UNASSIGNED] = it } }
+            fields.zip(own).map { (field, tree) -> gson.fromJson(tree, field.type) } to Unit
+        }
+        CloudSync.onProfilesChanged()
+        return true
+    }
+
     /** Undo of moveOldDataHere: the loaded data goes back to [to], as long as that profile got nothing new since. */
     private fun moveOldDataBack(to: String): Boolean {
         if (hasOtherData(to)) return false
@@ -728,13 +792,8 @@ object DataManager {
      * `loadFrom` has nothing in keeps what `newId` has, like its drop counters. True when the loaded data came from the
      * data without a profile.
      */
-    private fun moveProfiles(keepOwn: Boolean = false, pick: (old: String, files: List<String>) -> Triple<String, String, String?>): Boolean {
-        val fields = profileFields()
-        val files = fields.map { it.getAnnotation(DataField::class.java).fileName }
-        dirtyConfigs.removeAll(fields.map { it.name.replaceFirstChar { c -> c.uppercase() } }.toSet() + "SboData")
-        // The timers write their playtime into the trackers, so they have to move over to the new ones
-        SboTimerManager.beforeTrackerSwap()
-        val (loaded, fromUnassigned) = DATA_SAVER_EXECUTOR.submit<Pair<List<Any>, Boolean>> {
+    private fun moveProfiles(keepOwn: Boolean = false, pick: (old: String, files: List<String>) -> Triple<String, String, String?>): Boolean =
+        swapTrackers { fields, files ->
             val (storeAs, newId, loadFrom) = pick(ProfileData.current, files)
             files.zip(fields).forEach { (file, field) ->
                 val tree = gson.toJsonTree(field.get(this)).asJsonObject
@@ -751,7 +810,19 @@ object DataManager {
             ProfileData.current = newId
             sboData.lastProfileId = if (newId == ProfileData.UNASSIGNED) "" else newId
             fields.zip(trees).map { (field, tree) -> gson.fromJson(tree, field.type) } to (loadFrom == ProfileData.UNASSIGNED && newId != ProfileData.UNASSIGNED)
-        }.get()
+        }
+
+    /**
+     * Replaces the loaded Diana data with the data [change] returns for the profile fields. [change] runs on the data
+     * saver thread, so the old data is written first, and its second value is what this function returns.
+     */
+    private fun <T> swapTrackers(change: (fields: List<Field>, files: List<String>) -> Pair<List<Any>, T>): T {
+        val fields = profileFields()
+        val files = fields.map { it.getAnnotation(DataField::class.java).fileName }
+        dirtyConfigs.removeAll(fields.map { it.name.replaceFirstChar { c -> c.uppercase() } }.toSet() + "SboData")
+        // The timers write their playtime into the trackers, so they have to move over to the new ones
+        SboTimerManager.beforeTrackerSwap()
+        val (loaded, result) = DATA_SAVER_EXECUTOR.submit<Pair<List<Any>, T>> { change(fields, files) }.get()
         fields.zip(loaded).forEach { (field, data) -> field.set(this, data) }
         SboTimerManager.afterTrackerSwap()
         fields.forEach { dirtyConfigs.add(it.name.replaceFirstChar { c -> c.uppercase() }) }
@@ -761,7 +832,7 @@ object DataManager {
         DianaStats.updateLines()
         MagicFind.updateLines()
         CrownOfAvarice.updateLines()
-        return fromUnassigned
+        return result
     }
 
     // === CLOUD SYNC ===
