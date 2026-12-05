@@ -45,7 +45,7 @@ object CrownOfAvarice {
         "${GOLD}Profit is calculated by taking the difference between the price of a clean CoA and a maxed CoA\n" +
             "${GOLD}multiplied by the number of coins earned and divided by 1b (the amount of coins needed to max a CoA)."
 
-    private const val MAXED_MESSAGE = "§6[SBO] §aYour CoA just reached 1B coins! §7Put on your next CoA and SBO tracks it on its own."
+    private const val MAXED_MESSAGE = "§6[SBO] §aYour CoA just reached 1B coins! §7Put on your next CoA and SBO tracks it on its own. §b[Click]"
 
     private const val NOT_WORN = "No CoA worn. Put on a CoA to track it. Another CoA takes over the tracking on its own."
 
