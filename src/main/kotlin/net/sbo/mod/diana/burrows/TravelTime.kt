@@ -68,6 +68,8 @@ object TravelTime {
     /** A jump farther than this in one tick to within [ON_WARP] blocks of a warp is that warp. */
     private const val WARP_JUMP = 15.0
     private const val ON_WARP = 2.5
+    /** A trip that comes this close to a rare mob is a detour to fight it, also a lootshare. */
+    private const val RARE_MOB_DISTANCE = 20.0
 
     private class Surface(val minX: Int, val minZ: Int, val sizeX: Int, val sizeZ: Int, val topY: ByteArray, val treeTops: BitSet)
 
@@ -161,11 +163,14 @@ object TravelTime {
 
     private fun recordTick() {
         if (tripFrom == null) return
-        if (ticks == MAX_TICKS || !World.isInHub() || !DianaState.hasSpade) {
+        val pos = Player.getLastPosition()
+        if (
+            ticks == MAX_TICKS || !World.isInHub() || !DianaState.hasSpade ||
+            WaypointManager.getWaypointsOfType("rareMob").any { it.pos.distanceTo(pos) <= RARE_MOB_DISTANCE }
+        ) {
             tripFrom = null
             return
         }
-        val pos = Player.getLastPosition()
         if (ticks > 0 && hypot(pos.x - tickX[ticks - 1], pos.z - tickZ[ticks - 1]) > WARP_JUMP) {
             (listOf(hubWarpPoint) + AdditionalHubWarps.entries.map { it.warpPoint }).firstOrNull { it.pos.distanceTo(pos) <= ON_WARP }?.let {
                 landedOn = it
