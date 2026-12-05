@@ -22,6 +22,7 @@ import net.sbo.mod.utils.events.impl.entity.EntityHitEvent
 import net.sbo.mod.utils.events.impl.entity.EntityLoadEvent
 import net.sbo.mod.utils.events.impl.entity.EntityUnloadEvent
 import net.sbo.mod.utils.render.RenderUtils3D
+import net.sbo.mod.utils.math.NumberUtil.formatNumber
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
 
@@ -70,6 +71,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         val hits = ArrayDeque<Long>()
         var announced = false
         var lootshareConsumed = false
+        var deathDamageReported = false
         var removedNanos = 0L
         var labelHeight = mob.bbHeight + DEFAULT_NAME_TAG_HEIGHT
         var hasLabelHeight = false
@@ -99,7 +101,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
     fun init() {
         Register.onTick(1) {
-            if (!RareMobs.lootshareDisplay || mc.level == null || !World.isInHub()) {
+            if (!isTrackingEnabled() || mc.level == null || !World.isInHub()) {
                 clear()
                 return@onTick
             }
@@ -164,8 +166,22 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         return true
     }
 
+    /** Sends the player's accumulated damage once when the matching rare mob dies. */
+    internal fun reportDamageOnDeath(name: String, deathStand: ArmorStand) {
+        if (!RareMobs.lootshareDamageMessage) return
+        val type = RareMob.fromName(name) ?: return
+        val target = (targets.values.asSequence() + removedTargets.asSequence())
+            .filter { it.type == type && !it.deathDamageReported }
+            .minByOrNull { it.mob.distanceToSqr(deathStand) }
+            ?: return
+        target.deathDamageReported = true
+        if (target.damage > 0.0) Chat.pc("Dealt ${formatNumber(target.damage)} damage")
+    }
+
     /** Whether labels and overlay status are shown right now. */
     private fun isShown() = RareMobs.lootshareDisplay && (PartyFinderManager.isInParty || Debug.lootshareDisplayTest)
+
+    private fun isTrackingEnabled() = RareMobs.lootshareDisplay || RareMobs.lootshareDamageMessage
 
     /** Lootshare status line shown under the mythos mob overlay line of [nameStand], null when that mob has no label. */
     fun overlayStatus(nameStand: ArmorStand): String? {
@@ -176,7 +192,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
     @SboEvent
     fun onEntityLoad(event: EntityLoadEvent) {
-        if (!RareMobs.lootshareDisplay || !World.isInHub()) return
+        if (!isTrackingEnabled() || !World.isInHub()) return
         val entity = event.entity
         if (entity is ArmorStand) {
             // Damage splashes get their name a moment after spawning, so check them over the next ticks
@@ -298,8 +314,9 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
             // Only count one splash per melee hit of yours, next to the mob you hit, so party members' splashes in
             // the same moment are not added to your damage. Extra splashes like ferocity procs are left out too.
-            val target = targets.values
-                .asSequence()
+            val target = (targets.values.asSequence() + removedTargets.asSequence().filter {
+                now - it.removedNanos <= RESPAWN_WINDOW_NS
+            }.asSequence())
                 .filter { it.isLabeled && it.hitBefore(loadNanos) != null && stand.distanceToSqr(it.mob) <= SPLASH_MAX_DISTANCE_SQ }
                 .minByOrNull { stand.distanceToSqr(it.mob) }
                 ?: continue
