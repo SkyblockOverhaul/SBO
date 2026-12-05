@@ -204,7 +204,7 @@ class Waypoint(
         val timesDug = this.timesDug
         val dist = Waypoints.showDistanceCutoff == 0 || distanceToPlayer < Waypoints.showDistanceCutoff
         // A treasure burrow that ends its chain is dug out with one click
-        val digsNeeded = if (this.text == "Treasure" && ChainTracker.isChainEnd(pos, this.type)) 1 else 2
+        val digsNeeded = if (this.text == "Treasure" && ChainTracker.isChainEnd(this)) 1 else 2
         val timesDugText = if (showTimesDug && dist) " §7[§" + (if (timesDug >= 1) "6" else "e") + timesDug + "§7/§a$digsNeeded§7]" else ""
 
         val waypointDistanceText = getWaypointDistanceText()
@@ -261,7 +261,7 @@ class Waypoint(
         calculateDynamicOpacity(distanceToPlayer)
 
     private fun getColor(): Int {
-        if (Burrows.highlightChainEnds && (this.type == "guess" || this.type == "arrow" || this.type == "burrow") && ChainTracker.isChainEnd(this.pos, this.type)) {
+        if (Burrows.highlightChainEnds && (this.type == "guess" || this.type == "arrow" || this.type == "burrow") && ChainTracker.isChainEnd(this)) {
             return Burrows.ChainEndColor
         }
         return when (this.type) {
