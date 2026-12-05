@@ -4,6 +4,7 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.waypoint.Waypoint
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 
@@ -128,16 +129,17 @@ object ChainTracker {
     }
 
     /**
-     * Whether the waypoint at [pos] is the end of its chain.
-     * @param pos  The position to check if waypoint at that position is end of the chain.
-     * @param type The waypoint's type. Burrows are often close together, so of the known burrows only the one closest to
-     * the chain end step is it.
+     * Whether [waypoint] is the end of its chain. Burrows are often close together, so of the known burrows only the one
+     * closest to the chain end step is it, and none while an arrow guess is closer (arrows hit the burrow's block, it
+     * isn't seen yet). A start burrow is always the first of its chain, never the end.
      */
-    fun isChainEnd(pos: SboVec, type: String): Boolean {
-        val step = nearest(pos)?.takeIf { it.isChainEnd } ?: return false
-        if (type != "burrow") return true
-        val distance = step.distanceTo(pos)
-        return WaypointManager.getWaypointsOfType("burrow").none { step.distanceTo(it.pos) < distance }
+    fun isChainEnd(waypoint: Waypoint): Boolean {
+        val step = nearest(waypoint.pos)?.takeIf { it.isChainEnd } ?: return false
+        if (waypoint.type != "burrow") return true
+        if (waypoint.text == "Start") return false
+        val distance = step.distanceTo(waypoint.pos)
+        return WaypointManager.getWaypointsOfType("burrow").none { it.text != "Start" && step.distanceTo(it.pos) < distance } &&
+            WaypointManager.getWaypointsOfType("arrow").none { step.distanceTo(it.pos) < distance }
     }
 
     /** The step of the guess at [pos], if known. */
