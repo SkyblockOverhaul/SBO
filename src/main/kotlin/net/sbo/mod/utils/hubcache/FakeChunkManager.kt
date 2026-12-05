@@ -51,6 +51,16 @@ class FakeChunkManager internal constructor(
 
     init {
         // Left over from a session without the limit.
+        dropOutsideArea()
+    }
+
+    /** Saved chunks from [ChunkCacheDisk] were added to the [store], show the ones in view. */
+    fun onStoreLoaded() {
+        dropOutsideArea()
+        dirty = true
+    }
+
+    private fun dropOutsideArea() {
         if (hubIslandOnly) store.keys.removeIf { !inArea(ChunkPos.getX(it), ChunkPos.getZ(it)) }
     }
 
@@ -163,6 +173,7 @@ class FakeChunkManager internal constructor(
         val snapshot = ChunkSnapshot.capture(chunk) ?: return
         val key = ChunkPos.pack(chunkX, chunkZ)
         store[key] = snapshot
+        HubChunkCache.markChanged(world)
         if (view.contains(chunkX, chunkZ)) pendingReplacements.add(key)
     }
 
