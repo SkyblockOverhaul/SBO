@@ -4,6 +4,7 @@ import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.multiplayer.ClientChunkCache
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.level.ChunkPos
+import net.minecraft.world.level.chunk.PalettedContainerFactory
 import net.sbo.mod.SBOKotlin
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.settings.categories.General
@@ -11,6 +12,7 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
+import net.sbo.mod.utils.events.impl.game.GameCloseEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.World
 import java.util.concurrent.ConcurrentHashMap
@@ -28,7 +30,7 @@ import java.util.concurrent.TimeUnit
  * Differences to Bobby: only the areas from [General.chunkCacheAreas] (tab list "Area:", default Hub),
  * unless [General.chunkCacheWorkEverywhere] is enabled,
  * optionally only the Hub island and only while the client render distance is above the server's,
- * memory only (cleared on disconnect).
+ * memory only (cleared on disconnect) unless [General.chunkCachePersistent] saves them with [ChunkCacheDisk].
  */
 object HubChunkCache {
     /** Wait after a level change before trusting the tab list area, it still shows the old server at first. */
@@ -57,6 +59,21 @@ object HubChunkCache {
     private var lastWorkEverywhere = General.chunkCacheWorkEverywhere
     private var lastIslandOnly = General.chunkCacheHubIslandOnly
     private var ticks = 0
+
+    /** Counts connections, a file load that finishes after a disconnect is dropped. */
+    private var connection = 0
+    /** Codecs and server of this connection for [ChunkCacheDisk], set by the first file load. */
+    private var diskFactory: PalettedContainerFactory? = null
+    private var diskServer: String? = null
+    /** Areas whose file is being read. */
+    private val diskLoading = HashSet<String>()
+    /**
+     * Areas whose saved chunks are in [stores], or that had no file. Only these are saved: saving an area before its
+     * file was read would replace the file with fewer chunks.
+     */
+    private val diskReady = HashSet<String>()
+    /** Areas that got new chunks since their last save. */
+    private val diskDirty = HashSet<String>()
 
     fun init() {
         Register.onTick(1) { tick() }
@@ -112,10 +129,75 @@ object HubChunkCache {
             manager?.close(unloadFakes = false)
             manager = null
             skippedLevel = null
+            saveDirty()
             // Biomes in the snapshots belong to this connection's registries.
             stores.clear()
+            resetDisk()
+            connection++
             SBOKotlin.logger.debug("[HubChunkCache] Disconnected, stores cleared")
         }
+    }
+
+    /** Closing the game may skip the queued disconnect task, so save here too and wait for the file thread. */
+    @SboEvent
+    fun onGameClose(event: GameCloseEvent) {
+        saveDirty()
+        ChunkCacheDisk.shutdown()
+    }
+
+    /** A chunk of [area] was stored or replaced. Client thread only. */
+    fun markChanged(area: String) {
+        diskDirty.add(area)
+    }
+
+    /** Starts reading the saved chunks of [area] once per connection. */
+    private fun loadFromDisk(area: String, level: ClientLevel) {
+        if (!General.chunkCachePersistent || area in diskReady || area in diskLoading) return
+        val server = diskServer ?: ChunkCacheDisk.serverKey()?.also { diskServer = it } ?: return
+        val factory = diskFactory ?: PalettedContainerFactory.create(level.registryAccess()).also { diskFactory = it }
+        val started = connection
+        diskLoading.add(area)
+        ChunkCacheDisk.load(ChunkCacheDisk.file(server, area), factory) { loaded ->
+            if (started != connection || !diskLoading.remove(area)) return@load
+            val store = stores[area] ?: return@load
+            diskReady.add(area)
+            for ((key, snapshot) in loaded) store.putIfAbsent(key, snapshot)
+            manager?.takeIf { it.world == area }?.onStoreLoaded()
+        }
+    }
+
+    /**
+     * Saves every area that got new chunks and whose file was read. The store map itself goes to the file thread
+     * without a copy, it is only read there.
+     */
+    private fun saveDirty() {
+        if (diskDirty.isEmpty()) return
+        val server = diskServer
+        val factory = diskFactory
+        if (General.chunkCachePersistent && server != null && factory != null) {
+            for (area in diskDirty) {
+                if (area !in diskReady) continue
+                val store = stores[area]
+                if (store.isNullOrEmpty()) continue
+                ChunkCacheDisk.save(ChunkCacheDisk.file(server, area), factory, store)
+            }
+        }
+        diskDirty.clear()
+    }
+
+    private fun resetDisk() {
+        diskFactory = null
+        diskServer = null
+        diskLoading.clear()
+        diskReady.clear()
+        diskDirty.clear()
+    }
+
+    /** [stores] lost these areas, so their files must be read again before the next save. */
+    private fun forgetDiskAreas(kept: Set<String>) {
+        diskLoading.retainAll(kept)
+        diskReady.retainAll(kept)
+        diskDirty.retainAll(kept)
     }
 
     private fun tick() {
@@ -125,7 +207,11 @@ object HubChunkCache {
                 current.close(unloadFakes = true)
                 manager = null
             }
-            stores.clear()
+            if (stores.isNotEmpty()) {
+                saveDirty()
+                stores.clear()
+                forgetDiskAreas(emptySet())
+            }
             return
         }
 
@@ -135,7 +221,11 @@ object HubChunkCache {
             lastAreas = areas
             lastWorkEverywhere = workEverywhere
             skippedLevel = null // an added area may be the one the player is in
-            if (!workEverywhere) stores.keys.retainAll(areas)
+            if (!workEverywhere && !areas.containsAll(stores.keys)) {
+                saveDirty()
+                stores.keys.retainAll(areas)
+                forgetDiskAreas(stores.keys)
+            }
             if (current != null && !isAreaCached(current.world, areas, workEverywhere)) {
                 current.close(unloadFakes = true)
                 manager = null
@@ -191,6 +281,7 @@ object HubChunkCache {
         val store = stores.getOrPut(key) { ConcurrentHashMap() }
         skippedLevel = null
         manager = FakeChunkManager(level, key, store, key == "hub" && General.chunkCacheHubIslandOnly)
+        loadFromDisk(key, level)
         SBOKotlin.logger.info("[HubChunkCache] Showing fake chunks in $world, ${store.size} chunks stored")
     }
 

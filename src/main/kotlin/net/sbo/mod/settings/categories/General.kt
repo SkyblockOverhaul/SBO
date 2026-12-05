@@ -195,7 +195,7 @@ object General : Category("General") {
     var chunkCacheAreas by strings("Hub") {
         this.name = literal("Chunk Cache Areas")
         depends(::hubChunkCache)
-        this.description = literal("Areas to cache, one per line (or separated by commas). Write the name exactly as it shows after \"Area:\" in the tab list, e.g. Hub, The Park or Dwarven Mines; upper/lower case doesn't matter. Each area needs memory for every chunk you saw, until you disconnect.")
+        this.description = literal("Areas to cache, one per line (or separated by commas). Write the name exactly as it shows after \"Area:\" in the tab list, e.g. Hub, The Park or Dwarven Mines; upper/lower case doesn't matter. Each area needs memory for every chunk you saw, until you disconnect. With Save Chunk Cache to Disk the saved chunks count too.")
     }
 
     var chunkCacheWorkEverywhere by boolean(false) {
@@ -221,5 +221,12 @@ object General : Category("General") {
         this.name = literal("Only Above Server Render Distance")
         depends(::hubChunkCache)
         this.description = literal("Only runs the Chunk Cache while your render distance is higher than the server's (Hypixel: 8). Below that it only helps right after switching lobbies, so this saves a bit of performance.")
+    }
+
+    var chunkCachePersistent by boolean(false) {
+        this.name = literal("Save Chunk Cache to Disk")
+        this.since = "0.8.1-beta.4"
+        depends(::hubChunkCache)
+        this.description = literal("Saves the cached chunks to config/sbo/chunk-cache when you disconnect or close the game, and loads them again the next time you join that area. Far chunks then show right away, even after a restart. Uses disk space and the same memory as the chunks you saw. Chunks the server sends always replace the saved ones.")
     }
 }
