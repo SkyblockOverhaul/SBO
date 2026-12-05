@@ -350,12 +350,26 @@ object DianaMobDetect {
 
     @SboEvent
     fun onEntityUnload(event: EntityUnloadEvent) {
-        if (event.entity is ArmorStand) {
-            unconfirmed.remove(event.entity.id)
-            tracked.remove(event.entity.id)
-            warned.remove(event.entity.id)
-            defeated.remove(event.entity.id)
+        val stand = event.entity as? ArmorStand ?: return
+        val id = stand.id
+        val trackedStand = tracked.remove(id)
+        val pendingStand = unconfirmed.remove(id)
+        // The last name update and removal can arrive between two client ticks.
+        if ((trackedStand === stand || pendingStand?.entity === stand) && id !in defeated &&
+            World.isInHub() && mc.player != null && stand.level() === mc.level) {
+            val name = stand.customName?.formattedString()
+            if (name != null && hasMythoMobTypeChar(name) && !isKingHitPhase(name) && parseHealthFromName(name) == 0.0) {
+                emitDeath(stand, name)
+            }
         }
+        warned.remove(id)
+        defeated.remove(id)
+    }
+
+    private fun emitDeath(stand: ArmorStand, name: String) {
+        if (!defeated.add(stand.id)) return
+        warned.remove(stand.id)
+        SBOEvent.emit(DianaMobDeathEvent(name, stand))
     }
 
     private fun hasMythoMobTypeChar(name: String): Boolean = name.contains("§2$MYTHO_MOB_TYPE_CHAR") || name.contains("§2✿")
@@ -381,11 +395,7 @@ object DianaMobDetect {
         if (parsedHealth != null) {
             maybeTriggerHealthAlert(name, id, parsedHealth)
 
-            if (parsedHealth <= 0.0 && id !in defeated) {
-                defeated.add(id)
-                warned.remove(id)
-                SBOEvent.emit(DianaMobDeathEvent(name, entity))
-            }
+            if (parsedHealth <= 0.0) emitDeath(entity, name)
         }
 
         return OverlayTextLine(name, centered = true)
