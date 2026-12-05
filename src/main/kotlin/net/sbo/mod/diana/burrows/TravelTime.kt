@@ -2,6 +2,7 @@ package net.sbo.mod.diana.burrows
 
 import net.sbo.mod.SBOKotlin
 import net.sbo.mod.diana.DianaState
+import net.sbo.mod.settings.categories.Warps
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
@@ -111,6 +112,8 @@ object TravelTime {
         var fastest: WarpPoint? = null
         var fastestSeconds = flySeconds(from, to)
         for (warp in WaypointManager.allowedWarps()) {
+            // Like the distance check, Don't Warp If Burrow Close also skips warps that land within 60 blocks
+            if (Warps.dontWarpIfBurrowClose && (if (Warps.ignoreYLevel) from.distanceToIgnoringY(warp.pos) else from.distanceTo(warp.pos)) <= 60) continue
             val seconds = warpSeconds(warp, to)
             if (seconds < fastestSeconds) {
                 fastest = warp
