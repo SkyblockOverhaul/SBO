@@ -42,7 +42,7 @@ internal data class ChartProps(
 private val VIEWS = linkedMapOf("value" to "Value", "split" to "Profit split", "lines" to "Lines", "luck" to "Luck")
 
 /** Labels of the profit parts; the colors are `.ev-part-0` … in events.css. */
-internal val PARTS = listOf("Chimeras", "Sticks & Relics", "Other drops", "Coins")
+internal val PARTS = listOf("Chimeras", "Sticks & Relics", "Other drops", "Coins", "CoA")
 
 /** Bar chart of the events above the list: the sorted value, where the profit came from, or chimera luck. */
 internal val EventsChart = component<ChartProps>("EventsChart") { (points, metric, onSelect) ->

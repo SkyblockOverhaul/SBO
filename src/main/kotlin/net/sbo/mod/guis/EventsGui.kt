@@ -50,13 +50,13 @@ object EventsGui {
 
     /** An event in the list, with the numbers the list sorts and marks by. */
     private class Entry(val key: String, val year: Int, val data: DianaTracker, val current: Boolean) {
-        /** Profit split like [PARTS]: chimeras, sticks & relics, other drops, coins. */
+        /** Profit split like [PARTS]: chimeras, sticks & relics, other drops, coins, CoA. */
         val parts: List<Long> = DianaLoot.profitByItem(data).let { byItem ->
             val chimeras = byItem["CHIMERA"] ?: 0L
             val sticksRelics = (byItem["DAEDALUS_STICK"] ?: 0L) + (byItem["MINOS_RELIC"] ?: 0L)
             // Shurikens come off the other drops, a bar part can't be negative
             val otherDrops = (byItem.values.sum() - chimeras - sticksRelics).coerceAtLeast(0L)
-            listOf(chimeras, sticksRelics, otherDrops, data.items.COINS)
+            listOf(chimeras, sticksRelics, otherDrops, data.items.COINS, DianaLoot.coaProfit(data))
         }
         val profit = parts.sum()
         val profitPerHour = perHour(profit.toDouble(), data.items.TIME)
@@ -262,7 +262,7 @@ object EventsGui {
             Stat(label, NumberUtil.formatNumber(value, withCommas), value.toDouble())
         fun drop(label: String, value: Int, of: Int) =
             Stat(label, NumberUtil.formatNumber(value, true), value.toDouble(), "${DianaRates.calcPercentOne(value, of)}%", pct(value, of))
-        val profit = DianaLoot.totalProfit(data)
+        val profit = DianaLoot.totalProfit(data) + DianaLoot.coaProfit(data)
         val items = buildList {
             add(count("§cDyes", i.MYTHOLOGICAL_DYE))
             add(count("§cMyth the Fishes", i.MYTH_THE_FISH))

@@ -156,6 +156,7 @@ body {
 .ev-part-1 { background-color: #ffaa00; }
 .ev-part-2 { background-color: #55ff55; }
 .ev-part-3 { background-color: #ffff55; }
+.ev-part-4 { background-color: #55ffff; }
 .ev-chart-legend { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 3px; }
 .ev-chart-key { display: flex; align-items: center; gap: 3px; color: var(--subtle); font-size: 6px; }
 .ev-chart-swatch { width: 5px; height: 5px; border-radius: 1px; }
@@ -244,6 +245,7 @@ body {
 .ev-sc-1 { color: #ffaa00; }
 .ev-sc-2 { color: #55ff55; }
 .ev-sc-3 { color: #ffff55; }
+.ev-sc-4 { color: #55ffff; }
 .ev-lines-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
 .ev-lines-legend { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; flex-grow: 1; }
 .ev-lines-key {

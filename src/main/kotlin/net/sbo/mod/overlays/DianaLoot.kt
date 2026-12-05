@@ -550,8 +550,11 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     }
 
     /** The profit the overlay shows. It is the item profit plus the CoA profit of the same tracker, without it with [Trackers.excludeCoaFromProfit]. */
-    private fun shownProfit(tracker: DianaTracker): Long =
-        totalProfit(tracker) + if (Trackers.excludeCoaFromProfit) 0L else CrownOfAvarice.getProfit(tracker).toLong()
+    private fun shownProfit(tracker: DianaTracker): Long = totalProfit(tracker) + coaProfit(tracker)
+
+    /** The CoA profit of [tracker] as the profit counts it. It is 0 with [Trackers.excludeCoaFromProfit]. */
+    fun coaProfit(tracker: DianaTracker): Long =
+        if (Trackers.excludeCoaFromProfit) 0L else CrownOfAvarice.getProfit(tracker).toLong()
 
     private fun profitPerBurrow(tracker: DianaTracker, totalProfit: Long): Any {
         val totalBurrows = tracker.items.TOTAL_BURROWS
