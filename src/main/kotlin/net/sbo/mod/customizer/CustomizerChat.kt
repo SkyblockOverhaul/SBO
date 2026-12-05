@@ -29,6 +29,7 @@ import net.sbo.mod.customizer.SboCustomizer.team
 import net.sbo.mod.customizer.SboCustomizer.uuidOf
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
+import java.util.Optional
 import java.util.WeakHashMap
 
 /** Customizers in chat (sender and names inside messages, moving ones built again every frame) and in any other drawn text. */
@@ -126,7 +127,7 @@ internal object CustomizerChat {
     private fun decorateChatOf(line: Component, animate: Boolean): Component {
         val mentions = DataManager.sboData.customizerNamesInChat
         if (mentions != NAMES_OWN && !showInChat && team.isEmpty() && own() == null || byName.isEmpty() && chatTags.isEmpty()) return line
-        val plain = ChatFormatting.stripFormatting(line.string) ?: return line
+        val plain = plainOf(line) ?: return line
         if (LOGO in plain) return line
         val colon = plain.indexOf(": ").takeIf { it in 1..MAX_SENDER_LENGTH }
         val sender = colon?.let { end -> senderOf(plain.take(end)) }
@@ -138,6 +139,16 @@ internal object CustomizerChat {
         }
         if (sender != null) out = decorateChatName(out, sender, animate = animate)
         return out
+    }
+
+    /**
+     * The line as [recolor] reads it, so the places of names match. An object such as the head of Chat Heads is one
+     * placeholder char here. Its string would be "[Name head]" and push every name behind it.
+     */
+    private fun plainOf(line: Component): String? {
+        val out = StringBuilder()
+        line.visit({ _, text -> out.append(text); Optional.empty<Unit>() }, Style.EMPTY)
+        return ChatFormatting.stripFormatting(out.toString())
     }
 
     private fun senderOf(beforeColon: String): String? =

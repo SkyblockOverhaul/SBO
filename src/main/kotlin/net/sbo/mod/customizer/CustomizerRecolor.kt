@@ -28,10 +28,18 @@ internal class TagLook(val rank: String, val color: PartColor?, val animated: Bo
 
 /** Puts a customizer's colors, symbols, styles and team tag into a line that holds the player's name. */
 internal object CustomizerRecolor {
-    /** In chat the emblem stands between level and rank: "[466] ♙ [MVP+] Name". */
-    private val LEVEL = Pattern.compile("""(\[\d+])(?:\s*[^\[\]\sA-Za-z0-9_]+)?\s*$""")
-    /** Hypixel's rank right before the name: "[MVP++] Name", "[YOUTUBE] Name". */
-    private val RANK = Pattern.compile("""(\[[A-Z]+\+*])\s*$""")
+    /**
+     * The char an object in text (a head or sprite) reads as. Chat Heads puts the sender head right before the name:
+     * "[MVP+] (head)Name". Matching treats it like a space.
+     */
+    private const val OBJECT = '￼'
+    /**
+     * In chat the emblem stands between level and rank: "[466] ♙ [MVP+] Name". SkyOcean puts the profile type there too:
+     * "[466] ♙ ♲ [MVP+] Name". So any number of symbol groups may follow the level.
+     */
+    private val LEVEL = Pattern.compile("""(\[\d+])(?:\s*[^\[\]\sA-Za-z0-9_]+)*\s*$""")
+    /** Hypixel's rank right before the name: "[MVP++] Name", "[YOUTUBE] Name". A head of Chat Heads may stand between them. */
+    private val RANK = Pattern.compile("""(\[[A-Z]+\+*])[\s\x{FFFC}]*$""")
     private const val TAG_BRACKETS = 0xAAAAAA
     /** Mods rebuild Hypixel's § colors as rgb colors, so they are compared by value. */
     private val CHAT_COLORS: Set<Int> = ChatFormatting.entries.mapNotNull { TextColor.fromLegacyFormat(it)?.value }.toSet()
@@ -148,7 +156,7 @@ internal object CustomizerRecolor {
      *
      * The team tag ("[SBO Dev] ") goes in as chars too, in front of the whole name tag above heads and in front of the name
      * elsewhere, so it can share a chain with the parts next to it. Its range leaves out the space behind it so the gap
-     * check sees it: only spaces may stand between chained parts. Brackets and the rank's plus can have their own color,
+     * check sees it: only spaces and heads ([OBJECT]) may stand between chained parts. Brackets and the rank's plus can have their own color,
      * picked by the char since symbols can stand outside the brackets; the tag's brackets are gray without one, unless the
      * tag flows in a line with the parts next to it.
      *
@@ -260,7 +268,7 @@ internal object CustomizerRecolor {
         val paints = paints(segments) { before, next ->
             (before.range.last + 1..<next.range.first).all { i ->
                 if (i in insertAt..<insertAt + tagChars.length) tagChars[i - insertAt] == ' '
-                else read[if (i < insertAt) i else i - tagChars.length].char == ' '
+                else read[if (i < insertAt) i else i - tagChars.length].char.let { it == ' ' || it == OBJECT }
             }
         }
 
