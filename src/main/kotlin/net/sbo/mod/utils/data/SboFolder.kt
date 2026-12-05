@@ -4,6 +4,7 @@ import com.google.gson.JsonParser
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.events.TickScheduler
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import org.slf4j.LoggerFactory
@@ -32,6 +33,8 @@ import java.util.zip.ZipOutputStream
  *       accounts.txt     the accounts that get a copy, one UUID per line
  *       copied.txt       the accounts that got it, one UUID per line
  *     leftovers-<time>/  files an older SBO wrote into config/sbo after the update (files.zip and README.txt)
+ *     account-settings/  the settings and own themes the account folders had before they were shared again
+ *                        (files.zip and README.txt), see shareSettings
  *   <uuid>/              one folder per Minecraft account (UUID without dashes, lower case)
  *     *.json             trackers, achievements, overlays and the rest of the mod data, see DataManager
  *     alpha/             copies of the gameplay data while playing on the Alpha Network
@@ -87,8 +90,13 @@ object SboFolder {
     fun onWorldChange(event: WorldChangeEvent) {
         if (switchNoticeShown || sameAccount()) return
         switchNoticeShown = true
-        Chat.chat("§6[SBO] §eYou switched Minecraft accounts in a world. Go back to the main menu to load the SBO settings and data of this account. Until then SBO does not send your Diana stats or sync with the cloud.")
+        // Right at the world change there is no player yet to show the message to
+        TickScheduler.sleep(NOTICE_DELAY_MS) {
+            Chat.chat("§6[SBO] §eYou switched Minecraft accounts in a world. Go back to the main menu to load the SBO settings and data of this account. Until then SBO does not send your Diana stats or sync with the cloud.")
+        }
     }
+
+    private const val NOTICE_DELAY_MS = 5_000L
 
     /** Stays in config/sbo for all accounts. */
     private const val SOUNDS = "sounds"
@@ -98,6 +106,8 @@ object SboFolder {
     private const val MIGRATIONS = "migration-backups"
     /** The move into the account folders, its zip is where the accounts get their copy of the old files from. */
     private const val ACCOUNT_FOLDERS = "account-folders"
+    /** The settings and own themes of the account folders, from when they were kept per account. */
+    private const val ACCOUNT_SETTINGS = "account-settings"
     private const val FILES_ZIP = "files.zip"
     private const val README = "README.txt"
     /** The accounts that get a copy of the old files and the accounts that got it, one UUID per line. */
@@ -219,7 +229,7 @@ object SboFolder {
         extra(building)
         Files.move(building, dir)
         files.forEach { if (Files.isDirectory(it)) deleteRecursively("sbo", it) else Files.deleteIfExists(it) }
-        if (files.isNotEmpty()) logger.info("[sbo] Moved the old SBO files out of config/sbo into $dir")
+        if (files.isNotEmpty()) logger.info("[sbo] Moved old SBO files into $dir")
     }
 
     private fun zip(root: Path, files: List<Path>, target: Path) {
@@ -282,6 +292,17 @@ object SboFolder {
         |""".trimMargin()
     }
 
+    private fun accountSettingsReadme(date: String): String =
+        """
+        |On $date SBO made the settings and own themes the same for every Minecraft account again.
+        |files.zip holds the ones each account folder had before. The newest settings of them are in config/sbo now.
+        |
+        |To use them with an older SBO version that keeps settings per account:
+        |1. Close Minecraft.
+        |2. Unzip files.zip into config/sbo.
+        |3. Start Minecraft with the older SBO version.
+        |""".trimMargin()
+
     private fun leftoversReadme(date: String): String =
         """
         |On $date SBO found files of an older SBO version in config/sbo and moved them into files.zip.
@@ -328,8 +349,8 @@ object SboFolder {
     /**
      * Settings and own themes were kept per account for a while. The newest settings of an account folder become the
      * shared ones when they are newer than those in config/sbo (an update, or an older version that ran in between),
-     * and own themes are copied over unless a theme of that name is there already. The account folders keep theirs, so
-     * a downgrade still finds them.
+     * and own themes are copied over unless a theme of that name is there already. Then they leave the account folders
+     * for a zip in `migration-backups`, nothing reads them there anymore.
      */
     internal fun shareSettings(root: Path) {
         if (!Files.isDirectory(root)) return
@@ -351,6 +372,17 @@ object SboFolder {
                 }
             }
         }
+        val settings = accounts.flatMap { account ->
+            Files.list(account).use { files ->
+                files.filter { it.fileName.toString().let { name -> name.startsWith("config.") || name == THEMES } }.toList()
+            }
+        }
+        if (settings.isEmpty()) return
+        val migrations = root.resolve(MIGRATIONS)
+        val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+        val dir = migrations.resolve(ACCOUNT_SETTINGS).takeUnless { Files.exists(it) } ?: migrations.resolve("$ACCOUNT_SETTINGS-$time")
+        Files.createDirectories(migrations)
+        archive(root, dir, settings, accountSettingsReadme(date()))
     }
 
     // === FOLDER NAME CASE ===

@@ -169,6 +169,12 @@ internal object ProfileData {
         }
     }
 
+    /**
+     * Whether data in this file makes a profile one with Diana data of its own. The drop counters alone don't, they also
+     * count on a profile that never tracked anything and would keep it from taking over the data from before the profiles.
+     */
+    internal fun countsAsOwnData(fileName: String) = baseName(fileName) != STATS
+
     /** What the Crown of Avarice overlay notes as soon as the crown is worn, also on a profile without any Diana data. */
     private val COA_MARKS = setOf("COA Start Coins", "CoA Time")
 

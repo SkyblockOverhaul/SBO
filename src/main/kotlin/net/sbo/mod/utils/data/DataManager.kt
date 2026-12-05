@@ -531,26 +531,32 @@ object DataManager {
     /**
      * Loads the Diana data of another SkyBlock profile, see ProfileData. Hypixel names the profile in chat after every
      * SkyBlock join. A profile without Diana data of its own takes over the data from before the profiles, also when it
-     * was loaded empty before, unless the player said it is not theirs. Client thread only, like [switchAlphaData]: the
-     * save thread first writes the old profile and then hands out the new one.
+     * was loaded empty before, unless the player said it is not theirs. Bingo and Stranded profiles never take it
+     * ([takesOldData] false), it waits for the next normal or Ironman profile. Null while SBO does not know yet, it calls
+     * again once it does. Client thread only, like [switchAlphaData]: the save thread first writes the old profile and
+     * then hands out the new one.
      */
-    fun switchProfile(id: String) {
+    fun switchProfile(id: String, takesOldData: Boolean? = true) {
         // Hypixel names the profile on every SkyBlock server, a different one means the player just came to it
         val arrived = id != joinedProfile
         joinedProfile = id
         val old = ProfileData.current
+        // Like an answer "Other profile": no data from before the profiles and no question there. Unless it already
+        // has that data from a version that did not tell Bingo profiles apart, then the question still lets it go.
+        if (takesOldData == false && id != sboData.oldDataQuestionProfile && sboData.notOldDataProfiles.add(id)) sboData.save()
         val fields = profileFields().associateBy { it.getAnnotation(DataField::class.java).fileName }
         // The data of a profile, the one that is loaded is in the fields and not among the others
         fun dataOf(profile: String, file: String): JsonObject? =
             if (profile == old) gson.toJsonTree(fields.getValue(file).get(this)).asJsonObject else ProfileData.othersOf(file)[profile]
-        fun hasData(profile: String) = fields.keys.any { file -> dataOf(profile, file)?.let { !ProfileData.isEmpty(file, it) } == true }
-        val takeOver = id != ProfileData.UNASSIGNED && id !in sboData.notOldDataProfiles &&
-            hasData(ProfileData.UNASSIGNED) && !hasData(id)
+        fun hasData(profile: String, files: Collection<String> = fields.keys) =
+            files.any { file -> dataOf(profile, file)?.let { !ProfileData.isEmpty(file, it) } == true }
+        val takeOver = takesOldData == true && id != ProfileData.UNASSIGNED && id !in sboData.notOldDataProfiles &&
+            hasData(ProfileData.UNASSIGNED) && !hasData(id, fields.keys.filter(ProfileData::countsAsOwnData))
         if (id == old && !takeOver) {
             if (arrived) askAboutOldData(id)
             return
         }
-        val tookOver = moveProfiles { _, _ -> Triple(old, id, if (takeOver) ProfileData.UNASSIGNED else id) }
+        val tookOver = moveProfiles(keepOwn = takeOver) { _, _ -> Triple(old, id, if (takeOver) ProfileData.UNASSIGNED else id) }
         SBOKotlin.logger.info("[sbo] Diana data of SkyBlock profile $id loaded${if (tookOver) ", it took over the data from before the profiles" else ""}")
         if (tookOver && !Counters.isEmpty(dianaTrackerTotalData)) {
             sboData.oldDataQuestionProfile = id
@@ -659,13 +665,16 @@ object DataManager {
         sboData.save()
     }
 
+    /** Whether the loaded profile has Diana data of its own, see [ProfileData.countsAsOwnData]. */
     private fun hasOwnData() = profileFields().any { field ->
-        !ProfileData.isEmpty(field.getAnnotation(DataField::class.java).fileName, gson.toJsonTree(field.get(this)).asJsonObject)
+        val file = field.getAnnotation(DataField::class.java).fileName
+        ProfileData.countsAsOwnData(file) && !ProfileData.isEmpty(file, gson.toJsonTree(field.get(this)).asJsonObject)
     }
 
+    /** Whether [profile], one that is not loaded, has Diana data of its own, see [ProfileData.countsAsOwnData]. */
     private fun hasOtherData(profile: String) = profileFields().any { field ->
         val file = field.getAnnotation(DataField::class.java).fileName
-        ProfileData.othersOf(file)[profile]?.let { !ProfileData.isEmpty(file, it) } == true
+        ProfileData.countsAsOwnData(file) && ProfileData.othersOf(file)[profile]?.let { !ProfileData.isEmpty(file, it) } == true
     }
 
     /** Moves the Diana data from before the profiles from profile [from] to the loaded one, which has none of its own. */
@@ -677,7 +686,7 @@ object DataManager {
         sboData.oldDataQuestionProfile = ""
         // The other profile does not take data from before the profiles again
         sboData.notOldDataProfiles += from
-        moveProfiles { old, _ -> Triple(old, old, from) }
+        moveProfiles(keepOwn = true) { old, _ -> Triple(old, old, from) }
         CloudSync.onProfilesChanged()
         return true
     }
@@ -715,10 +724,11 @@ object DataManager {
 
     /**
      * Stores the current Diana data as profile `storeAs` and loads the data of `loadFrom` (null: empty data) for profile
-     * `newId`. [pick] gets the current profile and the file names and returns those three. True when the loaded data came
-     * from the data without a profile.
+     * `newId`. [pick] gets the current profile and the file names and returns those three. With [keepOwn] a file that
+     * `loadFrom` has nothing in keeps what `newId` has, like its drop counters. True when the loaded data came from the
+     * data without a profile.
      */
-    private fun moveProfiles(pick: (old: String, files: List<String>) -> Triple<String, String, String?>): Boolean {
+    private fun moveProfiles(keepOwn: Boolean = false, pick: (old: String, files: List<String>) -> Triple<String, String, String?>): Boolean {
         val fields = profileFields()
         val files = fields.map { it.getAnnotation(DataField::class.java).fileName }
         dirtyConfigs.removeAll(fields.map { it.name.replaceFirstChar { c -> c.uppercase() } }.toSet() + "SboData")
@@ -731,7 +741,11 @@ object DataManager {
                 // Empty data without a profile is not worth keeping
                 if (storeAs != ProfileData.UNASSIGNED || !ProfileData.isEmpty(file, tree)) ProfileData.othersOf(file)[storeAs] = tree
             }
-            val trees = files.map { file -> loadFrom?.let { ProfileData.othersOf(file).remove(it) } ?: JsonObject() }
+            val trees = files.map { file ->
+                val taken = loadFrom?.let { ProfileData.othersOf(file).remove(it) }
+                val own = ProfileData.othersOf(file)[newId]
+                if (keepOwn && own != null && (taken == null || ProfileData.isEmpty(file, taken))) own else taken ?: JsonObject()
+            }
             // The new profile is loaded now, an empty copy of it among the others would only come back later
             files.forEach { file -> ProfileData.othersOf(file).remove(newId) }
             ProfileData.current = newId

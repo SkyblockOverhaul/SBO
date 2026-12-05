@@ -216,8 +216,16 @@ class SboFolderTest {
         assertEquals("{\"b\":1}", root.resolve("config.jsonc").readText())
         assertTrue(root.resolve("themes/kept.json").exists())
         assertTrue(root.resolve("themes/mine.json").exists())
-        // The account folders keep theirs for a downgrade
-        assertEquals("{\"a\":1}", root.resolve("$accountA/config.jsonc").readText())
+        // The account folders' own ones go into a zip
+        assertFalse(root.resolve("$accountA/config.jsonc").exists())
+        assertFalse(root.resolve("$accountB/themes").exists())
+        val zip = root.resolve("migration-backups/account-settings/files.zip")
+        val entries = ZipFile(zip.toFile()).use { it.entries().toList().map { entry -> entry.name }.toSet() }
+        assertEquals(
+            setOf("$accountA/config.jsonc", "$accountB/config.jsonc", "$accountA/themes/mine.json", "$accountB/themes/mine.json"),
+            entries,
+        )
+        assertTrue(root.resolve("migration-backups/account-settings/README.txt").exists())
 
         // Saved since: the shared settings are newer and stay
         file("config.jsonc", "{\"shared\":1}").toFile().setLastModified(4_000_000L)
