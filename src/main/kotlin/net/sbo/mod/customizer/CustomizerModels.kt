@@ -242,12 +242,12 @@ data class CustomizerSettings(
     val stat: String,
     val color: String,
     /** Second gradient color, only for ranks that may pick a gradient. */
-    private val colorTo: String? = null,
+    internal val colorTo: String? = null,
     private val colorName: Boolean = true,
     private val colorLevel: Boolean = false,
     private val teamTag: Boolean = true,
     /** Places of the team tag (TeamTagPlace); null on backends without it, then `teamTag` means everywhere. */
-    private val teamTagIn: List<String>? = null,
+    internal val teamTagIn: List<String>? = null,
     /** Places and colors per part; null on backends without them, then the single fields above apply everywhere. */
     @SerialName("in")
     val places: CustomizerPlaces? = null,
@@ -274,6 +274,12 @@ data class CustomizerSettings(
         withStyle(styledPlaces().with(part, TeamTagPlace.ALL.filter { it in places }), styledColors())
 
     fun withColor(part: String, color: PartColor): CustomizerSettings = withStyle(styledPlaces(), styledColors().with(part, color))
+
+    /** A missing group in a POST can keep the previous look. Send the effective values for the whole slot. */
+    internal fun forPublishing(account: OwnCustomizerResponse): CustomizerSettings = copy(
+        places = styledPlaces(), colors = styledColors(), teamTagIn = teamTagPlaces.toList(),
+        look = if (account.sizes != null) (look ?: CustomizerLook()).copy(size = look?.scale ?: 1f) else look,
+    )
 
     private fun styledPlaces() = CustomizerPlaces(
         TeamTagPlace.ALL.filter { it in placesOf(CustomizerPart.LOGO) },
