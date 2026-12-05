@@ -327,7 +327,7 @@ private fun NodeBuilder.reqField(def: ReqDef, draft: PartyDraft, own: MemberView
         }
         if (own != null) {
             val meets = saved?.let { StatView.meets(def, it, own) }
-            val text = "You: ${StatView.value(stat, own.stats[stat])}"
+            val text = "You: ${StatView.value(stat, own.stats[stat], own = true)}"
             // Always met or not met colors, never Hypixel colors
             span(className = classNames("pf-own", "ok" to (meets == true), "bad" to (meets == false)), title = text) {
                 if (meets == false) span(className = "pf-mark") { +"× " }

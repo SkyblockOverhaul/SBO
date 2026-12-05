@@ -1,8 +1,10 @@
 package net.sbo.mod.partyfinder
 
+import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import net.sbo.mod.SBOKotlin.logger
+import net.sbo.mod.diana.guide.menus.PetReader
 import net.sbo.mod.partyfinder.api.BphRecordProfile
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.utils.AFK_TIMEOUT_SECONDS
@@ -30,8 +32,10 @@ import java.util.Base64
  *
  * File `config/sbo/<uuid>/eventRecord.dat`: a short notice, a line with `---`, then the JSON as Base64:
  * ```
- * { "uuid": "<account>", "profiles": { "<profile id>": { "<mayor year>": { "burrows": 0, "playtimeMs": 0 } } } }
+ * { "uuid": "<account>", "profiles": { "<profile id>": { "<mayor year>": { "burrows": 0, "playtimeMs": 0, "griffin": {}, "mobs": {} } } } }
  * ```
+ * `griffin` splits the burrows by the rarity of the summoned Griffin, `COMMON` without one and `UNKNOWN` while SBO does
+ * not know the summoned pet. `mobs` counts the burrows that spawned a mob the same way.
  * Only the current and the last mayor term are kept. A file of another account starts over.
  *
  * Modifying this code can get you banned from the SBO API.
@@ -49,7 +53,17 @@ internal object EventRecord {
     /** A failed sync with the server copy is tried again after this. */
     private const val SYNC_RETRY_MS = 5 * 60_000L
 
-    internal data class Counts(val burrows: Long = 0, val playtimeMs: Long = 0)
+    /** Burrows dug while SBO did not know the summoned pet. */
+    internal const val UNKNOWN_GRIFFIN = "UNKNOWN"
+    /** Burrows dug without a Griffin count like a common one. */
+    internal const val NO_GRIFFIN = "COMMON"
+
+    internal data class Counts(
+        val burrows: Long = 0,
+        val playtimeMs: Long = 0,
+        val griffin: Map<String, Long> = emptyMap(),
+        val mobs: Map<String, Long> = emptyMap(),
+    )
 
     /** Profile id to mayor year to counts. */
     private var profiles: MutableMap<String, MutableMap<Int, Counts>> = mutableMapOf()
@@ -73,20 +87,35 @@ internal object EventRecord {
         Mayor.mayorElectedYear != 0 && !HypixelModApi.isAlpha && !DataManager.alphaActive && SboFolder.sameAccount() &&
             ProfileData.current != ProfileData.UNASSIGNED
 
-    /** Something was tracked: [burrows] dug (0 for a mob or a drop), at [now]. */
+    /** Something was tracked: burrows dug (0 for a mob or a drop) with the Griffin rarity at that time. */
     @Synchronized
-    internal fun onTracked(burrows: Int, now: Long = TimeUtil.currentTimeMillis()) {
-        if (!counting()) return
+    internal fun onTracked(burrows: Int, now: Long = TimeUtil.currentTimeMillis(), griffin: String = summonedGriffin()) {
+        val key = countingKey() ?: return
+        val counts = profiles.getValue(key.first)[key.second] ?: Counts()
+        val playtime = if (lastActivityKey == key) addedPlaytime(lastActivityAt, now, GAP_LIMIT_MS) else 0L
+        profiles.getValue(key.first)[key.second] = added(counts, burrows, playtime, griffin)
+        lastActivityAt = now
+        lastActivityKey = key
+        dirty = true
+    }
+
+    /** A burrow spawned a mob, with the Griffin rarity at that time. Its burrow and the kill are tracked on their own. */
+    @Synchronized
+    internal fun onMobBurrow(griffin: String = summonedGriffin()) {
+        val key = countingKey() ?: return
+        val counts = profiles.getValue(key.first)[key.second] ?: Counts()
+        profiles.getValue(key.first)[key.second] = counts.copy(mobs = plus(counts.mobs, griffin, 1))
+        dirty = true
+    }
+
+    /** The profile and mayor term that count now, null when nothing counts. */
+    private fun countingKey(): Pair<String, Int>? {
+        if (!counting()) return null
         ensureLoaded()
         val key = ProfileData.current to Mayor.mayorElectedYear
         val years = profiles.getOrPut(key.first) { mutableMapOf() }
         if (key.second !in years) startedHere += key
-        val counts = years[key.second] ?: Counts()
-        val playtime = if (lastActivityKey == key) addedPlaytime(lastActivityAt, now, GAP_LIMIT_MS) else 0L
-        profiles.getValue(key.first)[key.second] = Counts(counts.burrows + burrows, counts.playtimeMs + playtime)
-        lastActivityAt = now
-        lastActivityKey = key
-        dirty = true
+        return key
     }
 
     /** The profiles of mayor term [year] with something counted, for the report. */
@@ -95,7 +124,9 @@ internal object EventRecord {
         ensureLoaded()
         return profiles.mapNotNull { (id, years) ->
             years[year]?.takeIf { it.burrows > 0 || it.playtimeMs > 0 }?.let {
-                BphRecordProfile(id, DataManager.profileName(id), it.burrows, it.playtimeMs)
+                BphRecordProfile(
+                    id, DataManager.profileName(id), it.burrows, it.playtimeMs, it.griffin.ifEmpty { null }, it.mobs.ifEmpty { null },
+                )
             }
         }
     }
@@ -179,7 +210,23 @@ internal object EventRecord {
         }
     }
 
+    /** The rarity of the summoned Griffin. */
+    private fun summonedGriffin(): String {
+        val summoned = PetReader.summonedPet() ?: return UNKNOWN_GRIFFIN
+        return summoned.pet?.takeIf { it.type == "GRIFFIN" }?.tier ?: NO_GRIFFIN
+    }
+
     // Everything below is pure and also used by the tests
+
+    /** The counts after more burrows dug with that Griffin rarity and more playtime. */
+    internal fun added(counts: Counts, burrows: Int, playtime: Long, griffin: String): Counts {
+        val split = if (burrows > 0) plus(counts.griffin, griffin, burrows.toLong()) else counts.griffin
+        return counts.copy(burrows = counts.burrows + burrows, playtimeMs = counts.playtimeMs + playtime, griffin = split)
+    }
+
+    private fun plus(counts: Map<String, Long>, key: String, n: Long): Map<String, Long> = counts + (key to (counts[key] ?: 0L) + n)
+
+    private fun sum(a: Map<String, Long>, b: Map<String, Long>): Map<String, Long> = (a.keys + b.keys).associateWith { (a[it] ?: 0L) + (b[it] ?: 0L) }
 
     /** The playtime between the last activity at [last] and this one at [now], none after a longer break. */
     internal fun addedPlaytime(last: Long?, now: Long, gapLimit: Long): Long {
@@ -193,7 +240,14 @@ internal object EventRecord {
      * copy, counts from a file are the same play as the copy, then the higher one wins.
      */
     internal fun merged(local: Counts, server: Counts, startedHere: Boolean): Counts =
-        if (startedHere) Counts(server.burrows + local.burrows, server.playtimeMs + local.playtimeMs) else higher(local, server)
+        if (startedHere) {
+            Counts(
+                server.burrows + local.burrows, server.playtimeMs + local.playtimeMs, sum(server.griffin, local.griffin),
+                sum(server.mobs, local.mobs),
+            )
+        } else {
+            higher(local, server)
+        }
 
     /** The higher of two counts of the same profile and term, never their sum: both counted the same play. */
     internal fun higher(a: Counts, b: Counts): Counts =
@@ -213,6 +267,8 @@ internal object EventRecord {
                             add(year.toString(), JsonObject().apply {
                                 addProperty("burrows", c.burrows)
                                 addProperty("playtimeMs", c.playtimeMs)
+                                if (c.griffin.isNotEmpty()) add("griffin", counts(c.griffin))
+                                if (c.mobs.isNotEmpty()) add("mobs", counts(c.mobs))
                             })
                         }
                     })
@@ -235,8 +291,15 @@ internal object EventRecord {
                 val c = counts as? JsonObject ?: return@mapNotNull null
                 val burrows = c.get("burrows")?.asLong ?: 0L
                 val playtime = c.get("playtimeMs")?.asLong ?: 0L
-                year.toIntOrNull()?.takeIf { burrows >= 0 && playtime >= 0 }?.let { it to Counts(burrows, playtime) }
+                year.toIntOrNull()?.takeIf { burrows >= 0 && playtime >= 0 }
+                    ?.let { it to Counts(burrows, playtime, counts(c.get("griffin")), counts(c.get("mobs"))) }
             }.toMap()
         }
     }.getOrNull()
+
+    private fun counts(all: Map<String, Long>): JsonObject = JsonObject().apply { all.forEach { (k, n) -> addProperty(k, n) } }
+
+    /** Counts by key from the file, only those above zero. */
+    private fun counts(json: JsonElement?): Map<String, Long> = (json as? JsonObject)?.entrySet()
+        ?.mapNotNull { (k, n) -> runCatching { n.asLong }.getOrNull()?.takeIf { it > 0 }?.let { k to it } }?.toMap().orEmpty()
 }

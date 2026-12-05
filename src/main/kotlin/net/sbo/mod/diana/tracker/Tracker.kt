@@ -114,7 +114,10 @@ object Tracker {
         Register.onChatMessageCancelable(Pattern.compile("(.*?) §eYou dug (.*?)§2(.*?)§e!(.*?)$")) { _, matchResult ->
             lastBurrow = BurrowType.MOB
             val mob = matchResult.group(3)
-            if (!isMobOnCooldown.getOrDefault(mob, false)) trackMobOnSpawnAndSave(mob)
+            if (!isMobOnCooldown.getOrDefault(mob, false)) {
+                EventRecord.onMobBurrow()
+                trackMobOnSpawnAndSave(mob)
+            }
             General.HiddenMessage.DIANA !in General.hideMessages
         }
 

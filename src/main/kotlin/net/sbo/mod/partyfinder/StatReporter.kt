@@ -6,6 +6,7 @@ import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.StatsReportAnswer
 import net.sbo.mod.partyfinder.api.StatsReportBody
+import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.SboKey
 import net.sbo.mod.utils.chat.Chat
@@ -45,6 +46,7 @@ internal object StatReporter {
     private const val TRIGGER_HOUR = "hour"
     private const val TRIGGER_LEAVE = "leave"
     private const val TRIGGER_CLOSE = "close"
+    private const val TRIGGER_PRIVATE = "private"
 
     private val jitterMs = Random.nextLong(MAX_JITTER_MS)
     private val startedAt = TimeUtil.currentTimeMillis()
@@ -66,6 +68,14 @@ internal object StatReporter {
     @Volatile private var waiting: String? = null
     @Volatile private var outdatedShown = false
     private var wasOnSkyblock = false
+    /** The account whose sharing the server stopped in this game, null while sharing. */
+    @Volatile private var privateFor: String? = null
+
+    /** What the party finder shows for the profile the player is on, "off" while the player doesn't share. */
+    internal val partyFinderText: String?
+        get() = if (!sharing()) "off" else partyFinderBph?.let { "$it/h" }
+
+    private fun sharing(): Boolean = General.bphSharing == General.BphSharing.SHARE
 
     internal fun init() {
         Register.onTick(20) { tick() }
@@ -75,6 +85,17 @@ internal object StatReporter {
         // Leaving SkyBlock (lobby, another game): the last numbers go out now
         if (wasOnSkyblock && !HypixelModApi.isOnSkyblock) report(TRIGGER_LEAVE, now)
         wasOnSkyblock = HypixelModApi.isOnSkyblock
+        if (!sharing()) {
+            if (privateFor != SboFolder.uuid && inFlight == null && now - lastSentAt >= MIN_GAP_MS) stopSharing(now)
+            return
+        }
+        val hidden = privateFor
+        if (hidden != null) {
+            // Sharing again: a report goes out as soon as the server takes one and shows the player again
+            privateFor = null
+            lastSent = null
+            waiting = TRIGGER_SCHEDULED
+        }
         when {
             waiting != null && now - lastSentAt >= MIN_GAP_MS -> waiting?.let { report(it, now) }
             !startSent -> if (now - startedAt >= STARTUP_DELAY_MS + jitterMs) {
@@ -111,9 +132,7 @@ internal object StatReporter {
 
     /** Sends the event record if it changed since the last report. [trigger] says why, see [StatsReportBody.trigger]. */
     internal fun report(trigger: String, now: Long = TimeUtil.currentTimeMillis()) {
-        // Only from the main network: burrows on the Alpha Network don't count. After an account switch the record belongs
-        // to the other account.
-        if (!SboKey.get().startsWith("sbo") || Mayor.mayorElectedYear == 0 || HypixelModApi.isAlpha || DataManager.alphaActive || !SboFolder.sameAccount()) return
+        if (!sharing() || !canReport()) return
         if (inFlight != null || now - lastSentAt < MIN_GAP_MS) {
             // Leaving and the first hour should not get lost, they go out a bit later
             if (trigger == TRIGGER_LEAVE || trigger == TRIGGER_HOUR) waiting = trigger
@@ -123,6 +142,37 @@ internal object StatReporter {
         // First the server's copy, so a second PC or a lost file goes on from there
         if (!EventRecord.synced && trigger != TRIGGER_CLOSE) return EventRecord.syncWithServer(now) { send(trigger, now) }
         send(trigger, now)
+    }
+
+    /**
+     * Only from the main network: burrows on the Alpha Network don't count. After an account switch the record belongs to
+     * the other account.
+     */
+    private fun canReport(): Boolean =
+        SboKey.get().startsWith("sbo") && Mayor.mayorElectedYear != 0 && !HypixelModApi.isAlpha && !DataManager.alphaActive &&
+            SboFolder.sameAccount()
+
+    /** Tells the server once per game and account that the player doesn't share, it then shows nothing of them. */
+    private fun stopSharing(now: Long) {
+        if (!canReport()) return
+        val account = SboFolder.uuid
+        val latch = CountDownLatch(1)
+        inFlight = latch
+        lastSentAt = now
+        val body = BphReport(burrows = 0, playtimeMs = 0, mayorYear = Mayor.mayorElectedYear, modified = false, share = false)
+        PartyFinderApi.reportStats(StatsReportBody(body, TRIGGER_PRIVATE), onError = { error ->
+            logger.warn("[SBO] Burrows per hour not hidden: ${error.code} ${error.message}")
+            inFlight = null
+            latch.countDown()
+        }) {
+            privateFor = account
+            lastSent = null
+            partyFinderBph = null
+            paceMs = null
+            hourAt = null
+            inFlight = null
+            latch.countDown()
+        }
     }
 
     private fun send(trigger: String, now: Long) {

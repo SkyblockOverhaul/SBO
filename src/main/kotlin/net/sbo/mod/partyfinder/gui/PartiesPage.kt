@@ -752,7 +752,7 @@ private fun NodeBuilder.joinButton(full: Boolean, rolesTaken: Boolean, problems:
     val reason = when {
         full -> "This party is full."
         rolesTaken -> "All roles are taken."
-        problems.isNotEmpty() -> "You don't meet: " + problems.joinToString("; ") { ProblemText.describe(it, target) }
+        problems.isNotEmpty() -> "You don't meet: " + problems.joinToString("; ") { ProblemText.describe(it, target, own = true) }
         else -> null
     }
     val button: NodeBuilder.() -> Unit = {

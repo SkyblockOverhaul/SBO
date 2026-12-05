@@ -445,7 +445,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         )
         if (type == Trackers.TrackerMode.TOTAL) rows += Row(null, "Events", null, DataManager.pastDianaEventsData.events.size.toString())
         // What other players see in the party finder, counted by the SBO server from the reports of this event
-        if (type == Trackers.TrackerMode.EVENT) StatReporter.partyFinderBph?.let { rows += Row(null, "Party Finder", null, "$it/h") }
+        if (type == Trackers.TrackerMode.EVENT) StatReporter.partyFinderText?.let { rows += Row(null, "Party Finder", null, it) }
         return rows
     }
 

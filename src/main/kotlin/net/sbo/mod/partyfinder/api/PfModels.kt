@@ -384,7 +384,8 @@ internal data class StatsReportBody(
     val bph: BphReport,
     /**
      * Why the report was sent: "start" shortly after the game started, "scheduled" for the regular one, "hour" once a
-     * profile has the playtime for a value, "leave" when the player leaves SkyBlock and "close" when the game closes.
+     * profile has the playtime for a value, "leave" when the player leaves SkyBlock, "close" when the game closes and
+     * "private" when the player stopped sharing.
      */
     val trigger: String,
 )
@@ -424,6 +425,8 @@ internal data class BphReport(
     val mods: List<String> = emptyList(),
     /** Each SkyBlock profile's counts from the event record. */
     val eventRecord: List<BphRecordProfile> = emptyList(),
+    /** False when the player stopped sharing, the report carries no burrows or playtime then. */
+    val share: Boolean? = null,
 )
 
 /** One SkyBlock profile's counts of the event record for the current mayor term. */
@@ -433,6 +436,10 @@ internal data class BphRecordProfile(
     val name: String? = null,
     val burrows: Long,
     val playtimeMs: Long,
+    /** The burrows by the rarity of the summoned Griffin. */
+    val griffin: Map<String, Long>? = null,
+    /** The burrows that spawned a mob, by the rarity of the summoned Griffin. */
+    val mobs: Map<String, Long>? = null,
 )
 
 /** The answer to a report, empty from servers that say nothing more. */

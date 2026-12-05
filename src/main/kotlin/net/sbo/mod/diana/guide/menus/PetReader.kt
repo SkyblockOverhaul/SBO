@@ -16,7 +16,9 @@ import net.sbo.mod.utils.chat.toFormattedString
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
+import net.sbo.mod.utils.data.ProfileData
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.game.TabList
 import net.sbo.mod.utils.time.TimeUtil
 
 /**
@@ -47,14 +49,28 @@ internal data class KnownPet(
 internal data class PetState(val pets: List<KnownPet> = emptyList(), val active: Int? = null, val at: Long = 0L)
 
 /**
+ * The summoned pet. The one from chat or the tab list is kept even before the pets are known.
+ *
+ * @property pet the summoned pet, null when none is summoned
+ * @property at when SBO saw it
+ */
+@Serializable
+internal data class SummonedPet(val pet: KnownPet? = null, val at: Long = 0L)
+
+/**
  * Keeps the pets of the player up to date between SBO profile loads. The Pets menu (/pets) is read every few ticks while
  * it is open. Only the pets of the open page are seen. They update the matching pets and pets not on the page stay.
  * The chat lines of summon, Autopet, despawn and held item swap change the summoned pet. A pet added from an item to
- * the menu is added too.
+ * the menu is added too. The pet line of the tab list tells the summoned pet after a restart, before any chat line.
  * Everything is saved per profile in .sbo/pets.json. The newest of SBO profile and these reads wins, see [merged].
  */
 internal object PetReader {
     private const val READ_EVERY_TICKS = 10
+    private const val TAB_EVERY_TICKS = 20
+    /** The tab list updates every few seconds, so right after a chat line it may still show the pet from before. */
+    private const val TAB_LAG_MS = 5_000L
+    private const val TAB_HEADER = "Pet:"
+    private const val NO_PET = "No pet selected"
     private val TITLE = Regex("""^(?:\(\d+/\d+\) )?Pets$""")
     private val SUMMONED = Regex("""^(?:§.)*You summoned your (.+?)(?:§.)*!$""")
     private val AUTOPET = Pattern.compile("""^§cAutopet §eequipped your (.*?) §a§lVIEW RULE$""")
@@ -69,12 +85,19 @@ internal object PetReader {
     )
 
     private val saved = ProfileSaved("pets.json", serializer<PetState>(), "the pets")
+    private val summonedSaved = ProfileSaved("summoned-pet.json", serializer<SummonedPet>(), "the summoned pet")
 
     /** The pet items seen in this session by pet uuid or "TYPE;TIER", for the icon. */
     private val stacks = HashMap<String, ItemStack>()
 
     private var ticks = 0
     private var lastRead: List<KnownPet>? = null
+
+    /** The profile and the pet line of the tab list when it was last read. */
+    private var tabSeen: Pair<String, String>? = null
+
+    /** When a chat line last changed the summoned pet. */
+    private var chatAt = 0L
 
     /**
      * The indexes of the known pets matched on other pages since the menu opened. A page pet never replaces one of
@@ -98,6 +121,17 @@ internal object PetReader {
         return state
     }
 
+    /**
+     * The pet summoned now, from the newest of chat line, tab list, menu read and SBO profile, with a null pet when none
+     * is summoned. Null when none of them said anything yet on this profile.
+     */
+    fun summonedPet(): SummonedPet? {
+        val chat = summonedSaved.get()
+        val state = merged(GuideApi.profilePets, GuideApi.profileActivePet, GuideApi.dataAt).takeIf { it.at > 0L }
+        if (chat != null && (state == null || chat.at >= state.at)) return chat
+        return state?.let { known -> SummonedPet(known.active?.let { known.pets.getOrNull(it) }, known.at) }
+    }
+
     /** The item of a pet seen in this session. */
     fun stack(pet: KnownPet): ItemStack? = pet.uuid?.let { stacks[it] } ?: stacks["${pet.type};${pet.tier}"]
 
@@ -111,7 +145,12 @@ internal object PetReader {
             val pet = petFromName(match.groupValues[1]) ?: return@onChatMessage
             change { state -> state.copy(pets = state.pets + pet) }
         }
-        Register.onChatMessage(DESPAWNED, noFormatting = true) { _, _ -> change { it.copy(active = null) } }
+        Register.onChatMessage(DESPAWNED, noFormatting = true) { _, _ ->
+            chatAt = TimeUtil.currentTimeMillis()
+            summonedSaved.set(SummonedPet(null, chatAt))
+            change { it.copy(active = null) }
+        }
+        Register.onTick(TAB_EVERY_TICKS) { readTab() }
         Register.onChatMessage(HOLDING, noFormatting = true) { _, match ->
             val held = itemId(match.groupValues[1])
             change { state ->
@@ -189,6 +228,8 @@ internal object PetReader {
      */
     private fun summoned(formatted: String) {
         val pet = petFromName(formatted) ?: return
+        chatAt = TimeUtil.currentTimeMillis()
+        summonedSaved.set(SummonedPet(pet, chatAt))
         change { state ->
             val current = state.active?.let { state.pets.getOrNull(it) }
             if (current != null && kind(current, pet) && current.skinned == pet.skinned) return@change null
@@ -197,6 +238,21 @@ internal object PetReader {
             if (index >= 0) state.copy(active = index)
             else state.copy(pets = state.pets + pet, active = state.pets.size)
         }
+    }
+
+    /**
+     * The pet line of the tab list, when the player shows the pet widget. It only counts when it changed, so a line that
+     * lags behind the chat never undoes a newer summon. A change right after a chat line is left to the chat.
+     */
+    private fun readTab() {
+        val line = TabList.formattedLineAfter(TAB_HEADER) ?: return
+        val seen = ProfileData.current to line
+        if (seen == tabSeen) return
+        tabSeen = seen
+        val now = TimeUtil.currentTimeMillis()
+        if (now - chatAt < TAB_LAG_MS) return
+        val pet = if (line.removeFormatting().trim() == NO_PET) null else petFromName(line) ?: return
+        summonedSaved.set(SummonedPet(pet, now))
     }
 
     /**

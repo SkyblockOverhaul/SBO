@@ -72,4 +72,33 @@ class EventRecordTest {
         val all = mapOf("p1" to mapOf(527 to Counts(1, 1), 528 to Counts(2, 2), 529 to Counts(3, 3)), "p2" to mapOf(520 to Counts(4, 4)))
         assertEquals(mapOf("p1" to mapOf(528 to Counts(2, 2), 529 to Counts(3, 3))), EventRecord.prune(all, 529))
     }
+
+    @Test
+    fun `burrows are split by the rarity of the summoned griffin, mobs and drops add only playtime`() {
+        var c = Counts()
+        c = EventRecord.added(c, 1, 0, "MYTHIC")
+        c = EventRecord.added(c, 0, 4000, "MYTHIC")
+        c = EventRecord.added(c, 1, 3000, "LEGENDARY")
+        c = EventRecord.added(c, 1, 2000, EventRecord.NO_GRIFFIN)
+        c = EventRecord.added(c, 1, 2000, EventRecord.UNKNOWN_GRIFFIN)
+        assertEquals(Counts(4, 11000, mapOf("MYTHIC" to 1L, "LEGENDARY" to 1L, "COMMON" to 1L, "UNKNOWN" to 1L)), c)
+    }
+
+    @Test
+    fun `the griffin split and the mob burrows read back, a file of an older version has none`() {
+        val split = mapOf("p1" to mapOf(529 to Counts(30, 60_000, mapOf("MYTHIC" to 25L, "UNKNOWN" to 5L), mapOf("MYTHIC" to 18L))))
+        assertEquals(split, EventRecord.decode(EventRecord.encode(accountA, split), accountA))
+        val old = "x\n---\n" + Base64.getEncoder().encodeToString("""{"uuid":"$accountA","profiles":{"p1":{"529":{"burrows":3,"playtimeMs":9}}}}""".toByteArray())
+        assertEquals(mapOf("p1" to mapOf(529 to Counts(3, 9))), EventRecord.decode(old, accountA))
+    }
+
+    @Test
+    fun `the split and mob burrows of play from zero go on top of the server copy's`() {
+        val local = Counts(5, 100, mapOf("MYTHIC" to 5L), mapOf("MYTHIC" to 3L))
+        val server = Counts(50, 1000, mapOf("MYTHIC" to 40L, "LEGENDARY" to 10L), mapOf("LEGENDARY" to 7L))
+        assertEquals(
+            Counts(55, 1100, mapOf("MYTHIC" to 45L, "LEGENDARY" to 10L), mapOf("MYTHIC" to 3L, "LEGENDARY" to 7L)),
+            EventRecord.merged(local, server, startedHere = true),
+        )
+    }
 }

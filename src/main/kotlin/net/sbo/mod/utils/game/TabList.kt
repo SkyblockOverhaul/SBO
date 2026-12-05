@@ -2,6 +2,7 @@ package net.sbo.mod.utils.game
 
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.utils.chat.toFormattedString
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
@@ -13,6 +14,10 @@ object TabList {
      */
     @Volatile
     private var cachedTabLines = emptyList<String>()
+
+    /** The same lines with their color codes. */
+    @Volatile
+    private var cachedFormattedLines = emptyList<String>()
 
     /**
      * Set when the tab list changed (player info packets, world change, disconnect).
@@ -50,6 +55,7 @@ object TabList {
         dirty = false
         val tabEntries = getTabEntries()
         val tabLines = ArrayList<String>(tabEntries.size)
+        val formattedLines = ArrayList<String>(tabEntries.size)
 
         for (entry in tabEntries) {
             if (entry == null) continue
@@ -60,9 +66,11 @@ object TabList {
             val line = displayName?.string ?: profile.name ?: continue
 
             tabLines.add(line.trim())
+            formattedLines.add(displayName?.toFormattedString()?.trim() ?: line.trim())
         }
 
         cachedTabLines = tabLines
+        cachedFormattedLines = formattedLines
         World.updateLocation()
     }
 
@@ -86,5 +94,14 @@ object TabList {
         }
 
         return null
+    }
+
+    /**
+     * The line below the line [header] with its color codes, for widgets that show their value on the next line like
+     * the pet. Null when the tab list has no such line.
+     */
+    fun formattedLineAfter(header: String): String? {
+        val index = cachedTabLines.indexOf(header)
+        return if (index < 0) null else cachedFormattedLines.getOrNull(index + 1)
     }
 }

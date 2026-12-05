@@ -11,6 +11,7 @@ import kotlinx.serialization.json.doubleOrNull
 import net.sbo.mod.partyfinder.api.ItemChoice
 import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.Problem
+import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.MojangAuth
 import java.util.Locale
 import kotlin.math.floor
@@ -22,6 +23,8 @@ object ProblemText {
 
     /** The backend's problem for a party member who is banned from SBO. */
     private const val SBO_BAN = "SBO ban"
+
+    private const val BPH = "bph"
 
     /** Player's own stats look wrong. */
     const val OWN_RELOAD_HINT = "Wrong or old stats? Turn on your Hypixel API settings and type $RELOAD."
@@ -36,8 +39,8 @@ object ProblemText {
         return "From the Hypixel API. Wrong or old? The player has to turn on $where and type $RELOAD."
     }
 
-    /** E.g. "Tracking: needs 50, has 42". */
-    fun describe(problem: Problem, target: PartyTarget?): String = when (problem.stat) {
+    /** E.g. "Tracking: needs 50, has 42". [own] is a problem of the player themself. */
+    fun describe(problem: Problem, target: PartyTarget?, own: Boolean = false): String = when (problem.stat) {
         SBO_BAN -> if (problem.name.isEmpty()) "banned from SBO" else "${problem.name} is banned from SBO"
         "ironman" -> if (problem.need.text() == "only") "only for Ironman players" else "not for Ironman players"
         "role" -> {
@@ -63,7 +66,7 @@ object ProblemText {
                 } else {
                     "$label: needs one of ${picks(problem.need, def.choices)}"
                 }
-                else -> "$label: needs ${value(problem.stat, problem.need)}, has ${value(problem.stat, problem.have)}"
+                else -> "$label: needs ${value(problem.stat, problem.need)}, has ${value(problem.stat, problem.have, own)}"
             }
         }
     }
@@ -148,8 +151,11 @@ object ProblemText {
     /** A stat value as text: numbers, labels like "Adept", rarities, item lists and per tier numbers. */
     private val COMPACT_STATS = listOf("Xp", "Powder")
 
-    fun value(statId: String, value: JsonElement?): String {
-        if (value == null || value === JsonNull) return "no data"
+    /** [own] is the player's own value, which has none while they don't share their burrows per hour. */
+    fun value(statId: String, value: JsonElement?, own: Boolean = false): String {
+        if (value == null || value === JsonNull) {
+            return if (own && statId == BPH && General.bphSharing != General.BphSharing.SHARE) "not shared" else "no data"
+        }
         val stat = PartyCategories.stat(statId)
         return when (value) {
             is JsonPrimitive -> {
