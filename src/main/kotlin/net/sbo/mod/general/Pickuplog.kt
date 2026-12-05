@@ -30,7 +30,7 @@ object Pickuplog {
     private var oldInventory = emptyMap<String, Item>()
     private var newInventory = emptyMap<String, Item>()
 
-    private val regex = Regex("""\+([\d,]+) ([^(]+)""")
+    private val regex = Regex("""([+-])([\d,]+) ([^(]+)""")
 
     private val overlay: Overlay = Overlay("pickuplog", 5f, 5f,
         allowedScreens = listOf(CHAT_SCREEN_FILTER, CRAFTING_PLAYER_INVENTORY_FILTER),
@@ -52,24 +52,28 @@ object Pickuplog {
         }
 
         Register.onChatMessageCancelable(
-            Pattern.compile("""^.*Sacks.*\s+(?:§.)?\+[\d,]+ items?\..*\(Last \d+s\.\)(?:§.)*$""")
+            Pattern.compile("""^.*Sacks.*\s+(?:§.)?[+-][\d,]+(?:§.)* items?(?:§.)*[.,].*\(Last \d+s\.\)(?:§.)*$""")
         ) { message, _ ->
             var cancel = true
             if (World.isInSkyblock()) {
+                val added = mutableMapOf<String, Int>()
+                val removed = mutableMapOf<String, Int>()
                 message.siblings.forEach { part ->
                     if (" item" in part.string) {
                         val hover = part.style.hoverEvent
                         if (hover is HoverEvent.ShowText) {
                             val plain = hover.value().string
                             regex.findAll(plain).forEach { match ->
-                                val amount = match.groupValues[1].replace(",", "")
-                                val item = match.groupValues[2].trim()
-                                Tracker.trackWithSacksMessage(item, amount.toInt())
+                                val amount = match.groupValues[2].replace(",", "").toInt()
+                                val item = match.groupValues[3].trim()
+                                val target = if (match.groupValues[1] == "+") added else removed
+                                target.merge(item, amount, Int::plus)
                             }
                         }
                         cancel = General.HiddenMessage.SACKS !in General.hideMessages
                     }
                 }
+                Tracker.trackWithSacksMessage(added, removed)
             }
             cancel
         }

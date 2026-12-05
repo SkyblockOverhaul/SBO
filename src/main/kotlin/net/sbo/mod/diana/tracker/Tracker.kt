@@ -44,6 +44,9 @@ object Tracker {
 
     private val otherDrops = listOf("ENCHANTED_ANCIENT_CLAW", "ANCIENT_CLAW", "ENCHANTED_GOLD")
     private val sackDrops = listOf("Enchanted Gold", "Ancient Claw", "Enchanted Ancient Claw")
+    private const val CLAWS_PER_ENCHANTED = 160
+    private const val CLAW_NAME = "Ancient Claw"
+    private const val ENCHANTED_CLAW_NAME = "Enchanted Ancient Claw"
     private val isMobOnCooldown: MutableMap<String, Boolean> = mutableMapOf()
     private val isItemOnCooldown: MutableMap<String, Boolean> = mutableMapOf()
 
@@ -229,13 +232,37 @@ object Tracker {
         }
     }
 
-    fun trackWithSacksMessage(itemName: String, amount: Int) {
+    /**
+     * Counts the drops of one sack message. Added and removed hold the amount per item name.
+     * Auto compact turns 160 Ancient Claws into one Enchanted Ancient Claw inside the sack.
+     * The same message then adds the Enchanted Ancient Claws and removes the claws.
+     * Those Enchanted Ancient Claws are no drop. The tracked claws turn into them instead.
+     * A sell from the sack only removes claws and changes nothing.
+     */
+    fun trackWithSacksMessage(added: Map<String, Int>, removed: Map<String, Int>) {
         if (!allowSackTracking) return
+        val compacted = minOf(added[ENCHANTED_CLAW_NAME] ?: 0, (removed[CLAW_NAME] ?: 0) / CLAWS_PER_ENCHANTED)
+        if (compacted > 0) compactClaws(compacted)
         if (!dianaMobDiedRecently(30)) return
-        val item = itemName.replace("Ingot", "").trim()
-        if (sackDrops.contains(item)) {
-            trackItem(item, amount)
+        added.forEach { (itemName, amount) ->
+            val item = itemName.replace("Ingot", "").trim()
+            val dropped = if (item == ENCHANTED_CLAW_NAME) amount - compacted else amount
+            if (item in sackDrops && dropped > 0) trackItem(item, dropped)
         }
+    }
+
+    /**
+     * Turns tracked claws into Enchanted Ancient Claws in the mayor, session and total tracker.
+     * Compacting often takes claws that were in the sack before the tracker counted them.
+     * So each tracker only turns as many as its own claws allow, and its value stays the same.
+     * This runs without a recent Diana mob since compacting can come at any time.
+     */
+    private fun compactClaws(enchanted: Int) {
+        listOf(dianaTrackerMayorData, dianaTrackerSessionData, dianaTrackerTotalData).forEach {
+            Counters.compact(it, "ANCIENT_CLAW", "ENCHANTED_ANCIENT_CLAW", CLAWS_PER_ENCHANTED, enchanted)
+        }
+        saveTrackerData()
+        DianaLoot.updateLines()
     }
 
     fun trackScavengerCoins(amount: Long) {

@@ -50,6 +50,19 @@ internal object Counters {
         mobs[item]?.let { it.set(tracker.mobs, it.get(tracker.mobs) + amount) }
     }
 
+    /**
+     * Moves up to the amount of compacted items from one counter to the other. Each one costs ratio of the source item.
+     * The source counter limits the amount, so it never goes below 0.
+     */
+    fun compact(tracker: DianaTracker, from: String, to: String, ratio: Int, amount: Int) {
+        val source = items[from] ?: return
+        val target = items[to] ?: return
+        val moved = minOf(amount, source.get(tracker.items) / ratio)
+        if (moved <= 0) return
+        source.set(tracker.items, source.get(tracker.items) - moved * ratio)
+        target.set(tracker.items, target.get(tracker.items) + moved)
+    }
+
     /** The count in the mayor tracker, null for an item without a counter. */
     fun mayorCount(itemId: String): Int? = items[itemId]?.get(dianaTrackerMayorData.items)
 
