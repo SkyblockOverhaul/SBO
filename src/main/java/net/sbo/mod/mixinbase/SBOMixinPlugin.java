@@ -29,6 +29,18 @@ import org.slf4j.LoggerFactory;
 public final class SBOMixinPlugin implements IMixinConfigPlugin {
     private static final @NonNull String MIXIN_BASE_DIR = "net/sbo/mod/mixin/";
     private static final @NonNull Logger LOGGER = LoggerFactory.getLogger("sbo-mixinplugin");
+    /** JVM property sbo.lite=true leaves out the customizer mixins, so the customizer never touches rendering, chat or the tab list. */
+    private static final boolean LITE = Boolean.getBoolean("sbo.lite");
+    /** Mixins into other mods that only exist to show customizers in their tab lists. */
+    private static final @NonNull List<@NonNull String> CUSTOMIZER_COMPAT = List.of(
+        "compat.SkyHanniAdvancedPlayerListMixin",
+        "compat.SkyHanniTabListDataMixin",
+        "compat.SkyblockAddonsTabLineMixin",
+        "compat.SkyblockAddonsTabListParserMixin",
+        "compat.SkyblockAddonsTabListRendererMixin",
+        "compat.SkyblockerPlayerElementMixin",
+        "compat.SkysoftBetterTabRowMixin"
+    );
     private static final @NonNull List<@NonNull String> mixins = SBOMixinPlugin.findMixins();
 
     public SBOMixinPlugin() {
@@ -110,6 +122,9 @@ public final class SBOMixinPlugin implements IMixinConfigPlugin {
             SBOMixinPlugin.walkDir(file, discoveredMixins);
         } else {
             SBOMixinPlugin.walkJar(file, discoveredMixins);
+        }
+        if (SBOMixinPlugin.LITE) {
+            discoveredMixins.removeIf(it -> it.startsWith("customizer.") || SBOMixinPlugin.CUSTOMIZER_COMPAT.contains(it));
         }
         LOGGER.info("Found mixins ({}): {}", discoveredMixins.size(), discoveredMixins);
 

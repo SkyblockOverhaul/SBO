@@ -1,7 +1,6 @@
 package net.sbo.mod.customizer
 
 import net.azureaaron.hmapi.events.HypixelPacketEvents
-import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FontDescription
@@ -22,7 +21,6 @@ import net.sbo.mod.customizer.CustomizerRecolor.tagOf
 import net.sbo.mod.customizer.gui.CustomizerGui
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player
-import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.events.Register
@@ -40,6 +38,21 @@ import java.util.function.Supplier
  */
 object SboCustomizer {
     const val COMMAND = "sbocustomizer"
+
+    /**
+     * Set by the JVM argument `-Dsbo.lite=true`. SBOMixinPlugin then leaves out the customizer mixins and the list is never loaded.
+     * `-D` sets a Java system property before the game starts. The value must be exactly true. It takes effect after a full restart.
+     *
+     * Where players add the argument:
+     * - Modrinth App: instance, Settings, Java and memory, Java arguments
+     * - Prism and MultiMC: instance, Edit, Settings, Java, JVM arguments. Tick Java arguments first.
+     * - CurseForge: Settings, Minecraft, Java Settings, Additional Arguments. This is for every instance.
+     * - Vanilla launcher: Installations, the profile, More options, JVM Arguments
+     * - ATLauncher: instance, Settings, Java Parameters
+     *
+     * Separate it from the other arguments with a space.
+     */
+    val LITE: Boolean = java.lang.Boolean.getBoolean("sbo.lite")
 
     /**
      * The viewer's switch for other supporters' and contributors' customizers in the tab list, [showInChat] the same for chat.
@@ -102,27 +115,10 @@ object SboCustomizer {
         HypixelPacketEvents.LOCATION_UPDATE.register { _ ->
             mc.schedule { if (lastList != null && hiddenHere() != hiddenInList) relook() }
         }
-        ClientSendMessageEvents.ALLOW_COMMAND.register { command ->
-            if (!command.trim().equals(QUIET_COMMAND, ignoreCase = true)) return@register true
-            mc.schedule { toggleQuiet() }
-            false
-        }
-    }
-
-    /** Not a registered command, so it has no tab completion and no suggestion. */
-    private const val QUIET_COMMAND = "sbozen"
-
-    private fun toggleQuiet() {
-        val data = DataManager.sboData
-        data.customizerQuiet = !data.customizerQuiet
-        data.save()
-        relook()
-        Chat.chat(if (data.customizerQuiet) "§6[SBO] §eCustomizers are hidden. Run the same command again to show them." else "§6[SBO] §aCustomizers show again.")
     }
 
     /**
      * Whether other supporters are hidden right now: in Dungeons and Kuudra while the viewer turned that on.
-     * [QUIET_COMMAND] hides every customizer and team tag, your own too.
      * Checked on the Hypixel location update after each world load. The world change itself comes before the new location.
      * The check is queued so [HypixelModApi] has taken the new mode first.
      */
@@ -145,7 +141,7 @@ object SboCustomizer {
     }
 
     fun fetch() {
-        if (fetching) return
+        if (fetching || LITE) return
         fetching = true
         SboApi.customizers(version)
             .toJson<CustomizerListResponse>(ignoreUnknownKeys = true) { response ->
@@ -170,9 +166,8 @@ object SboCustomizer {
         hiddenInList = hideOthers
         val plainOn = DataManager.sboData.customizerPlainHeads
         val plainIds = HashSet<UUID>()
-        val quiet = DataManager.sboData.customizerQuiet
         val customizers = response.customizers
-            .filter { customizer -> !quiet && (!hideOthers || isOwn(customizer) || uuidOf(customizer.uuid) in members) }
+            .filter { customizer -> !hideOthers || isOwn(customizer) || uuidOf(customizer.uuid) in members }
             .map { customizer ->
                 val plain = plainOn && !isOwn(customizer) && uuidOf(customizer.uuid) !in members
                 if (plain) uuidOf(customizer.uuid)?.let(plainIds::add)
@@ -183,7 +178,7 @@ object SboCustomizer {
         ranks = response.ranks
         team = members
         teamNames = members.values.mapTo(HashSet()) { it.name.lowercase() }
-        val tagged = members.asSequence().filter { !quiet && ranks[it.value.rank]?.tag != null }.map { (uuid, member) ->
+        val tagged = members.asSequence().filter { ranks[it.value.rank]?.tag != null }.map { (uuid, member) ->
             val color = holders[uuid]?.colorOf(CustomizerPart.TAG)
             Triple(uuid, member, TagLook(member.rank, color, animates(uuid)))
         }.toList()
