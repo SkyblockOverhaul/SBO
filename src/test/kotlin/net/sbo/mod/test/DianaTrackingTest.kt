@@ -72,4 +72,23 @@ class DianaTrackingTest {
         assertEquals(125_000_000.0, LootshareDisplay.maxHealthFromName("§2Empyrean Sphinx §a20M§f/§a125M§c❤", RareMob.SPHINX))
         assertEquals(9_500_000.0, LootshareDisplay.maxHealthFromName("Sphinx 10 / 9,500,000 ❤", RareMob.SPHINX))
     }
+
+    @Test
+    fun startCannotTakeAChainEndFromANearbyTreasure() {
+        val start = Waypoint("Start", 5.0, 75.0, 0.0, "burrow")
+        val treasure = Waypoint("Treasure", 8.0, 75.0, 0.0, "burrow")
+        try {
+            WaypointManager.addWaypoint(start, playSound = false)
+            ChainTracker.onBurrowDug(3, 4, null)
+            ChainTracker.onSpadeGuess(start.pos)
+            assertFalse(ChainTracker.isChainEnd(start))
+            WaypointManager.addWaypoint(treasure, playSound = false)
+            assertTrue(ChainTracker.isChainEnd(treasure))
+            assertFalse(ChainTracker.isChainEnd(start))
+        } finally {
+            ChainTracker.clear()
+            WaypointManager.removeWaypoint(start)
+            WaypointManager.removeWaypoint(treasure)
+        }
+    }
 }

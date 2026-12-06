@@ -40,6 +40,7 @@ import net.sbo.mod.diana.DianaState
 private const val RARE_MOB_STALE_TICKS = 20
 private const val RARE_MOB_VALIDATION_DISTANCE = 25.0
 private const val CLOSE_SPADE_GUESS_DISTANCE = 15.0
+private const val MAX_GUESS_CHAIN_LINES = 3
 
 object WaypointManager {
     private val sharedCoordinatesRegex = Regex("^(?<channel>.*> )?(?<playerName>.+?)[§&][f7]: (?:[§&]r)?(?:\\[SBO\\] )?x: (?<x>[^ ,]+),? y: (?<y>[^ ,]+),? z: (?<z>[^ ,]+)(?<trailing>.*)$")
@@ -730,48 +731,59 @@ object WaypointManager {
         }
 
         preparedGuessChainLines = if (!Waypoints.drawOptimalOrderLines) emptyList() else {
-            val chain = buildGreedyGuessChain(playerPos)
+            val chain = buildGreedyGuessChain(playerPos, MAX_GUESS_CHAIN_LINES + 1)
             val rgb = Waypoints.OptimalOrderLineColor
             val width = (lineWidth / 1.6f).coerceIn(1.0f, 20.0f)
-            chain.asSequence().zipWithNext().mapIndexedNotNull { index, (a, b) ->
-                val bDistance = playerPos.distanceTo(b.pos)
-                // Always show the first line; show the next two only when their destination is nearby.
-                if (index > 0 && (index > 2 || bDistance > 50)) return@mapIndexedNotNull null
-                val opacity = (if (dynamicOpacity) calculateDynamicOpacity(bDistance) else waypointOpacity)
-                    .coerceIn(0.3f, 0.5f)
-                PreparedLine(
-                    a.pos.toVec3d().add(0.5, 1.0, 0.5),
-                    b.pos.toVec3d().add(0.5, 1.0, 0.5),
-                    ARGB.color(opacity, rgb), width
-                )
-            }.toList()
+            buildList {
+                for (index in 1 until chain.size) {
+                    val start = chain[index - 1].pos
+                    val end = chain[index].pos
+                    val distance = playerPos.distanceTo(end)
+                    // Always show the first line. Later lines require a nearby destination.
+                    if (index > 1 && distance > 50) continue
+                    val opacity = (if (dynamicOpacity) calculateDynamicOpacity(distance) else waypointOpacity)
+                        .coerceIn(0.3f, 0.5f)
+                    add(
+                        PreparedLine(
+                            start.toVec3d().add(0.5, 1.0, 0.5),
+                            end.toVec3d().add(0.5, 1.0, 0.5),
+                            ARGB.color(opacity, rgb), width
+                        )
+                    )
+                }
+            }
         }
     }
 
-    private fun buildGreedyGuessChain(startPos: SboVec): List<Waypoint> {
-        val remaining = getAllGuessesAndBurrows()
-            .asSequence()
-            .filter { !it.hidden }
-            .toMutableList()
+    private fun buildGreedyGuessChain(startPos: SboVec, maxWaypoints: Int): List<Waypoint> {
+        val remaining = getAllGuessesAndBurrows().filterTo(ArrayList()) { !it.hidden }
 
         if (remaining.isEmpty()) return emptyList()
 
-        val chain = mutableListOf<Waypoint>()
+        val chainSize = minOf(maxWaypoints, remaining.size)
+        val chain = ArrayList<Waypoint>(chainSize)
         var currentPos = startPos
-
         val ignoreYLevel = Warps.ignoreYLevel
 
-        while (remaining.isNotEmpty()) {
-            val next = remaining.minByOrNull { wp ->
-                if (ignoreYLevel) {
-                    wp.pos.distanceToIgnoringY(currentPos)
+        repeat(chainSize) {
+            var nextIndex = 0
+            // Double.compareTo orders NaN after every numeric distance, as minByOrNull does.
+            var nextDistance = Double.NaN
+            for (index in remaining.indices) {
+                val pos = remaining[index].pos
+                val distance = if (ignoreYLevel) {
+                    pos.distanceToIgnoringY(currentPos)
                 } else {
-                    wp.pos.distanceTo(currentPos)
+                    pos.distanceTo(currentPos)
                 }
-            } ?: break
+                if (distance.compareTo(nextDistance) < 0) {
+                    nextIndex = index
+                    nextDistance = distance
+                }
+            }
 
-            chain += next
-            remaining.remove(next)
+            val next = remaining.removeAt(nextIndex)
+            chain.add(next)
             currentPos = next.pos
         }
 
