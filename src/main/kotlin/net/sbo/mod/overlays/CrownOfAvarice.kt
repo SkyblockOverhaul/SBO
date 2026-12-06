@@ -463,10 +463,13 @@ object CrownOfAvarice {
 
     /** Total profit from leveling COAs with [tracker]. The loot overlay passes its own tracker here. */
     fun getProfit(tracker: DianaTracker?): Double {
+        val coins = tracker?.items?.COA_COINS ?: return 0.0
+        if (coins == 0L) return 0.0
         if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) updateCoaPrice()
+        if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) return 0.0
 
         val profitPerCOA = maxCOAPrice - cleanCOAPrice
-        return profitPerCOA * (tracker?.items?.COA_COINS ?: 0L) / MAX_COINS.toDouble()
+        return profitPerCOA.toDouble() * coins / MAX_COINS
     }
 
     /** Total coins made from leveling COAs with this tracker */

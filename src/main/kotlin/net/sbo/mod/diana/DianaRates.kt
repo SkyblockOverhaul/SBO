@@ -64,7 +64,8 @@ object DianaRates {
         "HILT_OF_REVELATIONS" to { it.HILT_OF_REVELATIONS }, "KING_MINOS_SHARD" to { it.KING_MINOS_SHARD },
         "SPHINX_SHARD" to { it.SPHINX_SHARD }, "MINOTAUR_SHARD" to { it.MINOTAUR_SHARD },
         "CRETAN_BULL_SHARD" to { it.CRETAN_BULL_SHARD }, "HARPY_SHARD" to { it.HARPY_SHARD },
-        "MYTHOLOGICAL_DYE" to { it.MYTHOLOGICAL_DYE }, "MYTH_THE_FISH" to { it.MYTH_THE_FISH }
+        "MYTHOLOGICAL_DYE" to { it.MYTHOLOGICAL_DYE }, "MYTH_THE_FISH" to { it.MYTH_THE_FISH },
+        "FAKE_SHURIKEN" to { it.FAKE_SHURIKEN }, "TOTAL_BURROWS" to { it.TOTAL_BURROWS }
     )
 
     private val MOB_COUNT_GETTERS: Map<String, (DianaMobsData) -> Int> = mapOf(

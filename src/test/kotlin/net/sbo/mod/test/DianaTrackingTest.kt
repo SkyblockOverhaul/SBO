@@ -104,4 +104,12 @@ class DianaTrackingTest {
             WaypointManager.removeWaypoint(treasure)
         }
     }
+
+    @Test
+    fun hourlyProfitUsesTheSameTotalAndPeriod() {
+        val tracker = DianaTrackerSessionData()
+        assertEquals(0.0, DianaLoot.profitPerHour(tracker, 900))
+        tracker.items.TIME = 5_400_000
+        assertEquals(600.0, DianaLoot.profitPerHour(tracker, 900))
+    }
 }
