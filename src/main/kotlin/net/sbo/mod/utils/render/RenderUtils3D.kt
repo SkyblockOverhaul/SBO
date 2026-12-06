@@ -2,32 +2,33 @@ package net.sbo.mod.utils.render
 
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
+//#if MC < 26.3
+import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases
+//#endif
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.minecraft.client.Camera
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.blockentity.BeaconRenderer
-import net.minecraft.gizmos.GizmoStyle
-import net.minecraft.gizmos.Gizmos
+//#if MC < 26.3
+import net.minecraft.client.renderer.feature.TextFeatureRenderer
+//#endif
 import net.minecraft.network.chat.Component
 import net.minecraft.util.ARGB
 import net.minecraft.util.FormattedCharSequence
-import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import net.minecraft.world.phys.shapes.Shapes
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.settings.categories.Waypoints
 import net.sbo.mod.utils.math.SboVec
-import kotlin.math.max
-import kotlin.math.sqrt
 //#if MC < 26.3
 import org.joml.Matrix4f
 //#endif
-//#if MC < 26.3
-import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases
-import net.minecraft.client.renderer.feature.TextFeatureRenderer
-//#endif
+import kotlin.math.max
+import kotlin.math.sqrt
 
 object RenderUtils3D {
     private const val OPEN_FACE_MIN_ALPHA = 0.8f
+    private const val BLOCK_OUTLINE_WIDTH = 2.5f
 
     fun renderWaypoint(
         context: LevelRenderContext,
@@ -47,9 +48,9 @@ object RenderUtils3D {
     ) {
         val waypointColor = ARGB.color(alpha.coerceIn(0f, 1f), rgb)
         if (openFaces != null) {
-            drawOpenFaces(pos, openFaces, rgb, alpha)
+            drawOpenFaces(context, pos, openFaces, rgb, alpha)
         } else {
-            drawFilledBox(pos, waypointColor)
+            drawFilledBox(context, pos, waypointColor)
         }
 
         if (drawLine) {
@@ -97,39 +98,105 @@ object RenderUtils3D {
 
     /**
      * Draws a filled box at the specified world coordinates.
+     * @param context The world render context.
      * @param pos The position in the world where the box should be drawn.
      * @param color The packed ARGB color of the box.
      */
     private fun drawFilledBox(
+        context: LevelRenderContext,
         pos: SboVec,
         color: Int
     ) {
-        val bPos = pos.toBlockPos().immutable()
-        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), GizmoStyle.fill(color)).setAlwaysOnTop()
+        if (ARGB.alpha(color) == 0) return
+
+        val blockPos = pos.toBlockPos()
+        val camera = context.getCamera().position()
+        context.pushPop {
+            translate(blockPos.x - camera.x, blockPos.y - camera.y, blockPos.z - camera.z)
+            context.submitNodeCollector().submitCustomGeometry(this, SboRenderLayers.QUADS_THROUGH_WALLS) { pose, consumer ->
+                fun vertex(x: Float, y: Float, z: Float) {
+                    consumer.addVertex(pose, x, y, z).setColor(color)
+                }
+
+                // Emit both faces perpendicular to each axis. The fill layer draws both sides.
+                for (side in 0..1) {
+                    val s = side.toFloat()
+                    vertex(s, 0f, 0f)
+                    vertex(s, 1f, 0f)
+                    vertex(s, 1f, 1f)
+                    vertex(s, 0f, 1f)
+
+                    vertex(0f, s, 0f)
+                    vertex(0f, s, 1f)
+                    vertex(1f, s, 1f)
+                    vertex(1f, s, 0f)
+
+                    vertex(0f, 0f, s)
+                    vertex(1f, 0f, s)
+                    vertex(1f, 1f, s)
+                    vertex(0f, 1f, s)
+                }
+            }
+        }
     }
 
     /**
      * Draws the outline of the block at the specified world coordinates and fills only the given parts of its faces.
+     * @param context The world render context.
      * @param pos The position in the world of the block.
      * @param openFaces The parts to fill, each one the corners of a convex shape.
      * @param rgb The RGB color.
      * @param alpha The alpha value for transparency (0.0 to 1.0), raised so small parts stay easy to see.
      */
     private fun drawOpenFaces(
+        context: LevelRenderContext,
         pos: SboVec,
         openFaces: List<List<Vec3>>,
         rgb: Int,
         alpha: Float,
     ) {
-        val bPos = pos.toBlockPos().immutable()
-        val outline = GizmoStyle.stroke(ARGB.opaque(rgb))
-        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), outline).setAlwaysOnTop()
+        val blockPos = pos.toBlockPos()
+        val camera = context.getCamera().position()
+        val outlineColor = ARGB.opaque(rgb)
+        context.pushPop {
+            translate(blockPos.x - camera.x, blockPos.y - camera.y, blockPos.z - camera.z)
+            context.submitNodeCollector().submitCustomGeometry(this, SboRenderLayers.LINES_THROUGH_WALLS) { pose, consumer ->
+                Shapes.block().forAllEdges { x1, y1, z1, x2, y2, z2 ->
+                    val nx = (x2 - x1).toFloat()
+                    val ny = (y2 - y1).toFloat()
+                    val nz = (z2 - z1).toFloat()
+                    consumer.addVertex(pose, x1.toFloat(), y1.toFloat(), z1.toFloat())
+                        .setNormal(pose, nx, ny, nz)
+                        .setColor(outlineColor)
+                        .setLineWidth(BLOCK_OUTLINE_WIDTH)
+                    consumer.addVertex(pose, x2.toFloat(), y2.toFloat(), z2.toFloat())
+                        .setNormal(pose, nx, ny, nz)
+                        .setColor(outlineColor)
+                        .setLineWidth(BLOCK_OUTLINE_WIDTH)
+                }
+            }
+        }
 
-        val fill = GizmoStyle.fill(ARGB.color(alpha.coerceIn(OPEN_FACE_MIN_ALPHA, 1f), rgb))
-        for (part in openFaces) {
-            // A fan of quads around the first corner, the last one is a triangle if the number of corners is odd
-            for (i in 1 until part.size - 1 step 2) {
-                Gizmos.rect(part[0], part[i], part[i + 1], part[minOf(i + 2, part.size - 1)], fill).setAlwaysOnTop()
+        if (openFaces.isEmpty()) return
+        val fillColor = ARGB.color(alpha.coerceIn(OPEN_FACE_MIN_ALPHA, 1f), rgb)
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), SboRenderLayers.QUADS_THROUGH_WALLS) { pose, consumer ->
+            fun vertex(point: Vec3) {
+                consumer.addVertex(
+                    pose,
+                    (point.x - camera.x).toFloat(),
+                    (point.y - camera.y).toFloat(),
+                    (point.z - camera.z).toFloat()
+                ).setColor(fillColor)
+            }
+
+            for (part in openFaces) {
+                // Emit a fan of quads, repeating the last vertex for a trailing triangle.
+                for (i in 1 until part.size - 1 step 2) {
+                    vertex(part[0])
+                    vertex(part[i])
+                    vertex(part[i + 1])
+                    vertex(part[minOf(i + 2, part.size - 1)])
+                }
             }
         }
     }

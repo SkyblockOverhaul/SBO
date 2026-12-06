@@ -9,4 +9,11 @@ object SboRenderLayers {
         RenderSetup.builder(SboRenderPipelines.LINES_THROUGH_WALLS)
             .createRenderSetup()
     )
+
+    val QUADS_THROUGH_WALLS: RenderType = RenderType.create(
+        "sbo/quads_through_walls",
+        RenderSetup.builder(SboRenderPipelines.QUADS_THROUGH_WALLS)
+            .sortOnUpload()
+            .createRenderSetup()
+    )
 }
