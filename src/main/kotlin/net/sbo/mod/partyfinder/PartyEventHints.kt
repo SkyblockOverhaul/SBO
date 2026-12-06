@@ -12,6 +12,7 @@ import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyFinderConfigState
 import net.sbo.mod.utils.events.ClickActionManager
 import net.sbo.mod.utils.events.Register

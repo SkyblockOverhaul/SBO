@@ -8,6 +8,7 @@ import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import net.sbo.mod.utils.medal.MedalIntegration

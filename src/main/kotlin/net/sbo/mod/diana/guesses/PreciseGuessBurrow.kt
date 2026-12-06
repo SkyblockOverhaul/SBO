@@ -300,64 +300,6 @@ object PreciseGuessBurrow {
             }
         }
 
-        val coefficients = fitters.map { it.fit() }
-        val startPointDerivative = SboVec.fromArray(
-            coefficients.map { evaluateDerivative(it, 0.0) }
-        )
-
-        val pitch = this.getPitchFromDerivative(startPointDerivative)
-        val controlPointDistance = sqrt(24 * sin(pitch - PI) + 25)
-        val t = 3 * controlPointDistance / startPointDerivative.length()
-        val result = coefficients.map { coeff ->
-            evaluatePolynomial(coeff, t)
-        }
-        return SboVec.fromArray(result)
-    }
-
-    private fun getPitchFromDerivative(derivative: SboVec): Double {
-        val xzLength = sqrt(derivative.x.pow(2) + derivative.z.pow(2))
-        val pitchRadians = -atan2(derivative.y, xzLength)
-
-        var guessPitch = pitchRadians
-        var windowMin = -PI / 2
-        var windowMax = PI / 2
-
-        repeat(100) {
-            val resultPitch = atan2(sin(guessPitch) - 0.75, cos(guessPitch))
-
-            if (resultPitch == pitchRadians) {
-                return@getPitchFromDerivative guessPitch
-            }
-
-            if (resultPitch < pitchRadians) {
-                windowMin = guessPitch
-            } else {
-                windowMax = guessPitch
-            }
-            guessPitch = (windowMin + windowMax) / 2
-        }
-        return guessPitch
-    }
-
-    private fun evaluatePolynomial(coefficients: List<Double>, t: Double): Double {
-        var result = 0.0
-        for (coefficient in coefficients.asReversed()) {
-            result = result * t + coefficient
-        }
-        return result
-    }
-
-    private fun evaluateDerivative(coefficients: List<Double>, t: Double): Double {
-        var result = 0.0
-        val derivativeCoefficients = coefficients
-            .mapIndexedNotNull { index, coefficient ->
-                if (index == 0) null else coefficient * index
-            }
-
-        for (coefficient in derivativeCoefficients.asReversed()) {
-            result = result * t + coefficient
-        }
-
-        return result
+        return SboVec.fromArray(extrapolateSpadeTrail(fitters.map { it.fit() }))
     }
 }

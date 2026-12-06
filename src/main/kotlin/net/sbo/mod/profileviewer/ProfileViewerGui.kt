@@ -57,6 +57,7 @@ import net.sbo.mod.settings.categories.Themes
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.FavoritePlayer
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World

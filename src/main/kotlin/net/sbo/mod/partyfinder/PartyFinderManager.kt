@@ -22,6 +22,7 @@ import net.sbo.mod.partyfinder.api.Problem
 import net.sbo.mod.partyfinder.api.RolesBody
 import net.sbo.mod.settings.Settings
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player

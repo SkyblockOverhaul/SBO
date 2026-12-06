@@ -29,7 +29,7 @@ cd SBO
 ./gradlew :26.2-fabric:runClient
 ```
 
-Each Minecraft version has its own project (`:26.2-fabric`, `:26.3-fabric`). IntelliJ also gets a **Minecraft Client** run configuration per version.
+Each Minecraft version has its own project (`:26.2-fabric`, `:26.3-fabric`). Shared sources in `src/` target 26.2. IntelliJ also gets a **Minecraft Client** run configuration per version.
 
 ### 4. Build the Mod
 

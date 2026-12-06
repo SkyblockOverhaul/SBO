@@ -1,6 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.data.configs.partyfinder
 
-import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.events.annotations.CommonCode
 
 @Suppress("ConstructorPropertyCouldBeVal") // Gson needs writable fields when it reloads the saved party finder data.
 data class PartyFinderConfigState(
@@ -57,9 +59,7 @@ data class PartyFinderConfigState(
     var blockedPlayers: MutableList<BlockedPlayer> = mutableListOf(),
     // Players pinned in the profile viewer, in the order the player sorted them
     var viewerFavorites: MutableList<FavoritePlayer> = mutableListOf()
-) {
-    fun save() = DataManager.save(DataManager::partyFinderConfigState)
-}
+)
 
 /** The uuid without dashes and the name from when the player was blocked. */
 data class BlockedPlayer(val uuid: String = "", val name: String = "")
