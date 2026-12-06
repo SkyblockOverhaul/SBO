@@ -346,20 +346,10 @@ class Waypoint(
         RenderUtils3D.renderWaypoint(
             context,
             this.hasText,
-            //#if MC < 26.2
-            this.component,
-            //#endif
             this.textWidth,
-            //#if MC > 26.1
-            //$$ visualOrderText,
-            //#endif
-            //#if MC < 26.2
-            this.secondaryText,
-            //#endif
+            visualOrderText,
             this.secondaryTextWidth,
-            //#if MC > 26.1
-            //$$ secondaryVisualOrderText,
-            //#endif
+            secondaryVisualOrderText,
             this.pos,
             getColor(),
             (Waypoints.waypointTextOpacity / 100.0).toFloat(),

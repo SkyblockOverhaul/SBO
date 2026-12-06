@@ -10,7 +10,7 @@
 
 ## What it does
 
-[SBO] SkyblockOverhaul is a Hypixel SkyBlock mod for Minecraft Fabric, made mainly for the Diana event. It also has the SBO Party Finder, a profile viewer, trackers and QOL features. It runs on Minecraft 26.1.x, 26.2 and 26.3.
+[SBO] SkyblockOverhaul is a Hypixel SkyBlock mod for Minecraft Fabric, made mainly for the Diana event. It also has the SBO Party Finder, a profile viewer, trackers and QOL features. It runs on Minecraft 26.2 and 26.3.
 
 ---
 
@@ -60,7 +60,6 @@ GuiLib and HM API come inside the SBO jar, you don't need to install them.
 
 2. **Install SkyblockOverhaul**
    - Download from [Modrinth](https://modrinth.com/mod/skyblock-overhaul) or the [Releases](https://github.com/SkyblockOverhaul/SBO/releases)
-   - The 26.1.2 jar runs on all of 26.1.x
 
 3. **Launch the Game**
    - Open SBO with `/sbo`

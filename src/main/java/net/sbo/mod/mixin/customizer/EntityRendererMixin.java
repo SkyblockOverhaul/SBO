@@ -46,11 +46,7 @@ final class EntityRendererMixin {
         poseStack.translate(0.0F, base + sbo$TEXT_HEIGHT * (((CustomizerRenderStateAccessor) state).sbo$getNameSize() - 1.0F), 0.0F);
         sbo$scaleText(poseStack, state.nameTagAttachment, SboCustomizer.INSTANCE.lineSize());
         final var offset = state.showExtraEars ? -10 : 0;
-        //#if MC > 26.1
-        //$$ collector.submitNameTag(poseStack, state.nameTagAttachment, offset, line, !state.isDiscrete, state.lightCoords, camera);
-        //#else
-        collector.submitNameTag(poseStack, state.nameTagAttachment, offset, line, !state.isDiscrete, state.lightCoords, state.distanceToCameraSq, camera);
-        //#endif
+        collector.submitNameTag(poseStack, state.nameTagAttachment, offset, line, !state.isDiscrete, state.lightCoords, camera);
         poseStack.popPose();
     }
 

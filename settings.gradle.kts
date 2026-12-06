@@ -57,7 +57,6 @@ include(":sbo-common")
 project(":sbo-common").projectDir = file("versions/common")
 
 listOf(
-    "26.1.2-fabric",
     "26.2-fabric",
     "26.3-fabric"
 ).forEach { version ->
@@ -74,7 +73,6 @@ val guiLibDir = file("../SBO-GuiLib")
 if (guiLibDir.isDirectory && providers.gradleProperty("guilib.local").orNull != "false") {
     includeBuild(guiLibDir) {
         dependencySubstitution {
-            substitute(module("net.sbo:guilib-26.1.2-fabric")).using(project(":26.1.2-fabric"))
             substitute(module("net.sbo:guilib-26.2-fabric")).using(project(":26.2-fabric"))
             substitute(module("net.sbo:guilib-26.3-fabric")).using(project(":26.3-fabric"))
         }

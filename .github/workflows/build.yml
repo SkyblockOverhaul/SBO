@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['26.1.2-fabric', '26.2-fabric', '26.3-fabric']
+        version: ['26.2-fabric', '26.3-fabric']
     permissions:
       contents: read
       security-events: write
@@ -144,14 +144,8 @@ jobs:
 
           for jar in jars/*.jar; do
             mc=$(sed -E 's/.*\+(.*)-fabric\.jar/\1/' <<< "$(basename "$jar")")
-            # Same split as the releases: the 26.1.2 jar runs on all of 26.1.x
-            if [[ "$mc" == 26.1.* ]]; then
-              label="26.1.X"
-              game_versions='["26.1","26.1.1","26.1.2"]'
-            else
-              label="$mc"
-              game_versions="[\"$mc\"]"
-            fi
+            label="$mc"
+            game_versions="[\"$mc\"]"
 
             data=$(jq -n \
               --arg project "$PROJECT_ID" \

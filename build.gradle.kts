@@ -78,7 +78,7 @@ val repositoryDirectory = layout.settingsDirectory
 
 apply(from = repositoryDirectory.file("build-logic/kotlin-compiler.gradle"))
 
-// The preprocessCode task takes too long otherwise, as it has to go through kotlin analysis api. With null mappings, it finishes almost instantly. All our MC version targets are unobfuscated (26.1+) anyways.
+// The preprocessCode task takes too long otherwise, as it has to go through kotlin analysis api. With null mappings, it finishes almost instantly. All our MC version targets are unobfuscated (26.2+) anyways.
 afterEvaluate {
     tasks.withType<PreprocessTask>().configureEach {
         sourceMappings = null
@@ -258,7 +258,7 @@ tasks.withType<KotlinJvmCompile>().configureEach {
         apiVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
         languageVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
 
-        // Default is project name which becomes e.g 1.21.11-fabric or 26.1.2-fabric without the sbo naming; The module name is used when generating the mangled name for internal visibility items and the .kotlin_module file in the META-INF directory.
+        // Default is project name which becomes e.g 26.2-fabric without the sbo naming; The module name is used when generating the mangled name for internal visibility items and the .kotlin_module file in the META-INF directory.
         moduleName.set("sbo-${projectVersion}-${mcVersion}")
     }
 }
@@ -489,6 +489,7 @@ tasks.named<ProcessResources>("processResources") {
     val javaVersionMajor = Integer.parseInt(versionedProperty("java.version"))
 
     val hmApiVersion = versionedProperty("hmapi.version")
+    val renderChestVersion = versionedProperty("renderchest.version")
     val modMenuVersion = versionedProperty("modmenu.version")
 
     val modName = project.property("mod.name")
@@ -515,6 +516,7 @@ tasks.named<ProcessResources>("processResources") {
     inputs.property("java_version_major", javaVersionMajor)
 
     inputs.property("hm_api_version", hmApiVersion)
+    inputs.property("render_chest_version", renderChestVersion)
     inputs.property("guilib_version", project.property("guilib.version"))
     inputs.property("modmenu_version", modMenuVersion)
 
@@ -536,6 +538,7 @@ tasks.named<ProcessResources>("processResources") {
         "java_version_major" to javaVersionMajor,
 
         "hm_api_version" to hmApiVersion,
+        "render_chest_version" to renderChestVersion,
         "guilib_version" to project.property("guilib.version"),
         "modmenu_version" to modMenuVersion
     ) + inputs.properties
@@ -566,6 +569,7 @@ dependencies {
     implementation(include("net.sbo:guilib-$mcProject:${property("guilib.version")}")!!)
 
     implementation(include("net.azureaaron:hm-api:${versionedProperty("hmapi.version")}")!!)
+    implementation(include("net.azureaaron:render-chest:${versionedProperty("renderchest.version")}")!!)
     compileOnly("org.polyfrost.oneconfig:mod-toggles:1.0.0")
     implementation("com.terraformersmc:modmenu:${versionedProperty("modmenu.version")}")
 
@@ -574,20 +578,12 @@ dependencies {
 
     when (mcProject) {
         "26.3-fabric" -> {
-            implementation(include("net.azureaaron:render-chest:${versionedProperty("renderchest.version")}")!!)
             compileOnly("maven.modrinth:iris:${versionedProperty("iris.version")}+26.3-fabric")
             compileOnly("maven.modrinth:sodium:mc26.3-${versionedProperty("sodium.version")}-fabric")
         }
         "26.2-fabric" -> {
-            // TODO Move out of conditional block when dropping 26.1.2 support, add it to fabric.mod.json dependencies and remove the legacy glow of ours (remove EntityMixin, EntityAccessor and clean up RareMobHighlight)
-            implementation(include("net.azureaaron:render-chest:${versionedProperty("renderchest.version")}")!!)
-
             compileOnly("maven.modrinth:iris:${versionedProperty("iris.version")}+26.2-fabric")
             compileOnly("maven.modrinth:sodium:mc26.2-${versionedProperty("sodium.version")}-fabric")
-        }
-        "26.1.2-fabric" -> {
-            compileOnly("maven.modrinth:iris:${versionedProperty("iris.version")}+26.1-fabric")
-            compileOnly("maven.modrinth:sodium:mc26.1.2-${versionedProperty("sodium.version")}-fabric")
         }
         else -> throw AssertionError("build.gradle.kts needs updating for $mcProject")
     }

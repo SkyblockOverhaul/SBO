@@ -10,9 +10,7 @@ import net.minecraft.gizmos.GizmoStyle
 import net.minecraft.gizmos.Gizmos
 import net.minecraft.network.chat.Component
 import net.minecraft.util.ARGB
-//#if MC > 26.1
-//$$ import net.minecraft.util.FormattedCharSequence
-//#endif
+import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBOKotlin.mc
@@ -23,9 +21,9 @@ import kotlin.math.sqrt
 //#if MC < 26.3
 import org.joml.Matrix4f
 //#endif
-//#if MC > 26.1 && MC < 26.3
-//$$ import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases
-//$$ import net.minecraft.client.renderer.feature.TextFeatureRenderer
+//#if MC < 26.3
+import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases
+import net.minecraft.client.renderer.feature.TextFeatureRenderer
 //#endif
 
 object RenderUtils3D {
@@ -34,20 +32,10 @@ object RenderUtils3D {
     fun renderWaypoint(
         context: LevelRenderContext,
         renderText: Boolean,
-        //#if MC < 26.2
-        text: Component,
-        //#endif
         textWidth: Int,
-        //#if MC > 26.1
-        //$$ visualOrderText: FormattedCharSequence,
-        //#endif
-        //#if MC < 26.2
-        secondaryText: Component?,
-        //#endif
+        visualOrderText: FormattedCharSequence,
         secondaryTextWidth: Int,
-        //#if MC > 26.1
-        //$$ secondaryVisualOrderText: FormattedCharSequence?,
-        //#endif
+        secondaryVisualOrderText: FormattedCharSequence?,
         pos: SboVec,
         rgb: Int,
         textAlpha: Float,
@@ -84,35 +72,21 @@ object RenderUtils3D {
                 pos,
                 if (Waypoints.lookAlike) 1.0 else 1.5,
                 0.0,
-                //#if MC < 26.2
-                text,
-                //#endif
                 textWidth,
-                //#if MC > 26.1
-                //$$ visualOrderText,
-                //#endif
+                visualOrderText,
                 textColor,
                 Waypoints.waypointTextShadow,
                 if (Waypoints.lookAlike) 1.5 * Waypoints.waypointTextScale / 12.0 else Waypoints.waypointTextScale / 100.0
             )
 
-            //#if MC > 26.1
-            //$$ if (secondaryVisualOrderText != null) {
-            //#else
-            if (secondaryText != null) {
-            //#endif
+            if (secondaryVisualOrderText != null) {
                 drawString(
                     context,
                     pos,
                     if (Waypoints.lookAlike) 1.0 else 11.5,
                     if (Waypoints.lookAlike) 10.0 else 0.0,
-                    //#if MC < 26.2
-                    secondaryText,
-                    //#endif
                     secondaryTextWidth,
-                    //#if MC > 26.1
-                    //$$ secondaryVisualOrderText,
-                    //#endif
+                    secondaryVisualOrderText,
                     textColor,
                     Waypoints.waypointTextShadow,
                     if (Waypoints.lookAlike) 1.7 * Waypoints.waypointTextScale / 12.0 else Waypoints.waypointTextScale / 100.0
@@ -160,22 +134,6 @@ object RenderUtils3D {
         }
     }
 
-    //#if MC < 26.2
-    private val legacyDrawString = mutableListOf<DrawInBatchParameters>()
-
-    class DrawInBatchParameters(
-        val text: Component,
-        val xOffset: Float,
-        val yOffset: Float,
-        val color: Int,
-        val shadow: Boolean,
-        val layerType: Font.DisplayMode,
-        val backgroundColor: Int,
-        val packedLightCoords: Int,
-        val pose: Matrix4f
-    )
-    //#endif
-
     /**
      * Draws a string in the 3D world that always faces the player.
      * @param context The render context used for transformations.
@@ -194,13 +152,8 @@ object RenderUtils3D {
         pos: SboVec,
         worldYOffset: Double,
         screenYOffset: Double,
-        //#if MC < 26.2
-        text: Component,
-        //#endif
         textWidth: Int,
-        //#if MC > 26.1
-        //$$ visualOrderText: FormattedCharSequence,
-        //#endif
+        visualOrderText: FormattedCharSequence,
         color: Int,
         shadow: Boolean,
         scale: Double
@@ -267,11 +220,7 @@ object RenderUtils3D {
             val xOffset = -textWidth / 2f
             val yOffset = 0f
 
-            //#if MC > 26.1
-            //$$ submitText(context, xOffset, yOffset, visualOrderText, color, shadow)
-            //#else
-            submitText(context, xOffset, yOffset, text, color, shadow)
-            //#endif
+            submitText(context, xOffset, yOffset, visualOrderText, color, shadow)
         }
     }
 
@@ -301,11 +250,7 @@ object RenderUtils3D {
 
             val visualOrderText = text.visualOrderText
             val yOffset = -(mc.font.lineHeight * (linesUp + 1) + linesUp).toFloat()
-            //#if MC > 26.1
-            //$$ submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, visualOrderText, -1, true)
-            //#else
-            submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, text, -1, true)
-            //#endif
+            submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, visualOrderText, -1, true)
         }
     }
 
@@ -324,19 +269,12 @@ object RenderUtils3D {
         context: LevelRenderContext,
         xOffset: Float,
         yOffset: Float,
-        //#if MC < 26.2
-        text: Component,
-        //#endif
-        //#if MC > 26.1
-        //$$ visualOrderText: FormattedCharSequence,
-        //#endif
+        visualOrderText: FormattedCharSequence,
         color: Int,
         shadow: Boolean
     ) {
         val layerType = Font.DisplayMode.SEE_THROUGH
-        //#if MC > 26.1
-        //$$ val outlineColor = 0 // NOTE: has to be zero or otherwise SEE_THROUGH won't work since buildGroup overrides it to NORMAL and then POLYGLON_OFFSET if outlineColor is not zero. So zero is required to render the text through walls.
-        //#endif
+        val outlineColor = 0 // NOTE: has to be zero or otherwise SEE_THROUGH won't work since buildGroup overrides it to NORMAL and then POLYGLON_OFFSET if outlineColor is not zero. So zero is required to render the text through walls.
 
         val backgroundColor = 0
 
@@ -347,67 +285,27 @@ object RenderUtils3D {
 
         // 26.3 and above: Use submitText triggered from COLLECT_SUBMITS and submitted at COLLECT_SUBMITS since bug is fixed.
         // 26.2: Use submitCustom triggered from COLLECT_SUBMITS and submitted at SubmitRenderPhases.AFTER_TERRAIN with TextFeatureRenderer.Submit.
-        // 26.1.2: Add to a list triggered from COLLECT_SUBMITS which submits at AFTER_TRANSLUCENT_TERRAIN later with the legacy Font#drawInBatch method.
 
         //#if MC > 26.2
         //$$ context.submitNodeCollector().submitText(context.poseStack(), xOffset, yOffset, visualOrderText, shadow, layerType, packedLightCoords, color, backgroundColor, outlineColor)
-        //#elseif MC > 26.1
-        //$$ context.submitNodeCollector().submitCustom(
-        //$$    SubmitRenderPhases.AFTER_TERRAIN,
-        //$$    TextFeatureRenderer.Submit(
-        //$$        Matrix4f(context.poseStack().last().pose()),
-        //$$        xOffset,
-        //$$        yOffset,
-        //$$        visualOrderText,
-        //$$        shadow,
-        //$$        layerType,
-        //$$        packedLightCoords,
-        //$$        color,
-        //$$        backgroundColor,
-        //$$        outlineColor,
-        //$$    ),
-        //$$ )
         //#else
-        legacyDrawString.add(
-            DrawInBatchParameters(
-                text,
+        context.submitNodeCollector().submitCustom(
+            SubmitRenderPhases.AFTER_TERRAIN,
+            TextFeatureRenderer.Submit(
+                Matrix4f(context.poseStack().last().pose()),
                 xOffset,
                 yOffset,
-                color,
+                visualOrderText,
                 shadow,
                 layerType,
-                backgroundColor,
                 packedLightCoords,
-                Matrix4f(context.poseStack().last().pose())
-            )
+                color,
+                backgroundColor,
+                outlineColor,
+            ),
         )
         //#endif
     }
-
-    //#if MC < 26.2
-    fun flushLegacyDrawString(context: LevelRenderContext) {
-        val iterator = legacyDrawString.iterator()
-
-        while (iterator.hasNext()) {
-            val params = iterator.next()
-
-            mc.font.drawInBatch(
-                params.text,
-                params.xOffset,
-                params.yOffset,
-                params.color,
-                params.shadow,
-                params.pose,
-                context.bufferSource(),
-                params.layerType,
-                params.backgroundColor,
-                params.packedLightCoords
-            )
-
-            iterator.remove()
-        }
-    }
-    //#endif
 
     /**
      * Draws a line from the player's eyes to a target point in the world.
