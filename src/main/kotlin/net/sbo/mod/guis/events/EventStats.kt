@@ -245,7 +245,7 @@ internal fun eventStats(data: DianaTracker, total: Boolean): Map<String, StatTab
  * each kind of coins and the CoA profit. Used up items like shurikens are left out.
  */
 internal fun profitSlices(data: DianaTracker, tables: Map<String, StatTable>): List<Slice> {
-    val drops = listOf("rareDrops", "otherDrops", "shards").flatMap { tables[it]?.stats.orEmpty() }
+    val drops = listOf("rareDrops", "otherDrops", "shards").asSequence().flatMap { tables[it]?.stats.orEmpty() }
         .filter { it.extraNumber > 0 }
         .groupBy { it.label.removeSuffix(" (LS)") }
         .map { (label, lines) -> Slice(label, lines.sumOf { it.extraNumber.toLong() }, NumberUtil.formatNumber(lines.sumOf { it.number })) }

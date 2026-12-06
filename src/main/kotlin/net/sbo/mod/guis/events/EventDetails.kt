@@ -91,7 +91,7 @@ private fun NodeBuilder.statRow(columns: StatColumns, s: Stat, avg: Double?) {
         when {
             avg == null || avg.isNaN() || s.compared.isNaN() || avg == 0.0 && s.compared == 0.0 || abs(diff) <= abs(avg) * 0.01 -> span(className = "ev-trend")
             else -> span(
-                className = classNames("ev-trend", if ((diff > 0) != s.lowerBetter) "up" else "down"),
+                className = classNames("ev-trend", if (diff > 0 != s.lowerBetter) "up" else "down"),
                 title = "Average: " + averageText(s, avg),
             ) { +if (diff > 0) "▲" else "▼" }
         }

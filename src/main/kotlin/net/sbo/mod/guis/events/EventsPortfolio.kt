@@ -33,11 +33,11 @@ private fun hex(rgb: Int) = String.format(Locale.ROOT, "#%06x", rgb and 0xFFFFFF
 
 private fun shade(rgb: Int, f: Double): Int {
     fun ch(shift: Int): Int {
-        val c = (rgb shr shift) and 0xFF
+        val c = rgb.shr(shift) and 0xFF
         val v = if (f <= 1.0) c * f else c + (255 - c) * (f - 1.0)
         return v.toInt().coerceIn(0, 255)
     }
-    return (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+    return ch(16).shl(16) or ch(8).shl(8) or ch(0)
 }
 
 /** A color per slice from the § color of its label. Slices with the same color get another shade each. */
@@ -138,7 +138,7 @@ private fun NodeBuilder.legendRow(s: Slice, color: String, sum: Double, active: 
         onClick = { click() },
     ) {
         span(className = "ev-legend-swatch", style = "background-color: $color")
-        span(className = "ev-row-label") { +(s.label + (s.amount?.let { " §7$it" } ?: "")) }
+        span(className = "ev-row-label") { +(s.label + s.amount?.let { " §7$it" }.orEmpty()) }
         span(className = "ev-row-percent") { +pct(s.coins / sum * 100.0) }
         span(className = "ev-row-coins") { +NumberUtil.formatNumber(s.coins) }
     }
