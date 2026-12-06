@@ -135,7 +135,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     private var ownSpawnNanos = 0L
 
     fun init() {
-        Register.onTick(1) {
+        Register.onTick {
             if (!isTrackingEnabled() || mc.level == null || !World.isInHub()) {
                 clear()
                 return@onTick

@@ -75,7 +75,7 @@ object PreciseGuessBurrow {
     private const val NO_PARTICLE_TICKS = 10
 
     fun init() {
-        Register.onTick(1) {
+        Register.onTick {
             sentLook = SBOKotlin.mc.player?.let { lookOf(it.yRot, it.xRot) }
             removeGuessesWithoutParticles()
             restoreTitle()

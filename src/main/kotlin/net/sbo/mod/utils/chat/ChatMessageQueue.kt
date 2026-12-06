@@ -15,7 +15,7 @@ object ChatMessageQueue {
     private var lastSentAt = 0L
 
     init {
-         Register.onTick(1) { flush() }
+        Register.onTick { flush() }
     }
 
     @SboEvent

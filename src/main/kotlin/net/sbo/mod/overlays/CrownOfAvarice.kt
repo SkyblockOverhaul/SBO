@@ -137,7 +137,7 @@ object CrownOfAvarice {
         // The helmet slot holds a new ItemStack whenever the server changes it (equipping, more coins in the lore,
         // world change), so comparing the reference each tick finds every change without reading the lore.
         // Rates (/h, maxed in) move with the playtime, they are refreshed every few seconds while it runs.
-        Register.onTick(1) {
+        Register.onTick {
             if (!World.isInHub() || !DianaState.hasSpade) {
                 wasDiana = false
                 return@onTick

@@ -146,7 +146,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         updateLines()
         shurikenTracker()
 
-        Register.onTick(1) { updateTimerText() }
+        Register.onTick { updateTimerText() }
         Register.onTick(20) {
             updateLines()
         }
@@ -176,7 +176,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     private var shurikenCount = -1
 
     private fun shurikenTracker() {
-        Register.onTick(1) {
+        Register.onTick {
             if (shurikenCount < 0) return@onTick
             val now = System.nanoTime()
             if (shurikenClickAtNanos.let { it == null || now - it > SHURIKEN_USE_WINDOW_NANOS } || !isDiana()) {

@@ -222,7 +222,7 @@ object DianaMobDetect {
             General.HiddenMessage.COCOON !in General.hideMessages
         }
 
-        Register.onTick(1) {
+        Register.onTick {
             val world = mc.level
             val player = mc.player
             val inHub = World.isInHub()

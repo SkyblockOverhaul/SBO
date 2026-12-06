@@ -76,7 +76,7 @@ object HubChunkCache {
     private val diskDirty = HashSet<String>()
 
     fun init() {
-        Register.onTick(1) { tick() }
+        Register.onTick { tick() }
     }
 
     @JvmStatic

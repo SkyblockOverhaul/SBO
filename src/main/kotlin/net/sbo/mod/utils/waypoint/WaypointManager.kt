@@ -155,7 +155,7 @@ object WaypointManager {
             if (name.isNotEmpty()) removeRareMobWaypointsOfSpawner(name)
         }
 
-        Register.onTick(1) { _ ->
+        Register.onTick {
             if (World.isInHub() && DianaState.hasSpade && RareMobs.receiveRareMob) {
                 updateRareMobWaypoints()
             }

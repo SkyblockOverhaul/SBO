@@ -62,7 +62,7 @@ object RareMobKillTime {
     )
 
     fun init() {
-        Register.onTick(1) {
+        Register.onTick {
             trackCocoonHatches()
         }
 

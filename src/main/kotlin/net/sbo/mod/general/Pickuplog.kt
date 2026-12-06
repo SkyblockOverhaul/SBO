@@ -45,7 +45,7 @@ object Pickuplog {
         overlay.setLabel("Pickup Log", "PL")
         overlay.setCondition { General.pickuplogOverlay }
 
-        Register.onTick(1) {
+        Register.onTick {
             if (!inventoryDirty) return@onTick
             inventoryDirty = false
             updateInventorySnapshot()
