@@ -213,7 +213,7 @@ object WaypointManager {
             val invalidBurrowPositions = mutableSetOf<SboVec>()
 
             this.forEachWaypoint { waypoint ->
-                if (waypoint.preventInvalidRemoval || waypoint.type == "world") {
+                if (waypoint.preventInvalidRemoval || waypoint.type == "world" || waypoint.type == "rareMob") {
                     return@forEachWaypoint false
                 }
 
