@@ -351,9 +351,8 @@ object SboFolder {
      */
     private fun isShared(name: String) =
         name == SOUNDS || name == MIGRATIONS || name == OLD_COPIED || name == OLD_ACCOUNTS || name.startsWith(".") ||
-        name == THEMES || name == CHUNK_CACHE || name.startsWith(CONFIG) ||
-        name == CUSTOMIZER_PRESETS || name == "$CUSTOMIZER_PRESETS.before-presets" ||
-        ACCOUNT_FOLDER.matches(name.substringBefore('.'))
+            name == THEMES || name == CHUNK_CACHE || name.startsWith(CONFIG) || name == CUSTOMIZER_PRESETS ||
+            ACCOUNT_FOLDER.matches(name.substringBefore('.'))
 
     /**
      * Settings and own themes were kept per account for a while. The newest settings of an account folder become the
@@ -365,20 +364,6 @@ object SboFolder {
         if (!Files.isDirectory(root)) return
         val accounts = Files.list(root).use { dirs ->
             dirs.filter { Files.isDirectory(it) && ACCOUNT_FOLDER.matches(it.fileName.toString()) }.toList()
-        }
-        val sharedPresets = root.resolve(CUSTOMIZER_PRESETS)
-        if (Files.notExists(sharedPresets)) {
-            val latest = accounts.map { it.resolve(CUSTOMIZER_PRESETS) }.filter { Files.isRegularFile(it) }
-                .maxByOrNull { Files.getLastModifiedTime(it) }
-            if (latest != null) {
-                val temp = Files.createTempFile(root, ".sbocustomizer-", ".tmp")
-                try {
-                    Files.copy(latest, temp, StandardCopyOption.REPLACE_EXISTING)
-                    Files.move(temp, sharedPresets)
-                } finally {
-                    Files.deleteIfExists(temp)
-                }
-            }
         }
         val shared = root.resolve(CONFIG)
         val newest = accounts.map { it.resolve(CONFIG) }.filter { Files.isRegularFile(it) }.maxByOrNull { Files.getLastModifiedTime(it) }

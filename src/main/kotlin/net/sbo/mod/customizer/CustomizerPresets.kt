@@ -14,7 +14,6 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.descriptors.StructureKind
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.encodeToJsonElement
@@ -100,16 +99,9 @@ internal data class CustomizerPresets(val selectedPreset: Int, val presets: List
 
         fun validName(name: String) = name.isNotBlank() && name.length <= NAME_LIMIT && name.none { it.isISOControl() }
 
+        /** The presets in [file]. Without the file the first preset starts with the [live] look from the server. */
         fun load(file: Path, live: CustomizerSettings): CustomizerPresets {
-            if (!Files.notExists(file)) {
-                val data = json.parseToJsonElement(Files.readString(file)).jsonObject
-                if ("presets" in data) return json.decodeFromJsonElement(serializer(), data)
-                // Only migrate a recognizable single look. Preserve it exactly, even if it differs from the server.
-                json.decodeFromJsonElement(CustomizerSettings.serializer(), data)
-                val backup = file.resolveSibling("${file.fileName}.before-presets")
-                if (Files.notExists(backup)) Files.copy(file, backup)
-                else check(Files.mismatch(file, backup) == -1L) { "A different migration backup already exists." }
-            }
+            if (Files.exists(file)) return json.decodeFromString(serializer(), Files.readString(file))
             val slots = (1..COUNT).map { CustomizerPreset("Preset $it", if (it == 1) live else null) }
             return CustomizerPresets(1, slots).also { it.write(file) }
         }
@@ -129,8 +121,10 @@ internal object PresetClipboard {
 
     fun encode(settings: CustomizerSettings): String = Json.encodeToString(SharedPreset(FORMAT, 1, settings))
 
-    // The settings decoder accepts some quoted numbers/booleans and repeated properties.
-    // Check the actual JSON tokens against the export schema before decoding their values.
+    /**
+     * Checks the JSON tokens against the export schema before the values are decoded. The settings decoder alone takes
+     * quoted numbers and booleans and repeated fields.
+     */
     private fun JsonReader.checkField(field: SerialDescriptor) {
         val token = peek()
         if (token == JsonToken.NULL && field.isNullable) return nextNull()

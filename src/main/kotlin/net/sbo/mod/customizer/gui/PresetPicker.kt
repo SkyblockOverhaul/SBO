@@ -104,7 +104,7 @@ internal val PresetPicker = component<PresetPickerProps>("CustomizerPresets") { 
                     }
                 }
             }
-            PresetDialog.Reset -> div(className = "cz-modal-text") { +"Restore every appearance setting in this slot to its default? You can undo this before saving." }
+            PresetDialog.Reset -> div(className = "cz-modal-text") { +"Set every look setting of this preset back to the default? Nothing changes until you save, Undo brings it back." }
             PresetDialog.Rename -> input(value = name, maxLength = CustomizerPresets.NAME_LIMIT, onInput = { name = it.value })
             is PresetDialog.Import -> div(className = "cz-modal-text") { +"Replace this slot's appearance with the preset from your clipboard?" }
             null -> Unit
@@ -135,13 +135,7 @@ internal val PresetPicker = component<PresetPickerProps>("CustomizerPresets") { 
                 when (current) {
                     PresetDialog.Rename -> if (!commit(book.select(book.selectedPreset, active.copy(name = name.trim())))) return@button
                     is PresetDialog.Import -> replaceDraft(current.settings)
-                    PresetDialog.Reset -> {
-                        val defaultName = "Preset ${book.selectedPreset}"
-                        val returnSlot = if (book.selectedPreset == 1) 5 else 1
-                        val reset = book.select(book.selectedPreset, active.copy(name = defaultName, settings = null))
-                        if (!commit(reset.select(returnSlot))) return@button
-                        replaceDraft(reset.effectiveSettings(returnSlot, account))
-                    }
+                    PresetDialog.Reset -> replaceDraft(CustomizerPresets.plain(account))
                     else -> return@button
                 }
                 dialog = null

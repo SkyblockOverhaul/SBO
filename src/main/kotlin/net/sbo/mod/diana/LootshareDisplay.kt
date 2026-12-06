@@ -67,6 +67,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     private val notLootshared: Component = Component.literal("Lootshared").withStyle { it.withColor(0xAAAAAA).withStrikethrough(true) }
     private val lootshared: Component = Component.literal("Lootshared").withStyle { it.withColor(0x55FFFF) }
 
+    /** Your melee hits on one mob and the damage of the splashes matched to them. */
     internal class MeleeDamage {
         var total = 0.0
             private set
@@ -92,8 +93,11 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             return true
         }
 
+        /**
+         * The damage dealt once the mob died and every hit had its time to get a splash. A splash can spawn at the end
+         * of the attack window and get its name a second later.
+         */
         fun takeDeathTotal(now: Long): Double? {
-            // A splash may spawn at the end of the attack window and receive its name a second later.
             while (hits.isNotEmpty() && now - hits.first() > ATTACK_WINDOW_NS + NAME_CHECK_TIMEOUT_NS) hits.removeFirst()
             if (!deathConfirmed || reportConsumed || hits.isNotEmpty()) return null
             reportConsumed = true
@@ -121,7 +125,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
     private val targets = mutableMapOf<Int, Target>()
     private val pendingMobs = mutableMapOf<LivingEntity, Long>()
-    // A mob's name can arrive after the player has already landed their first hit.
+    /** Hits on mobs whose name has not arrived yet. The first hit can land before it. */
     private val pendingHits = mutableMapOf<LivingEntity, MutableList<Long>>()
     private val pendingSplashes = mutableMapOf<ArmorStand, Long>()
     // Targets whose entity just went away, in case the server replaces the mob with a new entity right after spawning
@@ -148,7 +152,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             targets.values.forEach { it.announceLootshare() }
             for (target in trackedTargets()) {
                 val total = target.damage.takeDeathTotal(now) ?: continue
-                if (RareMobs.lootshareDamageMessage) sleep(200) { Chat.pc("Dealt ${formatNumber(total)} damage") }
+                if (RareMobs.lootshareDamageMessage && PartyFinderManager.isInParty) sleep(200) { Chat.pc("Dealt ${formatNumber(total)} damage") }
             }
             removedTargets.removeIf { now - it.removedNanos > RESPAWN_WINDOW_NS }
         }

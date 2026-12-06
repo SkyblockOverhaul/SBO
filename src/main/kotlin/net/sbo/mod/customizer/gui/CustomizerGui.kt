@@ -143,7 +143,6 @@ private val App = component("Customizer") {
                     if (response.success && response.settings != null) {
                         load = Load.Ready(response)
                         val current = presets
-                        // Edits can continue while publishing. Only reconcile the look that was sent.
                         if (current != null && commit(current.withActiveSettings(settings, account)) && draft == settings) {
                             draft = settings
                             if (closeAfterSave) GuiLib.close()
@@ -253,7 +252,7 @@ private val App = component("Customizer") {
                     gradients.remove(book.selectedPreset)
                     draft = book.active.settings
                     GuiLib.close()
-                }) { +"Undo" }
+                }) { +"Discard" }
                 button(className = "cz-primary", onClick = {
                     leaving = false
                     save(settings, ready.customizer, closeAfterSave = true)

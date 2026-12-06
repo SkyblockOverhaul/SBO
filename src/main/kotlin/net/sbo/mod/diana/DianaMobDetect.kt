@@ -354,7 +354,6 @@ object DianaMobDetect {
         val id = stand.id
         val trackedStand = tracked.remove(id)
         val pendingStand = unconfirmed.remove(id)
-        // The last name update and removal can arrive between two client ticks.
         if ((trackedStand === stand || pendingStand?.entity === stand) && id !in defeated &&
             World.isInHub() && mc.player != null && stand.level() === mc.level) {
             val name = stand.customName?.formattedString()
