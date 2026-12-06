@@ -20,9 +20,6 @@ import net.sbo.mod.customizer.TeamTagPlace
 
 private const val DEFAULT_GRADIENT_END = "#FFD966"
 
-/** Gradients turned off this game session per part (or the whole line), so turning one on again brings it back. */
-private val lastGradients = mutableMapOf<String, PartColor>()
-
 /** The color halfway between two hex colors, where a new color of a gradient starts. */
 private fun between(a: String, b: String): String {
     val x = CustomizerEffects.parseHex(a)
@@ -52,11 +49,10 @@ private fun PartColor.withStop(k: Int, hex: String): PartColor {
     }
 }
 
-/** The color with its gradient on: the one [target] had before it was turned off, else the default second color. */
-private fun PartColor.withGradient(target: String): PartColor {
+/** Restore this preset's last gradient for the part, or start with the default second color. */
+private fun PartColor.withGradient(last: PartColor?): PartColor {
     if (to != null) return this
-    val last = lastGradients[target] ?: return copy(to = DEFAULT_GRADIENT_END)
-    return copy(to = last.to, mid = last.mid)
+    return copy(to = last?.to ?: DEFAULT_GRADIENT_END, mid = last?.mid)
 }
 
 private val PLACES = listOf(TeamTagPlace.HEAD to "Head", TeamTagPlace.TAB to "Tab", TeamTagPlace.CHAT to "Chat")
@@ -72,7 +68,10 @@ private const val STRIKE = "strike"
  * place, the hex shows in the picker. Without their own colors the brackets flow with the part's gradient and effect again;
  * while the parts flow as one line they always do, so brackets and plus have no own colors there.
  */
-internal fun NodeBuilder.partPanel(customizer: OwnCustomizerResponse, settings: CustomizerSettings, part: String, onChange: (CustomizerSettings) -> Unit) {
+internal fun NodeBuilder.partPanel(
+    customizer: OwnCustomizerResponse, settings: CustomizerSettings, part: String,
+    lastGradients: MutableMap<String, PartColor>, onChange: (CustomizerSettings) -> Unit,
+) {
     if (part == CustomizerPart.STAT) {
         row("Logo", "The SBO logo: above your head, behind your name in the tab list and in chat.") {
             val logo = settings.placesOf(CustomizerPart.LOGO)
@@ -187,7 +186,7 @@ internal fun NodeBuilder.partPanel(customizer: OwnCustomizerResponse, settings: 
                         val on = color.to == null
                         if (!on) lastGradients[target] = color
                         onChange(settings.edit(target) {
-                            if (on) it.withGradient(target)
+                            if (on) it.withGradient(lastGradients[target])
                             else it.copy(
                                 to = null,
                                 mid = null,
@@ -205,7 +204,7 @@ internal fun NodeBuilder.partPanel(customizer: OwnCustomizerResponse, settings: 
             onChange = { e ->
                 onChange(settings.edit(target) {
                     val wave = e.value == CustomizerEffect.WAVE && customizer.gradient
-                    (if (wave) it.withGradient(target) else it).copy(effect = e.value)
+                    (if (wave) it.withGradient(lastGradients[target]) else it).copy(effect = e.value)
                 })
             },
             className = "cz-select",

@@ -20,12 +20,12 @@ import net.sbo.mod.customizer.CustomizerRecolor.tagOf
 import net.sbo.mod.customizer.gui.CustomizerGui
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.World
-import net.sbo.mod.utils.http.Http.getBoolean
 import net.sbo.mod.utils.http.SboApi
 import java.util.UUID
 import java.util.function.Supplier
@@ -86,7 +86,7 @@ object SboCustomizer {
         private set
     @Volatile private var fetching = false
 
-    @Volatile private var ownRefreshed = false
+    @Volatile private var refreshedAccount: String? = null
 
     fun init() {
         Register.onTick(20 * 60 * LIST_REFRESH_MINUTES) { _ ->
@@ -186,11 +186,24 @@ object SboCustomizer {
     fun withoutMotion(customizer: PlayerCustomizer): PlayerCustomizer = customizer.still()
 
     private fun refreshOwn() {
-        if (ownRefreshed || own() == null) return
-        ownRefreshed = true
+        val owner = SboFolder.uuid
+        if (refreshedAccount == owner || hasAccess() != true || !SboFolder.sameAccount()) return
+        refreshedAccount = owner
         SboApi.ownCustomizer()
-            .toJsonObject { if (it.getBoolean("Success")) fetch() }
-            .error { SBOKotlin.logger.debug("[SboCustomizer] own customizer failed: ${it.message}") }
+            .toJson<OwnCustomizerResponse>(ignoreUnknownKeys = true) { response ->
+                mc.execute {
+                    if (owner != SboFolder.uuid || !SboFolder.sameAccount() || !response.success) return@execute
+                    response.settings?.let { live ->
+                        runCatching { CustomizerPresets.load(CustomizerPresets.file, live) }
+                            .onFailure { SBOKotlin.logger.warn("[SboCustomizer] Could not load local presets", it) }
+                    }
+                    fetch()
+                }
+            }
+            .error {
+                if (refreshedAccount == owner) refreshedAccount = null
+                SBOKotlin.logger.debug("[SboCustomizer] own customizer failed: ${it.message}")
+            }
     }
 
     fun hasAccess(): Boolean? = if (own() != null) true else DataManager.sboData.customizerAccess[Player.accountUuid()]

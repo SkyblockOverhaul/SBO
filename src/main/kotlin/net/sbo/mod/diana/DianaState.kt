@@ -78,7 +78,7 @@ object DianaState {
 
     @SboEvent
     fun onDianaMobDeath(event: DianaMobDeathEvent) {
-        if (LootshareDisplay.consumeConfirmedLootshare(event.name)) onLootShare()
+        if (LootshareDisplay.onMobDeath(event.name, event.entity)) onLootShare()
         handleDianaMobDeath(event.name, event.entity.distanceTo(mc.player!!), event.entity.blockPosition().toSboVec())
     }
 

@@ -20,9 +20,11 @@ import net.sbo.mod.guis.look.useFitScale
 import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
 import net.sbo.mod.customizer.CustomizerPart
+import net.sbo.mod.customizer.CustomizerPresets
 import net.sbo.mod.customizer.CustomizerSettings
 import net.sbo.mod.customizer.OwnCustomizerResponse
 import net.sbo.mod.customizer.PartColor
+import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.http.SboApi
 
 /**
@@ -54,12 +56,17 @@ private sealed interface Load {
 private val App = component("Customizer") {
     val toast = useToast()
     var load by useState<Load>(Load.Loading)
+    var presets by useState<CustomizerPresets?>(null)
     var draft by useState<CustomizerSettings?>(null)
+    val owner = useMemo { SboFolder.uuid }
+    val file = CustomizerPresets.file
+    val mounted = useRef(true)
+    val gradients = useMemo { mutableMapOf<Int, MutableMap<String, PartColor>>() }
     var saving by useState(false)
+    var leaving by useState(false)
     var section by useState(CustomizerPart.NAME)
     /** The part the symbols row in Player changes. */
     var symbolPart by useState(CustomizerPart.NAME)
-    var leaving by useState(false)
     /** Here and not in Supporters, so the stage shows the text sizes while the sliders move. */
     var textSizes by useState(TextSizes(SboCustomizer.lineSize(), SboCustomizer.nameSize()))
     /** Counts the changes on Supporters, so the sample supporter draws again with them. */
@@ -67,11 +74,44 @@ private val App = component("Customizer") {
     useSboScale()
     useSboTheme("customizer")
 
+    fun sameAccount() = owner == SboFolder.uuid && SboFolder.sameAccount()
+
+    fun commit(next: CustomizerPresets): Boolean {
+        if (!sameAccount()) {
+            toast.error("Reopen the Customizer for the current Minecraft account.")
+            return false
+        }
+        try {
+            next.write(file)
+        } catch (e: Exception) {
+            toast.error("Could not save ${file.fileName}: ${e.message}")
+            return false
+        }
+        if (next.selectedPreset != presets?.selectedPreset) {
+            presets?.let { gradients.remove(it.selectedPreset) }
+            draft = next.active.settings ?: (load as? Load.Ready)?.customizer?.let(CustomizerPresets::plain)
+        }
+        presets = next
+        return true
+    }
+
     fun loaded(response: OwnCustomizerResponse) {
+        if (!mounted.current) return
+        if (!sameAccount()) {
+            load = Load.Failed("Reopen the Customizer for the current Minecraft account.", false)
+            return
+        }
         if (response.success && response.settings != null) {
             SboCustomizer.rememberAccess(true)
+            val book = try {
+                CustomizerPresets.load(file, response.settings)
+            } catch (e: Exception) {
+                load = Load.Failed("Could not open ${file.fileName}: ${e.message}", false)
+                return
+            }
+            presets = book
+            draft = book.active.settings
             load = Load.Ready(response)
-            draft = response.settings
         } else {
             if (response.code == "NOT_ELIGIBLE") SboCustomizer.rememberAccess(false)
             load = Load.Failed(response.error ?: "Could not load your customizer.", response.code == "NOT_ELIGIBLE")
@@ -79,21 +119,35 @@ private val App = component("Customizer") {
     }
 
     useEffect {
+        onCleanup { mounted.current = false }
         SboApi.ownCustomizer()
             .toJson<OwnCustomizerResponse>(ignoreUnknownKeys = true) { mc.execute { loaded(it) } }
-            .error { mc.execute { load = Load.Failed("Could not reach the SBO server: ${it.message}", false) } }
+            .error { mc.execute { if (mounted.current) load = Load.Failed("Could not reach the SBO server: ${it.message}", false) } }
     }
 
-    fun save(settings: CustomizerSettings, close: Boolean = false) {
+    fun save(settings: CustomizerSettings, account: OwnCustomizerResponse, closeAfterSave: Boolean = false) {
+        if (saving || !sameAccount()) return
+        if (settings == account.settings) {
+            val current = presets ?: return
+            if (commit(current.withActiveSettings(settings, account)) && closeAfterSave) GuiLib.close()
+            return
+        }
         saving = true
-        SboApi.saveCustomizer(settings)
+        SboApi.saveCustomizer(settings.forPublishing(account))
             .toJson<OwnCustomizerResponse>(ignoreUnknownKeys = true) { response ->
                 mc.execute {
+                    if (!sameAccount()) return@execute
+                    if (response.success) SboCustomizer.fetch()
+                    if (!mounted.current) return@execute
                     saving = false
-                    if (response.success) {
-                        loaded(response)
-                        SboCustomizer.fetch()
-                        if (close) GuiLib.close()
+                    if (response.success && response.settings != null) {
+                        load = Load.Ready(response)
+                        val current = presets
+                        // Edits can continue while publishing. Only reconcile the look that was sent.
+                        if (current != null && commit(current.withActiveSettings(settings, account)) && draft == settings) {
+                            draft = settings
+                            if (closeAfterSave) GuiLib.close()
+                        }
                         toast.success("Others see your new look within a few minutes.", title = "Saved")
                     } else {
                         toast.error(response.error ?: "Could not save.", title = "SBO Customizer", durationMs = 6000)
@@ -102,6 +156,7 @@ private val App = component("Customizer") {
             }
             .error {
                 mc.execute {
+                    if (!mounted.current || !sameAccount()) return@execute
                     saving = false
                     toast.error("Could not reach the SBO server: ${it.message}", title = "SBO Customizer", durationMs = 6000)
                 }
@@ -109,10 +164,19 @@ private val App = component("Customizer") {
     }
 
     val ready = load as? Load.Ready
-    val settings = ready?.let { draft ?: it.customizer.settings }
-    val unsaved = ready != null && settings != null && settings != ready.customizer.settings
-    fun close() = if (unsaved) leaving = true else GuiLib.close()
-    useEscapeBack(unsaved && !saving) { leaving = true }
+    val book = presets
+    val settings = draft
+    val unpublished = ready != null && settings != ready.customizer.settings
+    val edited = book != null && ready != null && settings != book.effectiveSettings(book.selectedPreset, ready.customizer)
+    fun close() {
+        when {
+            !sameAccount() -> GuiLib.close()
+            saving -> return
+            unpublished || edited -> leaving = true
+            else -> GuiLib.close()
+        }
+    }
+    useEscapeBack(unpublished || edited || saving) { close() }
     val fit = useFitScale()
 
     div(className = "cz-window", ref = fit.ref, style = fit.style) {
@@ -123,9 +187,17 @@ private val App = component("Customizer") {
                 span(className = "cz-rank", style = "background: ${background(PartColor(rank.color, rank.to), CustomizerPart.TAG)}") { +rank.label }
             }
             div(className = "cz-spacer")
-            if (ready != null && settings != null) {
-                button(disabled = saving || !unsaved, title = "Back to what is saved", onClick = { draft = ready.customizer.settings }) { +"Undo" }
-                button(className = "cz-primary", disabled = saving || !unsaved, onClick = { save(settings) }) {
+            if (ready != null && book != null && settings != null) {
+                span(className = "cz-hint") { +when {
+                    edited -> "Unsaved changes"
+                    unpublished -> "Saved locally"
+                    else -> "Published"
+                } }
+                button(disabled = saving || !edited, title = "Restore the saved preset", onClick = {
+                    gradients.remove(book.selectedPreset)
+                    draft = book.active.settings
+                }) { +"Undo" }
+                button(className = "cz-primary", disabled = saving || !(edited || unpublished), onClick = { save(settings, ready.customizer) }) {
                     +if (saving) "Saving..." else "Save"
                 }
             }
@@ -148,14 +220,20 @@ private val App = component("Customizer") {
                         heading("How supporters look")
                         Supporters(supportersProps)
                     }
-                    is Load.Ready -> if (settings != null) {
+                    is Load.Ready -> if (book != null && settings != null) {
                         val customizer = state.customizer
+                        PresetPicker(PresetPickerProps(book, customizer, saving, ::commit, settings) {
+                            gradients.remove(book.selectedPreset)
+                            draft = it
+                        })
                         nav(customizer, section) { section = it }
-                        scroll(className = "cz-panel guilib-autohide", key = "panel:$section") {
+                        scroll(className = "cz-panel guilib-autohide", key = "panel:${book.selectedPreset}:$section") {
                             when (section) {
                                 PLAYER -> playerPanel(customizer, settings, symbolPart, { symbolPart = it }) { draft = it }
                                 SUPPORTERS -> Supporters(supportersProps)
-                                else -> partPanel(customizer, settings, section) { draft = it }
+                                else -> partPanel(customizer, settings, section, gradients.getOrPut(book.selectedPreset) { mutableMapOf() }) {
+                                    draft = it
+                                }
                             }
                         }
                     }
@@ -164,19 +242,23 @@ private val App = component("Customizer") {
         }
     }
 
-    modal(open = leaving, onClose = { leaving = false }, className = "cz-modal") {
-        div(className = "cz-modal-title") { +"Leave without saving?" }
-        div(className = "cz-modal-text") { +"Your changes are not saved yet." }
-        div(className = "cz-modal-buttons") {
-            button(onClick = { leaving = false }) { +"Keep editing" }
-            button(className = "cz-danger", onClick = {
-                leaving = false
-                GuiLib.close()
-            }) { +"Discard" }
-            button(className = "cz-primary", disabled = saving, onClick = {
-                leaving = false
-                draft?.let { save(it, close = true) }
-            }) { +"Save" }
+    if (ready != null && book != null && settings != null) {
+        modal(open = leaving, onClose = { leaving = false }, className = "cz-modal") {
+            div(className = "cz-modal-title") { +"Unsaved changes" }
+            div(className = "cz-modal-buttons") {
+                button(onClick = { leaving = false }) { +"Keep editing" }
+                button(className = "cz-danger", onClick = {
+                    val restored = book.select(book.selectedPreset, book.active.copy(settings = book.active.settings))
+                    if (!commit(restored)) return@button
+                    gradients.remove(book.selectedPreset)
+                    draft = book.active.settings
+                    GuiLib.close()
+                }) { +"Undo" }
+                button(className = "cz-primary", onClick = {
+                    leaving = false
+                    save(settings, ready.customizer, closeAfterSave = true)
+                }) { +"Save" }
+            }
         }
     }
 }

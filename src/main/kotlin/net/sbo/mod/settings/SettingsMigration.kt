@@ -166,7 +166,7 @@ internal object SettingsMigration {
             "Diana Waypoints" to listOf("guessAndBurrowLine", "inqLine"),
             "Rare Mobs" to listOf(
                 "shareRareMob", "shareRareMobInPublicChat", "receiveRareMob", "scanWorldForRareMob", "HighlightRareMobs", "lootshareDisplay",
-                "lootshareMessage", "lootsharePartyOverlay", "announceCocoon", "cocoonTitle", "noShurikenOverlay",
+                "lootshareMessage", "lootshareDamageMessage", "lootsharePartyOverlay", "announceCocoon", "cocoonTitle", "noShurikenOverlay",
             ),
             "Other" to listOf("mythosMobHp", "sphinxSolver"),
         ),

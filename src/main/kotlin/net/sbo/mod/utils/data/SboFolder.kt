@@ -25,6 +25,7 @@ import java.util.zip.ZipOutputStream
  * config/sbo/
  *   sounds/              custom sound files, shared by all accounts on this PC
  *   config.jsonc         settings (/sbo config), the same for every account on this game, see Settings
+ *   sbocustomizer.json   the five shared SBO Customizer presets and the selected slot
  *   themes/              own themes, the same for every account, see SboThemes
  *   chunk-cache/         saved chunks of the Chunk Cache, one folder per server, see ChunkCacheDisk
  *   migration-backups/   files SBO moved out of config/sbo, one folder per move, see tidy
@@ -105,6 +106,7 @@ object SboFolder {
     /** Stays in config/sbo for all accounts. */
     private const val SOUNDS = "sounds"
     private const val CONFIG = "config.jsonc"
+    const val CUSTOMIZER_PRESETS = "sbocustomizer.json"
     private const val THEMES = "themes"
     private const val CHUNK_CACHE = "chunk-cache"
     /** One folder per move of files out of config/sbo, each with the files as a zip and a README on getting them back. */
@@ -349,7 +351,9 @@ object SboFolder {
      */
     private fun isShared(name: String) =
         name == SOUNDS || name == MIGRATIONS || name == OLD_COPIED || name == OLD_ACCOUNTS || name.startsWith(".") ||
-            name == THEMES || name == CHUNK_CACHE || name.startsWith(CONFIG) || ACCOUNT_FOLDER.matches(name.substringBefore('.'))
+        name == THEMES || name == CHUNK_CACHE || name.startsWith(CONFIG) ||
+        name == CUSTOMIZER_PRESETS || name == "$CUSTOMIZER_PRESETS.before-presets" ||
+        ACCOUNT_FOLDER.matches(name.substringBefore('.'))
 
     /**
      * Settings and own themes were kept per account for a while. The newest settings of an account folder become the
@@ -361,6 +365,20 @@ object SboFolder {
         if (!Files.isDirectory(root)) return
         val accounts = Files.list(root).use { dirs ->
             dirs.filter { Files.isDirectory(it) && ACCOUNT_FOLDER.matches(it.fileName.toString()) }.toList()
+        }
+        val sharedPresets = root.resolve(CUSTOMIZER_PRESETS)
+        if (Files.notExists(sharedPresets)) {
+            val latest = accounts.map { it.resolve(CUSTOMIZER_PRESETS) }.filter { Files.isRegularFile(it) }
+                .maxByOrNull { Files.getLastModifiedTime(it) }
+            if (latest != null) {
+                val temp = Files.createTempFile(root, ".sbocustomizer-", ".tmp")
+                try {
+                    Files.copy(latest, temp, StandardCopyOption.REPLACE_EXISTING)
+                    Files.move(temp, sharedPresets)
+                } finally {
+                    Files.deleteIfExists(temp)
+                }
+            }
         }
         val shared = root.resolve(CONFIG)
         val newest = accounts.map { it.resolve(CONFIG) }.filter { Files.isRegularFile(it) }.maxByOrNull { Files.getLastModifiedTime(it) }
