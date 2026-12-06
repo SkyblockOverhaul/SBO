@@ -94,7 +94,7 @@ object HelpCommand {
             val mf = args.getOrNull(0)?.toIntOrNull()
             val rarity = args.getOrNull(1)?.lowercase()?.trim().orEmpty()
             if (mf == null || rarity !in RARITIES) {
-                Chat.chat("§6[SBO] §ePlease provide MF and griffin rarity. /sbodc 500 <epic|legendary|mythic>")
+                Chat.chat("§6[SBO] §ePlease provide MF and griffin rarity. /sbodc 250 <epic|legendary|mythic>")
                 return@command
             }
 

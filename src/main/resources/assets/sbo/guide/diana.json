@@ -210,7 +210,7 @@
       { "name": "Bestiary Talisman", "group": "Accessories", "mf": "1", "value": 1, "stats": "Beastslayer|Bestiary Talisman", "item": "BEASTSLAYERS_CODEX", "obtain": "Obtain" },
       { "name": "Combat 60", "group": "Buffs and progress", "mf": "20", "value": 20, "stats": "Combat Skill", "grind": true, "skill": "combat", "skillLevel": 60 },
       { "name": "Booster Cookie", "group": "Buffs and progress", "mf": "10", "value": 10, "stats": "Booster Cookie", "price": "BOOSTER_COOKIE" },
-      { "name": "Divine Gift", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Divine Gift", "fixedPrice": 250000000, "priceNote": "5 books at about 50M each from Shen's Auction" },
+      { "name": "Divine Gift", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Divine Gift", "fixedPrice": 100000000, "priceNote": "20M coins each from the Regalia Room. Consume up to 5 for +1 permanent Magic Find each." },
       { "name": "Petscore", "group": "Buffs and progress", "mf": "13", "value": 13, "full": 13, "stats": "Pet Score", "grind": true },
       { "name": "Elizabeth upgrade", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Magic Find · Community Shop", "obtain": "Bits" },
       { "name": "Diana's Bookshelf", "group": "Buffs and progress", "mf": "1", "value": 1, "stats": "Diana's Bookshelf", "price": "DIANAS_BOOKSHELF" },
