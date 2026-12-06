@@ -5,7 +5,7 @@ import net.sbo.mod.config.ObservableEntry
 import net.sbo.mod.config.OffOption
 import net.sbo.mod.config.Option
 import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.guis.EventsGui
+import net.sbo.mod.guis.events.EventsGui
 import net.sbo.mod.diana.LootshareParty
 import net.sbo.mod.overlays.Chains
 import net.sbo.mod.overlays.CrownOfAvarice

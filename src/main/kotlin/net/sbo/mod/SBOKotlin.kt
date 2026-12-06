@@ -41,7 +41,7 @@ import net.sbo.mod.general.ModConflicts
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.general.Pickuplog
 import net.sbo.mod.guis.AchievementsGui
-import net.sbo.mod.guis.EventsGui
+import net.sbo.mod.guis.events.EventsGui
 import net.sbo.mod.guis.SoundsGui
 import net.sbo.mod.guis.HubGui
 import net.sbo.mod.overlays.*

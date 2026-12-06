@@ -1,4 +1,4 @@
-package net.sbo.mod.guis
+package net.sbo.mod.guis.events
 
 import net.sbo.guilib.core.dom.component
 import net.sbo.guilib.core.dsl.NodeBuilder
