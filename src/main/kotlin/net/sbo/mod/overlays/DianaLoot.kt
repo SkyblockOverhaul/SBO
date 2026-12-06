@@ -186,7 +186,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             val count = countShurikens()
             val used = shurikenCount - count
             val droppedRecently = shurikenDropAtNanos?.let { now - it <= SHURIKEN_USE_WINDOW_NANOS } == true
-            val moved = mc.screen != null || droppedRecently
+            val moved = mc.gui.screen() != null || droppedRecently
             if (used > 0 && !moved) Tracker.trackItem("FAKE_SHURIKEN", used, enforceCooldown = false)
             shurikenCount = count
         }
@@ -620,7 +620,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             return@generateLines emptyList()
         }
 
-        val isCraftingOpen = CRAFTING_PLAYER_INVENTORY_FILTER(mc.screen)
+        val isCraftingOpen = CRAFTING_PLAYER_INVENTORY_FILTER(mc.gui.screen())
         val lines = mutableListOf<OverlayTextLine>()
 
         updateControlLines(lines, isCraftingOpen)

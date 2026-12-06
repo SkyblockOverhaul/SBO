@@ -140,9 +140,8 @@ object RenderUtils3D {
      * @param pos The position in the world where the text should be drawn.
      * @param worldYOffset The vertical offset of the text in world space.
      * @param screenYOffset The vertical offset of the text in screen space, used when [Waypoints.lookAlike] is enabled.
-     * @param text The text [Component] to draw. Only used in Minecraft versions below 26.2, above 26.2 the visualOrderText is used instead.
      * @param textWidth The width of the text in pixels, used to center it horizontally.
-     * @param visualOrderText The text in visual order for rendering. Only used in Minecraft versions 26.2 and above, lower versions use the text parameter (a [Component]).
+     * @param visualOrderText The text in visual order for rendering.
      * @param color The color of the text in ARGB format.
      * @param shadow Whether to draw the text with a shadow.
      * @param scale The scale of the text.
@@ -274,21 +273,17 @@ object RenderUtils3D {
         shadow: Boolean
     ) {
         val layerType = Font.DisplayMode.SEE_THROUGH
-        val outlineColor = 0 // NOTE: has to be zero or otherwise SEE_THROUGH won't work since buildGroup overrides it to NORMAL and then POLYGLON_OFFSET if outlineColor is not zero. So zero is required to render the text through walls.
-
+        // An outline would override SEE_THROUGH with a depth-tested render layer.
+        val outlineColor = 0
         val backgroundColor = 0
 
         val packedLightCoords = mc.entityRenderDispatcher.getPackedLightCoords(mc.player!!, mc.deltaTracker.getGameTimeDeltaPartialTick(true))
 
-        // Workaround for https://mojira.dev/MC-298659
-        // Adapted from https://github.com/hannibal002/SkyHanni/pull/6458
-
-        // 26.3 and above: Use submitText triggered from COLLECT_SUBMITS and submitted at COLLECT_SUBMITS since bug is fixed.
-        // 26.2: Use submitCustom triggered from COLLECT_SUBMITS and submitted at SubmitRenderPhases.AFTER_TERRAIN with TextFeatureRenderer.Submit.
-
         //#if MC > 26.2
         //$$ context.submitNodeCollector().submitText(context.poseStack(), xOffset, yOffset, visualOrderText, shadow, layerType, packedLightCoords, color, backgroundColor, outlineColor)
         //#else
+        // On 26.2, defer until after terrain as a workaround for https://mojira.dev/MC-298659.
+        // Adapted from https://github.com/hannibal002/SkyHanni/pull/6458
         context.submitNodeCollector().submitCustom(
             SubmitRenderPhases.AFTER_TERRAIN,
             TextFeatureRenderer.Submit(
@@ -439,7 +434,7 @@ object RenderUtils3D {
         }
     }
 
-    private fun LevelRenderContext.getCamera(): Camera = gameRenderer().mainCamera
+    private fun LevelRenderContext.getCamera(): Camera = gameRenderer().mainCamera()
 
     private inline fun LevelRenderContext.pushPop(function: PoseStack.() -> Unit) {
         val matrix = poseStack()

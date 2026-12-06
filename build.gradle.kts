@@ -78,7 +78,7 @@ val repositoryDirectory = layout.settingsDirectory
 
 apply(from = repositoryDirectory.file("build-logic/kotlin-compiler.gradle"))
 
-// The preprocessCode task takes too long otherwise, as it has to go through kotlin analysis api. With null mappings, it finishes almost instantly. All our MC version targets are unobfuscated (26.2+) anyways.
+// Disable remapping during preprocessing to skip Kotlin analysis. All supported Minecraft versions are unobfuscated.
 afterEvaluate {
     tasks.withType<PreprocessTask>().configureEach {
         sourceMappings = null
@@ -138,8 +138,12 @@ private fun versionedProperty(name: String, fallbackName: String? = null): Strin
 private fun isMCVersionGreaterOrEqualTo(version: String): Boolean = Version.parse(mcVersion) >= Version.parse(version)
 
 loom {
-    // Some stuff were made private / package-private in later versions, so we need this.
-    accessWidenerPath = file("src/main/resources/sbo.classtweaker")
+    val sourceProject = repositoryDirectory.file("versions/mainProject").asFile.readText().trim()
+    accessWidenerPath = if (mcProject == sourceProject) {
+        repositoryDirectory.file("src/main/resources/sbo.classtweaker").asFile
+    } else {
+        file("src/main/resources/sbo.classtweaker")
+    }
 
     runConfigs.named("client") {
         generateRunConfig.set(true)
@@ -182,25 +186,6 @@ private val versionedReplacements = buildList {
             "mulPose(Axis.YP.rotationDegrees(-cameraYaw))" to "rotateDegrees(Axis.YP, -cameraYaw)",
             "mulPose(Axis.XP.rotationDegrees(cameraPitch))" to "rotateDegrees(Axis.XP, cameraPitch)",
             "DefaultTooltipPositioner.INSTANCE, null)" to "DefaultTooltipPositioner.INSTANCE, null, false)"
-        ))
-    }
-    if (isMCVersionGreaterOrEqualTo("26.2")) {
-        addAll(listOf(
-            "mc.screen" to "mc.gui.screen()",
-            "mc.setScreen(" to "mc.gui.setScreen(",
-            "mc.toastManager" to "mc.gui.toastManager()",
-            "mc.gui.setTimes" to "mc.gui.hud.setTimes",
-            "mc.gui.setTitle" to "mc.gui.hud.setTitle",
-            "mc.gui.setSubtitle" to "mc.gui.hud.setSubtitle",
-            "mc.gui.titleTime" to "mc.gui.hud.titleTime",
-            "mc.gui.title" to "mc.gui.hud.title",
-            "mc.gui.subtitle" to "mc.gui.hud.subtitle",
-            "mc.gui.tabList" to "mc.gui.hud.tabList",
-            "SystemToast.multiline(mc, " to "SystemToast(",
-            "mc.gui.chat.addClientSystemMessage" to "mc.gui.hud.chat.addClientSystemMessage",
-            "formatting?.char" to "formatting?.code",
-            "mc.options.hideGui" to "mc.gui.hud.isHidden()",
-            "gameRenderer().mainCamera" to "gameRenderer().mainCamera()"
         ))
     }
 }.flatMap { (token, replacement) -> listOf(token, replacement) }

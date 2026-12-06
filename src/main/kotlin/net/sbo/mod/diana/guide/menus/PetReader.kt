@@ -162,7 +162,7 @@ internal object PetReader {
 
     @SboEvent
     fun onTick(event: TickEvent) {
-        val screen = mc.screen as? AbstractContainerScreen<*>
+        val screen = mc.gui.screen() as? AbstractContainerScreen<*>
         val title = screen?.title?.string?.removeFormatting()?.trim()
         if (screen == null || title == null || !TITLE.matches(title)) {
             ticks = 0

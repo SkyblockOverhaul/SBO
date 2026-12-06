@@ -133,7 +133,7 @@ object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trac
 
     override fun view(): View {
         // An example in /sboguis while no rare mob is around, so it can be placed
-        val mobs = shownMobs ?: return if (mc.screen is OverlayEditScreen) EXAMPLE else View("", emptyList())
+        val mobs = shownMobs ?: return if (mc.gui.screen() is OverlayEditScreen) EXAMPLE else View("", emptyList())
         return View(mobs.joinToString(", ") { it.display }.ifEmpty { "Gone" }, members.map { (name, status) -> memberRow(name, status) })
     }
 

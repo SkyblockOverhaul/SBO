@@ -8,5 +8,4 @@ object WaypointRenderer : LevelRenderEvents.CollectSubmits {
     override fun collectSubmits(context: LevelRenderContext) {
         WaypointManager.renderAllWaypoints(context)
     }
-
 }

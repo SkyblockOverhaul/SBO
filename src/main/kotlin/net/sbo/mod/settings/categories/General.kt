@@ -73,7 +73,7 @@ object General : Category("General") {
             description = "Opens Move GUI's Menu, you can also use /sboguis to open it."
             onClick {
                 mc.schedule {
-                    mc.setScreen(OverlayEditScreen())
+                    mc.gui.setScreen(OverlayEditScreen())
                 }
             }
         }

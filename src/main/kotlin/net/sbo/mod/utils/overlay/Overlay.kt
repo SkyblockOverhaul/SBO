@@ -10,7 +10,7 @@ import net.sbo.mod.utils.game.World
 import java.awt.Color
 import java.util.function.BooleanSupplier
 
-fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.screen)
+fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.gui.screen())
 
 val CHAT_SCREEN_FILTER = fun(screen: Screen?): Boolean = screen is ChatScreen
 
@@ -83,7 +83,7 @@ class Overlay(
 
     override fun overlayClicked(mouseX: Double, mouseY: Double) {
         if (!World.isInSkyblock()) return
-        if (!allowedScreens.any { it(mc.screen) }) return
+        if (!allowedScreens.any { it(mc.gui.screen()) }) return
         if (!isOverOverlay(mouseX, mouseY)) return
 
         var currentY = renderY / scale
@@ -187,7 +187,7 @@ class Overlay(
         }
 
         if (lineStates.isNotEmpty()) {
-            val shouldRender = allowedScreens.any { it(mc.screen) }
+            val shouldRender = allowedScreens.any { it(mc.gui.screen()) }
 
             if (shouldRender) {
                 lineStates.fastForEach { state ->
