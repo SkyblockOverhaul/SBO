@@ -243,7 +243,7 @@ tasks.withType<KotlinJvmCompile>().configureEach {
         apiVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
         languageVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
 
-        // Default is project name which becomes e.g 26.2-fabric without the sbo naming; The module name is used when generating the mangled name for internal visibility items and the .kotlin_module file in the META-INF directory.
+        // Kotlin uses the module name to mangle internal declarations and name the .kotlin_module file in META-INF.
         moduleName.set("sbo-${projectVersion}-${mcVersion}")
     }
 }
@@ -470,7 +470,7 @@ tasks.named<ProcessResources>("processResources") {
 
     val fabricApiVersion = versionedProperty("fabricapi.version")
     val fabricApiConstraint = versionedProperty("fabricapi.version.constraint", "fabricapi.version")
-    val fabricLanguageKotlinVersion = project.property("fabriclanguagekotlin.version")
+    val fabricLanguageKotlinConstraint = project.property("fabriclanguagekotlin.constraint")
     val javaVersionMajor = Integer.parseInt(versionedProperty("java.version"))
 
     val hmApiVersion = versionedProperty("hmapi.version")
@@ -497,7 +497,7 @@ tasks.named<ProcessResources>("processResources") {
     inputs.property("fabric_loader_constraint", fabricLoaderConstraint)
     inputs.property("fabric_api_version", fabricApiVersion)
     inputs.property("fabric_api_constraint", fabricApiConstraint)
-    inputs.property("fabric_language_kotlin_version", fabricLanguageKotlinVersion)
+    inputs.property("fabric_language_kotlin_constraint", fabricLanguageKotlinConstraint)
     inputs.property("java_version_major", javaVersionMajor)
 
     inputs.property("hm_api_version", hmApiVersion)
@@ -519,7 +519,7 @@ tasks.named<ProcessResources>("processResources") {
         "fabric_loader_constraint" to fabricLoaderConstraint,
         "fabric_api_version" to fabricApiVersion,
         "fabric_api_constraint" to fabricApiConstraint,
-        "fabric_language_kotlin_version" to fabricLanguageKotlinVersion,
+        "fabric_language_kotlin_constraint" to fabricLanguageKotlinConstraint,
         "java_version_major" to javaVersionMajor,
 
         "hm_api_version" to hmApiVersion,

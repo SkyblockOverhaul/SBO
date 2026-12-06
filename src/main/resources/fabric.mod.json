@@ -55,7 +55,7 @@
     "minecraft": "${mc_version_constraint}",
     "java": ">=${java_version_major}",
     "fabric-api": ">=${fabric_api_constraint}",
-    "fabric-language-kotlin": ">=${fabric_language_kotlin_version}",
+    "fabric-language-kotlin": ">=${fabric_language_kotlin_constraint}",
     "hm-api": ">=${hm_api_version}",
     "render-chest": ">=${render_chest_version}",
     "guilib": ">=${guilib_version}"

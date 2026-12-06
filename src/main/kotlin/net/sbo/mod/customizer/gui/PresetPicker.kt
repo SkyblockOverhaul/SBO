@@ -50,8 +50,11 @@ internal val PresetPicker = component<PresetPickerProps>("CustomizerPresets") { 
             if (number != book.selectedPreset) {
                 source = 0
                 if (!edited) {
-                    if (book.presets[number - 1].settings == null) dialog = PresetDialog.Switch(number)
-                    else commit(book.select(number))
+                    if (book.presets[number - 1].settings == null) {
+                        dialog = PresetDialog.Switch(number)
+                    } else {
+                        val _ = commit(book.select(number))
+                    }
                 } else dialog = PresetDialog.Switch(number)
             }
         }) {
