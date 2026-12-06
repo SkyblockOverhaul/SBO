@@ -189,6 +189,16 @@ internal object CustomizerChat {
      * Recolors the customizer holders' names that names in messages picks (and the level/rank in front of them) in any text that is drawn:
      * GUIs, titles, signs, scoreboards, books... Returns null when nothing changes.
      */
+    /** A name tag of a supporter whose look above the head is off, see [SboCustomizer.PLAIN_MARK]. */
+    private fun isPlainNameTag(text: FormattedCharSequence): Boolean {
+        var marked = false
+        text.accept { _, style, _ ->
+            marked = style.insertion == SboCustomizer.PLAIN_MARK
+            !marked
+        }
+        return marked
+    }
+
     fun replaceEverywhere(text: FormattedCharSequence?): FormattedCharSequence? {
         if (text == null || !DataManager.sboData.customizerReplaceEverywhere || byName.isEmpty()) return null
         return safe(null) { replaceEverywhereOf(text) }
@@ -212,8 +222,8 @@ internal object CustomizerChat {
             known.still?.let { return it }
         }
         val found = known?.found ?: namesIn(text, list, wantedNames() ?: return null)
-        if (found.isEmpty()) {
-            synchronized(scans) { scans[text] = Scan(list, mode, inChat, found, null) }
+        if (found.isEmpty() || isPlainNameTag(text)) {
+            synchronized(scans) { scans[text] = Scan(list, mode, inChat, emptyList(), null) }
             return null
         }
 

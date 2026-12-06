@@ -51,6 +51,12 @@ data class SboData(
     /** Symbols and text styles (bold, italic...) of other players' names. */
     @SerializedName("customizerLooksOfOthers", alternate = ["badgeLooksOfOthers"]) var customizerLooksOfOthers: Boolean = true,
     @SerializedName("customizerSizesOfOthers", alternate = ["badgeSizesOfOthers"]) var customizerSizesOfOthers: Boolean = true,
+    /** Hides other supporters in Dungeons and Kuudra. The team and your own customizer still show. */
+    var customizerHideInRuns: Boolean = false,
+    /** Hides every customizer and team tag, your own too. */
+    var customizerQuiet: Boolean = false,
+    /** Other supporters above heads: names keep the colors Hypixel gives them and the stat line shows plain. Tab list and chat stay. */
+    var customizerPlainHeads: Boolean = false,
     /** Text size of the customizer line above heads, only on your screen. */
     @SerializedName("customizerLineSize", alternate = ["badgeLineSize"]) var customizerLineSize: Float = 1f,
     /** Text size of every player's name line above heads, only on your screen. */

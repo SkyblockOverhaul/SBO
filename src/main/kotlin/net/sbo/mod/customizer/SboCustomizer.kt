@@ -1,5 +1,7 @@
 package net.sbo.mod.customizer
 
+import net.azureaaron.hmapi.events.HypixelPacketEvents
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FontDescription
@@ -18,7 +20,9 @@ import net.sbo.mod.customizer.CustomizerRecolor.stylesShown
 import net.sbo.mod.customizer.CustomizerRecolor.symbolsOf
 import net.sbo.mod.customizer.CustomizerRecolor.tagOf
 import net.sbo.mod.customizer.gui.CustomizerGui
+import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player
+import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.events.Register
@@ -95,7 +99,40 @@ object SboCustomizer {
         Register.command(COMMAND) {
             mc.schedule { CustomizerGui.open() }
         }
+        HypixelPacketEvents.LOCATION_UPDATE.register { _ ->
+            mc.schedule { if (lastList != null && hiddenHere() != hiddenInList) relook() }
+        }
+        ClientSendMessageEvents.ALLOW_COMMAND.register { command ->
+            if (!command.trim().equals(QUIET_COMMAND, ignoreCase = true)) return@register true
+            mc.schedule { toggleQuiet() }
+            false
+        }
     }
+
+    /** Not a registered command, so it has no tab completion and no suggestion. */
+    private const val QUIET_COMMAND = "sbozen"
+
+    private fun toggleQuiet() {
+        val data = DataManager.sboData
+        data.customizerQuiet = !data.customizerQuiet
+        data.save()
+        relook()
+        Chat.chat(if (data.customizerQuiet) "§6[SBO] §eCustomizers are hidden. Run the same command again to show them." else "§6[SBO] §aCustomizers show again.")
+    }
+
+    /**
+     * Whether other supporters are hidden right now: in Dungeons and Kuudra while the viewer turned that on.
+     * [QUIET_COMMAND] hides every customizer and team tag, your own too.
+     * Checked on the Hypixel location update after each world load. The world change itself comes before the new location.
+     * The check is queued so [HypixelModApi] has taken the new mode first.
+     */
+    private fun hiddenHere(): Boolean = DataManager.sboData.customizerHideInRuns && HypixelModApi.inInstance
+
+    /** What [hiddenHere] was when the current list was built. The list is built again once it changes. */
+    @Volatile private var hiddenInList = false
+
+    /** Other supporters whose look above the head is off, see [plainAtHead]. */
+    @Volatile private var plainHeads: Set<UUID> = emptySet()
 
     @SboEvent
     fun onWorldChange(event: WorldChangeEvent) {
@@ -128,13 +165,25 @@ object SboCustomizer {
      * Names recolored everywhere move like names inside chat messages, with their rank always colored.
      */
     private fun apply(response: CustomizerListResponse) {
-        val customizers = response.customizers.map { customizer -> if (uuidOf(customizer.uuid)?.let(::movesChars) != false) customizer else customizer.still() }
-        val holders = customizers.mapNotNull { customizer -> uuidOf(customizer.uuid)?.let { it to customizer } }.toMap()
         val members = response.team.mapNotNull { member -> uuidOf(member.uuid)?.let { it to member } }.toMap()
+        val hideOthers = hiddenHere()
+        hiddenInList = hideOthers
+        val plainOn = DataManager.sboData.customizerPlainHeads
+        val plainIds = HashSet<UUID>()
+        val quiet = DataManager.sboData.customizerQuiet
+        val customizers = response.customizers
+            .filter { customizer -> !quiet && (!hideOthers || isOwn(customizer) || uuidOf(customizer.uuid) in members) }
+            .map { customizer ->
+                val plain = plainOn && !isOwn(customizer) && uuidOf(customizer.uuid) !in members
+                if (plain) uuidOf(customizer.uuid)?.let(plainIds::add)
+                val shown = if (plain) customizer.plainAtHead() else customizer
+                if (uuidOf(customizer.uuid)?.let(::movesChars) != false) shown else shown.still()
+            }
+        val holders = customizers.mapNotNull { customizer -> uuidOf(customizer.uuid)?.let { it to customizer } }.toMap()
         ranks = response.ranks
         team = members
         teamNames = members.values.mapTo(HashSet()) { it.name.lowercase() }
-        val tagged = members.asSequence().filter { ranks[it.value.rank]?.tag != null }.map { (uuid, member) ->
+        val tagged = members.asSequence().filter { !quiet && ranks[it.value.rank]?.tag != null }.map { (uuid, member) ->
             val color = holders[uuid]?.colorOf(CustomizerPart.TAG)
             Triple(uuid, member, TagLook(member.rank, color, animates(uuid)))
         }.toList()
@@ -156,6 +205,7 @@ object SboCustomizer {
         fixedLines = holders.filter { (uuid, customizer) -> !changesAt(customizer.colorOf(CustomizerPart.STAT), CustomizerPart.STAT, TeamTagPlace.HEAD, animates(uuid)) }
             .mapValues { line(it.value, animate = false) }
         byUuid = holders
+        this.plainHeads = plainIds
         byName = customizers.associateBy { it.name.lowercase() }
         version = response.version
         lastList = response
@@ -184,6 +234,33 @@ object SboCustomizer {
 
     /** [customizer] with its chars standing still, for the customizer's sample supporter while Moving letters is off. */
     fun withoutMotion(customizer: PlayerCustomizer): PlayerCustomizer = customizer.still()
+
+    /**
+     * The customizer without its look above the head. The name tag keeps the colors Hypixel gives it and the logo is gone.
+     * The stat line stays in plain white without effects, symbols or styles. Tab list and chat do not change.
+     */
+    private fun PlayerCustomizer.plainAtHead(): PlayerCustomizer {
+        fun placesOf(part: String) = TeamTagPlace.ALL.filter { shows(part, it) && (it != TeamTagPlace.HEAD || part == CustomizerPart.STAT) }
+        val parts = colors ?: CustomizerColors(colorOf(CustomizerPart.STAT), colorOf(CustomizerPart.NAME), colorOf(CustomizerPart.LEVEL), colorOf(CustomizerPart.TAG), colorOf(CustomizerPart.RANK))
+        return copy(
+            places = CustomizerPlaces(
+                logo = placesOf(CustomizerPart.LOGO), name = placesOf(CustomizerPart.NAME), level = placesOf(CustomizerPart.LEVEL),
+                rank = placesOf(CustomizerPart.RANK), stat = placesOf(CustomizerPart.STAT),
+            ),
+            colors = parts.copy(stat = PartColor(PLAIN_STAT)),
+        )
+    }
+
+    /** [customizer] as the viewer sees other supporters while Plain above heads is on, for the sample supporter. */
+    fun withPlainHead(customizer: PlayerCustomizer): PlayerCustomizer = customizer.plainAtHead()
+
+    private const val PLAIN_STAT = "#FFFFFF"
+
+    /**
+     * Invisible marker on the name tags of [plainHeads]. Names recolored everywhere skip text with it.
+     * Otherwise the chat look would come back on the name tag.
+     */
+    internal const val PLAIN_MARK = "sbo:plain-head"
 
     private fun refreshOwn() {
         val owner = SboFolder.uuid
@@ -267,6 +344,7 @@ object SboCustomizer {
 
     /** A name tag without the player's name (another mod changed it) still gets the tag in front. */
     private fun colorNameTagOf(uuid: UUID, nameTag: Component): Component {
+        if (uuid in plainHeads) return nameTag.copy().withStyle { it.withInsertion(PLAIN_MARK) }
         val customizer = byUuid[uuid]
         val tag = tags[uuid]
         if (customizer == null && tag == null) return nameTag

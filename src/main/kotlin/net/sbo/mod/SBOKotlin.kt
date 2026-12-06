@@ -38,6 +38,7 @@ import net.sbo.mod.utils.data.AccountSwitch
 import net.sbo.mod.general.HelpCommand
 import net.sbo.mod.general.PartyCommands
 import net.sbo.mod.general.ModConflicts
+import net.sbo.mod.customizer.DevSupporterTest
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.general.Pickuplog
 import net.sbo.mod.guis.AchievementsGui
@@ -199,6 +200,7 @@ object SBOKotlin : ClientModInitializer {
 		HubBoundsScan.init()
 		CloudSync.init()
 		SboCustomizer.init()
+		DevSupporterTest.init()
 		ModConflicts.init()
 		ClickActionManager.init()
 		LoadoutKeybinds.init()
