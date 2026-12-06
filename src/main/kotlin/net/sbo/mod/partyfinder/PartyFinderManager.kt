@@ -137,7 +137,13 @@ object PartyFinderManager {
     private var partyMember: List<String> = emptyList()
     var isLeader = false
         private set
+    internal var partyChatSession = 0L
+        private set
     var isInParty = false
+        private set(value) {
+            if (field != value) partyChatSession++
+            field = value
+        }
 
     // Roles players picked when they asked to join, by uuid without dashes
     private val memberRoles = mutableMapOf<String, String>()
@@ -351,6 +357,7 @@ object PartyFinderManager {
 
     @SboEvent
     fun onDisconnect(event: DisconnectEvent) {
+        isInParty = false
         paused = null
         joinsBeingChecked.clear()
         invitedAt.clear()
@@ -806,8 +813,9 @@ object PartyFinderManager {
 
     // Players who come through Hypixel's party finder only get this message, no "joined the party"
     private fun onHypixelGroupJoin(join: HypixelJoin) {
-        isInParty = true
         val ownJoin = join.player.equals(Player.getName(), ignoreCase = true)
+        if (ownJoin && isInParty) partyChatSession++
+        isInParty = true
         if (ownJoin) isLeader = false
         onHypixelJoin(join)
         // For a listed party, the party info is requested after the player's check
@@ -1101,6 +1109,8 @@ object PartyFinderManager {
         var match = false
         var someoneLeft = false
 
+        val joinedPartyLeader = ownJoinMatcher.matchGroup(text, 1)
+        if (joinedPartyLeader != null && isInParty) partyChatSession++
         if (leaderChangeMatchers.any { it.matches(text) }) {
             match = true
             paused = null
@@ -1126,7 +1136,7 @@ object PartyFinderManager {
             if (autoKicks == 0) removePartyFromQueue()
         }
 
-        ownJoinMatcher.matchGroup(text, 1)?.let { playerName ->
+        joinedPartyLeader?.let { playerName ->
             // The leader's mod updates the listed party first
             listener?.invoke(
                 true,
