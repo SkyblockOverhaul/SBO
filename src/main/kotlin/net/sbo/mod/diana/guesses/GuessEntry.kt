@@ -4,6 +4,8 @@ import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.WaypointManager
 
 class GuessEntry(private val guesses: MutableList<SboVec>) {
+    /** When the arrow was solved, its burrow is only there since the dig. */
+    val time = System.nanoTime()
     private var currentIndex = 0
 
     fun getCurrent(): SboVec = guesses[currentIndex]

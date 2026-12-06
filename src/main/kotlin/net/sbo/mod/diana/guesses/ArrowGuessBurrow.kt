@@ -63,6 +63,12 @@ object ArrowGuessBurrow {
     private var failedArrow: RaycastUtils.Ray? = null
     /** The guess the Use Spade title shows for and where its arrow starts, see [isTie]. */
     private var tie: Pair<GuessEntry, SboVec>? = null
+    // An arrow comes at most 0.11 s after its dig (563 arrows), 0.5 to 1.4 s when particles queue up (/particlequality 5).
+    //  Later than 3 s it's not from that dig, like when the dig message is hidden.
+    private val LATE_ARROW_NANOS = 300_000_000L..3_000_000_000L
+    private var lastDig = 0L
+    /** The last arrow came late after its dig, so the burrow particles come late too and can't drop a guess. */
+    private var particlesLate = false
     /** The arrow particles around each recently clicked block an arrow can start at. */
     private val arrowParticles = HashMap<SboVec, MutableSet<SboVec>>()
     val recentClickedBlocks = TimeLimitedSet<SboVec>(4.seconds)
@@ -177,6 +183,7 @@ object ArrowGuessBurrow {
         failedArrow = null
         if (!Burrows.arrowGuess) return
         endTie()
+        lastDig = System.nanoTime()
     }
 
     /** After a lobby swap the spade no longer points at the burrow the arrow points at. */
@@ -302,6 +309,7 @@ object ArrowGuessBurrow {
             }
 
             allGuesses.add(entry)
+            particlesLate = entry.time - lastDig in LATE_ARROW_NANOS
             ChainTracker.onArrowGuess(ray.origin, withinRange)
 
             WaypointManager.addArrowGuess(entry.getCurrent())
@@ -331,9 +339,7 @@ object ArrowGuessBurrow {
 
     private fun checkMoveGuess() {
         if (allGuesses.isEmpty()) return
-        // Where the spade's burrow particles have shown around by now, see BurrowParticleClock
-        val shownFrom = BurrowParticleClock.shownFrom()
-        val burrowLocations = if (shownFrom == null) emptySet() else BurrowDetector.burrows.values.asSequence().map { it.waypoint?.pos ?: SboVec.ZERO }.toHashSet()
+        val burrowLocations = BurrowDetector.burrows.values.asSequence().map { it.waypoint?.pos ?: SboVec.ZERO }.toHashSet()
         val shownRangeSq = BurrowParticleClock.SHOWN_RANGE * BurrowParticleClock.SHOWN_RANGE
         val toRemove = mutableSetOf<GuessEntry>()
 
@@ -345,6 +351,8 @@ object ArrowGuessBurrow {
                 }
                 continue
             }
+            // Where the spade's burrow particles have shown around since the arrow, see BurrowParticleClock
+            val shownFrom = if (particlesLate) null else BurrowParticleClock.shownFrom(guess.time)
             if (shownFrom != null) {
                 val isKnownBurrow = current in burrowLocations
                 if (!isKnownBurrow && current.distanceSq(shownFrom) <= shownRangeSq && !guess.moveToNext()) {
