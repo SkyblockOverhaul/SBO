@@ -65,7 +65,7 @@ class FakeChunkManager internal constructor(
     }
 
     fun getChunk(chunkX: Int, chunkZ: Int): LevelChunk? {
-        if (!hasFakeChunks) return null
+        if (!hasFakeChunks || HubChunkCache.hidesChunk(chunkX, chunkZ)) return null
         return fakeChunks[ChunkPos.pack(chunkX, chunkZ)]
     }
 
@@ -110,6 +110,7 @@ class FakeChunkManager internal constructor(
     }
 
     private fun loadFromStore(chunkX: Int, chunkZ: Int) {
+        if (HubChunkCache.hidesChunk(chunkX, chunkZ)) return
         val snapshot = store[ChunkPos.pack(chunkX, chunkZ)] ?: return
         val chunk = snapshot.createChunk(level, chunkX, chunkZ) ?: return
         load(chunkX, chunkZ, chunk, snapshot)

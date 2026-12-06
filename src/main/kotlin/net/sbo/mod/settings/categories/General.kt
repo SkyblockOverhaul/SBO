@@ -213,8 +213,7 @@ object General : Category("General") {
 
     var chunkCacheRenderHubIslandOnly by boolean(false) {
         this.name = literal("Render Hub Island Only")
-        depends(::chunkCacheHubIslandOnly)
-        this.description = literal("Only affects rendering while in the Hub: only renders chunks of the Hub island itself or overlapping chunks with parts connected to Hub. Other areas are unaffected. Will make large parts of other islands such as The Park, Spider's Den, The Barn etc. not render, improving performance. This is an addition on top of Cache Hub Island Only (needs it enabled), making it not render these chunks at all, even if the server sent them and you are in server view distance.")
+        this.description = literal("Only renders chunks on or around the Hub island while in the Hub. Improves performance by hiding large parts of nearby islands such as The Park, Spider's Den and The Barn, even within the server's view distance. Works with or without Chunk Cache.")
     }
 
     var chunkCacheAboveServerOnly by boolean(false) {

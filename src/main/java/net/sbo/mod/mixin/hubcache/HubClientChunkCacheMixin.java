@@ -1,7 +1,7 @@
 package net.sbo.mod.mixin.hubcache;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import org.slf4j.Logger;
 
 import net.minecraft.client.multiplayer.ClientChunkCache;
@@ -11,7 +11,6 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.sbo.mod.utils.hubcache.ChunkSquare;
 import net.sbo.mod.utils.hubcache.ChunkStorageExt;
-import net.sbo.mod.utils.hubcache.FakeChunkManager;
 import net.sbo.mod.utils.hubcache.HubChunkCache;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -52,15 +51,15 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
         this.sbo$storage.update(0, 0, calculateStorageRange(loadDistance), null);
     }
 
-    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;", at = @At("RETURN"), cancellable = true)
+    @ModifyReturnValue(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;", at = @At("RETURN"))
     @SuppressWarnings("ReferenceEquality") // comparing LevelChunk to the emptyChunk instance or null is safe
-    private final void sbo$getFakeChunk(final int x, final int z, @NonNull final ChunkStatus status, final boolean orEmpty, @NonNull final CallbackInfoReturnable<LevelChunk> cir) {
-        if (cir.getReturnValue() != (orEmpty ? this.emptyChunk : null)) return;
+    private final @Nullable LevelChunk sbo$getFakeChunk(@Nullable final LevelChunk original, final int x, final int z, @NonNull final ChunkStatus status, final boolean orEmpty) {
+        if (original != (orEmpty ? this.emptyChunk : null)) return original;
 
         final var manager = HubChunkCache.managerFor((ClientChunkCache) (Object) this);
-        if (manager == null) return;
+        if (manager == null) return original;
         final var fake = manager.getChunk(x, z);
-        if (fake != null) cir.setReturnValue(fake);
+        return fake == null ? original : fake;
     }
 
     @Inject(method = "replaceWithPacketData", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientChunkCache$Storage;getIndex(II)I"))
@@ -75,9 +74,9 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
     }
 
     // "Render Hub Island Only" rejects the chunks around the island on purpose, vanilla would warn for each one.
-    @WrapOperation(method = {"replaceWithPacketData", "replaceBiomes"}, at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V", remap = false))
-    private final void sbo$skipHiddenChunkWarning(@NonNull final Logger logger, @NonNull final String message, @NonNull final Object x, @NonNull final Object z, @NonNull final Operation<Void> original) {
-        if (!HubChunkCache.hidesChunk((Integer) x, (Integer) z)) original.call(logger, message, x, z);
+    @WrapWithCondition(method = {"replaceWithPacketData", "replaceBiomes"}, at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V", remap = false))
+    private final boolean sbo$shouldWarnForChunk(@NonNull final Logger logger, @NonNull final String message, @NonNull final Object x, @NonNull final Object z) {
+        return !HubChunkCache.hidesChunk((Integer) x, (Integer) z);
     }
 
     @Inject(method = "drop", at = @At("HEAD"))
@@ -110,8 +109,9 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
         if (manager != null) manager.remarkAllLoaded();
     }
 
-    @Inject(method = "gatherStats", at = @At("RETURN"), cancellable = true)
-    private final void sbo$debugStats(@NonNull final CallbackInfoReturnable<String> cir) {
-        if (HubChunkCache.managerFor((ClientChunkCache) (Object) this) != null) cir.setReturnValue(cir.getReturnValue() + " " + HubChunkCache.debugString());
+    @ModifyReturnValue(method = "gatherStats", at = @At("RETURN"))
+    private final @NonNull String sbo$debugStats(@NonNull final String original) {
+        if (HubChunkCache.managerFor((ClientChunkCache) (Object) this) == null) return original;
+        return original + " " + HubChunkCache.debugString();
     }
 }

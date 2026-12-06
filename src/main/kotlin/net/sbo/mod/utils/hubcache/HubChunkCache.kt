@@ -99,7 +99,7 @@ object HubChunkCache {
      */
     @JvmStatic
     fun hidesChunk(chunkX: Int, chunkZ: Int): Boolean =
-        isActive() && World.isInHub() && renderHubIslandOnlyEnabled() && !HubIsland.contains(chunkX, chunkZ)
+        World.isInHub() && renderHubIslandOnlyEnabled() && !HubIsland.contains(chunkX, chunkZ)
 
     /** Debug line for F3, appended to the client chunk cache stats. */
     @JvmStatic
