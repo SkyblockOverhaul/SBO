@@ -144,8 +144,11 @@ class Overlay(
 
         val textRenderer = mc.font
 
-        drawContext.pose().pushMatrix()
-        drawContext.pose().scale(scale, scale)
+        val scaled = scale != 1.0f
+        if (scaled) {
+            drawContext.pose().pushMatrix()
+            drawContext.pose().scale(scale, scale)
+        }
 
         val totalWidth = contentWidth()
         val totalHeight = contentHeight()
@@ -197,7 +200,7 @@ class Overlay(
             }
         }
 
-        drawContext.pose().popMatrix()
+        if (scaled) drawContext.pose().popMatrix()
     }
 
     private fun drawDebugBox(drawContext: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int) {
