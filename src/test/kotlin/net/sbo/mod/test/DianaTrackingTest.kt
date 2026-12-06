@@ -64,6 +64,19 @@ class DianaTrackingTest {
     }
 
     @Test
+    fun acceptsFormattedServerDropsAndRejectsPlayerMessages() {
+        for (item in listOf("Crown of Greed", "Hilt of Revelations")) {
+            val line = "§6§lRARE DROP! §6$item §b(+251 Magic Find)"
+            val match = Tracker.rareDropMessage.matcher(line)
+            assertTrue(match.matches())
+            assertTrue(match.group(1).contains(item))
+            assertEquals(251, DianaRates.getMagicFind(match.group(1)))
+            assertFalse(Tracker.rareDropMessage.matcher("§9Party > Alice: $line").find())
+            assertFalse(Tracker.rareDropMessage.matcher("RARE DROP! $item").find())
+        }
+    }
+
+    @Test
     fun sphinxNeedsACombatHealthTag() {
         assertNull(LootshareDisplay.maxHealthFromName("Sphinx", RareMob.SPHINX))
         assertNull(LootshareDisplay.maxHealthFromName("Sphinx Question 1/3", RareMob.SPHINX))
