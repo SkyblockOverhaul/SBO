@@ -16,10 +16,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonDecoder
-import kotlinx.serialization.json.encodeToJsonElement
-import kotlinx.serialization.json.decodeFromJsonElement
 import net.sbo.mod.utils.data.SboFolder
 import java.io.IOException
+import java.io.StringReader
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
@@ -103,7 +102,7 @@ internal data class CustomizerPresets(val selectedPreset: Int, val presets: List
         fun load(file: Path, live: CustomizerSettings): CustomizerPresets {
             if (Files.exists(file)) return json.decodeFromString(serializer(), Files.readString(file))
             val slots = (1..COUNT).map { CustomizerPreset("Preset $it", if (it == 1) live else null) }
-            return CustomizerPresets(1, slots).also { it.write(file) }
+            return CustomizerPresets(1, slots).apply { write(file) }
         }
 
         fun plain(account: OwnCustomizerResponse) = CustomizerSettings(
@@ -163,7 +162,7 @@ internal object PresetClipboard {
     fun decode(text: String, account: OwnCustomizerResponse): CustomizerSettings {
         require(text.length <= 32_768) { "The clipboard preset is too large." }
         val shared = try {
-            JsonReader(text.reader()).use {
+            JsonReader(StringReader(text)).use {
                 it.strictness = Strictness.STRICT
                 it.checkField(SharedPreset.serializer().descriptor)
                 require(it.peek() == JsonToken.END_DOCUMENT) { "Unexpected data after the preset." }

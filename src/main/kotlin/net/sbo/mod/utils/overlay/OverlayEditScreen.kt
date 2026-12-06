@@ -13,6 +13,7 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
     private var isDragging = false
     private var lastMouseX = 0.0
     private var lastMouseY = 0.0
+    private val controlWidths by lazy { controls.map { font.width(it) } }
 
     override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
         super.extractRenderState(context, mouseX, mouseY, delta)
@@ -21,7 +22,7 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
         val lineHeight = font.lineHeight + 1
         val top = height - 4 - controls.size * lineHeight
         controls.forEachIndexed { index, line ->
-            context.text(font, line, width - 4 - font.width(line), top + index * lineHeight, -1, true)
+            context.text(font, line, width - 4 - controlWidths[index], top + index * lineHeight, -1, true)
         }
     }
 
@@ -120,7 +121,7 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
             "Resize step $DEFAULT_STEP  |  Ctrl $CTRL_STEP",
             "Shift $SHIFT_STEP  |  Ctrl + Shift $CTRL_SHIFT_STEP",
             "Esc to save and close"
-        )
+        ).map { Component.literal(it).visualOrderText }
 
         fun scaleStep(ctrl: Boolean, shift: Boolean): Float = when {
             ctrl && shift -> CTRL_SHIFT_STEP

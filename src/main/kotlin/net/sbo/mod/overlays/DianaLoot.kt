@@ -584,19 +584,23 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     /** The profit tooltip. The CoA lines show the CoA profit and its profit per hour of CoA playtime. */
     private fun profitBreakdown(profitPerHr: Any, profitPerBurrow: Any, tracker: DianaTracker): String {
         val excluded = if (Trackers.excludeCoaFromProfit) " $GRAY(excluded)" else ""
-        return "$GOLD$profitPerHr coins/hr\n" +
-            "$GOLD$profitPerBurrow coins/burrow\n" +
-            "$GOLD${NumberUtil.formatNumber(CrownOfAvarice.getProfit(tracker))} from CoA$excluded\n" +
-            "$GOLD${NumberUtil.formatNumber(CrownOfAvarice.getProfitPerHour(tracker))} coins/hr from CoA"
+        return """
+            $GOLD$profitPerHr coins/hr
+            $GOLD$profitPerBurrow coins/burrow
+            $GOLD${NumberUtil.formatNumber(CrownOfAvarice.getProfit(tracker))} from CoA$excluded
+            $GOLD${NumberUtil.formatNumber(CrownOfAvarice.getProfitPerHour(tracker))} coins/hr from CoA
+        """.trimIndent()
     }
 
     /** The hover of the CoA Coins line: the coins leveled into any CoA while doing Diana and their profit. */
     private fun coaDetails(tracker: DianaTracker): String {
         val excluded = if (Trackers.excludeCoaFromProfit) " $GRAY(excluded)" else ""
-        return "$YELLOW${BOLD}CoA Coins\n" +
-            "${GOLD}Coins leveled into your CoAs: $AQUA${NumberUtil.formatNumber(tracker.items.COA_COINS)}\n" +
-            "${GOLD}Profit: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfit(tracker))}$excluded\n" +
-            "${GOLD}Profit/h: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfitPerHour(tracker))}"
+        return """
+            $YELLOW${BOLD}CoA Coins
+            ${GOLD}Coins leveled into your CoAs: $AQUA${NumberUtil.formatNumber(tracker.items.COA_COINS)}
+            ${GOLD}Profit: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfit(tracker))}$excluded
+            ${GOLD}Profit/h: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfitPerHour(tracker))}
+        """.trimIndent()
     }
 
     private fun lsDetails(data: LootItemData, tracker: DianaTracker): String {

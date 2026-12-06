@@ -43,7 +43,7 @@ internal object DropAnnouncer {
 
     /** False if the drop is deselected in [Drops.announcedDrops]. Drops without an entry are always announced. */
     private fun isAnnounced(itemId: String) =
-        Drops.AnnounceDrop.entries.firstOrNull { it.name == itemId }?.let { it in Drops.announcedDrops } ?: true
+        Drops.AnnounceDrop.entries.firstOrNull { it.name == itemId }?.let { it in Drops.announcedDrops } != false
 
     private fun mfText(magicFind: Int) = if (magicFind > 0) " (+$magicFind ✯ Magic Find)" else ""
 
