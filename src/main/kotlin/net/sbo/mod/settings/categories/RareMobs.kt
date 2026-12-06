@@ -240,7 +240,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var announceCocoon by boolean(true) {
         this.name = literal("Send Message On Cocoon")
-        this.description = literal("Sends a message to party chat on cocoon.")
+        this.description = literal("Sends a party message when you cocoon a mob whose coordinates SBO already sent to your party or to public chat.")
     }
 
     var cocoonTitle by boolean(true) {

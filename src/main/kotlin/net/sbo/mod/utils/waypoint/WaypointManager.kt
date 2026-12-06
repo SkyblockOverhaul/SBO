@@ -10,7 +10,6 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockState
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowRoute
@@ -44,6 +43,7 @@ private const val CLOSE_SPADE_GUESS_DISTANCE = 15.0
 
 object WaypointManager {
     private val sharedCoordinatesRegex = Regex("^(?<channel>.*> )?(?<playerName>.+?)[§&][f7]: (?:[§&]r)?(?:\\[SBO\\] )?x: (?<x>[^ ,]+),? y: (?<y>[^ ,]+),? z: (?<z>[^ ,]+)(?<trailing>.*)$")
+    private val zeroHealth = Regex("""(?<![\d.,])0+(?:\.0+)?[KMB]?\s*/\s*(?=\d)""")
     private val deathRegex = Regex("""^\s*☠ (?<player>[A-Za-z0-9_]{1,16}) .+$""")
     private val plainSharedCoordinatesRegex = Regex(
         sharedCoordinatesRegex.pattern.replace("[§&][f7]: (?:[§&]r)?", ": ")
@@ -56,6 +56,8 @@ object WaypointManager {
         "Sphinx" -> RareMob.SPHINX
         else -> null
     }
+
+    internal fun hasZeroHealth(name: String): Boolean = zeroHealth.containsMatchIn(name)
 
     fun handlesChatWaypoint(message: CharSequence): Boolean {
         if (!RareMobs.receiveRareMob && !patcherWaypoints) return false
@@ -103,21 +105,28 @@ object WaypointManager {
         Register.onChatMessage(
             sharedCoordinatesRegex
         ) { _, match ->
-            val channel = match.groups["channel"]?.value ?: "Unknown"
+            val channel = match.groups["channel"]?.value.orEmpty()
             val player = match.groups["playerName"]?.value ?: "Unknown"
             val world = mc.level ?: return@onChatMessage
 
-            val x = match.groups["x"]?.value?.toIntOrNull() ?: 0
-            val y = match.groups["y"]?.value?.toIntOrNull() ?: 0
-            val z = match.groups["z"]?.value?.toIntOrNull() ?: 0
+            val x = match.groups["x"]?.value?.toIntOrNull()
+            val y = match.groups["y"]?.value?.toIntOrNull()
+            val z = match.groups["z"]?.value?.toIntOrNull()
 
-            val sentPos = SboVec(x.toDouble(), y.toDouble(), z.toDouble())
+            val sentPos = SboVec((x ?: 0).toDouble(), (y ?: 0).toDouble(), (z ?: 0).toDouble())
             val pos = floorToGround(world, sentPos)
 
             val trailing = match.groups["trailing"]?.value.orEmpty()
             val selfName = Player.getName().orEmpty()
             if (!channel.contains("Guild")) {
                 val mobType = sharedRareMob(trailing)
+                if (mobType != null && x != null && y != null && z != null && selfName.isNotEmpty() &&
+                    player.removeFormatting().trim().substringAfterLast(' ').equals(selfName, ignoreCase = true)) {
+                    when (channel.removeFormatting().trim()) {
+                        "Party >" -> DianaMobDetect.confirmRareMobShare(mobType, sentPos, fromParty = true)
+                        "", "All >" -> DianaMobDetect.confirmRareMobShare(mobType, sentPos, fromParty = false)
+                    }
+                }
 
                 // If mobType is not null, handle it as a rare mob waypoint.
                 // Otherwise, the else if falls to patcherWaypoints case.
@@ -544,16 +553,12 @@ object WaypointManager {
 
         val existing = getWaypointsOfType("rareMob").toMutableList()
         val rareMobPositions = mutableListOf<SboVec>()
-
         val now = System.nanoTime()
 
         for ((stand, mobType) in DianaMobDetect.getTrackedRareMobs()) {
             if (stand.level() != level) continue
-
             val name = stand.customName?.string ?: continue
-            if (name.contains("0/")) continue
-
-            if (stand.isDeadOrDying()) continue
+            if (stand.isDeadOrDying() || hasZeroHealth(name)) continue
 
             val standPos = SboVec(stand.x, stand.y, stand.z)
             rareMobPositions += standPos
@@ -565,16 +570,14 @@ object WaypointManager {
             if (receiveType !in RareMobs.ReceiveMobs) continue
             if (existing.any { it.rareMobType == receiveType && it.pos.distanceTo(standPos) <= 60 }) continue
 
+            val isOwnSpawn = DianaMobDetect.isOwnRareMob(stand)
+            if (isOwnSpawn && receiveType in hideOwnWaypoints) continue
+            if (!isOwnSpawn && DianaMobDetect.isPendingOwnRareMob(stand, receiveType, now)) continue
+
             // Best-effort to not be considered a cheat.
             if (!player.hasLineOfSight(stand)) continue
 
             val pos = floorToGround(level, standPos)
-
-            val mobName = mobType.display
-
-            val isOwnSpawn =
-                Tracker.lastSpawnedMob == mobName &&
-                now - Tracker.lastSpawnedMobTime <= TimeUnit.SECONDS.toNanos(5)
 
             addRareMobWaypoint(
                 player = "",
