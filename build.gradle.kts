@@ -204,8 +204,8 @@ val replaceKotlinSources = registerSourceReplacement("replaceMinecraftKotlinSour
 
 val generateEventRegistry = tasks.register<GenerateSboEventRegistry>("generateSboEventRegistry") {
     dependsOn("kspKotlin")
-    registrars.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/kotlin")) {
-        include("**/SboEvent_*_SboEventRegister.kt")
+    listenerMetadata.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources/sbo-event-listeners")) {
+        include("**/*.tsv")
     })
     registryFile.set(layout.buildDirectory.file("generated/sbo-event-registry/net/sbo/mod/utils/events/SboEventGeneratedRegistry.kt"))
 }
@@ -458,6 +458,7 @@ tasks.named<Jar>("jar") {
 }
 
 tasks.named<ProcessResources>("processResources") {
+    exclude("sbo-event-listeners/**")
     val expandedFiles = listOf(
         "fabric.mod.json",
         "sbo.mixins.json"

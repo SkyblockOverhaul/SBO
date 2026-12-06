@@ -166,8 +166,7 @@ object SBOKotlin : ClientModInitializer {
 		// Load Custom Sound System
 		SoundHandler.init()
 
-		// Register Annotation Processor and Events
-		SboEventGeneratedRegistry.registerAll()
+		// Register annotated listeners and Fabric events
 		SBOEvent.init()
 		DianaEvents.init()
 
