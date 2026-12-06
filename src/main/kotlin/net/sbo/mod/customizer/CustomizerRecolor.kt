@@ -41,6 +41,8 @@ internal object CustomizerRecolor {
     /** Hypixel's rank right before the name: "[MVP++] Name", "[YOUTUBE] Name". A head of Chat Heads may stand between them. */
     private val RANK = Pattern.compile("""(\[[A-Z]+\+*])[\s\x{FFFC}]*$""")
     private const val TAG_BRACKETS = 0xAAAAAA
+    /** Color of text without one. */
+    private const val WHITE = 0xFFFFFF
     /** Mods rebuild Hypixel's § colors as rgb colors, so they are compared by value. */
     private val CHAT_COLORS: Set<Int> = ChatFormatting.entries.mapNotNull { TextColor.fromLegacyFormat(it)?.value }.toSet()
 
@@ -158,7 +160,8 @@ internal object CustomizerRecolor {
      * elsewhere, so it can share a chain with the parts next to it. Its range leaves out the space behind it so the gap
      * check sees it: only spaces and heads ([OBJECT]) may stand between chained parts. Brackets and the rank's plus can have their own color,
      * picked by the char since symbols can stand outside the brackets; the tag's brackets are gray without one, unless the
-     * tag flows in a line with the parts next to it.
+     * tag flows in a line with the parts next to it. A part that keeps the Hypixel colors paints every char from the
+     * color it came with. Brackets and plus can keep them on their own. A wave then leaves them standing still.
      *
      * @param from the name is looked for from this char on
      * @param nameOnly leaves level and rank in front of the name alone (names inside a message)
@@ -259,9 +262,9 @@ internal object CustomizerRecolor {
         val tagColor = tag?.color ?: tagInfo?.let { PartColor(it.color, it.to) }
 
         val segments = listOfNotNull(
-            levelColor?.let { color -> levelRange?.let { Segment(CustomizerPart.LEVEL, color, it) } },
-            rankColor?.let { color -> rankRange?.let { Segment(CustomizerPart.RANK, color, it) } },
-            nameColor?.takeUnless { foreign }?.let { Segment(CustomizerPart.NAME, it, name) },
+            levelColor?.let { color -> levelRange?.let { Segment(CustomizerPart.LEVEL, color.paintedAs(CustomizerPart.LEVEL), it) } },
+            rankColor?.let { color -> rankRange?.let { Segment(CustomizerPart.RANK, color.paintedAs(CustomizerPart.RANK), it) } },
+            nameColor?.takeUnless { foreign }?.let { Segment(CustomizerPart.NAME, it.paintedAs(CustomizerPart.NAME), name) },
             tagColor?.let { color -> tagRange?.let { Segment(CustomizerPart.TAG, color, it) } },
         ).sortedBy { it.range.first }
         if (afterName == null && segments.isEmpty()) return line
@@ -274,16 +277,22 @@ internal object CustomizerRecolor {
 
         val now = animationTimeMillis()
 
-        fun colorOf(k: Int, i: Int, char: Char): Int {
+        fun colorOf(k: Int, i: Int, char: Char, base: Style): Int {
             val segment = segments[k]
             val color = segment.color
+            val part = segment.part
             val own = color.chain != true
-            val tagBracket = segment.part == CustomizerPart.TAG && own && (char == '[' || char == ']')
+            val bracket = char == '[' || char == ']'
+            val tagBracket = part == CustomizerPart.TAG && own && bracket
+            val hypixel = base.color?.value ?: WHITE
             return when {
                 own && char == '[' && color.open != null -> paints[k].at(i, color.open, animate, now)
                 own && char == ']' && color.close != null -> paints[k].at(i, color.close, animate, now)
                 tagBracket -> TAG_BRACKETS
                 own && char == '+' && color.plus != null -> paints[k].at(i, color.plus, animate, now)
+                own && bracket && color.bracketsKeepHypixel(part) || own && char == '+' && color.plusKeepsHypixel(part) ->
+                    if (color.effectOf(part) == CustomizerEffect.WAVE) hypixel else paints[k].at(i, hypixel, animate, now)
+                color.keepsHypixel(part) -> paints[k].at(i, hypixel, animate, now)
                 else -> paints[k].at(i, animate, now)
             }
         }
@@ -303,7 +312,7 @@ internal object CustomizerRecolor {
             val baseStyle = if (inTag) Style.EMPTY else read[sourceIndex].style
             while (segmentIndex < segments.size && i > segments[segmentIndex].range.last) segmentIndex++
             val k = segmentIndex.takeIf { it < segments.size && i in segments[it].range } ?: -1
-            val painted = if (k < 0) baseStyle else baseStyle.withColor(colorOf(k, i, char))
+            val painted = if (k < 0) baseStyle else baseStyle.withColor(colorOf(k, i, char, baseStyle))
             val colored = if (k >= 0 && styles) segments[k].color.styled(painted, keepWidth) else painted
             val style = if (k < 0 || !moveChars) colored else paints[k].moved(colored, i, char, true, now)
             if (style != runStyle) {

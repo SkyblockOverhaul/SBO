@@ -23,7 +23,8 @@ import kotlin.math.roundToInt
 internal data class SupportersStageProps(val textSizes: TextSizes, val changes: Int)
 
 private const val SAMPLE_NAME = "SkyblockOverhaul"
-private const val SAMPLE_SIZE = 1.25f
+/** Below 1x like every allowed size. A larger model pushes the name tags out of the stage. */
+private const val SAMPLE_SIZE = 0.75f
 
 /** Moving colors, letters, symbols, bold and a size, so every setting on Supporters changes something. */
 private val SAMPLE_CUSTOMIZER = PlayerCustomizer(
@@ -55,7 +56,7 @@ internal val SupportersStage = component<SupportersStageProps>("CustomizerSuppor
 
     val customizer = if (data.customizerMotionOfOthers) SAMPLE_CUSTOMIZER else SboCustomizer.withoutMotion(SAMPLE_CUSTOMIZER)
     val size = if (data.customizerSizesOfOthers) SAMPLE_SIZE else 1f
-    fun base(after: String = "") = legacyText("§8[§b350§8] $SAMPLE_RANK§b$SAMPLE_NAME$after")
+    fun base(after: String = "") = legacyText("§8[§d350§8] $SAMPLE_RANK§b$SAMPLE_NAME$after")
     /** Colors and letters move apart, as in game: Moving colors only stops the colors. */
     val head = SboCustomizer.previewLine(customizer, base(), TeamTagPlace.HEAD, null, animate = colors, moveChars = true)
     val tab = if (data.customizerInTab) SboCustomizer.previewLine(customizer, base(), TeamTagPlace.TAB, null, animate = colors && data.customizerAnimationsInTab) else base()

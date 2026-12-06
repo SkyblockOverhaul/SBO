@@ -16,6 +16,7 @@ import net.sbo.mod.customizer.OwnCustomizerResponse
 import net.sbo.mod.customizer.PlayerCustomizer
 import net.sbo.mod.customizer.TeamTagPlace
 import net.sbo.mod.customizer.SboCustomizer
+import net.sbo.mod.diana.DianaColors
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -42,7 +43,7 @@ internal val Stage = component<StageProps>("CustomizerStage") { (customizer, set
     val preview = if (customizer != null && settings != null) previewOf(customizer, settings) else null
     val name = Player.accountName()
     val size = settings?.look?.scale ?: 1f
-    val prefix = customizer?.level?.let { "§8[§b$it§8] " }.orEmpty() + SAMPLE_RANK
+    val prefix = customizer?.level?.let { "§8[${DianaColors.matchLvlToColor(it)}§8] " }.orEmpty() + SAMPLE_RANK
     fun base(after: String) = legacyText("$prefix§b$name$after")
     fun shown(place: String, after: String = ""): Component =
         preview?.let { SboCustomizer.previewLine(it.customizer, base(after), place, it.tagAt(place), it.animates(place)) } ?: base(after)

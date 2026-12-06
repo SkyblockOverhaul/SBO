@@ -59,7 +59,7 @@ object CustomizerEffects {
         private val length = range.last - range.first + 1
         private val effect = color.effectOf(part)
         private val palette = Palette(color, effect)
-        private var overrides: MutableMap<String, Palette>? = null
+        private var overrides: MutableMap<Int, Palette>? = null
 
         fun at(i: Int, animate: Boolean, now: Long): Int = palette.at(i - range.first, length, animate, now)
 
@@ -68,11 +68,14 @@ object CustomizerEffects {
          * the gradient itself moving, so there it takes the wave's color at its place to stay in step with the chars
          * next to it; the other effects run from [hex].
          */
-        fun at(i: Int, hex: String, animate: Boolean, now: Long): Int {
-            if (!animate || !colorMoves(color, part)) return parseHex(hex)
+        fun at(i: Int, hex: String, animate: Boolean, now: Long): Int = at(i, parseHex(hex), animate, now)
+
+        /** Like the hex color above, for a color [rgb] the char already has, e.g. one Hypixel gave it. */
+        fun at(i: Int, rgb: Int, animate: Boolean, now: Long): Int {
+            if (!animate || !colorMoves(color, part)) return rgb
             if (effect == CustomizerEffect.WAVE) return at(i, animate, now)
-            val palettes = overrides ?: HashMap<String, Palette>().also { overrides = it }
-            return palettes.getOrPut(hex) { Palette(color, effect, hex) }.at(i - range.first, length, animate, now)
+            val palettes = overrides ?: HashMap<Int, Palette>().also { overrides = it }
+            return palettes.getOrPut(rgb) { Palette(color, effect, rgb) }.at(i - range.first, length, animate, now)
         }
         fun moved(style: Style, i: Int, char: Char, animate: Boolean, now: Long): Style =
             moved(style, motion, i - range.first, length, char, animate, now)
@@ -112,7 +115,7 @@ object CustomizerEffects {
         colors && colorMoves(color, part) || place == TeamTagPlace.HEAD && !color.motion.isStill()
 
     private fun colorMoves(color: PartColor, part: String): Boolean = when (color.effectOf(part)) {
-        CustomizerEffect.WAVE -> color.to != null
+        CustomizerEffect.WAVE -> color.paintedAs(part).to != null
         CustomizerEffect.STATIC -> false
         else -> true
     }
@@ -132,8 +135,7 @@ object CustomizerEffects {
     fun colorAt(color: PartColor, part: String, i: Int, length: Int, animate: Boolean, now: Long = animationTimeMillis()): Int =
         Palette(color, color.effectOf(part)).at(i, length, animate, now)
 
-    private class Palette(color: PartColor, private val effect: String, first: String = color.color) {
-        private val from = parseHex(first)
+    private class Palette(color: PartColor, private val effect: String, private val from: Int = parseHex(color.color)) {
         private val stops = if (color.to == null) intArrayOf(from) else {
             val mid = color.mid.orEmpty()
             IntArray(mid.size + 2).also {

@@ -52,6 +52,8 @@ object CustomizerPart {
     val BRACKETS = setOf(LEVEL, TAG, RANK)
     /** Parts of the name line that can flow on from the part in front of them; the stat is a line of its own. */
     val CHAINS = setOf(LEVEL, RANK, TAG, NAME)
+    /** Parts Hypixel colors itself. They can keep those colors under their effect, see [PartColor.hypixel]. */
+    val HYPIXEL = setOf(LEVEL, RANK, NAME)
 }
 
 @Serializable
@@ -71,6 +73,15 @@ data class PartColor(
     val chain: Boolean? = null,
     /** A CustomizerMotion of the chars; null stands still. */
     val motion: String? = null,
+    /**
+     * Level, rank and name keep the colors Hypixel gives them. Effect, motion, style and own bracket colors still apply.
+     * A gradient is left out. Mods before it show [color].
+     */
+    val hypixel: Boolean? = null,
+    /** Level and rank: brackets without [open] or [close] keep the colors Hypixel gives them; null takes the part's colors. */
+    val hypixelBrackets: Boolean? = null,
+    /** Rank: the plus without [plus] keeps the color Hypixel gives it; null takes the rank's colors. */
+    val hypixelPlus: Boolean? = null,
     /** Text styles of the part; null is plain. */
     val bold: Boolean? = null,
     val italic: Boolean? = null,
@@ -95,10 +106,25 @@ data class PartColor(
 
     val hasStyle: Boolean get() = bold == true || italic == true || underline == true || strike == true
 
+    /** Whether [part] keeps the colors Hypixel gives it, see [hypixel]. */
+    fun keepsHypixel(part: String): Boolean = hypixel == true && part in CustomizerPart.HYPIXEL
+
+    /** Whether the brackets of [part] without an own color keep the colors Hypixel gives them. */
+    fun bracketsKeepHypixel(part: String): Boolean = keepsHypixel(part) || hypixelBrackets == true && part in HYPIXEL_BRACKET_PARTS
+
+    /** Whether the plus of [part] without an own color keeps the color Hypixel gives it. */
+    fun plusKeepsHypixel(part: String): Boolean = part == CustomizerPart.RANK && (keepsHypixel(part) || hypixelPlus == true)
+
+    /** The colors [part] is painted with: without a gradient while it keeps the Hypixel colors. */
+    fun paintedAs(part: String): PartColor = if (keepsHypixel(part) && to != null) copy(to = null, mid = null) else this
+
     /** Customizers from before effects: a gradient stat waves, everything else stands still. */
     fun effectOf(part: String): String = effect
         ?: if (part == CustomizerPart.STAT && to != null) CustomizerEffect.WAVE else CustomizerEffect.STATIC
 }
+
+/** Parts whose brackets Hypixel colors itself. */
+private val HYPIXEL_BRACKET_PARTS = setOf(CustomizerPart.LEVEL, CustomizerPart.RANK)
 
 /** How a part's colors move. */
 object CustomizerEffect {
