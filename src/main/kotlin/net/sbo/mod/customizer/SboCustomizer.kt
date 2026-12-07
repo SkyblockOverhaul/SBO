@@ -215,10 +215,10 @@ object SboCustomizer {
     }
 
     /** Your own customizer always moves, other players' only while the viewer allows it. */
-    internal fun animates(uuid: UUID): Boolean = DataManager.sboData.customizerAnimationsOfOthers || uuid == uuidOf(Player.accountUuid())
+    internal fun animates(uuid: UUID): Boolean = DataManager.sboData.customizerAnimationsOfOthers || uuid == ownUuid()
 
     /** Your own customizer's chars always move, other players' only while the viewer allows it; their colors still move. */
-    private fun movesChars(uuid: UUID): Boolean = DataManager.sboData.customizerMotionOfOthers || uuid == uuidOf(Player.accountUuid())
+    private fun movesChars(uuid: UUID): Boolean = DataManager.sboData.customizerMotionOfOthers || uuid == ownUuid()
 
     /** The customizer with its chars standing still. */
     private fun PlayerCustomizer.still(): PlayerCustomizer {
@@ -287,7 +287,10 @@ object SboCustomizer {
         DataManager.sboData.save()
     }
 
-    fun own(): PlayerCustomizer? = uuidOf(Player.accountUuid())?.let { byUuid[it] }
+    fun own(): PlayerCustomizer? = byUuid[ownUuid()]
+
+    /** The account uuid as the game holds it. Hot paths compare with it instead of parsing [Player.accountUuid] every frame. */
+    internal fun ownUuid(): UUID = mc.user.profileId
 
     internal fun isOwn(customizer: PlayerCustomizer): Boolean = customizer.uuid.replace("-", "").equals(Player.accountUuid().replace("-", ""), ignoreCase = true)
 
@@ -299,14 +302,14 @@ object SboCustomizer {
         if (byUuid.isEmpty()) return 1f
         val customizer = byUuid[uuid] ?: return 1f
         val size = customizer.look?.size ?: return 1f
-        if (!DataManager.sboData.customizerSizesOfOthers && !isOwn(customizer)) return 1f
+        if (!DataManager.sboData.customizerSizesOfOthers && uuid != ownUuid()) return 1f
         return size.coerceIn(MIN_SIZE, MAX_SIZE)
     }
 
     /** Set while a menu (the inventory) builds a player model: no customizer, name tag or size there. Render thread only. */
     var menuModel = false
 
-    private const val MIN_SIZE = 0.1f
+    private const val MIN_SIZE = 0.25f
     private const val MAX_SIZE = 1f
 
     /** Text size of the customizer line above heads, the viewer's own choice for every customizer. */
@@ -361,7 +364,7 @@ object SboCustomizer {
     /** Your own name tag shows in third person when you have a customizer or a team tag. */
     fun showOwnNameTag(): Boolean {
         if (!DataManager.sboData.customizerOwnInF5) return false
-        val uuid = uuidOf(Player.accountUuid()) ?: return false
+        val uuid = ownUuid()
         return uuid in byUuid || uuid in tags
     }
 
