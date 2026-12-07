@@ -22,12 +22,12 @@ import net.sbo.mod.customizer.SboCustomizer.chatTags
 import net.sbo.mod.customizer.SboCustomizer.logo
 import net.sbo.mod.customizer.SboCustomizer.movingEverywhere
 import net.sbo.mod.customizer.SboCustomizer.own
+import net.sbo.mod.customizer.SboCustomizer.ownUuid
 import net.sbo.mod.customizer.SboCustomizer.safe
 import net.sbo.mod.customizer.SboCustomizer.showInChat
 import net.sbo.mod.customizer.SboCustomizer.shown
 import net.sbo.mod.customizer.SboCustomizer.team
 import net.sbo.mod.customizer.SboCustomizer.uuidOf
-import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
 import java.util.Optional
 import java.util.WeakHashMap
@@ -74,7 +74,7 @@ internal object CustomizerChat {
         val uuid = uuidOf(customizer.uuid) ?: return false
         val allowed = when (DataManager.sboData.customizerAnimationsInChat) {
             NAMES_ALL -> true
-            NAMES_OWN -> uuid == uuidOf(Player.accountUuid())
+            NAMES_OWN -> uuid == ownUuid()
             else -> false
         }
         if (!allowed) return false
@@ -168,7 +168,7 @@ internal object CustomizerChat {
     }
 
     /** Your own name while you have a customizer or a team tag in chat. */
-    private fun ownName(): String? = own()?.name ?: uuidOf(Player.accountUuid())?.let { team[it] }?.name?.takeIf { it.lowercase() in chatTags }
+    private fun ownName(): String? = own()?.name ?: team[ownUuid()]?.name?.takeIf { it.lowercase() in chatTags }
 
     /** [name] in [line]; with [nameOnly] (a name inside the message) level and rank stay as they are, no logo, the tag only while the viewer wants it. */
     private fun decorateChatName(line: Component, name: String, from: Int = 0, nameOnly: Boolean = false, animate: Boolean = false): Component {
