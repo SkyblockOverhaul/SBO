@@ -51,6 +51,8 @@ object PartyFinderManager {
     // Invited players join right away through SBO's auto accept, so after 10 seconds they won't join anymore
     private val INVITE_HOLD_NANOS = TimeUnit.SECONDS.toNanos(10)
     private val partyChatRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
+    /** The start of a party chat line in the formatted text of [ChatMessageEvent], which writes §r at every style change. */
+    private val partyChatLineRegex = Regex("^(?:§r)?§9[^§]+ (?:§r)?§[0-9a-fk-or]> ")
     private val chatFormatRegex = Regex("§.")
     private val roleCommandSeparator = Regex("\\s+")
     private val QUIET_QUEUE_HINT_NANOS = TimeUnit.MINUTES.toNanos(10)
@@ -1103,11 +1105,16 @@ object PartyFinderManager {
         }
     }
 
+    /**
+     * Tracks the party from chat. A party chat line proves you are in a party, in any Hypixel language.
+     * It runs before the chat listeners, so a party command reply to that line is not dropped.
+     */
     @SboEvent
     fun trackMemberRegister(event: ChatMessageEvent) {
         val text = event.message.toFormattedString()
         var match = false
         var someoneLeft = false
+        if (partyChatLineRegex.containsMatchIn(text)) isInParty = true
 
         val joinedPartyLeader = ownJoinMatcher.matchGroup(text, 1)
         if (joinedPartyLeader != null && isInParty) partyChatSession++
