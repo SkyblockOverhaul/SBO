@@ -11,6 +11,7 @@ import kotlin.random.Random
  * Holding right click with an Aspect of the Void uses it every [General.fastAotvDelay] ticks instead of every 4.
  * Same idea as Nopo Mod's Fast AOTV, set from FastAotvMixin.
  * Only works while digging Diana: in the hub with a spade in the inventory.
+ * [General.fastAotvEverywhere] drops that check.
  */
 object FastAotv {
     private const val AOTV = "ASPECT_OF_THE_VOID"
@@ -19,7 +20,7 @@ object FastAotv {
     @JvmStatic
     fun delay(player: LocalPlayer?): Int {
         if (!General.fastAotv || player == null) return -1
-        if (!World.isInHub() || !DianaState.hasSpade) return -1
+        if (!General.fastAotvEverywhere && (!World.isInHub() || !DianaState.hasSpade)) return -1
         if (ItemLookup(player.mainHandItem).sbId != AOTV) return -1
         val base = General.fastAotvDelay.coerceIn(2, 4)
         if (!General.fastAotvJitter) return base
