@@ -526,13 +526,16 @@ object DianaMobDetect {
     private fun announceCocoon(mob: RareMob, wasShared: Boolean) {
         val mobName = mob.display
         if (RareMobs.announceCocoon && wasShared) {
+            // The cocoon party message only gets sent if share rare mob was on for the mob, mob was on the list of mobs to share, and the coordinates of the rare mob was sent to this party before. The cocoon title and custom sound still play, so the cocooner knows they cocooned a rare mob eitherway. This avoids unnecessary party communication for cocooning a rare mob that was explicitly opt-out'ed from being shared by the user.
             Chat.pc("[SBO] Cocooned a $mobName!")
         }
 
         if (RareMobs.cocoonTitle) {
             showTitle("§r§6§l<§b§l§kO§6§l> §b§lCOCOON! §6§l<§b§l§kO§6§l>", "§b$mobName", 10, 40, 10)
-            playCustomSound(DataManager.soundSettingsData.cocoonSound, volume = DataManager.soundSettingsData.cocoonVolume)
         }
+
+        // Play the custom sound if the user set one, not conditioned on the title or party announcement.
+        playCustomSound(DataManager.soundSettingsData.cocoonSound, volume = DataManager.soundSettingsData.cocoonVolume)
     }
 
     private fun maybeTriggerHealthAlert(name: String, id: Int, health: Double) {
