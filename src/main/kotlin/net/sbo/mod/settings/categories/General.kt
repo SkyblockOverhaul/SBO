@@ -109,7 +109,7 @@ object General : Category("General") {
     var fastAotv by boolean(false) {
         this.name = literal("Fast AOTV")
         this.since = "0.8.0"
-        this.description = literal("While you hold right click with an Aspect of the Void, it is used every few ticks (set below) instead of Minecraft's default of every 4 ticks. Never faster than spam clicking and it stops when you let go. Only in the hub with a Diana spade in your inventory. Easier on your hand. Idea from Nopo Mod. §c⚠ USE AT YOUR OWN RISK ⚠")
+        this.description = literal("While you hold right click with an Aspect of the Void, it is used every few ticks (set below) instead of Minecraft's default of every 4 ticks. Never faster than spam clicking and it stops when you let go. Only in the hub with a Diana spade in your inventory, unless Fast AOTV Everywhere is on. Easier on your hand. Idea from Nopo Mod. §c⚠ USE AT YOUR OWN RISK ⚠")
         this.warning = "Each use is sent to Hypixel like a right click, up to 10 a second. Hypixel could see that as an autoclicker."
     }
 
@@ -128,6 +128,13 @@ object General : Category("General") {
         this.since = "0.8.1-beta.1"
         depends(::fastAotv)
         this.description = literal("Now and then a use takes a tick more or less than the delay above, so the pace isn't perfectly even. 2 ticks then is about 9-10 uses a second, 3 about 6-7. Never faster than 2 ticks. Does nothing on 4 ticks, Minecraft's default.")
+    }
+
+    var fastAotvEverywhere by boolean(false) {
+        this.name = literal("Fast AOTV Everywhere")
+        this.since = "0.8.1-beta.5"
+        depends(::fastAotv)
+        this.description = literal("Fast AOTV works everywhere, not only in the hub with a Diana spade in your inventory.")
     }
 
     init {
