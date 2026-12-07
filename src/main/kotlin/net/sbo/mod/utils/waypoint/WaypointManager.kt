@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.state.BlockState
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.diana.DianaMobDetect
+import net.sbo.mod.diana.DianaMobDetect.RareMobScanStatus
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowRoute
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
@@ -33,6 +34,7 @@ import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.render.RenderUtils3D
 import net.sbo.mod.utils.render.WaypointRenderer
 import java.time.Duration
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 import net.sbo.mod.diana.DianaState
@@ -397,7 +399,13 @@ object WaypointManager {
         val mobName: String
     )
 
-    fun notifyRareMob(player: String, mobType: RareMob, isOwnSpawn: Boolean, fromSelfSpawnMessage: Boolean = false): String {
+    fun notifyRareMob(
+        player: String,
+        mobType: RareMob,
+        isOwnSpawn: Boolean,
+        fromSelfSpawnMessage: Boolean = false,
+        showAlert: Boolean = true
+    ): String {
         val mobData = when (mobType) {
             RareMob.INQ -> RareMobData(
                 "§r§6§l<§b§l§kO§6§l> §d§lINQUISITOR! §6§l<§b§l§kO§6§l>",
@@ -428,7 +436,7 @@ object WaypointManager {
             )
         }
 
-        if (!isOwnSpawn || fromSelfSpawnMessage) {
+        if (showAlert && (!isOwnSpawn || fromSelfSpawnMessage)) {
             // The self-spawn message always shows the title and plays the custom sound to let user know they spawned a rare mob.
             // For other's mobs, the title and sound does not play unless the mob was selected in "Mobs to Receive".
             if (!fromSelfSpawnMessage && mobType !in RareMobs.ReceiveMobs) return mobData.mobName
@@ -571,9 +579,10 @@ object WaypointManager {
             if (receiveType !in RareMobs.ReceiveMobs) continue
             if (existing.any { it.rareMobType == receiveType && it.pos.distanceTo(standPos) <= 60 }) continue
 
-            val isOwnSpawn = DianaMobDetect.isOwnRareMob(stand)
+            val scanStatus = DianaMobDetect.rareMobScanStatus(stand, receiveType, now)
+            val isOwnSpawn = scanStatus == RareMobScanStatus.OWN
             if (isOwnSpawn && receiveType in hideOwnWaypoints) continue
-            if (!isOwnSpawn && DianaMobDetect.isPendingOwnRareMob(stand, receiveType, now)) continue
+            if (scanStatus == RareMobScanStatus.WAITING) continue
 
             // Best-effort to not be considered a cheat.
             if (!player.hasLineOfSight(stand)) continue
@@ -584,12 +593,22 @@ object WaypointManager {
                 player = "",
                 pos = pos,
                 mobType = receiveType,
-                mobDisplayName = notifyRareMob("", receiveType, isOwnSpawn),
+                mobDisplayName = notifyRareMob("", receiveType, isOwnSpawn, showAlert = scanStatus != RareMobScanStatus.POSSIBLY_OWN),
                 isOwnSpawn = isOwnSpawn
-            )?.let(existing::add)
+            )?.let { waypoint ->
+                waypoint.scannedRareMobUuid = stand.uuid
+                existing.add(waypoint)
+            }
         }
 
         removeStaleRareMobWaypoints(existing, rareMobPositions)
+    }
+
+    internal fun onRareMobOwnershipConfirmed(type: RareMob, standUuid: UUID) {
+        if (type !in hideOwnWaypoints) return
+        if (waypoints["rareMob"]?.removeIf { it.scannedRareMobUuid == standUuid } == true) {
+            waypointsChanged = true
+        }
     }
 
     private fun removeStaleRareMobWaypoints(existing: List<Waypoint>, rareMobPositions: List<SboVec>) {

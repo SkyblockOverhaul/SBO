@@ -18,6 +18,7 @@ import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.render.FontMetrics
 import net.sbo.mod.utils.render.RenderUtils3D
 import java.time.Duration
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import net.sbo.mod.diana.DianaState
@@ -95,6 +96,7 @@ class Waypoint(
     var preventInvalidRemoval = false
     var rareMobMissingTicks: Int = 0
     var preventStaleRareMobRemoval = false
+    internal var scannedRareMobUuid: UUID? = null
 
     private var visualOrderText = FormattedCharSequence.EMPTY
     private var visualTextLanguage: Language? = null

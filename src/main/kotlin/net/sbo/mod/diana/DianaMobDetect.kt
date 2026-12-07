@@ -48,11 +48,14 @@ object DianaMobDetect {
 
     private val NAME_CHECK_TIMEOUT_NS = TimeUnit.SECONDS.toNanos(1L)
     private val OWN_SPAWN_WINDOW_NS = TimeUnit.SECONDS.toNanos(5L)
+    private val SCAN_HOLD_WINDOW_NS = TimeUnit.SECONDS.toNanos(5L)
     private val SPHINX_SPAWN_WINDOW_NS = TimeUnit.MINUTES.toNanos(2L)
     private const val OWN_SPAWN_DISTANCE = 20.0
 
     private data class UnconfirmedMob(val entity: ArmorStand, val spawnTimeNs: Long)
-    private class TrackedMob(val entity: ArmorStand, val loadTimeNs: Long, val confirmedAtNs: Long, var name: String)
+    private class TrackedMob(val entity: ArmorStand, val loadTimeNs: Long, val confirmedAtNs: Long, var name: String) {
+        var possibleOwnSpawn = false
+    }
     internal class RareMobShare(val pos: SboVec, val partySession: Long?) {
         private var confirmed = false
 
@@ -71,6 +74,8 @@ object DianaMobDetect {
         var share: RareMobShare? = null
 
         fun distanceTo(stand: ArmorStand): Double = pos.distanceTo(stand.x, stand.y, stand.z)
+
+        fun shouldHoldScan(now: Long): Boolean = now - timeNs <= SCAN_HOLD_WINDOW_NS
 
         fun canMatch(loadTimeNs: Long, confirmedAtNs: Long, now: Long): Boolean =
             now - timeNs <= matchWindowNs && confirmedAtNs - timeNs >= 0 &&
@@ -212,7 +217,7 @@ object DianaMobDetect {
             "isAlive=$isAlive, " +
             "isInvisible=$isInvisible" +
             "$health$passengers$rider " +
-            "at x=$x,y=$y,z=$z" + LootshareDisplay.debugStatus(id)?.let { " ($it)" }.orEmpty()
+            "at x=$x,y=$y,z=$z"
     }
 
     fun init() {
@@ -395,29 +400,40 @@ object DianaMobDetect {
         val iterator = pendingOwnSpawns.iterator()
         while (iterator.hasNext()) {
             val spawn = iterator.next()
-            // A known stand predates this spawn. Leave ambiguous new candidates pending.
-            val stand = tracked.values.asSequence()
-                .filter {
-                    it.entity.level() === mc.level && it.entity.uuid !in ownStandUuids &&
-                        it.entity.id !in defeated && spawn.canMatch(it.loadTimeNs, it.confirmedAtNs, now) &&
-                        RareMob.fromName(it.name) == spawn.type && spawn.distanceTo(it.entity) <= OWN_SPAWN_DISTANCE
-                }
-                .map { it.entity }
-                .singleOrNull()
-                ?: continue
+            var candidate: ArmorStand? = null
+            var ambiguous = false
+            for (mob in tracked.values) {
+                val stand = mob.entity
+                if (stand.level() !== mc.level || stand.uuid in ownStandUuids || stand.id in defeated ||
+                    !spawn.canMatch(mob.loadTimeNs, mob.confirmedAtNs, now) ||
+                    RareMob.fromName(mob.name) != spawn.type || spawn.distanceTo(stand) > OWN_SPAWN_DISTANCE
+                ) continue
+
+                // Once a stand has been eligible, expiry alone should never trigger a second spawn alert.
+                mob.possibleOwnSpawn = true
+                ambiguous = ambiguous || candidate != null
+                candidate = stand
+            }
+            if (ambiguous) continue
+            val stand = candidate ?: continue
             spawn.standUuid = stand.uuid
             ownStandUuids.add(stand.uuid)
             iterator.remove()
+            WaypointManager.onRareMobOwnershipConfirmed(spawn.type, stand.uuid)
         }
     }
 
-    internal fun isOwnRareMob(stand: ArmorStand): Boolean = stand.uuid in ownStandUuids
+    internal enum class RareMobScanStatus { OWN, WAITING, POSSIBLY_OWN, OTHER }
 
-    internal fun isPendingOwnRareMob(stand: ArmorStand, type: RareMob, now: Long): Boolean {
-        val mob = tracked[stand.id] ?: return false
-        return pendingOwnSpawns.any {
-            it.type == type && it.canMatch(mob.loadTimeNs, mob.confirmedAtNs, now) && it.distanceTo(stand) <= OWN_SPAWN_DISTANCE
-        }
+    internal fun rareMobScanStatus(stand: ArmorStand, type: RareMob, now: Long): RareMobScanStatus {
+        if (stand.uuid in ownStandUuids) return RareMobScanStatus.OWN
+        val mob = tracked[stand.id] ?: return RareMobScanStatus.OTHER
+        if (!mob.possibleOwnSpawn) return RareMobScanStatus.OTHER
+        if (pendingOwnSpawns.any {
+            it.type == type && it.shouldHoldScan(now) &&
+                it.canMatch(mob.loadTimeNs, mob.confirmedAtNs, now) && it.distanceTo(stand) <= OWN_SPAWN_DISTANCE
+        }) return RareMobScanStatus.WAITING
+        return RareMobScanStatus.POSSIBLY_OWN
     }
 
     internal fun confirmRareMobShare(type: RareMob, pos: SboVec, fromParty: Boolean) {
@@ -526,7 +542,7 @@ object DianaMobDetect {
     private fun announceCocoon(mob: RareMob, wasShared: Boolean) {
         val mobName = mob.display
         if (RareMobs.announceCocoon && wasShared) {
-            // The cocoon party message only gets sent if share rare mob was on for the mob, mob was on the list of mobs to share, and the coordinates of the rare mob was sent to this party before. The cocoon title and custom sound still play, so the cocooner knows they cocooned a rare mob eitherway. This avoids unnecessary party communication for cocooning a rare mob that was explicitly opt-out'ed from being shared by the user.
+            // The cocoon party message only gets sent if share rare mob was on for the mob, mob was on the list of mobs to share, and the coordinates of the rare mob was sent before. The cocoon title and custom sound still play, so the cocooner knows they cocooned a rare mob eitherway. This avoids unnecessary communication for cocooning a rare mob that was explicitly opt-out'ed from being shared by the user.
             Chat.pc("[SBO] Cocooned a $mobName!")
         }
 

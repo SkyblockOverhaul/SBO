@@ -46,6 +46,19 @@ class DianaTrackingTest {
     }
 
     @Test
+    fun sphinxOwnershipCanResolveAfterWaypointScanResumes() {
+        val start = TimeUnit.SECONDS.toNanos(10)
+        val sphinx = DianaMobDetect.OwnSpawn(RareMob.SPHINX, SboVec.ZERO, start)
+        val endOfScanHold = start + TimeUnit.SECONDS.toNanos(5)
+        val combatStand = start + TimeUnit.SECONDS.toNanos(12)
+
+        assertTrue(sphinx.shouldHoldScan(endOfScanHold))
+        assertFalse(sphinx.shouldHoldScan(endOfScanHold + 1))
+        assertTrue(sphinx.canMatch(combatStand, combatStand, combatStand))
+        assertFalse(sphinx.canMatch(combatStand, combatStand, start + TimeUnit.MINUTES.toNanos(2) + 1))
+    }
+
+    @Test
     fun cocoonShareRequiresTheMatchingServerEchoAndParty() {
         val pos = SboVec(100.0, 70.0, -20.0)
         val partyShare = DianaMobDetect.RareMobShare(pos, partySession = 7)
