@@ -147,7 +147,7 @@ object Burrows : Category("Burrows") {
         this.name = literal("Look For Max Chains")
         depends(::spadeGuess)
         this.since = "0.8.0"
-        this.description = literal("After starting your game or /sboclearburrows, shows places across the hub to use your spade until you discover 7 chains. The guess line and warp key go to them during the process until 4 spade guesses in a row fail to discover a new chain, which then the feature stops and redirects you to your guess burrows.")
+        this.description = literal("After starting your game or /sboclearburrows, shows places across the hub to use your spade until you discover 7 chains. The guess line and warp key go to them during the process until 4 spade guesses in a row fail to discover a new chain, which then the feature stops and redirects you to your guess burrows. After /sboclearburrows in the middle of a chain, the places show once that chain is finished or after a lobby swap.")
     }
 
     var SpadeGuessOptimizerColor by color(
