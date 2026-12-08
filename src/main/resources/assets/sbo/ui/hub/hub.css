@@ -121,10 +121,23 @@ body {
 
 /* Emblem, title and version on the left */
 .hub-brand { display: flex; align-items: center; gap: 8px; flex-grow: 1; min-width: 0; }
+/* The SBO emblem on a dark round badge with a cyan ring */
+.hub-emblem-badge {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 15px;
+    background-color: #111317;
+    border: 1px solid rgba(85, 255, 255, 0.45);
+    box-shadow: 0 0 3px rgba(85, 255, 255, 0.15);
+}
 .hub-emblem {
     /* Both sides set: the cut-out is 409 x 470 */
-    width: 20px;
-    height: 23px;
+    width: 17px;
+    height: 20px;
 }
 .hub-hero-text { min-width: 0; }
 .hub-title {
@@ -144,12 +157,27 @@ body {
     background-color: var(--card);
     border: 1px solid var(--border);
     border-radius: 6px;
+    transition: background-color 120ms, border-color 120ms;
 }
 .hub-tile:hover { background-color: var(--card-hover); border-color: var(--border-hover); }
 
-.hub-tile-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: var(--subtle); }
+.hub-tile-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--subtle);
+    transition: transform 140ms ease-out;
+}
 .hub-icon { width: 16px; height: 16px; }
-.hub-tile:hover .hub-tile-icon { color: var(--title); }
+.hub-tile:hover .hub-tile-icon { color: var(--title); transform: translateY(-2px); }
+/* Some vanilla sprites sit off-centre in their 16px texture. A margin on one side moves the icon half as far the other way. */
+.hub-item-move-overlays { margin-bottom: 2px; }
+/* The face of the player on Party Finder. A face has no empty border like item sprites, so it is drawn a bit smaller. */
+.hub-head { width: 13px; height: 13px; border-radius: 1px; }
+.hub-item-diana-guide, .hub-item-achievements { margin-right: 1px; margin-bottom: 1px; }
+.hub-item-settings { margin-top: 1px; }
+.hub-item-sbo-customizer { margin-left: 1px; margin-bottom: 1px; }
 .hub-tile-text { min-width: 0; flex-grow: 1; }
 .hub-tile-title { font-weight: bold; color: var(--text-strong); }
 .hub-tile-description { font-size: 7px; color: var(--muted); }
@@ -177,9 +205,9 @@ body {
 .hub-featured .hub-tile-description { color: var(--banner-text); }
 .hub-big .hub-tile-title { color: var(--title); }
 .hub-big .hub-parties { color: var(--ok); }
-.hub-featured-arrow { font-size: 12px; color: var(--dim); }
+.hub-featured-arrow { font-size: 12px; color: var(--dim); transition: transform 140ms ease-out, color 120ms; }
 .hub-featured .hub-featured-arrow { color: var(--title); }
-.hub-tile:hover .hub-featured-arrow { color: var(--title); }
+.hub-tile:hover .hub-featured-arrow { color: var(--title); transform: translateX(3px); }
 
 /* The other screens in two columns, What's New on the right */
 .hub-lower {
@@ -195,8 +223,8 @@ body {
 /* Every other screen as a small card, its description is the tooltip */
 .hub-tool { display: flex; align-items: center; gap: 7px; padding: 6px 7px; }
 .hub-tool .hub-tile-icon {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
     border-radius: 5px;
     background-color: var(--tint);
 }
@@ -293,3 +321,7 @@ body {
     border-radius: 4px;
 }
 .hub-news-button:hover { color: var(--text-strong); border-color: var(--accent); background-color: var(--accent-faint); }
+
+/* Opening: the parts fade in and rise a little. The window itself keeps its transform free for the fit scale. */
+.hub-hero, .hub-body, .hub-footer { animation: hub-open 160ms ease-out; }
+@keyframes hub-open { from { opacity: 0; transform: translateY(4px); } }

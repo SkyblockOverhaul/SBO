@@ -1,5 +1,8 @@
 package net.sbo.mod.guis
 
+import net.minecraft.world.item.Item
+import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.Items
 import net.sbo.guilib.core.dom.component
 import net.sbo.guilib.core.dsl.NodeBuilder
 import net.sbo.guilib.core.dsl.button
@@ -7,7 +10,9 @@ import net.sbo.guilib.core.dsl.div
 import net.sbo.guilib.core.dsl.h1
 import net.sbo.guilib.core.dsl.h2
 import net.sbo.guilib.core.dsl.img
+import net.sbo.guilib.core.dsl.item
 import net.sbo.guilib.core.dsl.modal
+import net.sbo.guilib.core.dsl.playerHead
 import net.sbo.guilib.core.dsl.scroll
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.fabric.GuiLib
@@ -83,8 +88,8 @@ object HubGui {
         val title: String,
         val description: String,
         val command: String?,
-        /** The file name in ui/hub/icons, without .svg. */
-        val icon: String,
+        /** Null shows the face of the player instead of an item. */
+        val icon: Item?,
         val supporter: Supporter? = null,
         val open: () -> Unit,
     )
@@ -118,21 +123,21 @@ object HubGui {
     private class Link(val title: String, val description: String, val url: String)
 
     private val TILES = listOf(
-        Tile("Settings", "Every option, with a search over all of them", "/sbosettings", "settings") { openSettings() },
-        Tile("Party Finder", "Join a party or create your own", "/sbopf", "partyfinder") { PartyFinderGui.open() },
-        Tile("Events", "Your Diana events, trackers and comparisons", "/sboevents", "events") { EventsGui.open() },
-        Tile("Diana Guide", "Your gear next to the Diana guide, with tips", "/sboguide", "guide") { GuideGui.open() },
-        Tile("Achievements", "Everything you unlocked and what is left", "/sboachievements", "achievements") { AchievementsGui.open() },
-        Tile("Sounds", "Your own sounds for spawns and drops", "/sbosounds", "sounds") { SoundsGui.open() },
-        Tile("Move Overlays", "Place and resize the on-screen overlays", "/sboguis", "overlays") { ScreenBack.open { OverlayEditScreen().also { mc.gui.setScreen(it) } } },
+        Tile("Settings", "Every option, with a search over all of them", "/sbosettings", Items.COMPARATOR) { openSettings() },
+        Tile("Party Finder", "Join a party or create your own", "/sbopf", null) { PartyFinderGui.open() },
+        Tile("Events", "Your Diana events, trackers and comparisons", "/sboevents", Items.CLOCK) { EventsGui.open() },
+        Tile("Diana Guide", "Your gear next to the Diana guide, with tips", "/sboguide", Items.GOLDEN_SHOVEL) { GuideGui.open() },
+        Tile("Achievements", "Everything you unlocked and what is left", "/sboachievements", Items.NETHER_STAR) { AchievementsGui.open() },
+        Tile("Sounds", "Your own sounds for spawns and drops", "/sbosounds", Items.JUKEBOX) { SoundsGui.open() },
+        Tile("Move Overlays", "Place and resize the on-screen overlays", "/sboguis", Items.ITEM_FRAME) { ScreenBack.open { OverlayEditScreen().also { mc.gui.setScreen(it) } } },
         Tile(
-            "Cloud Sync", "Keep your settings and trackers on every PC", "/sbocloud", "cloud",
+            "Cloud Sync", "Keep your settings and trackers on every PC", "/sbocloud", Items.ENDER_CHEST,
             supporter = Supporter("Patreon and Ko-fi supporters and server boosters") {
                 if (CloudSync.premium() == true || SboCustomizer.hasAccess() == true) true else CloudSync.premium()
             },
         ) { CloudSyncGui.open() },
         Tile(
-            "SBO Customizer", "Your customizer, name look and player size", "/sbocustomizer", "customizer",
+            "SBO Customizer", "Your customizer, name look and player size", "/sbocustomizer", Items.NAME_TAG,
             supporter = Supporter("Patreon and Ko-fi supporters, maintainers and moderators") { SboCustomizer.hasAccess() },
         ) { CustomizerGui.open() },
     )
@@ -143,7 +148,7 @@ object HubGui {
     /** Commands has no screen of its own. Its tile goes after this many small tiles, before the supporter ones. */
     private const val TOOLS_BEFORE_COMMANDS = 5
 
-    private val COMMANDS = Tile("Commands", "Every SBO command and what it does", "/sbohelp", "commands") {}
+    private val COMMANDS = Tile("Commands", "Every SBO command and what it does", "/sbohelp", Items.COMMAND_BLOCK) {}
 
     private val SUPPORT = listOf(
         Link("Patreon", "Support our development and keep the server running", "https://www.patreon.com/Skyblock_Overhaul"),
@@ -183,7 +188,9 @@ object HubGui {
         div(className = "hub-window", ref = fit.ref, style = fit.style) {
             div(className = "hub-hero") {
                 div(className = "hub-brand") {
-                    img("sbo:ui/hub/emblem.png", className = "hub-emblem", alt = "SBO")
+                    div(className = "hub-emblem-badge") {
+                        img("sbo:ui/hub/emblem.png", className = "hub-emblem", alt = "SBO")
+                    }
                     div(className = "hub-hero-text") {
                         h1(className = "hub-title") { +"Skyblock Overhaul" }
                         div(className = "hub-tagline") { +"Version ${SBOKotlin.version}" }
@@ -302,9 +309,17 @@ object HubGui {
 
     private fun countEntries(category: Category): Int = category.entries.size + category.children.sumOf(::countEntries)
 
+    /**
+     * The item icon of [tile] or the face of the player. Item icons need a world. Mod Menu can open the hub from the title screen.
+     * The class hub-item-<title> lets hub.css nudge sprites that are not centred in their texture.
+     */
     private fun NodeBuilder.tileIcon(tile: Tile) {
         div(className = "hub-tile-icon") {
-            img("sbo:ui/hub/icons/${tile.icon}.svg", className = "hub-icon")
+            val className = "hub-item hub-item-${tile.title.lowercase().replace(' ', '-')}"
+            when {
+                tile.icon == null -> playerHead(mc.user.profileId, className = "$className hub-head")
+                mc.level != null -> item(ItemStack(tile.icon), className = className, decorations = false)
+            }
         }
     }
 
