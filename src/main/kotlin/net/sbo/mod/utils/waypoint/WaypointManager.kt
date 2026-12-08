@@ -580,9 +580,10 @@ object WaypointManager {
             if (existing.any { it.rareMobType == receiveType && it.pos.distanceTo(standPos) <= 60 }) continue
 
             val scanStatus = DianaMobDetect.rareMobScanStatus(stand, receiveType, now)
-            val isOwnSpawn = scanStatus == RareMobScanStatus.OWN
-            if (isOwnSpawn && receiveType in hideOwnWaypoints) continue
             if (scanStatus == RareMobScanStatus.WAITING) continue
+            // If ownership stays ambiguous, prefer hiding the possible own spawn.
+            if (scanStatus != RareMobScanStatus.OTHER && receiveType in hideOwnWaypoints) continue
+            val isOwnSpawn = scanStatus == RareMobScanStatus.OWN
 
             // Best-effort to not be considered a cheat.
             if (!player.hasLineOfSight(stand)) continue
