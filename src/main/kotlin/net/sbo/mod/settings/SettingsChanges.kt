@@ -7,6 +7,7 @@ import net.sbo.mod.config.ModVersion
 import net.sbo.mod.config.WhatsNew
 import net.sbo.mod.config.isOn
 import net.sbo.mod.config.newSettings
+import net.sbo.mod.config.stripFormatting
 import net.sbo.mod.config.switchTo
 import net.sbo.mod.config.switchable
 import net.sbo.mod.guis.HubGui
@@ -62,6 +63,9 @@ object SettingsChanges {
     }
 
     private fun hits() = after?.let { after -> current?.let { newSettings(Settings, after, it) } }.orEmpty()
+
+    /** The names of the settings new since the last update, newest first. Empty on a new install. */
+    fun newSettingNames(): List<String> = hits().mapNotNull { (it.element as? ConfigEntry<*>)?.name?.stripFormatting() }
 
     /** null while there is nothing new. [force] opens the settings on it even after it was seen once. */
     fun whatsNew(force: Boolean = false): WhatsNew? {

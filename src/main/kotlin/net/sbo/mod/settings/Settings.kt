@@ -16,14 +16,16 @@ object Settings : Config("config") {
         // Changes also go into the saved config that was saved or loaded last in the settings
         autosaveTo = { DataManager.sboData.configName }
         category(Burrows)
-        category(Waypoints)
+        category(Spade)
         category(Warps)
         category(RareMobs)
         category(Trackers)
         category(Drops)
+        category(ChatSettings)
+        category(Tools)
+        category(Performance)
         category(General)
         category(Keybinds)
-        category(PartyCommands)
         category(Themes)
         category(Debug)
         useMasterToggle(General::toggleEverythingOff)

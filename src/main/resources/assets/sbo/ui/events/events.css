@@ -168,8 +168,6 @@ body {
 .ev-chart-luck-bar.down { background-color: var(--bad); border-radius: 0 0 2px 2px; }
 .ev-chart-luck-bar.current { opacity: 0.55; }
 .ev-scale-select { font-size: 7px; }
-.ev-close { padding: 1px 5px; background-color: transparent; border-color: transparent; }
-.ev-close:hover { background-color: var(--danger); }
 
 .ev-body { flex-grow: 1; min-height: 0; padding: 6px 8px 8px 8px; }
 .ev-empty { padding: 20px 10px; text-align: center; color: var(--muted); }

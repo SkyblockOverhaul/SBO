@@ -46,6 +46,8 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.time.TimeUtil
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.ScreenBack
 
 /**
  * The Diana guide window (`/sboguide`). It shows the gear of the player next to the inhouse Diana Guide.
@@ -112,7 +114,7 @@ object GuideGui {
         }
         startTab = tab
         GuideData.fetch()
-        GuiLib.open(App, STYLES, title = "SBO Diana Guide")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Diana Guide") }
     }
 
     fun init() {
@@ -211,7 +213,7 @@ object GuideGui {
                             reload++
                         }
                     ) { img(src = "${StatView.ICONS}/refresh.svg", className = "dg-icon") }
-                    button(className = "dg-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
+                    closeButton("dg-close") { GuiLib.close() }
                 }
                 tabs(value = chapter, onChange = { chapter = it }, className = "dg-tabs") {
                     TABS.forEach { (value, label) -> tab(value, label) }

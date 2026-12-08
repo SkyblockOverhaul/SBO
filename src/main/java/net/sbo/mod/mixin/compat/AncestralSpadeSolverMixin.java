@@ -1,10 +1,10 @@
 package net.sbo.mod.mixin.compat;
 
-import net.sbo.mod.settings.categories.Burrows;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.sbo.mod.settings.categories.Spade;
 
 /**
  * If you are a Firmament developer and have an issue with this mixin's existence do not hesitate to make a pull request.
@@ -21,6 +21,6 @@ final class AncestralSpadeSolverMixin {
     @SuppressWarnings("UnresolvedMixinReference")
     @ModifyReturnValue(method = "isEnabled", at = @At("RETURN"))
     private final boolean sbo$disableAncestralSpadeSolverIfSBOEnabled(final boolean isEnabled) {
-        return isEnabled && !Burrows.INSTANCE.getSpadeGuess();
+        return isEnabled && !Spade.INSTANCE.getSpadeGuess();
     }
 }

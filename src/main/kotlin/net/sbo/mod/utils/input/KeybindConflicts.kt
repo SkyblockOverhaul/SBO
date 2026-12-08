@@ -8,7 +8,7 @@ import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.config.KeybindEntry
-import net.sbo.mod.settings.categories.Keybinds
+import net.sbo.mod.settings.Settings
 import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
@@ -19,9 +19,10 @@ import net.sbo.mod.utils.events.annotations.SboModule
  */
 @SboModule
 object KeybindConflicts {
-    private val keys: List<KeybindEntry> get() = Keybinds.entries.filterIsInstance<KeybindEntry>()
+    /** Every SBO key. They sit in the categories they belong to, like the warp keys in Warps. */
+    private val keys: List<KeybindEntry> get() = Settings.children.flatMap { it.entries }.filterIsInstance<KeybindEntry>()
 
-    /** Gives every key in [Keybinds] its conflicts for the settings screen. */
+    /** Gives every SBO key its conflicts for the settings screen. */
     fun init() {
         keys.forEach { entry -> entry.conflicts = { conflictsOf(entry) } }
     }

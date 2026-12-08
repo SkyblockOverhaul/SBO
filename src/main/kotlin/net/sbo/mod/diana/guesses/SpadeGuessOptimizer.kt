@@ -23,6 +23,7 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.Spade
 
 /**
  * Look For Max Chains: places to stand and use the spade to find a new chain.
@@ -55,7 +56,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 object SpadeGuessOptimizer {
     /** Every block a burrow can be on in the Hub, see [loadSpots] for the format. */
     private const val SPOTS_RESOURCE = "/assets/sbo/diana/hub_spots.bin.gz"
-    /** The waypoint type of the shown place, colored by [Burrows.LookForMaxChainsColor]. */
+    /** The waypoint type of the shown place, colored by [Spade.LookForMaxChainsColor]. */
     private const val WAYPOINT_TYPE = "spadeSpot"
     /** How far around where you held the spade every burrow showed, and the least reach a place needs. */
     private const val HOLD_SEARCH_RADIUS = BurrowParticleClock.SHOWN_RANGE
@@ -79,12 +80,8 @@ object SpadeGuessOptimizer {
     private const val STARTUP_REPEATS = 4
     /** A spade guess this close to a burrow known before the spade use points at it, arrow guesses are up to ~10 off. */
     private const val KNOWN_BURROW_DISTANCE = 10.0
-    /** The same for the old spade guess, it is less precise and merged with burrows this close. */
-    private const val OLD_GUESS_KNOWN_BURROW_DISTANCE = 30.0
     /** A spade use with no spade guess this long after it found nothing, the first guess comes within ~350 ms almost always. */
     private val NO_GUESS_NANOS = TimeUnit.MILLISECONDS.toNanos(500)
-    /** The same for the old spade guess, it needs 4 particles (~420 ms) for its first guess. */
-    private val OLD_GUESS_NO_GUESS_NANOS = TimeUnit.MILLISECONDS.toNanos(800)
     /** A place is only worth going to with this share of all unsearched blocks within its reach. */
     private const val MIN_COVERED_SHARE = 0.03
     /** The waypoint types that are a burrow, found or guessed. */
@@ -265,7 +262,7 @@ object SpadeGuessOptimizer {
     }
 
     /** Whether places to use the spade are shown: while Look For Max Chains is looking. Never without Spade Guess, spade uses are not seen then. */
-    private fun isActive() = Burrows.spadeGuess && Burrows.lookForMaxChains && startup
+    private fun isActive() = Spade.spadeGuess && Spade.lookForMaxChains && startup
 
     /**
      * Settles spade uses, searches around where the held spade's particles showed and updates the shown place. Shows the
@@ -292,7 +289,7 @@ object SpadeGuessOptimizer {
         val player = mc.player ?: return
 
         if (throwFrom != null && !predicted && System.nanoTime() - throwGuessTime > THROW_SETTLE_NANOS) settleThrow()
-        val noGuessNanos = if (Burrows.curveSpadeGuess) NO_GUESS_NANOS else OLD_GUESS_NO_GUESS_NANOS
+        val noGuessNanos = NO_GUESS_NANOS
         if (spadeUseTime != 0L && System.nanoTime() - spadeUseTime > noGuessNanos) {
             undoThrow()
             clearThrow()
@@ -385,7 +382,7 @@ object SpadeGuessOptimizer {
      * @param guess The burrow the spade guess points at.
      */
     private fun wasKnown(guess: SboVec): Boolean {
-        val knownDistance = if (Burrows.curveSpadeGuess) KNOWN_BURROW_DISTANCE else OLD_GUESS_KNOWN_BURROW_DISTANCE
+        val knownDistance = KNOWN_BURROW_DISTANCE
         return knownBeforeThrow.any { it.distanceTo(guess) <= knownDistance }
     }
 
@@ -451,7 +448,7 @@ object SpadeGuessOptimizer {
         val burrows = knownBurrows()
         val burrowsChanged = burrows != lastKnownBurrows
         lastKnownBurrows = burrows
-        if (startup && (!Burrows.lookForMaxChains || burrows.size >= STARTUP_CHAINS)) startup = false
+        if (startup && (!Spade.lookForMaxChains || burrows.size >= STARTUP_CHAINS)) startup = false
         if (!isActive()) return
         if (!pointsAtNearest) {
             spadeUsed = false

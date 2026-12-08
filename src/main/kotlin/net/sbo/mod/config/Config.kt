@@ -24,6 +24,9 @@ open class Category(val id: String) : EntriesBuilder() {
     open val name: String get() = id
     open val description: String get() = ""
 
+    /** The heading the category sits under in the settings sidebar, like Diana. Empty for none. */
+    open val section: String get() = ""
+
     internal val categories = LinkedHashMap<String, Category>()
 
     fun <T : Category> category(category: T): T {

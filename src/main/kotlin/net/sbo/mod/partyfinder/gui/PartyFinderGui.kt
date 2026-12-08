@@ -39,6 +39,8 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.time.TimeUtil
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.ScreenBack
 
 @SboModule
 object PartyFinderGui {
@@ -60,7 +62,7 @@ object PartyFinderGui {
             )
             return
         }
-        GuiLib.open(App, STYLES, title = "SBO Party Finder")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Party Finder") }
     }
 
     /** Opens the create page of key, for example "kuudra/burning", with start filled in. Must run on the client thread. */
@@ -231,9 +233,7 @@ object PartyFinderGui {
                             button(className = "pf-small danger", onClick = { PartyFinderManager.removePartyFromQueue() }) { +"Remove" }
                         }
                     }
-                    button(className = "pf-close", title = "Close", onClick = { GuiLib.close() }) {
-                        img(src = "${StatView.ICONS}/close.svg", className = "pf-close-icon")
-                    }
+                    closeButton("pf-close") { GuiLib.close() }
                 }
 
                 div(className = "pf-body") {

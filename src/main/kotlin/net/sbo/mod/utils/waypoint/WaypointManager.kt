@@ -19,9 +19,7 @@ import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.RareMobs
 import net.sbo.mod.settings.categories.Warps
-import net.sbo.mod.settings.categories.Waypoints
-import net.sbo.mod.settings.categories.Waypoints.hideOwnWaypoints
-import net.sbo.mod.settings.categories.Waypoints.patcherWaypoints
+import net.sbo.mod.settings.categories.ChatSettings.patcherWaypoints
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.Player
@@ -154,7 +152,7 @@ object WaypointManager {
                         isOwnSpawn
                     )
                 } else if (patcherWaypoints) {
-                    if (Waypoints.hideOwnCoordinateWaypoints && player.contains(selfName)) return@onChatMessage
+                    if (RareMobs.OwnWaypoint.COORDINATES in RareMobs.hideOwnWaypoints && player.contains(selfName)) return@onChatMessage
 
                     addWaypoint(Waypoint(player, pos.x, pos.y, pos.z, type = "world", ttl = 30))
                 }
@@ -302,11 +300,9 @@ object WaypointManager {
 
         // Remove the shovel guess if a known burrow, or an arrow guess exists at the same block, or 2 blocks near it (a shovel guess is exact or next to the burrow, so a farther one is a different burrow).
         // A spade used closer than 15 blocks to the burrow guesses up to ~3 blocks off, 4 blocks for those.
-        // The old spade guess is less precise, 30 blocks for it
         if (inHub) {
             val playerPos = Player.getLastPosition()
             fun shovelMergeDistanceOf(shovelGuess: Waypoint) = when {
-                !Burrows.curveSpadeGuess -> 30
                 shovelGuess.pos.distanceTo(playerPos) < CLOSE_SPADE_GUESS_DISTANCE -> 4
                 else -> 2
             }
@@ -442,13 +438,15 @@ object WaypointManager {
             // For other's mobs, the title and sound does not play unless the mob was selected in "Mobs to Receive".
             if (!fromSelfSpawnMessage && mobType !in RareMobs.ReceiveMobs) return mobData.mobName
 
-            Chat.showTitle(
-                mobData.title,
-                player.ifEmpty { null },
-                RareMobs.rareMobTitleFadeInTime,
-                RareMobs.rareMobTitleStayTime,
-                RareMobs.rareMobTitleFadeOutTime
-            )
+            if (RareMobs.rareMobSpawnTitle) {
+                Chat.showTitle(
+                    mobData.title,
+                    player.ifEmpty { null },
+                    RareMobs.rareMobTitleFadeInTime,
+                    RareMobs.rareMobTitleStayTime,
+                    RareMobs.rareMobTitleFadeOutTime
+                )
+            }
 
             playCustomSound(mobData.sound, mobData.volume)
         }
@@ -583,7 +581,7 @@ object WaypointManager {
             val scanStatus = DianaMobDetect.rareMobScanStatus(stand, receiveType, now)
             if (scanStatus == RareMobScanStatus.WAITING) continue
             // If ownership stays ambiguous, prefer hiding the possible own spawn.
-            if (scanStatus != RareMobScanStatus.OTHER && receiveType in hideOwnWaypoints) continue
+            if (scanStatus != RareMobScanStatus.OTHER && RareMobs.hidesOwn(receiveType)) continue
             val isOwnSpawn = scanStatus == RareMobScanStatus.OWN
 
             // Best-effort to not be considered a cheat.
@@ -607,7 +605,7 @@ object WaypointManager {
     }
 
     internal fun onRareMobOwnershipConfirmed(type: RareMob, standUuid: UUID) {
-        if (type !in hideOwnWaypoints) return
+        if (!RareMobs.hidesOwn(type)) return
         if (waypoints["rareMob"]?.removeIf { it.scannedRareMobUuid == standUuid } == true) {
             waypointsChanged = true
         }
@@ -652,7 +650,7 @@ object WaypointManager {
         isOwnSpawn: Boolean,
         showOwner: Boolean = true
     ): Waypoint? {
-        if (isOwnSpawn && mobType in hideOwnWaypoints) return null
+        if (isOwnSpawn && RareMobs.hidesOwn(mobType)) return null
 
         // Self-spawn still adds the waypoint, even if not in receive list, because hide own waypoints setting controls that, not receive.
         if (!isOwnSpawn && mobType !in RareMobs.ReceiveMobs) return null
@@ -732,9 +730,9 @@ object WaypointManager {
 
     private fun prepareGuessLines() {
         val playerPos = Player.getLastPosition()
-        val dynamicOpacity = Waypoints.dynamicWaypointOpacity
-        val waypointOpacity = Waypoints.waypointOpacity / 100f
-        val lineWidth = Waypoints.dianaLineWidth.toFloat()
+        val dynamicOpacity = Burrows.dynamicWaypointOpacity
+        val waypointOpacity = Burrows.waypointOpacity / 100f
+        val lineWidth = Burrows.dianaLineWidth.toFloat()
 
         preparedSubGuessLines = if (!Burrows.showArrowSubGuesses) emptyList() else {
             val rgb = Burrows.SubGuessColor
@@ -751,9 +749,9 @@ object WaypointManager {
             }
         }
 
-        preparedGuessChainLines = if (!Waypoints.drawOptimalOrderLines) emptyList() else {
+        preparedGuessChainLines = if (!Burrows.drawOptimalOrderLines) emptyList() else {
             val chain = buildGreedyGuessChain(playerPos, MAX_GUESS_CHAIN_LINES + 1)
-            val rgb = Waypoints.OptimalOrderLineColor
+            val rgb = Burrows.OptimalOrderLineColor
             val width = (lineWidth / 1.6f).coerceIn(1.0f, 20.0f)
             buildList {
                 for (index in 1 until chain.size) {

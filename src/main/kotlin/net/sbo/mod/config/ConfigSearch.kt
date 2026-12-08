@@ -14,7 +14,10 @@ private fun ownText(element: ConfigElement): List<String> = when (element) {
     is Sub -> emptyList()
 }
 
-// Category and sub names count too, so "rare mobs color" finds the glow colors in the Rare Mobs category
+/**
+ * The settings whose own name, description or id hold every word of [query]. Category and group names do not count,
+ * otherwise a group title finds every setting in that group.
+ */
 fun search(config: Config, query: String): List<SearchHit> {
     val words = query.lowercase().split(' ').filter { it.isNotBlank() }
     if (words.isEmpty()) return emptyList()
@@ -22,14 +25,13 @@ fun search(config: Config, query: String): List<SearchHit> {
 
     fun visit(path: List<Category>) {
         val category = path.last()
-        val names = path.asSequence().drop(1).joinToString(" ") { it.name }
         var sub: Sub? = null
         for (element in category.elements) {
             if (element is Sub) {
                 sub = element
                 continue
             }
-            val text = (ownText(element) + names + listOfNotNull(sub?.title)).joinToString(" ").stripFormatting().lowercase()
+            val text = ownText(element).joinToString(" ").stripFormatting().lowercase()
             if (words.all { it in text }) hits += SearchHit(path, sub, element)
         }
         category.children.forEach { visit(path + it) }

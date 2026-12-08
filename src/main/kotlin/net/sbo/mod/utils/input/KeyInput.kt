@@ -5,7 +5,7 @@ import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.config.KeybindEntry
 
 /**
- * Whether a key from the Keybinds settings is held, like SkyHanni's KeyboardManager: keyboard keys are read from the
+ * Whether an SBO key from the settings is held, like SkyHanni's KeyboardManager: keyboard keys are read from the
  * window, mouse buttons are remembered from what Minecraft passes to its own key mappings (KeyMappingMixin).
  * Only while no screen (chat, inventory...) is open, like Minecraft's own keys.
  */

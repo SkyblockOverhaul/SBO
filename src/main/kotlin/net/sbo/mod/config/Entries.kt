@@ -79,6 +79,14 @@ open class EntriesBuilder {
         add(Button(button.title, button.description, button.text, button.condition, button.callback))
     }
 
+    /**
+     * A feature that only opens a panel: a tile with [title] and no control, its panel shows [description] and the
+     * settings with `under` set to [title].
+     */
+    fun panel(title: String, description: String) {
+        add(Button(title, description, null, { true }, {}, panel = true))
+    }
+
     fun sub(builder: SubBuilder.() -> Unit) {
         val sub = SubBuilder().apply(builder)
         add(Sub(sub.title, sub.description, sub.condition))
@@ -111,8 +119,8 @@ class EntryProvider<T, B : TypeBuilder, E : ConfigEntry<T>> @PublishedApi intern
         entry.requirements = built.requirements
         entry.warning = built.warning
         entry.caution = built.caution
-        entry.subsetting = built.subsetting
         entry.recommended = built.recommended
+        entry.under = built.under
         if (entry is BooleanEntry) entry.inverted = built.inverted
         entry.since = built.since?.let { requireNotNull(ModVersion.parse(it)) { "Setting $id has an invalid since version: $it" } }
         entries.add(entry)
@@ -143,11 +151,11 @@ open class TypeBuilder(val id: String) {
     /** Shown in orange with a warning icon below the description. For a setting that can do harm while it is on. */
     var caution: String? = null
 
-    /** Folded under the setting above it that is not one itself, its arrow opens it. For its colors and the like. */
-    var subsetting: Boolean = false
-
     /** An on/off setting everyone should use, listed on the Recommended page of the settings while it is off. */
     var recommended: Boolean = false
+
+    /** The title of a [panel] in the same group. The setting is then an option in that panel. */
+    var under: String? = null
 
     /**
      * For an on/off setting whose on state stops something, like Disable Achievements. Toggle Everything Off then reads

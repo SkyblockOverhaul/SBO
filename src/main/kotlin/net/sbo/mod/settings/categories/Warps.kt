@@ -4,7 +4,10 @@ import net.sbo.mod.config.Category
 import net.sbo.mod.utils.waypoint.AdditionalHubWarps
 
 object Warps : Category("Warps") {
-    override val description = "The guess and rare mob warp keys. Set the keys in the Keybinds category."
+
+    override val description = "Where the warp keys take you and when they warp."
+
+    override val section = "Diana"
 
     init {
         sub {
@@ -13,7 +16,7 @@ object Warps : Category("Warps") {
     }
 
     var allowedWarps by options(AdditionalHubWarps.WIZARD, AdditionalHubWarps.DA, AdditionalHubWarps.CASTLE) {
-        this.name = literal("Add Warps")
+        this.name = literal("Warps")
         this.description = literal("Select the warps you want to be able to warp to with the guess and inquisitor warp keys.")
     }
 
@@ -21,19 +24,19 @@ object Warps : Category("Warps") {
         this.name = literal("Group Nearby Burrows")
         this.recommended = true
         this.since = "0.8.1-beta.2"
-        this.description = literal("The guess line and warp key go to the nearest burrow if it is within 130 blocks. If it's farther, they go to burrows close together before a single one only a little nearer, and to a burrow that has waited long before newer ones. Off goes to the nearest one.")
+        this.description = literal("The guess line and warp key go to the nearest burrow within 130 blocks. Farther away, they prefer burrows close together and burrows that waited long. Off always goes to the nearest one.")
     }
 
     var chainEndsLast by boolean(false) {
-        this.name = literal("Chain Ends Last")
+        this.name = literal("Save Last Burrow")
         this.recommended = true
         this.since = "0.8.1-beta.2"
-        this.description = literal("The guess line and warp key leave the last burrow of a chain for after the burrows within 100 blocks of it, if that adds at most 30 blocks to the way. The spade then finds a new chain easier, with no other burrow close by.")
+        this.description = literal("Leaves the last burrow of a chain for after the burrows near it, if that adds at most 30 blocks. With no burrow close by, the spade then finds a new chain easier.")
     }
 
     var dontWarpIfBurrowClose by boolean(true) {
         this.name = literal("Don't Warp If Close")
-        this.description = literal("If enabled, the warp key will not warp you if you are already within 60 blocks of a warp target (burrow, guess or rare mob waypoint).")
+        this.description = literal("The warp key does nothing while you are within 60 blocks of the burrow, guess or rare mob it would warp to.")
     }
 
     var warpDiff by int(22) {
@@ -44,14 +47,14 @@ object Warps : Category("Warps") {
     }
 
     var ignoreYLevel by boolean(false) {
-        this.name = literal("Ignore Y Level for Castle & Wizard")
-        this.description = literal("If enabled, ignores Y-Level when comparing distance between warp and the burrow when determining the closest warp for the Wizard and Castle warps, which have high Y-Level.")
+        this.name = literal("Ignore Height for Castle and Wizard")
+        this.description = literal("Ignores height when picking the closest warp, for the Wizard and Castle warps that are high up.")
     }
 
     var badWarpDistance by int(0) {
         this.range = 0..150
         this.name = literal("Bad Warp Distance")
-        this.description = literal("Blocks at which good warps are prioritized over bad ones (0 to disable). For example if you set it to 100 and Crypt is the closest burrow while Castle is the second closest, and Crypt is less than 100 blocks closer than Castle, then Castle will be chosen instead. This is because it's faster to AOTV out of Castle to reach that burrow due to the time needed to exit the Crypt area.")
+        this.description = literal("Picks a good warp over a bad one when the bad one is less than this many blocks closer. Example: Castle over Crypt, getting out of the Crypt is slow. 0 turns it off.")
     }
 
     init {
@@ -61,12 +64,12 @@ object Warps : Category("Warps") {
     }
 
     var showTitleWhenWarpAvailable by boolean(false) {
-        this.name = literal("Show Title When Warp Is Available")
-        this.description = literal("If enabled, will show a title when warp is available. Wait a few seconds to see if any close burrows appear, and if not, proceed to warp with the key, as the title updates live with new burrows discovered, it might sometimes only show for a split second when a new closer burrow is found making the warp unnecessary after title was shown.")
+        this.name = literal("Warp Title")
+        this.description = literal("Shows a title when warping is faster than flying. Wait a moment before you warp: it updates when closer burrows show up.")
     }
 
     var warpTitleAsSubtitle by boolean(false) {
-        this.name = literal("Warp Title As Subtitle")
+        this.name = literal("As Subtitle")
         depends(::showTitleWhenWarpAvailable)
         this.description = literal("Shows the warp title as a subtitle instead of title, reducing its size on screen. This will also cause it to move down slightly.")
     }

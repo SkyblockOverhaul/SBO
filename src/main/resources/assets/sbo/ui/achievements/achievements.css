@@ -123,8 +123,6 @@ body {
 .ach-bar-fill { height: 100%; border-radius: 2px; background-color: var(--ok); transition: width 200ms ease-out; }
 .ach-spacer { flex-grow: 1; }
 .ach-scale-select { font-size: 7px; }
-.ach-close { padding: 1px 5px; background-color: transparent; border-color: transparent; }
-.ach-close:hover { background-color: var(--danger); }
 
 .ach-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 6px 8px 0 8px; }
 .ach-search { flex: 1 1 80px; min-width: 60px; }

@@ -29,6 +29,8 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.math.NumberUtil
 import net.sbo.mod.utils.time.TimeUtil
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.ScreenBack
 
 /** All Diana events: the running one, the past ones and the total, each with details. */
 @SboModule
@@ -40,7 +42,7 @@ object EventsGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        GuiLib.open(App, STYLES, title = "SBO Events")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Events") }
     }
 
     fun init() {
@@ -154,7 +156,7 @@ object EventsGui {
                 }, className = "ev-scale-select") {
                     UiScale.OWN_CHOICES.forEach { scale -> option(UiScale.id(scale), "Size: ${UiScale.label(scale)}") }
                 }
-                button(className = "ev-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
+                closeButton("ev-close") { GuiLib.close() }
             }
 
             if (detail != null) {
