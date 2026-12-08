@@ -185,18 +185,9 @@ object HubGui {
                 div(className = "hub-hero-sweep")
                 button(className = "hub-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
                 div(className = "hub-hero-content") {
-                    div(className = "hub-emblem") {
-                        img("sbo:ui/hub/emblem.png", className = "hub-emblem-image", alt = "SBO")
-                    }
                     div(className = "hub-hero-text") {
-                        div(className = "hub-eyebrow") { +"Hypixel Skyblock · Diana · Party Finder" }
                         h1(className = "hub-title") { +"Skyblock Overhaul" }
-                        div(className = "hub-tagline") { +"Find a party with the SBO Party Finder or use our Amazing Diana Features." }
-                        div(className = "hub-chips") {
-                            span(className = "hub-chip hub-chip-version") { +"SBO ${SBOKotlin.version}" }
-                            span(className = "hub-chip") { +"Minecraft ${SBOKotlin.mcVersion}" }
-                            span(className = "hub-chip") { +"$settingsCount settings" }
-                        }
+                        div(className = "hub-tagline") { +"Version ${SBOKotlin.version}" }
                     }
                 }
             }
