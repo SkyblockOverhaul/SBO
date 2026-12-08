@@ -1,3 +1,9 @@
+/*
+ * Copyright 2026 Saotzuri and SkyblockOverhaul contributors
+ * Licensed under the Apache License, Version 2.0
+ * See LICENSE in the project root.
+ */
+
 package net.sbo.mod.config
 
 class SearchHit(val path: List<Category>, val sub: Sub?, val element: ConfigElement) {
