@@ -359,8 +359,7 @@ object WaypointManager {
 
         // The line and the warp text go to the guess the warp is for, after warping another one can be the nearest
         val nearestGuess = if (inHub) getBestGuess() else null
-        // The Spade Guess Optimizer's place is near the chain you just finished, no warp needed
-        guessWarp = nearestGuess?.takeUnless { SpadeGuessOptimizer.isNearChainEnd(it) }?.let { getFinalClosestWarp(it.pos) }
+        guessWarp = nearestGuess?.let { getFinalClosestWarp(it.pos) }
         val bestGuessWp = guessWarp?.let(::getWarpPoint)?.let { getBestGuessAt(it.pos) } ?: nearestGuess
 
         val rareWp = getWaypointsOfType("rareMob")
@@ -712,7 +711,7 @@ object WaypointManager {
         val lineWidth = Waypoints.dianaLineWidth.toFloat()
 
         preparedSubGuessLines = if (!Burrows.showArrowSubGuesses) emptyList() else {
-            val rgb = Waypoints.SubGuessColor
+            val rgb = Burrows.SubGuessColor
             ArrowGuessBurrow.allGuesses.flatMap { guess ->
                 guess.getVisibleChain().zipWithNext { a, b ->
                     val opacity = (if (dynamicOpacity) calculateDynamicOpacity(playerPos.distanceTo(b.center())) else waypointOpacity)

@@ -13,6 +13,71 @@ object Burrows : Category("Burrows") {
         }
     }
 
+    var arrowGuess by boolean(true) {
+        this.name = literal("Arrow Guess")
+        this.description = literal("Guesses the burrow location from the arrow direction after digging a burrow. \n" +
+            "§cHave Dust and Smoke Particles enabled and /particlequality extreme!\n" +
+            "§aDo every burrow you see and Use Spade when the mod tells you to for doing Diana the fastest way!"
+        )
+    }
+
+    var ClosestGuessColor by color(
+        Color(0.6f, 0.2f, 0.8f).rgb) {
+        this.name = literal("Closest Guess Color")
+        this.subsetting = true
+        this.description = literal("Pick a color for closest guess.")
+        this.allowAlpha = false
+    }
+
+    var OtherGuessColor by color(
+        Color(0.0f, 0.964f, 1.0f).rgb) {
+        this.name = literal("Other Guess Color")
+        this.subsetting = true
+        this.description = literal("Pick a color for other guesses.")
+        this.allowAlpha = false
+    }
+
+    var closeBurrowDetection by boolean(true) {
+        this.name = literal("Close Burrow Detection")
+        this.description = literal("Detects burrow locations when being close to them from the particles when holding shovel to register/update it as a Treasure, Mob or Start burrow. Needs Critical Hit and Enchant particles, and set /particlequality extreme. To reset waypoints type /sboclearburrows.")
+    }
+
+    var StartColor by color(
+        Color(0.333f, 1.0f, 0.333f).rgb) {
+        this.name = literal("Start Burrow Color")
+        this.subsetting = true
+        this.description = literal("Pick a color for start burrows.")
+        this.allowAlpha = false
+    }
+
+    var MobColor by color(
+        Color(1.0f, 0.333f, 0.333f).rgb) {
+        this.name = literal("Mob Burrow Color")
+        this.subsetting = true
+        this.description = literal("Pick a color for mob burrows.")
+        this.allowAlpha = false
+    }
+
+    var TreasureColor by color(
+        Color(1f, 0.666f, 0.0f).rgb) {
+        this.name = literal("Treasure Burrow Color")
+        this.subsetting = true
+        this.description = literal("Pick a color for treasure burrows.")
+        this.allowAlpha = false
+    }
+
+    var avoidDeadMobHitbox by boolean(false) {
+        this.name = literal("Avoid Dead Mob Hitbox")
+        this.since = "0.8.1-beta.2"
+        this.description = literal("While a mob that just died still takes your clicks, only the parts of the burrow you can hit past it are highlighted. This includes sides in the ground, as hits go through dirt and other blocks your spade breaks instantly.")
+    }
+
+    init {
+        sub {
+            this.title = "Spade"
+        }
+    }
+
     var spadeGuess by boolean(true) {
         this.name = literal("Spade Guess")
         this.description = literal("Guess the burrow location when using spade ability. Needs Dripping Lava Particles and set /particlequality to Extreme for more accuracy.")
@@ -25,34 +90,48 @@ object Burrows : Category("Burrows") {
         depends(::spadeGuess)
     }
 
-    var arrowGuess by boolean(true) {
-        this.name = literal("Arrow Guess")
-        this.description = literal("Guesses the burrow location from the arrow direction after digging a burrow. \n" +
-            "§cHave Dust and Smoke Particles enabled and /particlequality extreme!\n" +
-            "§aDo every burrow you see and Use Spade when the mod tells you to for doing Diana the fastest way!"
-        )
+    var lookForMaxChains by boolean(false) {
+        this.name = literal("Look For Max Chains")
+        depends(::spadeGuess)
+        this.since = "0.8.0"
+        this.description = literal("After starting your game or /sboclearburrows, shows places across the hub to use your spade until you discover 7 chains. The guess line and warp key go to them during the process until 4 spade guesses in a row fail to discover a new chain, which then the feature stops and redirects you to your guess burrows. After /sboclearburrows in the middle of a chain, the places show once that chain is finished or after a lobby swap.")
     }
 
-    var closeBurrowDetection by boolean(true) {
-        this.name = literal("Close Burrow Detection")
-        this.description = literal("Detects burrow locations when being close to them from the particles when holding shovel to register/update it as a Treasure, Mob or Start burrow. Needs Critical Hit and Enchant particles, and set /particlequality extreme. To reset waypoints type /sboclearburrows.")
+    var LookForMaxChainsColor by color(
+        Color(1.0f, 0.65f, 0.0f).rgb
+    ) {
+        this.name = literal("Look For Max Chains Color")
+        this.subsetting = true
+        this.since = "0.8.0"
+        depends(::lookForMaxChains)
+        this.description = literal("Color of the place to stand and use your spade to find a new chain.")
+        this.allowAlpha = false
     }
 
-    var avoidDeadMobHitbox by boolean(false) {
-        this.name = literal("Avoid Dead Mob Hitbox")
-        this.since = "0.8.1-beta.2"
-        this.description = literal("While a mob that just died still takes your clicks, only the parts of the burrow you can hit past it are highlighted. This includes sides in the ground, as hits go through dirt and other blocks your spade breaks instantly.")
+    var muteBuggedSpadeSounds by boolean(true) {
+        this.name = literal("Mute Bugged Spade Sounds")
+        this.description = literal("Fixes an Hypixel issue where using the Ancestral, Archaic or the Deific spade sometimes would play a bugged Minecraft music that does not end and could be scary for people. This does the exact same thing SkyHanni option under the same name does, which is to cancel the bugged music from playing, until Hypixel fixes the issue server-side.")
     }
 
     init {
         sub {
-            this.title = "Guesses"
+            this.title = "Burrow Waypoint Customization"
         }
     }
 
     var showArrowSubGuesses by boolean(false) {
         this.name = literal("Show Arrow Sub Guesses")
         this.description = literal("Displays the other possible arrow guess locations as gray (configurable) waypoints until the active guess advances. This is not recommended for inexperienced users to reduce confusion and is so defaults to being disabled.")
+    }
+
+    var SubGuessColor by color(
+        Color(0.55f, 0.55f, 0.55f).rgb
+    ) {
+        this.name = literal("Sub Guess Color")
+        this.subsetting = true
+        depends(::showArrowSubGuesses)
+        this.description = literal("Color of inactive arrow guess locations.")
+        this.allowAlpha = false
     }
 
     var showTextOnSubGuess by boolean(false) {
@@ -72,7 +151,6 @@ object Burrows : Category("Burrows") {
         this.name = literal("Chain End Title Distance")
         this.since = "0.8.0"
         depends(::showTitleWhenChainEnds)
-        dependsOff(::spadeGuessOptimizer)
         this.description = literal("The Use Spade title only shows if no guess or burrow is within this many blocks of you when a chain ends. Lower shows it more often, 0 always shows it.")
     }
 
@@ -97,6 +175,7 @@ object Burrows : Category("Burrows") {
         Color(1.0f, 0.84f, 0.0f).rgb
     ) {
         this.name = literal("Chain End Color")
+        this.subsetting = true
         this.since = "0.7.2-beta.2"
         depends(::highlightChainEnds)
         this.description = literal("Color of the last burrow of a chain, also while it is a guess.")
@@ -118,56 +197,5 @@ object Burrows : Category("Burrows") {
         this.name = literal("Simple Chains Overlay Mode")
         depends(::ongoingChainsDisplay)
         this.description = literal("Only shows Pending Start and Active waypoint amount, never showing internal state mismatch issues aimed at users that want to troubleshoot/debug mod issues.")
-    }
-
-    init {
-        sub {
-            this.title = "Spade Guess Optimizer"
-        }
-    }
-
-    var spadeGuessOptimizer by boolean(false) {
-        this.name = literal("Spade Guess Optimizer (WIP)")
-        depends(::spadeGuess)
-        this.since = "0.8.0"
-        this.description = literal("When you finish a chain and using your spade there finds no new chain, shows the best place within Optimizer Detour of your last burrow to use it again. Works with any number of chains. The guess line goes to this place before any burrow. It can be up to 5 blocks farther for every chain you have under 7.")
-        this.caution = "Work in progress: it can currently hurt your rates. Only use it if you want to test it and give feedback."
-    }
-
-    var optimizerDetour by int(35) {
-        this.range = 10..150
-        this.slider = true
-        this.name = literal("Optimizer Detour")
-        this.since = "0.8.0"
-        depends(::spadeGuessOptimizer)
-        this.description = literal("How many blocks away from the chain's last burrow you're willing to go for a place to use your spade.")
-    }
-
-    var lookForMaxChains by boolean(false) {
-        this.name = literal("Look For Max Chains")
-        depends(::spadeGuess)
-        this.since = "0.8.0"
-        this.description = literal("After starting your game or /sboclearburrows, shows places across the hub to use your spade until you discover 7 chains. The guess line and warp key go to them during the process until 4 spade guesses in a row fail to discover a new chain, which then the feature stops and redirects you to your guess burrows. After /sboclearburrows in the middle of a chain, the places show once that chain is finished or after a lobby swap.")
-    }
-
-    var SpadeGuessOptimizerColor by color(
-        Color(1.0f, 0.65f, 0.0f).rgb
-    ) {
-        this.name = literal("Spade Guess Optimizer Color")
-        this.since = "0.8.0"
-        dependsAny(::spadeGuessOptimizer, ::lookForMaxChains)
-        this.description = literal("Color of the place to stand and use your spade to find a new chain.")
-        this.allowAlpha = false
-    }
-
-    init {
-        sub {
-            this.title = "Spade"
-        }
-    }
-
-    var muteBuggedSpadeSounds by boolean(true) {
-        this.name = literal("Mute Bugged Spade Sounds")
-        this.description = literal("Fixes an Hypixel issue where using the Ancestral, Archaic or the Deific spade sometimes would play a bugged Minecraft music that does not end and could be scary for people. This does the exact same thing SkyHanni option under the same name does, which is to cancel the bugged music from playing, until Hypixel fixes the issue server-side.")
     }
 }

@@ -23,6 +23,7 @@ import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.switch
 import net.sbo.guilib.core.dsl.textarea
 import net.sbo.guilib.core.dsl.useEscapeBack
+import net.sbo.guilib.core.event.MouseEvent
 import net.sbo.guilib.fabric.GuiLib
 import net.sbo.guilib.fabric.GuiLibScreen
 import net.sbo.mod.guis.look.SboLook
@@ -42,7 +43,7 @@ object ConfigGui {
     /**
      * @param onBack run by the back button, no back button when null
      * @param whatsNew the What's New page, opened first when it asks for that and there is no [page] or [query]
-     * @param page the category to open on, the home page when null
+     * @param page the category to open on, the first category when null
      * @param query typed into the search
      * @param focus the setting to scroll to and mark. Its category opens unless [page] is given
      * @param escapeBack Escape runs [onBack] instead of closing the screen
@@ -86,12 +87,15 @@ private class Ui(
     val show: (Category, ConfigElement) -> Unit,
     /** Shows [ConfigElement] wherever it is, used by the requirement links. */
     val jump: (ConfigElement) -> Unit,
-    val collapsed: Set<String>,
+    /** The subs opened, every other one shows only its title till it is clicked. */
+    val expanded: Set<String>,
     val toggle: (String) -> Unit,
     /** Opens [StringsEntry] in the big editor. */
     val edit: (StringsEntry) -> Unit,
     /** Runs the action right away, or after the player accepted the [ConfigEntry.warning] when there is one. */
     val confirm: (ConfigEntry<*>, () -> Unit) -> Unit,
+    /** Shows what [ConfigElement] does in the bar on the right. */
+    val hover: (ConfigElement) -> Unit,
 )
 
 private class PendingWarning(val entry: ConfigEntry<*>, val accept: () -> Unit)
@@ -99,7 +103,7 @@ private class PendingWarning(val entry: ConfigEntry<*>, val accept: () -> Unit)
 private val UiContext = createContext<Ui?>(null, "ConfigUi")
 
 /**
- * @property startPage the category shown first, the home page when null
+ * @property startPage the category shown first, the first category when null
  * @property startQuery typed into the search when the screen opens
  * @property focus the setting scrolled to and marked when the screen opens
  * @property escapeBack Escape runs onBack instead of closing the screen
@@ -116,8 +120,8 @@ private data class AppProps(
 
 private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, startPage, startQuery, focus, escapeBack) ->
     val hasGeneral = config.elements.isNotEmpty()
-    // null is the home page with every category below each other
-    var page by useState(startPage)
+    // No All Settings page, it opens on the first category
+    var page by useState(startPage ?: config.children.firstOrNull())
     // What's New is shown instead of the page while this is on
     var showNew by useState(startPage == null && startQuery.isEmpty() && whatsNew?.openFirst == true)
     // The count only marks it as not looked at yet
@@ -126,29 +130,32 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
     var target by useState<ConfigElement?>(null)
     var editing by useState<StringsEntry?>(null)
     var warning by useState<PendingWarning?>(null)
-    var collapsed by useState<Set<String>>(DataManager.sboData.collapsedSettings.toSet())
+    // The last hovered setting, it stays so its links can be clicked
+    var detail by useState<ConfigElement?>(null)
+    var expanded by useState<Set<String>>(DataManager.sboData.expandedSettings.toSet())
     val revision = useState(0)
     val body = useElementRef()
     useSboScale()
     useSboTheme("settings")
 
-    fun setCollapsed(keys: Set<String>) {
-        collapsed = keys
-        DataManager.sboData.collapsedSettings = keys.toMutableSet()
+    fun setExpanded(keys: Set<String>) {
+        expanded = keys
+        DataManager.sboData.expandedSettings = keys.toMutableSet()
         DataManager.sboData.save()
     }
 
     fun show(category: Category, element: ConfigElement) {
-        // The home page has it too, so that stays
-        if (page != null) page = category
+        page = category
         showNew = false
         query = ""
         target = element
         // Jumping from the search into a collapsed sub opens it
-        collapseKeyOf(category, element)?.let { setCollapsed(collapsed - it) }
+        // Jumping to a subsetting opens the setting it is under too
+        val keys = listOfNotNull(collapseKeyOf(category, element), subsKeyOf(category, element))
+        if (keys.isNotEmpty()) setExpanded(expanded + keys)
     }
 
-    val ui = useMemo(collapsed) {
+    val ui = useMemo(expanded) {
         Ui(
             changed = {
                 revision.update { it + 1 }
@@ -162,10 +169,11 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                     show(category, offSub ?: element)
                 }
             },
-            collapsed = collapsed,
-            toggle = { key -> setCollapsed(if (key in collapsed) collapsed - key else collapsed + key) },
+            expanded = expanded,
+            toggle = { key -> setExpanded(if (key in expanded) expanded - key else expanded + key) },
             edit = { editing = it },
             confirm = { entry, action -> if (entry.warning == null) action() else warning = PendingWarning(entry, action) },
+            hover = { if (detail !== it) detail = it },
         )
     }
     val hits = useMemo(query, revision.value) { search(config, query) }
@@ -228,11 +236,6 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                                 if (!newSeen) span(className = "cfg-count") { +whatsNew.hits.size.toString() }
                             }
                         }
-                        categoryLink("home", "All Settings", page == null && !showNew && !searching, hits.size, searching, home = true) {
-                            page = null
-                            showNew = false
-                            query = ""
-                        }
                         if (hasGeneral) {
                             categoryLink(config.id, "General", page === config && !showNew && !searching, hits.count { it.path.size == 1 }, searching) {
                                 page = config
@@ -255,13 +258,16 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                     when {
                         searching -> results(query, hits, revision.value)
                         showNew && whatsNew != null -> whatsNewPage(whatsNew, revision.value, ui)
-                        page == null -> home(config, hasGeneral, revision.value, target, ui) { page = it }
                         page === config -> {
                             h1(className = "cfg-page-title") { +"General" }
                             elements(config, revision.value, target, ui)
                         }
                         else -> page?.let { categoryPage(it, revision.value, target, ui) }
                     }
+                }
+
+                aside(className = "cfg-details") {
+                    scroll(className = "cfg-details-scroll guilib-autohide") { details(detail, ui) }
                 }
             }
 
@@ -297,12 +303,10 @@ private fun NodeBuilder.categoryLink(
     active: Boolean,
     count: Int,
     searching: Boolean,
-    home: Boolean = false,
     onClick: () -> Unit,
 ) {
     val classes = listOfNotNull(
         "cfg-category",
-        "home".takeIf { home },
         "active".takeIf { active },
         "no-hits".takeIf { searching && count == 0 },
     ).joinToString(" ")
@@ -341,27 +345,6 @@ private fun NodeBuilder.whatsNewPage(whatsNew: WhatsNew, revision: Int, ui: Ui) 
     }
 }
 
-// Every category below each other, so all settings can be scrolled through at once; a title opens the category alone
-private fun NodeBuilder.home(config: Config, hasGeneral: Boolean, revision: Int, target: ConfigElement?, ui: Ui, open: (Category) -> Unit) {
-    if (hasGeneral) {
-        div(className = "cfg-home-section", key = "home:${config.id}") {
-            h1(className = "cfg-page-title cfg-home-title", title = "Show only General", onClick = { _ -> open(config) }) { +"General" }
-            elements(config, revision, target, ui)
-        }
-    }
-    config.children.forEach { category ->
-        div(className = "cfg-home-section", key = "home:${category.id}") {
-            h1(className = "cfg-page-title cfg-home-title", title = "Show only ${category.name}", onClick = { _ -> open(category) }) { +category.name }
-            if (category.description.isNotEmpty()) description(category.description, "cfg-page-description")
-            elements(category, revision, target, ui)
-            category.children.forEach { child ->
-                h2(className = "cfg-child-category", key = "child:${child.id}") { +child.name }
-                elements(child, revision, target, ui)
-            }
-        }
-    }
-}
-
 private fun NodeBuilder.categoryPage(category: Category, revision: Int, target: ConfigElement?, ui: Ui) {
     h1(className = "cfg-page-title") { +category.name }
     if (category.description.isNotEmpty()) description(category.description, "cfg-page-description")
@@ -372,19 +355,42 @@ private fun NodeBuilder.categoryPage(category: Category, revision: Int, target: 
     }
 }
 
+// Every sub with its settings is a group, the groups below each other
 private fun NodeBuilder.elements(category: Category, revision: Int, target: ConfigElement?, ui: Ui) {
+    val cards = mutableListOf<MutableList<IndexedValue<ConfigElement>>>()
+    for (element in category.elements.withIndex()) {
+        if (element.value is Sub || cards.isEmpty()) cards.add(mutableListOf())
+        cards.last().add(element)
+    }
+    div(className = "cfg-cards") { cards.forEach { card(category, it, revision, target, ui) } }
+}
+
+private fun NodeBuilder.card(category: Category, card: List<IndexedValue<ConfigElement>>, revision: Int, target: ConfigElement?, ui: Ui) {
+    div(className = "cfg-card", key = "${category.id}:card:${card.first().index}") { cardElements(category, card, revision, target, ui) }
+}
+
+private fun NodeBuilder.cardElements(category: Category, card: List<IndexedValue<ConfigElement>>, revision: Int, target: ConfigElement?, ui: Ui) {
     var hidden = false
-    category.elements.forEachIndexed { i, element ->
+    // Whether the setting the next subsettings are under is opened
+    var subsOpen = false
+    card.forEach { (i, element) ->
         when (element) {
             is Sub -> {
                 hidden = false
-                if (!element.condition()) return@forEachIndexed
+                if (!element.condition()) return@forEach
                 val key = collapseKey(category, element)
                 SubHeader(SubHeaderProps(element, element.enabled, key, ui), key = "${category.id}:sub:$i")
-                hidden = element.toggleable && (!element.enabled || key in ui.collapsed)
+                hidden = element.toggleable && !element.enabled
             }
             is Button -> if (!hidden && element.condition()) Row(RowProps(element, revision, element === target), key = "${category.id}:btn:$i")
-            is ConfigEntry<*> -> if (!hidden) Row(RowProps(element, revision, element === target), key = "${category.id}:${element.id}")
+            is ConfigEntry<*> -> if (element.subsetting) {
+                if (!hidden && subsOpen) Row(RowProps(element, revision, element === target, sub = true), key = "${category.id}:${element.id}")
+            } else {
+                val next = category.elements.getOrNull(i + 1)
+                val subs = subsKey(category, element).takeIf { next is ConfigEntry<*> && next.subsetting }
+                subsOpen = subs != null && subs in ui.expanded
+                if (!hidden) Row(RowProps(element, revision, element === target, subs = subs, open = subsOpen), key = "${category.id}:${element.id}")
+            }
         }
     }
 }
@@ -393,23 +399,14 @@ private fun NodeBuilder.elements(category: Category, revision: Int, target: Conf
 private data class SubHeaderProps(val sub: Sub, val enabled: Boolean, val key: String, val ui: Ui)
 
 // A sub without a title only separates, there is nothing to click or switch
-private val SubHeader = component<SubHeaderProps>("ConfigSub") { (sub, enabled, key, ui) ->
-    val collapsed = sub.toggleable && key in ui.collapsed
-    val classes = listOfNotNull(
-        "cfg-sub",
-        "collapsible".takeIf { sub.toggleable && enabled },
-        "collapsed".takeIf { collapsed || !enabled },
-        "off".takeIf { !enabled },
-    ).joinToString(" ")
-    div(className = classes, id = rowId(sub)) {
+private val SubHeader = component<SubHeaderProps>("ConfigSub") { (sub, enabled, _, ui) ->
+    val classes = listOfNotNull("cfg-sub", "collapsed".takeIf { !enabled }, "off".takeIf { !enabled }).joinToString(" ")
+    div(className = classes, id = rowId(sub), onMouseEnter = { if (sub.description.isNotEmpty()) ui.hover(sub) }) {
         if (sub.toggleable) {
             div(className = "cfg-sub-head") {
-                h2(className = "cfg-sub-title", onClick = if (enabled) { _ -> ui.toggle(key) } else null) {
-                    span(className = "cfg-chevron")
-                    +sub.title
-                }
-                // A small pill, a switch here looked like one more setting
-                button(
+                // Always open for now, the pill only shows on a sub that was turned off so it can be turned back on
+                h2(className = "cfg-sub-title") { +sub.title }
+                if (!enabled) button(
                     className = "cfg-sub-toggle",
                     title = if (enabled) "Turn off everything in ${sub.title}" else "Turn ${sub.title} back on",
                     onClick = {
@@ -419,11 +416,12 @@ private val SubHeader = component<SubHeaderProps>("ConfigSub") { (sub, enabled, 
                 ) { +if (enabled) "ON" else "OFF" }
             }
         }
-        if (sub.description.isNotEmpty()) description(sub.description, "cfg-sub-description")
+        // A titled sub's description is in the bar on the right
+        if (!sub.toggleable && sub.description.isNotEmpty()) description(sub.description, "cfg-sub-description")
     }
 }
 
-// By title, so it stays collapsed when settings are added or moved
+// By title, so it stays open when settings are added or moved
 private fun collapseKey(category: Category, sub: Sub) = "${category.id}/${sub.title.stripFormatting()}"
 
 private fun collapseKeyOf(category: Category, element: ConfigElement): String? {
@@ -433,6 +431,20 @@ private fun collapseKeyOf(category: Category, element: ConfigElement): String? {
             if (e is Sub) current = e.takeIf { it.title.isNotEmpty() && it.condition() }
             if (e === element) return current?.let { collapseKey(owner, it) }
         }
+    }
+    return null
+}
+
+// By id, a sub's key is its title so they never clash
+private fun subsKey(category: Category, entry: ConfigEntry<*>) = "${category.id}#${entry.id}"
+
+private fun subsKeyOf(category: Category, element: ConfigElement): String? {
+    if ((element as? ConfigEntry<*>)?.subsetting != true) return null
+    for (owner in listOf(category) + category.children) {
+        val index = owner.elements.indexOf(element)
+        if (index < 0) continue
+        val parent = owner.elements.subList(0, index).lastOrNull { it !is ConfigEntry<*> || !it.subsetting } as? ConfigEntry<*>
+        return parent?.let { subsKey(owner, it) }
     }
     return null
 }
@@ -463,23 +475,49 @@ private fun NodeBuilder.description(text: String, className: String) {
 
 private fun rowId(element: ConfigElement) = "cfg-row-${System.identityHashCode(element)}"
 
+/**
+ * @property subs the key of the subsettings under it, null without any
+ * @property open whether its subsettings are shown
+ * @property sub whether it is a subsetting
+ */
 private data class RowProps(
     val element: ConfigElement,
     val revision: Int,
     val highlighted: Boolean,
     val hit: SearchHit? = null,
+    val subs: String? = null,
+    val open: Boolean = false,
+    val sub: Boolean = false,
 )
 
-private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, hit) ->
+private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, hit, subs, open, sub) ->
     val refresh = useForceUpdate()
     val ui = useContext(UiContext) ?: return@component
 
     // Locked while a setting from depends(...) is off
     val locked = element is ConfigEntry<*> && !element.requirementsMet(ignoreMasterToggle = true)
-    val classes = listOfNotNull("cfg-row", "highlighted".takeIf { highlighted }, "locked".takeIf { locked }).joinToString(" ")
-    div(className = classes, id = rowId(element)) {
+    val classes = listOfNotNull(
+        "cfg-row",
+        "highlighted".takeIf { highlighted },
+        "locked".takeIf { locked },
+        "subsetting".takeIf { sub },
+        "has-subs".takeIf { subs != null },
+        "switch".takeIf { element is BooleanEntry },
+    ).joinToString(" ")
+    // The whole row opens the subsettings
+    val rowClick: ((MouseEvent) -> Unit)? = subs?.let { { _ -> ui.toggle(it) } }
+    div(className = classes, id = rowId(element), onClick = rowClick, onMouseEnter = { ui.hover(element) }) {
         div(className = "cfg-row-text") {
-            div(className = "cfg-row-name") { +rowName(element) }
+            if (subs != null) {
+                val hint = if (open) "Hide its settings" else "Show its settings"
+                div(className = if (open) "cfg-row-name has-subs open" else "cfg-row-name has-subs") {
+                    // The name opens its subsettings too, the arrow alone is a small target
+                    span(className = "cfg-row-name-text", title = hint) { +rowName(element) }
+                    span(className = "cfg-subs-arrow", title = hint) { span(className = "cfg-row-arrow") }
+                }
+            } else {
+                div(className = "cfg-row-name") { +rowName(element) }
+            }
             if (hit != null) {
                 val place = listOfNotNull(placeName(hit.path), hit.sub?.title?.takeIf { it.isNotEmpty() }).joinToString(" › ")
                 // The setting is hidden on the page while its sub is off, so that jumps to the sub instead
@@ -488,8 +526,6 @@ private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, h
                     +if (offSub != null) "$place · off ↗" else "$place ↗"
                 }
             }
-            val text = rowDescription(element)
-            if (text.isNotEmpty()) description(text, "cfg-row-description")
             (element as? ConfigEntry<*>)?.caution?.let { caution ->
                 div(className = "cfg-row-caution") {
                     img(src = "sbo:ui/config/caution.svg", className = "cfg-row-caution-icon")
@@ -499,7 +535,8 @@ private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, h
             // Only while it can't be used, otherwise it's just noise
             if (locked) needs(element, ui)
         }
-        div(className = "cfg-row-control") {
+        // Using the control doesn't open the subsettings too
+        div(className = "cfg-row-control", onClick = { e -> e.stopPropagation() }) {
             when (element) {
                 is Button -> button(className = "cfg-button", onClick = {
                     element.onClick()
@@ -508,6 +545,23 @@ private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, h
                 is ConfigEntry<*> -> control(element, ui, refresh, locked)
                 is Sub -> {}
             }
+        }
+    }
+}
+
+// What the hovered setting does, the rows only show their names
+private fun NodeBuilder.details(element: ConfigElement?, ui: Ui) {
+    if (element == null) {
+        div(className = "cfg-details-empty") { +"Hover over a setting to see what it does." }
+        return
+    }
+    div(className = "cfg-details-card") {
+        div(className = "cfg-details-name") { +rowName(element) }
+        val text = rowDescription(element)
+        if (text.isNotEmpty()) description(text, "cfg-details-text")
+        if (element is ConfigEntry<*>) {
+            if (element.requirements.isNotEmpty()) needs(element, ui)
+            element.since?.let { div(className = "cfg-details-since") { +"Added in $it" } }
         }
     }
 }

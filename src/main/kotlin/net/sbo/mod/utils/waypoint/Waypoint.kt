@@ -265,18 +265,18 @@ class Waypoint(
             return Burrows.ChainEndColor
         }
         return when (this.type) {
-            "guess", "arrow" -> if (isClosest) Waypoints.ClosestGuessColor else Waypoints.OtherGuessColor
+            "guess", "arrow" -> if (isClosest) Burrows.ClosestGuessColor else Burrows.OtherGuessColor
             "burrow" -> when (this.text) {
-                "Guess" -> if (isClosest) Waypoints.ClosestGuessColor else Waypoints.OtherGuessColor
-                "Start" -> Waypoints.StartColor
-                "Mob" -> Waypoints.MobColor
-                "Treasure" -> Waypoints.TreasureColor
+                "Guess" -> if (isClosest) Burrows.ClosestGuessColor else Burrows.OtherGuessColor
+                "Start" -> Burrows.StartColor
+                "Mob" -> Burrows.MobColor
+                "Treasure" -> Burrows.TreasureColor
                 else -> 0xFFFFFF
             }
             "rareMob" -> Waypoints.RareMobColor
             "world" -> Waypoints.OtherWaypointColor
-            "subGuess" -> Waypoints.SubGuessColor
-            "spadeSpot" -> Burrows.SpadeGuessOptimizerColor
+            "subGuess" -> Burrows.SubGuessColor
+            "spadeSpot" -> Burrows.LookForMaxChainsColor
             else -> 0xFFFFFF
         }
     }

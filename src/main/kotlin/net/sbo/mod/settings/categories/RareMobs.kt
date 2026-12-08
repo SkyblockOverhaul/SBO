@@ -65,6 +65,7 @@ object RareMobs : Category("Rare Mobs") {
         Color(1.0f, 0.35f, 0.75f).rgb
     ) {
         this.name = literal("Minos Inquisitor Glow Color")
+        this.subsetting = true
         depends(::HighlightRareMobs)
         this.description = literal("Glow color for Minos Inquisitor.")
         this.allowAlpha = true
@@ -74,6 +75,7 @@ object RareMobs : Category("Rare Mobs") {
         Color(0.0f, 0.45f, 0.0f).rgb
     ) {
         this.name = literal("Manticore Glow Color")
+        this.subsetting = true
         depends(::HighlightRareMobs)
         this.description = literal("Glow color for Manticore.")
         this.allowAlpha = true
@@ -83,6 +85,7 @@ object RareMobs : Category("Rare Mobs") {
         Color(1.0f, 0.55f, 0.0f).rgb
     ) {
         this.name = literal("King Minos Glow Color")
+        this.subsetting = true
         depends(::HighlightRareMobs)
         this.description = literal("Glow color for King Minos.")
         this.allowAlpha = true
@@ -92,6 +95,7 @@ object RareMobs : Category("Rare Mobs") {
         Color(0.35f, 0.8f, 1.0f).rgb
     ) {
         this.name = literal("Sphinx Glow Color")
+        this.subsetting = true
         depends(::HighlightRareMobs)
         this.description = literal("Glow color for Sphinx.")
         this.allowAlpha = true

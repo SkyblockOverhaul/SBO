@@ -174,7 +174,7 @@ body {
 .cfg-category:hover { color: var(--text-strong); background-color: var(--tint); }
 .cfg-category.active { color: var(--text-strong); background-color: var(--accent-faint); border-color: var(--accent-soft); }
 .cfg-category.no-hits { color: var(--dim); }
-/* All Settings, apart from the categories below it */
+/* What's New, apart from the categories below it */
 .cfg-category.home { margin-bottom: 4px; font-weight: bold; }
 /* What's New, above All Settings while there are new settings */
 .cfg-category.whats-new { color: var(--title); }
@@ -190,37 +190,32 @@ body {
 .cfg-body { flex-grow: 1; min-width: 0; min-height: 0; padding: 4px 10px 10px 10px; }
 .cfg-page-title { margin: 4px 0 2px 0; font-size: 12px; color: var(--text-strong); }
 .cfg-page-description { margin-bottom: 4px; color: var(--muted); }
-/* The home page, every category below each other */
-.cfg-home-section { margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-.cfg-home-section:last-child { border-bottom: none; }
-.cfg-home-title { cursor: pointer; color: var(--title); }
-.cfg-home-title:hover { color: var(--text-strong); text-decoration: underline; }
 .cfg-child-category { margin: 12px 0 2px 0; font-size: 10px; color: var(--text-strong); }
 
 .cfg-sub { margin: 10px 0 2px 0; padding: 0 4px 2px 4px; border-bottom: 1px solid var(--border); }
-.cfg-sub-title { margin: 0; font-size: 8px; color: var(--title); }
+.cfg-sub-title { margin: 0; font-size: 10px; color: var(--title); }
 .cfg-sub-description { margin-top: 1px; color: var(--muted); font-size: 7px; }
-.cfg-sub-head { display: flex; align-items: center; gap: 6px; }
-.cfg-sub-head .cfg-sub-title { flex: 1; display: flex; align-items: center; }
+.cfg-sub-head { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.cfg-sub-head .cfg-sub-title { display: flex; align-items: center; }
 .cfg-sub.collapsible .cfg-sub-title { cursor: pointer; }
 .cfg-sub.collapsible .cfg-sub-title:hover { color: var(--text-strong); }
 .cfg-sub.off .cfg-sub-title, .cfg-sub.off .cfg-sub-description { color: var(--muted); }
+/* The category's own line is right below it */
+.cfg-sub:last-child { border-bottom: none; }
 
-/* Faint while on, only there when you look for it; always visible while off so it can be found again */
+/* Right after the title so it's seen at a glance */
 .cfg-sub-toggle {
     padding: 0 3px;
     min-height: 0;
     font-size: 6px;
-    color: var(--muted);
-    background: transparent;
-    border: 1px solid var(--border);
+    color: var(--accent-text);
+    background: var(--accent);
+    border: 1px solid var(--accent);
     border-radius: 3px;
-    opacity: 0.35;
-    transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.cfg-sub-head:hover .cfg-sub-toggle { opacity: 1; }
-.cfg-sub-toggle:hover { color: var(--text-strong); border-color: var(--muted); }
-.cfg-sub.off .cfg-sub-toggle { opacity: 1; color: var(--title); border-color: var(--title); }
+.cfg-sub-toggle:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.cfg-sub.off .cfg-sub-toggle { background: var(--danger); border-color: var(--danger); }
+.cfg-sub.off .cfg-sub-toggle:hover { background: var(--bad); border-color: var(--bad); }
 /* Drawn as a rotated corner, the font's arrow glyphs are too pixelated */
 .cfg-chevron {
     width: 3px;
@@ -250,7 +245,7 @@ body {
     100% { background-color: transparent; border-color: transparent; }
 }
 .cfg-row-text { flex-grow: 1; min-width: 0; }
-.cfg-row-name { color: var(--text-strong); }
+.cfg-row-name { color: var(--text-strong); font-size: 9px; }
 .cfg-row-description { margin-top: 1px; color: var(--muted); font-size: 7px; }
 .cfg-row-caution { display: flex; align-items: center; gap: 3px; margin-top: 2px; color: var(--toast-warning); font-size: 7px; }
 .cfg-row-caution-icon { width: 7px; height: 7px; flex-shrink: 0; color: var(--toast-warning); }
@@ -264,7 +259,74 @@ body {
 .cfg-row.locked .cfg-row-name, .cfg-row.locked .cfg-row-description { color: var(--muted); }
 .cfg-row.locked .cfg-row-control { opacity: 0.5; }
 .cfg-row-place:hover { text-decoration: underline; color: var(--banner-text); }
-.cfg-row-control { display: flex; justify-content: flex-end; flex-shrink: 0; max-width: 55%; }
+.cfg-row-control { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex-shrink: 0; max-width: 55%; }
+/* A clicked switch keeps its normal border, the white one shows on the switch of the hovered setting instead */
+.cfg-row .guilib-switch { --guilib-focus: var(--guilib-track-border); }
+.cfg-row .guilib-switch.checked { --guilib-focus: var(--guilib-control-accent, var(--guilib-accent)); }
+.cfg-row:hover .guilib-switch-track { border-color: var(--text-strong); }
+/* A setting with subsettings: its name and the arrow after it open them below it */
+.cfg-row-name.has-subs { display: flex; align-items: center; gap: 4px; }
+.cfg-row-name-text, .cfg-subs-arrow { cursor: pointer; }
+.cfg-row-name-text:hover { color: var(--title); }
+.cfg-subs-arrow { display: flex; align-items: center; padding: 2px 3px; }
+.cfg-row.has-subs { cursor: pointer; }
+.cfg-row:hover .cfg-row-arrow { border-color: var(--text-strong); }
+
+/* Every sub with its settings is a group, its settings are rows like the categories on the left */
+.cfg-cards { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.cfg-card { padding: 0; }
+.cfg-card .cfg-sub { margin: 0 0 2px 0; }
+.cfg-card .cfg-row { flex-wrap: wrap; gap: 4px 8px; }
+.cfg-card .guilib-slider-field { width: 90px; }
+/* Group names as small labels */
+.cfg-cards .cfg-sub { margin: 8px 0 2px 0; padding: 0 6px; border-bottom: none; }
+.cfg-cards .cfg-sub-title { font-size: 7px; letter-spacing: 1px; text-transform: uppercase; color: var(--dim); }
+.cfg-cards .cfg-row { margin-bottom: 1px; padding: 3px 6px; border-radius: 3px; transition: background-color 100ms; }
+.cfg-cards .cfg-row:hover { background-color: var(--tint); }
+.cfg-cards .cfg-row-name { color: var(--subtle); }
+.cfg-cards .cfg-row:hover .cfg-row-name { color: var(--text-strong); }
+.cfg-cards .cfg-row.switch .cfg-row-text { flex-grow: 1; }
+/* A switch stays right after its name, also when the name takes two lines */
+.cfg-row.switch { flex-wrap: nowrap; }
+.cfg-row.switch .cfg-row-text { flex-grow: 0; }
+/* Points down while closed, up while open */
+.cfg-row-arrow {
+    width: 4px;
+    height: 4px;
+    margin-bottom: 2px;
+    border-right: 1px solid var(--title);
+    border-bottom: 1px solid var(--title);
+    transform: rotate(45deg);
+    transition: transform 250ms ease-out;
+}
+.cfg-row-name.open .cfg-row-arrow { transform: rotate(-135deg); margin-bottom: -2px; }
+
+/* What the hovered setting does, like Odin's hover box but always in one place */
+.cfg-details {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 150px;
+    flex-shrink: 0;
+    padding: 4px;
+    background-color: var(--panel);
+    border-left: 1px solid var(--border);
+}
+/* A card filling the bar with what the hovered setting does */
+.cfg-details-scroll {
+    flex-grow: 1;
+    min-height: 0;
+    padding: 6px;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+.cfg-details-empty { margin-top: 8px; color: var(--muted); text-align: center; }
+.cfg-details-name { margin-bottom: 4px; padding-bottom: 3px; color: var(--title); text-align: center; font-size: 9px; border-bottom: 1px solid var(--border); }
+.cfg-details-text { color: var(--text-soft); }
+.cfg-details-card .cfg-row-needs { margin-top: 4px; }
+.cfg-details-since { margin-top: 4px; color: var(--dim); font-size: 7px; }
+.cfg-row.subsetting { margin-left: 10px; border-left-color: var(--border); border-radius: 0 3px 3px 0; }
 
 .cfg-select { min-width: 90px; max-width: 160px; }
 .cfg-select .guilib-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -336,6 +398,7 @@ body {
 
 @media (max-width: 460px) {
     .cfg-sidebar { width: 84px; }
+    .cfg-details { width: 96px; }
     .cfg-row { flex-wrap: wrap; gap: 4px; }
     .cfg-row-control { max-width: none; }
 }

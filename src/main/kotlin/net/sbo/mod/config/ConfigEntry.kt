@@ -121,6 +121,10 @@ sealed class ConfigEntry<T>(
     var caution: String? = null
         internal set
 
+    /** From `subsetting` in its builder, folded under the setting above it. */
+    var subsetting: Boolean = false
+        internal set
+
     /** From `depends(...)`, `dependsOff(...)` and `dependsAny(...)` in the entry's builder. */
     var requirements: List<Requirement> = emptyList()
         internal set

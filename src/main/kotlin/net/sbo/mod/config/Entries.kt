@@ -111,6 +111,7 @@ class EntryProvider<T, B : TypeBuilder, E : ConfigEntry<T>> @PublishedApi intern
         entry.requirements = built.requirements
         entry.warning = built.warning
         entry.caution = built.caution
+        entry.subsetting = built.subsetting
         if (entry is BooleanEntry) entry.inverted = built.inverted
         entry.since = built.since?.let { requireNotNull(ModVersion.parse(it)) { "Setting $id has an invalid since version: $it" } }
         entries.add(entry)
@@ -140,6 +141,9 @@ open class TypeBuilder(val id: String) {
 
     /** Shown in orange with a warning icon below the description. For a setting that can do harm while it is on. */
     var caution: String? = null
+
+    /** Folded under the setting above it that is not one itself, its arrow opens it. For its colors and the like. */
+    var subsetting: Boolean = false
 
     /**
      * For an on/off setting whose on state stops something, like Disable Achievements. Toggle Everything Off then reads

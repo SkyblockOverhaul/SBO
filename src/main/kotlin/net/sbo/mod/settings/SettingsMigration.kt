@@ -7,18 +7,38 @@ import com.google.gson.JsonPrimitive
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.config.Category
 import net.sbo.mod.config.Config
+import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Keybinds
+import net.sbo.mod.settings.categories.Waypoints
 import java.nio.file.Files
 
 // Moves the values of an older config.jsonc to where the settings are now, before the categories load it
 internal object SettingsMigration {
-    const val VERSION = 2
+    const val VERSION = 3
 
     fun migrate(json: JsonObject) {
         val version = (json.get(Config.VERSION_KEY) as? JsonPrimitive)?.takeIf { it.isNumber }?.asInt ?: 0
         if (version < 1) toV1(json)
         if (version < 2) toV2(json)
+        if (version < 3) toV3(json)
     }
+
+    /**
+     * The guess and burrow colors moved from Waypoints into Burrows' Burrow Waypoint Customization, which was the Guesses
+     * sub. The Spade Guess Optimizer is gone, its color is Look For Max Chains' now.
+     */
+    private fun toV3(json: JsonObject) {
+        val burrows = json.get(Burrows.id) as? JsonObject ?: JsonObject().also { json.add(Burrows.id, it) }
+        (json.get(Waypoints.id) as? JsonObject)?.let { waypoints ->
+            for (id in MOVED_COLORS) waypoints.remove(id)?.let { if (!burrows.has(id)) burrows.add(id, it) }
+        }
+        burrows.remove("SpadeGuessOptimizerColor")?.let { if (!burrows.has("LookForMaxChainsColor")) burrows.add("LookForMaxChainsColor", it) }
+        (burrows.get(Category.DISABLED_SUBS_KEY) as? JsonArray)?.let { disabled ->
+            if (disabled.remove(JsonPrimitive("Guesses"))) disabled.add("Burrow Waypoint Customization")
+        }
+    }
+
+    private val MOVED_COLORS = listOf("ClosestGuessColor", "OtherGuessColor", "SubGuessColor", "StartColor", "MobColor", "TreasureColor")
 
     /**
      * Takes the SBO keys over from options.txt into the Keybinds category. Until 0.7.3 they were Minecraft key mappings,

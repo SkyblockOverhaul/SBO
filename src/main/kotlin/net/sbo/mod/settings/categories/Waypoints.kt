@@ -40,6 +40,7 @@ object Waypoints : Category("Waypoints") {
     var OptimalOrderLineColor by color(
         Color(1.0f, 1.0f, 1.0f).rgb) {
         this.name = literal("Optimal Order Line Color")
+        this.subsetting = true
         depends(::drawOptimalOrderLines)
         this.description = literal("Color of the line drawn between guesses in the optimal order to them.")
         this.allowAlpha = false
@@ -60,62 +61,6 @@ object Waypoints : Category("Waypoints") {
         this.name = literal("Beacon Beam Distance")
         depends(::showBeaconBeam)
         this.description = literal("Hide the beam when this many blocks or more close to it.")
-    }
-
-    init {
-        sub {
-            this.title = "Guess Colors"
-        }
-    }
-
-    var ClosestGuessColor by color(
-        Color(0.6f, 0.2f, 0.8f).rgb) {
-        this.name = literal("Closest Guess Color")
-        this.description = literal("Pick a color for closest guess.")
-        this.allowAlpha = false
-    }
-
-    var OtherGuessColor by color(
-        Color(0.0f, 0.964f, 1.0f).rgb) {
-        this.name = literal("Other Guess Color")
-        this.description = literal("Pick a color for other guesses.")
-        this.allowAlpha = false
-    }
-
-    var SubGuessColor by color(
-        Color(0.55f, 0.55f, 0.55f).rgb
-    ) {
-        this.name = literal("Sub Guess Color")
-        depends(Burrows::showArrowSubGuesses)
-        this.description = literal("Color of inactive arrow guess locations.")
-        this.allowAlpha = false
-    }
-
-    init {
-        sub {
-            this.title = "Burrow Colors"
-        }
-    }
-
-    var StartColor by color(
-        Color(0.333f, 1.0f, 0.333f).rgb) {
-        this.name = literal("Start Burrow Color")
-        this.description = literal("Pick a color for start burrows.")
-        this.allowAlpha = false
-    }
-
-    var MobColor by color(
-        Color(1.0f, 0.333f, 0.333f).rgb) {
-        this.name = literal("Mob Burrow Color")
-        this.description = literal("Pick a color for mob burrows.")
-        this.allowAlpha = false
-    }
-
-    var TreasureColor by color(
-        Color(1f, 0.666f, 0.0f).rgb) {
-        this.name = literal("Treasure Burrow Color")
-        this.description = literal("Pick a color for treasure burrows.")
-        this.allowAlpha = false
     }
 
     init {
@@ -185,6 +130,7 @@ object Waypoints : Category("Waypoints") {
     var RareMobColor by color(
         Color(1.0f, 0.84f, 0.0f).rgb) {
         this.name = literal("Rare Mob Waypoint Color")
+        this.subsetting = true
         this.description = literal("Pick a color for rare mob waypoints.")
         this.allowAlpha = false
     }
@@ -192,6 +138,7 @@ object Waypoints : Category("Waypoints") {
     var OtherWaypointColor by color(
         Color(0.0f, 0.2f, 1.0f).rgb) {
         this.name = literal("Other Waypoint Color")
+        this.subsetting = true
         this.description = literal("Pick a color for other waypoints, e.g., waypoints created from non-SBO player-sent coordinates. (Separate from rare mob color)")
         this.allowAlpha = false
     }
