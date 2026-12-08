@@ -10,6 +10,18 @@ import org.junit.jupiter.api.Test
 
 class ConfigMasterToggleTest {
     @Test
+    fun settingsCodesCarryOnlyChangedValues() {
+        val config = TestConfig()
+        config.linkRequirements()
+        config.features.tracker = Mode.SESSION
+
+        val features = Config.decodeCode(config.exportCode())!!.getAsJsonObject("Features")
+        assertEquals("session", features.get("tracker").asString)
+        assertFalse(features.has("renderHubIsland"))
+        assertEquals(null, Config.decodeCode("not a code"))
+    }
+
+    @Test
     fun pausesSwitchableSettingsAndRestoresTheirSavedValues() {
         val config = TestConfig()
         val features = config.features

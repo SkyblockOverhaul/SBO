@@ -6,12 +6,17 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
 import org.slf4j.LoggerFactory
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
+import java.util.Base64
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
+import java.util.zip.InflaterInputStream
 import kotlin.reflect.KProperty0
 
 open class Category(val id: String) : EntriesBuilder() {
@@ -60,6 +65,16 @@ open class Category(val id: String) : EntriesBuilder() {
         entries.forEach { out.add(it.id, it.toJson()) }
         categories.forEach { (id, category) -> out.add(id, category.values()) }
     }
+
+    /** Only the values that differ from the defaults, nested like [values], for short settings codes. */
+    fun changed(): JsonObject = JsonObject().also { out ->
+        val disabled = subs.filterNot { it.enabled }
+        if (disabled.isNotEmpty()) out.add(DISABLED_SUBS_KEY, JsonArray().apply { disabled.forEach { add(it.title) } })
+        entries.filterNot { it.isDefault() }.forEach { out.add(it.id, it.toJson()) }
+        categories.forEach { (id, category) -> category.changed().takeIf { it.size() > 0 }?.let { out.add(id, it) } }
+    }
+
+    private fun ConfigEntry<*>.isDefault(): Boolean = value.let { if (it is Array<*>) it.contentEquals(default as Array<*>) else it == default }
 
     internal fun resetAll() {
         subs.forEach { it.setEnabled(true) }
@@ -128,7 +143,8 @@ open class Config(val file: String) : Category(file) {
             }
             json?.let(::load)
         }
-        save()
+        // Not into the saved config: this can be the settings of another account
+        save(autosave = false)
     }
 
     private fun read(file: Path): JsonObject? =
@@ -145,7 +161,10 @@ open class Config(val file: String) : Category(file) {
         load(configDir)
     }
 
-    fun save() {
+    /** The name of the saved config that every change also goes to, null for none. */
+    var autosaveTo: () -> String? = { null }
+
+    fun save(autosave: Boolean = true) {
         Files.createDirectories(path.parent)
         val temp = path.resolveSibling("${path.fileName}.tmp")
         // On disk before the rename, otherwise a power cut can leave an empty config.jsonc behind
@@ -156,6 +175,68 @@ open class Config(val file: String) : Category(file) {
         // The last good file, loaded when config.jsonc can't be read
         if (read(path) != null) Files.copy(path, backup, StandardCopyOption.REPLACE_EXISTING)
         Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        if (autosave) autosave()
+    }
+
+    // Only into a config that is still there, a deleted one isn't made again
+    private fun autosave() {
+        runCatching {
+            val name = autosaveTo() ?: return
+            val file = savedDir.resolve(savedFileName(name))
+            if (Files.exists(file)) Files.writeString(file, toJsonc())
+        }.onFailure { logger.error("Could not autosave the config", it) }
+    }
+
+    private val savedDir: Path get() = path.resolveSibling("configs")
+
+    /** Writes the settings like config.jsonc to configs/<name>.jsonc next to it, the file of that name is replaced. */
+    fun saveAs(name: String) {
+        Files.createDirectories(savedDir)
+        Files.writeString(savedDir.resolve(savedFileName(name)), toJsonc())
+    }
+
+    /** The names of the configs [saveAs] wrote, A to Z. */
+    fun savedConfigs(): List<String> {
+        if (!Files.isDirectory(savedDir)) return emptyList()
+        val files = Files.list(savedDir).use { it.toList() }
+        return files.asSequence().map { it.fileName.toString() }.filter { it.endsWith(SAVED_EXTENSION) }
+            .map { savedName(it.removeSuffix(SAVED_EXTENSION)) }.sortedBy { it.lowercase() }.toList()
+    }
+
+    /** Whether every setting is the same as in the config saved as [name], false when there is none. */
+    fun sameAsSaved(name: String): Boolean = read(savedDir.resolve(savedFileName(name))) == parse(toJsonc())
+
+    fun deleteSaved(name: String) {
+        Files.deleteIfExists(savedDir.resolve(savedFileName(name)))
+    }
+
+    /** Fails when a config named [to] is already there. */
+    fun renameSaved(from: String, to: String) {
+        Files.move(savedDir.resolve(savedFileName(from)), savedDir.resolve(savedFileName(to)))
+    }
+
+    /** Saves the settings of a code from [exportCode] as [name], fails when that name is taken. */
+    fun importAs(name: String, code: String) {
+        val json = requireNotNull(decodeCode(code)) { "this is not an SBO settings code" }
+        Files.createDirectories(savedDir)
+        Files.writeString(savedDir.resolve(savedFileName(name)), json.toString(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
+    }
+
+    /** These settings as a short code to share: only what differs from the defaults, deflated. */
+    fun exportCode(): String {
+        val json = changed().apply { addProperty(VERSION_KEY, version) }
+        val bytes = ByteArrayOutputStream()
+        DeflaterOutputStream(bytes, Deflater(Deflater.BEST_COMPRESSION)).use { it.write(json.toString().toByteArray(Charsets.UTF_8)) }
+        return CODE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray())
+    }
+
+    /** Replaces every setting with the config saved as [name] and saves that as the current one. */
+    fun loadSaved(name: String) {
+        val json = checkNotNull(read(savedDir.resolve(savedFileName(name)))) { "the file is missing or broken" }
+        resetAll()
+        load(json)
+        // The config that was in use keeps its own settings
+        save(autosave = false)
     }
 
     fun toJsonc(): String = StringBuilder().also {
@@ -167,6 +248,40 @@ open class Config(val file: String) : Category(file) {
         private const val VERSION_COMMENT = "The version of the config file. Do not change this unless you know what you are doing."
 
         fun parse(text: String): JsonObject = JsonParser.parseString(text).asJsonObject
+
+        private const val CODE_PREFIX = "SBO1:"
+        private const val MAX_CODE = 1_000_000
+
+        /** The settings of a code from [exportCode], null for any other text. Missing settings are the defaults. */
+        fun decodeCode(code: String): JsonObject? = runCatching {
+            val text = code.trim()
+            require(text.startsWith(CODE_PREFIX) && text.length <= MAX_CODE)
+            val packed = Base64.getUrlDecoder().decode(text.removePrefix(CODE_PREFIX))
+            // Capped, a small code can unpack to a huge text
+            val bytes = InflaterInputStream(packed.inputStream()).use { it.readNBytes(MAX_CODE + 1) }
+            require(bytes.size <= MAX_CODE)
+            parse(String(bytes, Charsets.UTF_8)).takeIf { it.has(VERSION_KEY) }
+        }.getOrNull()
+
+        private const val SAVED_EXTENSION = ".jsonc"
+        private val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
+        private val ESCAPED = Regex("%([0-9a-f]{2})")
+
+        private fun escape(c: Char) = "%" + c.code.toString(16).padStart(2, '0')
+
+        // Any name works: what Windows doesn't allow in a file name is written as %xx, and % itself so it reads back
+        internal fun savedFileName(name: String): String {
+            val out = StringBuilder()
+            name.forEachIndexed { i, c ->
+                val trailing = i == name.lastIndex && (c == '.' || c == ' ')
+                out.append(if (c in "<>:\"/\\|?*%" || c.code < 32 || trailing) escape(c) else c.toString())
+            }
+            var file = out.toString()
+            if (file.substringBefore('.').uppercase() in RESERVED) file = escape(file[0]) + file.drop(1)
+            return file + SAVED_EXTENSION
+        }
+
+        internal fun savedName(file: String) = ESCAPED.replace(file) { it.groupValues[1].toInt(16).toChar().toString() }
     }
 }
 

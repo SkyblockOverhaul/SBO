@@ -62,6 +62,7 @@ data class SboData(
     /** Account uuid to whether it may use the customizer. */
     @SerializedName("customizerAccess", alternate = ["badgeAccess"]) var customizerAccess: MutableMap<String, Boolean> = mutableMapOf(),
     var expandedSettings: MutableSet<String> = mutableSetOf(), // opened subs in the settings, "Burrows/Spade", the others are closed
+    var configName: String = "Default", // the saved settings in use, Load/Save Settings saves every change into it too
     // Cloud Sync combines both sides on its own when they both changed. It is uploaded, so it is the same on every PC
     var cloudAutoMerge: Boolean = true,
     var chainTargets: List<ChainTarget> = emptyList(),

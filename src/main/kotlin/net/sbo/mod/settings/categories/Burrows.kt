@@ -39,6 +39,7 @@ object Burrows : Category("Burrows") {
 
     var closeBurrowDetection by boolean(true) {
         this.name = literal("Close Burrow Detection")
+        this.recommended = true
         this.description = literal("Detects burrow locations when being close to them from the particles when holding shovel to register/update it as a Treasure, Mob or Start burrow. Needs Critical Hit and Enchant particles, and set /particlequality extreme. To reset waypoints type /sboclearburrows.")
     }
 
@@ -85,6 +86,7 @@ object Burrows : Category("Burrows") {
 
     var curveSpadeGuess by boolean(true) {
         this.name = literal("Curve Spade Guess (WIP)")
+        this.recommended = true
         this.since = "0.7.2-beta.2"
         this.description = literal("Guesses the exact block from the spade trail's curve, from the second particle on. Turn off to use the old spade guess if it acts up.")
         depends(::spadeGuess)
@@ -92,6 +94,7 @@ object Burrows : Category("Burrows") {
 
     var lookForMaxChains by boolean(false) {
         this.name = literal("Look For Max Chains")
+        this.recommended = true
         depends(::spadeGuess)
         this.since = "0.8.0"
         this.description = literal("After starting your game or /sboclearburrows, shows places across the hub to use your spade until you discover 7 chains. The guess line and warp key go to them during the process until 4 spade guesses in a row fail to discover a new chain, which then the feature stops and redirects you to your guess burrows. After /sboclearburrows in the middle of a chain, the places show once that chain is finished or after a lobby swap.")
@@ -167,6 +170,7 @@ object Burrows : Category("Burrows") {
 
     var highlightChainEnds by boolean(true) {
         this.name = literal("Highlight Chain Ends")
+        this.recommended = true
         this.since = "0.7.2-beta.2"
         this.description = literal("Gives the last burrow of a chain its own color, also while it is still a spade or arrow guess. Known once you dig the burrow before it.")
     }

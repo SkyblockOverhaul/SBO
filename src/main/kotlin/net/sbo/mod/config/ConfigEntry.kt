@@ -125,6 +125,10 @@ sealed class ConfigEntry<T>(
     var subsetting: Boolean = false
         internal set
 
+    /** From `recommended` in its builder, on the Recommended page while it is off. */
+    var recommended: Boolean = false
+        internal set
+
     /** From `depends(...)`, `dependsOff(...)` and `dependsAny(...)` in the entry's builder. */
     var requirements: List<Requirement> = emptyList()
         internal set

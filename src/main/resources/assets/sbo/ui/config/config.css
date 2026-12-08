@@ -312,7 +312,7 @@ body {
     background-color: var(--panel);
     border-left: 1px solid var(--border);
 }
-/* A card filling the bar with what the hovered setting does */
+/* Two cards filling the bar: what the hovered setting does on top, Load/Save Settings below it */
 .cfg-details-scroll {
     flex-grow: 1;
     min-height: 0;
@@ -325,6 +325,41 @@ body {
 .cfg-details-name { margin-bottom: 4px; padding-bottom: 3px; color: var(--title); text-align: center; font-size: 9px; border-bottom: 1px solid var(--border); }
 .cfg-details-text { color: var(--text-soft); }
 .cfg-details-card .cfg-row-needs { margin-top: 4px; }
+/* Load/Save Settings below the details, a card like it */
+.cfg-settings-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex-shrink: 0;
+    padding: 6px;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+.cfg-panel-list { max-height: 80px; }
+.cfg-panel-item { display: flex; align-items: center; gap: 4px; padding: 1px 0; }
+.cfg-panel-load { flex-shrink: 0; padding: 0 4px; min-height: 0; font-size: 7px; }
+/* .cfg-text sets 160px further down, wider than the bar */
+.cfg-settings-panel .cfg-panel-name { width: 100%; min-width: 0; box-sizing: border-box; }
+.cfg-panel-wide { width: 100%; padding: 4px 0; }
+.cfg-panel-buttons { display: flex; gap: 4px; }
+.cfg-panel-buttons .cfg-button { flex: 1 1 0; min-width: 0; padding: 1px 0; font-size: 7px; }
+.cfg-panel-manage { align-self: flex-end; padding: 0; color: var(--muted); font-size: 7px; background-color: transparent; border-width: 0; }
+.cfg-panel-manage:hover { color: var(--text-strong); }
+.cfg-panel-notice { color: var(--good, var(--muted)); font-size: 7px; text-align: center; }
+.cfg-config-box-title { color: var(--title); text-align: center; }
+.cfg-config-box-name { margin-bottom: 2px; color: var(--muted); font-size: 7px; text-align: center; }
+.cfg-config-saver { width: min(90vw, 240px); padding: 8px; background-color: var(--bg); border: 1px solid var(--accent); border-radius: 6px; }
+.cfg-config-saver-title { font-weight: bold; color: var(--title); margin-bottom: 4px; text-align: center; }
+.cfg-config-saver-name { width: 100%; margin-bottom: 4px; }
+.cfg-config-saver-error { color: var(--bad); font-size: 7px; margin-bottom: 4px; }
+.cfg-config-saver-current { margin-bottom: 4px; text-align: center; color: var(--muted); font-size: 7px; }
+.cfg-config-saver-subtitle { margin: 8px 0 2px 0; color: var(--title); text-align: center; }
+.cfg-config-saver-list { max-height: 90px; margin-bottom: 6px; }
+.cfg-config-saver-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; border-bottom: 1px solid var(--border); }
+.cfg-config-saver-item-name { flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-strong); }
+.cfg-config-saver-active { color: var(--accent-text); background-color: var(--guilib-control-accent, var(--accent)); border-color: var(--guilib-control-accent, var(--accent)); }
+.cfg-config-saver-save { color: var(--accent-text); background-color: var(--accent); border-color: var(--accent); }
 .cfg-details-since { margin-top: 4px; color: var(--dim); font-size: 7px; }
 .cfg-row.subsetting { margin-left: 10px; border-left-color: var(--border); border-radius: 0 3px 3px 0; }
 
