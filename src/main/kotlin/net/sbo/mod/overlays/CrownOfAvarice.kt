@@ -36,7 +36,9 @@ import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.game.ItemPrices
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object CrownOfAvarice {
     private const val MAX_COINS = 1_000_000_000L
     private const val RATE_REFRESH_MS = 5_000L

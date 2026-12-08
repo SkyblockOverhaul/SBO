@@ -16,7 +16,9 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.TickScheduler
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object HypixelModApi {
     var isOnHypixel: Boolean = false
     /** On the Alpha Network (or another non-production Hypixel server), where profiles are copies. */

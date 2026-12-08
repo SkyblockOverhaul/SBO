@@ -7,13 +7,15 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.overlay.Overlay
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import java.util.*
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object Legion {
     private var legionCount: Int = 0
     val overlay: Overlay = Overlay("legionOverlay", 10.0f, 10.0f)
     private val overlayText: OverlayTextLine = OverlayTextLine("")
 
-    fun init () {
+    fun init() {
         overlay.init()
         overlay.setCondition { General.legionOverlay }
         overlay.addLine(overlayText)

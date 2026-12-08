@@ -1,11 +1,16 @@
 package net.sbo.mod.processor
 
+import com.google.devtools.ksp.getDeclaredFunctions
+import com.google.devtools.ksp.isPrivate
 import com.google.devtools.ksp.processing.*
 import com.google.devtools.ksp.symbol.*
 import java.io.OutputStreamWriter
 
 private const val SBO_EVENT_ANNOTATION =
     "net.sbo.mod.utils.events.annotations.SboEvent"
+
+private const val SBO_MODULE_ANNOTATION =
+    "net.sbo.mod.utils.events.annotations.SboModule"
 
 private fun KSClassDeclaration.getClassHierarchy(): List<KSClassDeclaration> {
     val hierarchy = mutableListOf<KSClassDeclaration>()
@@ -25,8 +30,13 @@ class SboEventProcessor(
 ) : SymbolProcessor {
 
     private val generatedOwners = mutableSetOf<String>()
+    private val generatedModules = mutableSetOf<String>()
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
+        resolver.getSymbolsWithAnnotation(SBO_MODULE_ANNOTATION)
+            .filterIsInstance<KSClassDeclaration>()
+            .forEach(::writeModule)
+
         val symbols = resolver.getSymbolsWithAnnotation(SBO_EVENT_ANNOTATION)
 
         val classSymbols = symbols.filterIsInstance<KSFunctionDeclaration>()
@@ -151,5 +161,35 @@ class SboEventProcessor(
         }
 
         return deferredSymbols
+    }
+
+    /**
+     * Writes the name of a @SboModule object to sbo-modules/.
+     * The registry task turns these names into SboModules.initAll().
+     * Fails the build when the class is no object or has no fun init() that is not private.
+     */
+    private fun writeModule(clazz: KSClassDeclaration) {
+        val name = clazz.qualifiedName?.asString()
+            ?: return logger.error("Cannot resolve the name of this @SboModule", clazz)
+        if (name in generatedModules) return
+        if (clazz.classKind != ClassKind.OBJECT) {
+            return logger.error("@SboModule can only be used on objects: $name", clazz)
+        }
+        val init = clazz.getDeclaredFunctions().firstOrNull {
+            it.simpleName.asString() == "init" && it.parameters.isEmpty()
+        }
+        if (init == null || init.isPrivate()) {
+            return logger.error("@SboModule $name needs a fun init() without parameters that is not private", clazz)
+        }
+        val source = clazz.containingFile
+            ?: return logger.error("Cannot determine the source file of $name", clazz)
+
+        val file = codeGenerator.createNewFileByPath(
+            Dependencies(aggregating = false, source),
+            "sbo-modules/${name.replace('.', '/')}",
+            "txt"
+        )
+        OutputStreamWriter(file, Charsets.UTF_8).use { it.write(name) }
+        generatedModules.add(name)
     }
 }

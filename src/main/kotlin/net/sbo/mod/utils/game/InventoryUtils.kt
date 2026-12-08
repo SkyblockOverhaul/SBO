@@ -12,7 +12,9 @@ import net.minecraft.network.chat.Component
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.Item
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object InventoryUtils {
     private var currentItemId: String = "AIR"
     private var currentItemStartTime: Long = System.nanoTime()

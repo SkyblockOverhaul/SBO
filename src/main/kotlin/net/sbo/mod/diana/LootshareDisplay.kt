@@ -31,6 +31,7 @@ import net.sbo.mod.utils.math.NumberUtil.formatNumber
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.events.TickScheduler.sleep
+import net.sbo.mod.utils.events.annotations.SboModule
 
 private val NAME_CHECK_TIMEOUT_NS = TimeUnit.SECONDS.toNanos(1L)
 private val ATTACK_WINDOW_NS = TimeUnit.MILLISECONDS.toNanos(900L)
@@ -45,6 +46,7 @@ private val ATTACK_WINDOW_NS = TimeUnit.MILLISECONDS.toNanos(900L)
  * The label follows the real mob entity at its interpolated render position instead of the name armor stand,
  * so it does not lag behind when the mob moves. Only its height comes from the name stand, smoothed over time.
  */
+@SboModule
 object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     const val DEFAULT_TEXT = "Lootshare Secured"
     /** Ends every lootshare message, whatever text it has, so [LootshareParty] knows who lootshared. */

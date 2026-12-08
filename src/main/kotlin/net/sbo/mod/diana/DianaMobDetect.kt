@@ -38,7 +38,9 @@ import net.sbo.mod.settings.categories.General
 import kotlin.math.roundToInt
 import net.sbo.mod.utils.Player as SboPlayer
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object DianaMobDetect {
     private val cocoonedMobRegex = Pattern.compile("^§a§lCAUGHT!.*?You cocooned a (?<name>.+?)!.*$")
 

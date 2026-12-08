@@ -7,7 +7,9 @@ import net.sbo.mod.SBOKotlin
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.Http
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object UpdateChecker {
     private const val RECHECK_INTERVAL_HOURS = 8
     private const val RECHECK_INTERVAL_TICKS = 20 * 60 * 60 * RECHECK_INTERVAL_HOURS

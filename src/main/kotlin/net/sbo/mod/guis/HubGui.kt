@@ -41,7 +41,10 @@ import net.sbo.mod.settings.SettingsChanges
 import net.sbo.mod.utils.overlay.OverlayEditScreen
 import java.util.Collections
 import java.util.WeakHashMap
+import net.sbo.mod.utils.events.Register
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object HubGui {
     private val STYLES = listOf("sbo:ui/hub/hub.css", SboLook.STYLE)
 
@@ -99,10 +102,32 @@ object HubGui {
 
     private val escBackToHub: MutableSet<Screen> = Collections.newSetFromMap(WeakHashMap())
 
-    fun register() {
+    /** The words after /sbo that open the settings instead of the hub. */
+    private val SETTINGS_WORDS = listOf("settings", "config")
+
+    /**
+     * Registers /sbo and /sbosettings.
+     * /sbo opens the hub. /sbo settings opens the settings and can name a category or a search after it.
+     */
+    fun init() {
         // Fabric drops a screen's listeners when it initializes again (e.g. on resize)
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
             if (screen in escBackToHub) listenForEsc(screen)
+        }
+
+        Register.command("sbo", argName = "settings", completions = { previous ->
+            when {
+                previous.isEmpty() -> SETTINGS_WORDS
+                previous.size == 1 && previous[0].lowercase() in SETTINGS_WORDS -> settingsPages
+                else -> emptyList()
+            }
+        }) { args ->
+            val settings = args.firstOrNull()?.lowercase() in SETTINGS_WORDS
+            val rest = args.drop(1).joinToString(" ")
+            mc.schedule { if (settings) openSettings(rest) else open() }
+        }
+        Register.command("sbosettings", "sboconfig", argName = "category|search", completions = { if (it.isEmpty()) settingsPages else emptyList() }) { args ->
+            mc.schedule { openSettings(args.joinToString(" ")) }
         }
     }
 

@@ -17,7 +17,9 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.accessors.isSboVisible
 import net.sbo.mod.utils.render.RenderUtils2D
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object OverlayManager {
     val overlays = mutableListOf<HudElement>()
 

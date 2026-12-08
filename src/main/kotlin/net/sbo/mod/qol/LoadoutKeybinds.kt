@@ -11,6 +11,7 @@ import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.config.KeybindEntry
 import net.sbo.mod.settings.categories.Keybinds
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Keys to equip a loadout or change the page in Hypixel's Loadouts menu, without moving the mouse.
@@ -18,6 +19,7 @@ import java.util.concurrent.TimeUnit
  * Slot layout and page buttons like Odin's Loadout Keybinds (https://github.com/odtheking/Odin), skipping locked
  * and not yet customized loadouts and the 200 ms click cooldown like SkyHanni's (https://github.com/hannibal002/SkyHanni).
  */
+@SboModule
 object LoadoutKeybinds {
     /** The menu's title, "(1/3) Loadouts": the current page and the page count. */
     private val TITLE = Regex("""\((\d+)/(\d+)\) Loadouts?""")

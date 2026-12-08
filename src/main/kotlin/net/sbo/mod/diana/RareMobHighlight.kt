@@ -14,8 +14,10 @@ import net.sbo.mod.utils.events.impl.entity.EntityLoadEvent
 import net.sbo.mod.utils.events.impl.entity.EntityUnloadEvent
 import net.sbo.mod.utils.game.World.isValidEntityInHub
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Tracks rare Diana mobs and supplies their glow colors to Render Chest. */
+@SboModule
 object RareMobHighlight {
     private val NAME_CHECK_TIMEOUT_NS = TimeUnit.SECONDS.toNanos(1L)
 

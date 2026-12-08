@@ -65,6 +65,7 @@ private val kotlinLanguageVersion = providers.gradleProperty("kotlin.language.ve
 plugins {
     id("net.sbo.build-logic")
     java
+    idea
     kotlin("jvm")
     kotlin("plugin.serialization")
     alias(libs.plugins.loom)
@@ -207,7 +208,20 @@ val generateEventRegistry = tasks.register<GenerateSboEventRegistry>("generateSb
     listenerMetadata.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources/sbo-event-listeners")) {
         include("**/*.tsv")
     })
+    moduleMetadata.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources/sbo-modules")) {
+        include("**/*.txt")
+    })
     registryFile.set(layout.buildDirectory.file("generated/sbo-event-registry/net/sbo/mod/utils/events/SboEventGeneratedRegistry.kt"))
+}
+
+// compileKotlin gets the registry file directly, so IntelliJ does not see it through the source set.
+// Marking the folder here lets the IDE resolve SboEventGeneratedRegistry and SboModules.
+idea {
+    module {
+        val registryDir = layout.buildDirectory.dir("generated/sbo-event-registry").get().asFile
+        sourceDirs.add(registryDir)
+        generatedSourceDirs.add(registryDir)
+    }
 }
 
 tasks.named<JavaCompile>("compileJava") {

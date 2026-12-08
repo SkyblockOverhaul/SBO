@@ -9,12 +9,14 @@ import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import java.util.UUID
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Dev client only: /sbodevsupporter tests how other supporters look in singleplayer.
  * spawn puts a fake supporter with a sample customizer next to you. dungeon and leave fake the Hypixel mode for Turn off in instances.
  * remove takes the fake supporter away. Release builds never register it.
  */
+@SboModule
 object DevSupporterTest {
     private val uuid = UUID.fromString("00000000-0000-4000-8000-0000000000d5")
     private const val NAME = "FakeSupporter"

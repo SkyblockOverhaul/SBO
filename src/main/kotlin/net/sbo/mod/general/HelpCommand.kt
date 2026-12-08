@@ -6,7 +6,9 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import java.util.Locale
 import net.sbo.mod.diana.DianaRates
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object HelpCommand {
     val commands = arrayOf(
         mapOf("cmd" to "sbo", "desc" to "Open the SBO start screen: settings, party finder, sounds and more"),

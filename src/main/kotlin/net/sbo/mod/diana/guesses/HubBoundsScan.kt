@@ -30,6 +30,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Dev only (registered in development environments): measures the Hub island to update [ArrowGuessBurrow.HUB_BOUNDS]
@@ -45,6 +46,7 @@ import kotlin.math.sqrt
  * Needs the Chunk Cache with "Cache Hub Island Only" off, otherwise chunks outside [HubIsland] are never stored.
  * Grass counts like in [ArrowGuessBurrow]: a grass block with air directly above it.
  */
+@SboModule
 object HubBoundsScan {
     /** Loaded chunks are read within this many chunks around 0 0. */
     private const val CHUNK_RANGE = 50

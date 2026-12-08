@@ -34,8 +34,10 @@ import net.sbo.mod.utils.http.Http
 import java.util.regex.Pattern
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** The Diana tracker: reads the chat, pickup log and sacks and counts into the mayor, session and total tracker. */
+@SboModule
 object Tracker {
     private val dugOutMessageRegex = Regex("^(.*?) §eYou just dug out(.*?)$")
     internal val rareDropMessage: Pattern = Pattern.compile("^§6§lRARE DROP! (.*?)$")

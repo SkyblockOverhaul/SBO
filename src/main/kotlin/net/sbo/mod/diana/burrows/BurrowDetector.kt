@@ -21,7 +21,9 @@ import java.util.regex.Pattern
 import java.util.concurrent.TimeUnit
 import net.minecraft.core.particles.ParticleTypes as MCParticleTypes
 import net.sbo.mod.diana.DianaState
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object BurrowDetector {
     private val deathMessageRegex = Regex("""^§c ☠ §7You .+$""")
 

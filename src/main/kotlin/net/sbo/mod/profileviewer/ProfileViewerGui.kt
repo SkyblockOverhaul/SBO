@@ -65,7 +65,9 @@ import net.sbo.mod.utils.time.TimeUtil
 import java.util.Locale
 import kotlin.random.Random
 import net.sbo.mod.utils.math.NumberUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object ProfileViewerGui {
     private val STYLES = listOf("sbo:ui/partyfinder/partyfinder.css", "sbo:ui/profileviewer/profileviewer.css", SboLook.STYLE)
     private const val KOFI_URL = "https://ko-fi.com/skyblock_overhaul"
@@ -143,7 +145,7 @@ object ProfileViewerGui {
         GuiLib.open(App, STYLES, title = "SBO Profile Viewer")
     }
 
-    fun register() {
+    fun init() {
         Register.command("sbopv", "spv", "sboprofileviewer", "sbocheck", "sboc", argName = "player|party", completions = { previous ->
             if (previous.isEmpty()) listOf("party") + mc.level?.players().orEmpty().map { it.gameProfile.name } else emptyList()
         }) { args ->

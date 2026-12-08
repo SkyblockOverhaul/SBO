@@ -38,7 +38,9 @@ import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object PartyFinderGui {
     private val STYLES = listOf("sbo:ui/partyfinder/partyfinder.css", SboLook.STYLE)
     private const val KOFI_URL = "https://ko-fi.com/skyblock_overhaul"
@@ -76,7 +78,7 @@ object PartyFinderGui {
         open()
     }
 
-    fun register() {
+    fun init() {
         Register.command("sbopf") { mc.schedule { open() } }
     }
 

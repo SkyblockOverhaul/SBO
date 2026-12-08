@@ -15,12 +15,14 @@ import net.sbo.mod.utils.math.SboVec
 import java.util.concurrent.TimeUnit
 import kotlin.math.floor
 import kotlin.time.Duration.Companion.hours
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Sends the blocks this player dug a particle-confirmed burrow from to the SBO backend, which adds them to one count
  * per block (no player data) to map where burrows spawn. Only while the backend collects, it is switched on for one
  * Diana mayor term; nothing is kept on disk.
  */
+@SboModule
 object BurrowMap {
     private const val SEND_TICKS = 20 * 60
     /** BURROW_UPLOAD_MAX_DIGS of the backend. */

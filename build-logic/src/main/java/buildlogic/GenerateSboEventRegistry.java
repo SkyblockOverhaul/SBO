@@ -24,25 +24,53 @@ public abstract class GenerateSboEventRegistry extends DefaultTask {
     @PathSensitive(PathSensitivity.RELATIVE)
     public abstract ConfigurableFileCollection getListenerMetadata();
 
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    public abstract ConfigurableFileCollection getModuleMetadata();
+
     @OutputFile
     public abstract RegularFileProperty getRegistryFile();
 
     @TaskAction
     public final void generate() throws IOException {
-        final var metadata = new TreeMap<String, Path>();
-        getListenerMetadata().getAsFileTree().visit(details -> {
-            if (!details.isDirectory()) {
-                final var path = details.getRelativePath().getPathString();
-                metadata.put(path.replace('/', '.'), details.getFile().toPath());
-            }
-        });
+        final var listeners = sortedFiles(getListenerMetadata());
+        final var modules = sortedFiles(getModuleMetadata());
 
-        final var source = generateSource(metadata.values());
+        final var source = generateSource(listeners.values()) + generateModules(modules.values());
         final var output = getRegistryFile().get().getAsFile().toPath();
         Files.createDirectories(output.getParent());
         if (!Files.exists(output) || !Files.readString(output).equals(source)) {
             Files.writeString(output, source);
         }
+    }
+
+    /** The files sorted by their relative path, so the generated code does not depend on the file system order. */
+    private static TreeMap<String, Path> sortedFiles(ConfigurableFileCollection files) {
+        final var sorted = new TreeMap<String, Path>();
+        files.getAsFileTree().visit(details -> {
+            if (!details.isDirectory()) {
+                final var path = details.getRelativePath().getPathString();
+                sorted.put(path.replace('/', '.'), details.getFile().toPath());
+            }
+        });
+        return sorted;
+    }
+
+    /** SboModules.initAll() calls init() of every @SboModule object, sorted by full class name. */
+    static String generateModules(Iterable<Path> metadata) throws IOException {
+        final var source = new StringBuilder("""
+
+                internal object SboModules {
+                    fun initAll() {
+                """);
+        for (final var path : metadata) {
+            for (final var line : Files.readAllLines(path)) {
+                if (!line.isBlank()) {
+                    source.append("        ").append(line.strip()).append(".init()\n");
+                }
+            }
+        }
+        return source.append("    }\n}\n").toString();
     }
 
     static String generateSource(Iterable<Path> metadata) throws IOException {

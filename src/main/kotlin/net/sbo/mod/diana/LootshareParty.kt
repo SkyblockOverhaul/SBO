@@ -24,12 +24,14 @@ import java.util.regex.Pattern
 import net.sbo.mod.settings.categories.General
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * While a rare mob is around, lists the party with who lootshared it: red until they sent the
  * lootshare party message from [LootshareDisplay] (ends in its marker), aqua after. Whoever shared the
  * mob's coords in party chat is shown as the spawner, they always get the loot.
  */
+@SboModule
 object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trackers.TrackerLook.LOOTSHARE, { RareMobs.lootsharePartyOverlay },
     y = 60f,
     allowedScreens = listOf(CHAT_SCREEN_FILTER),

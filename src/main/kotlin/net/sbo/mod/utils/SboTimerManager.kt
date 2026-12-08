@@ -8,6 +8,7 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KMutableProperty1
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * The trackers pause after this many seconds without a tracked burrow, mob or drop, the same for everyone.
@@ -18,6 +19,7 @@ internal const val AFK_TIMEOUT_SECONDS = 15L
 
 internal fun getInactivityLimitNanos(): Long = TimeUnit.SECONDS.toNanos(AFK_TIMEOUT_SECONDS)
 
+@SboModule
 object SboTimerManager {
     private val activeTimers = mutableSetOf<SBOTimer>()
     // The trackers are read on every use, DataManager can swap them (alpha data)

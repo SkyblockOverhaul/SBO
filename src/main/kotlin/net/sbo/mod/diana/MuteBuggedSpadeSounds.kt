@@ -6,10 +6,6 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.settings.categories.Burrows
 
 object MuteBuggedSpadeSounds {
-    fun init() {
-        // nothing for now, init() called for class loading to occur
-    }
-
     /**
      * Adapted from https://github.com/hannibal002/SkyHanni/blob/b06eb22e41436d73538c89ab6fc05154e7ee2b80/src/main/java/at/hannibal2/skyhanni/features/event/diana/MuteBuggedSpade.kt#L14
      */

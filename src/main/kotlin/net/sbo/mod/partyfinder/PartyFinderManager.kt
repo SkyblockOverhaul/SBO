@@ -42,7 +42,9 @@ import net.sbo.mod.utils.http.SboApi
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object PartyFinderManager {
     const val NOTE_MAX_LENGTH = 100
     // The party list shows two lines of a note

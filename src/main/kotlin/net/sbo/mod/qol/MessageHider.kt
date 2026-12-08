@@ -3,7 +3,9 @@ package net.sbo.mod.qol
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.events.Register
 import java.util.regex.Pattern
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object MessageHider {
     /** [noFormatting] matches the text without color codes. */
     private data class HideRule(val pattern: Pattern, val noFormatting: Boolean = false, val isEnabled: () -> Boolean)

@@ -38,12 +38,14 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 import net.sbo.mod.diana.DianaState
+import net.sbo.mod.utils.events.annotations.SboModule
 
 private const val RARE_MOB_STALE_TICKS = 20
 private const val RARE_MOB_VALIDATION_DISTANCE = 25.0
 private const val CLOSE_SPADE_GUESS_DISTANCE = 15.0
 private const val MAX_GUESS_CHAIN_LINES = 3
 
+@SboModule
 object WaypointManager {
     private val sharedCoordinatesRegex = Regex("^(?<channel>.*> )?(?<playerName>.+?)[§&][f7]: (?:[§&]r)?(?:\\[SBO\\] )?x: (?<x>[^ ,]+),? y: (?<y>[^ ,]+),? z: (?<z>[^ ,]+)(?<trailing>.*)$")
     private val zeroHealth = Regex("""(?<![\d.,])0+(?:\.0+)?[KMB]?\s*/\s*(?=\d)""")

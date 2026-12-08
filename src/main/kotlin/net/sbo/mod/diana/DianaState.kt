@@ -16,8 +16,10 @@ import net.sbo.mod.utils.game.isDianaSpade
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.math.SboVec.Companion.toSboVec
 import net.sbo.mod.utils.waypoint.WaypointManager.removeNearbyRareMobWaypointAt
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Diana state while hunting: the spade in the inventory, lootshares, recent mob deaths and sack tracking. */
+@SboModule
 object DianaState {
     private var lastLootShare: Long = 0L
     var allowSackTracking: Boolean = true

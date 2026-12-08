@@ -28,6 +28,7 @@ import java.io.File
 import java.io.InputStreamReader
 import java.nio.file.Files
 import java.nio.file.Path
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * The info report: mod conflicts, i.e. SBO hooks another mod broke (see [MixinHealth]) and the mods that change the same
@@ -37,6 +38,7 @@ import java.nio.file.Path
  * Saved to info-report.json; when a hook is broken the player is told once and can send the report to the SBO Discord
  * with a click, `/sboinforeport` shows and sends it by hand.
  */
+@SboModule
 object ModConflicts {
     private const val COMMAND = "sboinforeport"
     private const val FILE_NAME = "info-report.json"

@@ -23,6 +23,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.Base64
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Burrows and playtime of each SkyBlock profile per mayor term, counted apart from the Diana trackers.
@@ -40,6 +41,7 @@ import java.util.Base64
  *
  * Modifying this code can get you banned from the SBO API.
  */
+@SboModule
 internal object EventRecord {
     internal const val FILE = "eventRecord.dat"
     private const val SEPARATOR = "---"

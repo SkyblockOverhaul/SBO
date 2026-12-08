@@ -24,6 +24,7 @@ import net.sbo.mod.utils.game.World
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KMutableProperty1
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** An event party type that is running, or starts soon when startsInMs is set. */
 private data class PartyEventHint(val event: String, val partyType: String, val subType: String, val label: String, val startsInMs: Long?) {
@@ -125,6 +126,7 @@ private object PartyEventRules {
  * Players who start something alone that others do in parties, like placing a Summoning Eye, also get a reminder for those parties.
  * Each kind of reminder is shown at most once every 2 days.
  */
+@SboModule
 object PartyEventHints {
     // Short, because a check only requests the party types from the server when the cached ones are outdated
     private const val CHECK_TICKS = 20 * 5

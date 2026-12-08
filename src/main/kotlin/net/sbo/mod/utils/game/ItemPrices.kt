@@ -15,8 +15,10 @@ import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.http.Http
 import net.sbo.mod.utils.http.SboApi
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Item prices from the bazaar, the auction house and NPCs. */
+@SboModule
 object ItemPrices {
     private var priceDataAh: Map<String, Long> = emptyMap()
     private val AH_RETRY_NANOS = TimeUnit.MINUTES.toNanos(1)

@@ -17,7 +17,9 @@ import java.util.regex.Pattern
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.game.InventoryUtils
 import net.sbo.mod.utils.game.ScoreBoard
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object Pickuplog {
     private val OVERLAY_LINE_LIFETIME_NANOS = TimeUnit.SECONDS.toNanos(6)
 

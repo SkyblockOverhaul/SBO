@@ -22,6 +22,7 @@ import net.sbo.mod.utils.waypoint.Waypoint
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 import kotlin.math.*
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Guesses the burrow the spade points at from its dripping lava trail, see [SpadeCurve]. Measured in game this gives the
@@ -34,6 +35,7 @@ import kotlin.math.*
  * [NO_PARTICLE_TICKS] ticks with no burrow found at it (its particles would show there) is removed, like arrow guesses.
  * Only with Close Burrow Detection, without it no burrow is ever found from its particles.
  */
+@SboModule
 object PreciseGuessBurrow {
     private val particleLocations = mutableListOf<SboVec>()
     private var lastLavaParticle: Long = 0

@@ -35,7 +35,9 @@ import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.game.ItemPrices
 import net.sbo.mod.utils.math.NumberUtil
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLook.LOOT, { Trackers.lootTracker != Trackers.TrackerMode.OFF }) {
     private var isSellTypeHovered = false
     private val timerLine: OverlayTextLine = OverlayTextLine("")

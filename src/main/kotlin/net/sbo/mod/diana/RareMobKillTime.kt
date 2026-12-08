@@ -10,8 +10,10 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.time.TimeUtil
 import net.sbo.mod.utils.waypoint.WaypointManager
 import kotlin.time.Duration
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Tracks rare-mob combat time separately from the cocoon hatch animation. */
+@SboModule
 object RareMobKillTime {
     private const val HATCH_LOOKUP_TIMEOUT_NS = 20_000_000_000L
     private val mobTimers = mutableMapOf<String, MutableList<MobTimer>>()

@@ -7,7 +7,9 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object TabList {
     /**
      * Holds cached tab lines, rebuilt only when the tab list changed.

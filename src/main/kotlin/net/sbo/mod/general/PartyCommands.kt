@@ -25,7 +25,9 @@ import java.text.SimpleDateFormat
 import java.util.*
 import net.sbo.mod.diana.DianaRates
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object PartyCommands {
     // How to add a new party command:
     //   PartyCommand(listOf("!alias"), { settings.dianaPartyCommands }) { "Response" }
