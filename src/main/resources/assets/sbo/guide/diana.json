@@ -197,7 +197,7 @@
     }
   ],
   "magicFind": {
-    "max": 101.5,
+    "max": 105.5,
     "sources": [
       { "name": "Crown of Avarice", "group": "Setup", "mf": "9 to 10", "value": 9, "full": 10, "slot": "helmet", "price": "CROWN_OF_AVARICE", "scope": "Mythological" },
       { "name": "Golden Fleece", "group": "Setup", "mf": "5", "value": 5, "slot": "cloak", "price": "GOLDEN_FLEECE", "scope": "Mythological" },
@@ -207,6 +207,7 @@
       { "name": "Looting VII", "group": "Setup", "mf": "25", "value": 25, "stats": "Daedalus Blade", "slot": "weapon", "enchant": "looting", "level": 7, "price": "LOOTING_7" },
       { "name": "Pulse Heirloom", "group": "Accessories", "mf": "2", "value": 2, "stats": "Pulse", "price": "PULSE_RING", "buy": "Pulse Ring", "item": "PULSE_RING" },
       { "name": "Anguish Artifact", "group": "Accessories", "mf": "1.5", "value": 1.5, "stats": "Anguish", "price": "ANGUISH_ARTIFACT", "item": "ANGUISH_ARTIFACT" },
+      { "name": "Four-leaf Clover", "group": "Accessories", "mf": "4", "value": 4, "stats": "Four-leaf Clover", "price": "FOUR_LEAF_CLOVER", "item": "FOUR_LEAF_CLOVER" },
       { "name": "Bestiary Talisman", "group": "Accessories", "mf": "1", "value": 1, "stats": "Beastslayer|Bestiary Talisman", "item": "BEASTSLAYERS_CODEX", "obtain": "Obtain" },
       { "name": "Combat 60", "group": "Buffs and progress", "mf": "20", "value": 20, "stats": "Combat Skill", "grind": true, "skill": "combat", "skillLevel": 60 },
       { "name": "Booster Cookie", "group": "Buffs and progress", "mf": "10", "value": 10, "stats": "Booster Cookie", "price": "BOOSTER_COOKIE" },
