@@ -25,7 +25,7 @@ object KeyInput {
     /** Whether [key] is held, always false while a screen is open. */
     fun isDown(key: InputConstants.Key): Boolean {
         // A button released while a screen was open never reaches the key mappings
-        if (mc.screen != null) {
+        if (mc.gui.screen() != null) {
             mouseDown.clear()
             return false
         }

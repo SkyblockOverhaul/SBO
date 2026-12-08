@@ -114,7 +114,7 @@ internal object ShardStock {
      */
     @SboEvent
     fun onTick(event: TickEvent) {
-        val screen = (mc.screen as? AbstractContainerScreen<*>)
+        val screen = (mc.gui.screen() as? AbstractContainerScreen<*>)
             ?.takeIf { it.title.string.removeFormatting().contains(MENU_TITLE) }
         if (screen !== openScreen) {
             openScreen?.takeIf { ticks >= READ_EVERY_TICKS }?.let(::read)

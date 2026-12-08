@@ -17,6 +17,7 @@ import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.World
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Lightweight Bobby for the Hub: chunks the server unloads are kept in memory and rendered as fake chunks,
@@ -32,6 +33,7 @@ import java.util.concurrent.TimeUnit
  * optionally only the Hub island and only while the client render distance is above the server's,
  * memory only (cleared on disconnect) unless [General.chunkCachePersistent] saves them with [ChunkCacheDisk].
  */
+@SboModule
 object HubChunkCache {
     /** Wait after a level change before trusting the tab list area, it still shows the old server at first. */
     private val CONFIRM_DELAY_NANOS = TimeUnit.SECONDS.toNanos(3)
@@ -76,7 +78,7 @@ object HubChunkCache {
     private val diskDirty = HashSet<String>()
 
     fun init() {
-        Register.onTick(1) { tick() }
+        Register.onTick { tick() }
     }
 
     @JvmStatic
@@ -99,7 +101,7 @@ object HubChunkCache {
      */
     @JvmStatic
     fun hidesChunk(chunkX: Int, chunkZ: Int): Boolean =
-        isActive() && World.isInHub() && renderHubIslandOnlyEnabled() && !HubIsland.contains(chunkX, chunkZ)
+        World.isInHub() && renderHubIslandOnlyEnabled() && !HubIsland.contains(chunkX, chunkZ)
 
     /** Debug line for F3, appended to the client chunk cache stats. */
     @JvmStatic

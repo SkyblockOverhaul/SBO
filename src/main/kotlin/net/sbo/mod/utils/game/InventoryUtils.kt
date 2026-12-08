@@ -12,7 +12,9 @@ import net.minecraft.network.chat.Component
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.Item
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object InventoryUtils {
     private var currentItemId: String = "AIR"
     private var currentItemStartTime: Long = System.nanoTime()
@@ -24,7 +26,7 @@ object InventoryUtils {
     private val RECENT_HOLD_NS = TimeUnit.MILLISECONDS.toNanos(200L)
 
     fun init() {
-        Register.onTick(1) {
+        Register.onTick {
             val client = SBOKotlin.mc
             if (client.player == null) return@onTick
             if (!World.isInSkyblock()) return@onTick

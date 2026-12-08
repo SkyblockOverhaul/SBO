@@ -232,7 +232,7 @@ internal data class TechniqueSection(val title: String, val parts: List<Techniqu
  * @property item a Skyblock id. The source is there when the player has that item anywhere. It is read from the
  * profile with the accessory bag unless /stats was read later
  * @property price the Skyblock id that is priced when the source is missing
- * @property fixedPrice coins for a source that is not on the bazaar or the auction house like Divine Gift from Shen
+ * @property fixedPrice fixed cost in coins for the listed stat gain
  * @property priceNote where [fixedPrice] comes from, shown on hover
  * @property obtain a short word for how to get a source that has no price like "Brew" or "Carnival"
  * @property profileFirst the [api] value counts even when /stats was read later, because /stats shows only part of it

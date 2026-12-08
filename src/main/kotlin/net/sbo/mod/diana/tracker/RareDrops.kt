@@ -8,6 +8,7 @@ import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import net.sbo.mod.utils.medal.MedalIntegration
@@ -124,8 +125,10 @@ internal object RareDrops {
                 DropAnnouncer.playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume)
             }
 
+            drop.contains("Crown of Greed") -> DropAnnouncer.onRareDrop("Crown of Greed", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind)
+
             // sound played by onRareDrop for hilt
-            drop.contains("Hilt of Revelations") -> DropAnnouncer.onRareDrop("Hilt of Revelations", showMessageOrTitle = false, trackLootshare = false, magicFind = magicFind)
+            drop.contains("Hilt of Revelations") -> DropAnnouncer.onRareDrop("Hilt of Revelations", showMessageOrTitle = Drops.hiltDropMessage, trackLootshare = false, magicFind = magicFind, actuallyRare = false)
         }
         DataManager.save(DataManager::sboData)
         DataManager.save(DataManager::dianaStatsData)

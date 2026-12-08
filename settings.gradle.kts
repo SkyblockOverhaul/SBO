@@ -1,3 +1,5 @@
+import java.nio.file.Files
+
 pluginManagement {
     includeBuild("build-logic")
 
@@ -63,6 +65,8 @@ listOf(
     include(":$version")
     project(":$version").apply {
         projectDir = file("versions/$version")
+        // A clean checkout can lack a version directory when it has no version-specific files.
+        Files.createDirectories(projectDir.toPath())
         buildFileName = "../../build.gradle.kts"
     }
 }

@@ -4,6 +4,7 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.waypoint.Waypoint
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 
@@ -121,23 +122,21 @@ object ChainTracker {
         val now = System.nanoTime()
         val waypoints = WaypointManager.getAllGuessesAndBurrows()
         steps.removeAll { step ->
-            now - step.time > EXPIRE_NANOS || waypoints.none { step.distanceTo(it.pos) <= MATCH_DISTANCE }
+            now - step.time > EXPIRE_NANOS || waypoints.none { it.text != "Start" && step.distanceTo(it.pos) <= MATCH_DISTANCE }
         }
         val currentSpadeStep = spadeStep
         if (currentSpadeStep != null && currentSpadeStep !in steps) spadeStep = null
     }
 
-    /**
-     * Whether the waypoint at [pos] is the end of its chain.
-     * @param pos  The position to check if waypoint at that position is end of the chain.
-     * @param type The waypoint's type. Burrows are often close together, so of the known burrows only the one closest to
-     * the chain end step is it.
-     */
-    fun isChainEnd(pos: SboVec, type: String): Boolean {
-        val step = nearest(pos)?.takeIf { it.isChainEnd } ?: return false
-        if (type != "burrow") return true
-        val distance = step.distanceTo(pos)
-        return WaypointManager.getWaypointsOfType("burrow").none { step.distanceTo(it.pos) < distance }
+    /** Whether the waypoint ends its chain. A Start burrow always begins a chain. */
+    fun isChainEnd(waypoint: Waypoint): Boolean {
+        val step = nearest(waypoint.pos)?.takeIf { it.isChainEnd } ?: return false
+        if (waypoint.type != "burrow") return true
+        if (waypoint.text == "Start") return false
+        val distance = step.distanceTo(waypoint.pos)
+        return WaypointManager.getWaypointsOfType("burrow").none {
+            it.text != "Start" && step.distanceTo(it.pos) < distance
+        }
     }
 
     /** The step of the guess at [pos], if known. */

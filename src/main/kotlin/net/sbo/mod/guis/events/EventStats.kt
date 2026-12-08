@@ -249,7 +249,9 @@ internal fun profitSlices(data: DianaTracker, tables: Map<String, StatTable>): L
         .filter { it.extraNumber > 0 }
         .groupBy { it.label.removeSuffix(" (LS)") }
         .map { (label, lines) -> Slice(label, lines.sumOf { it.extraNumber.toLong() }, NumberUtil.formatNumber(lines.sumOf { it.number })) }
-    val coins = tables["coins"]?.stats.orEmpty().filter { it.number > 0 }.map { Slice(it.label, it.number.toLong()) }
+    val coins = tables["coins"]?.stats?.asSequence().orEmpty()
+        .filter { it.number > 0 }
+        .map { Slice(it.label, it.number.toLong()) }
     val coa = DianaLoot.coaProfit(data).takeIf { it > 0 }?.let { Slice("§6CoA Profit", it) }
     return (drops + coins + listOfNotNull(coa)).sortedByDescending { it.coins }
 }

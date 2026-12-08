@@ -24,6 +24,7 @@ import net.sbo.mod.guis.look.SboThemes
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.settings.categories.Themes
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 
 internal data class SettingsProps(
     val favorites: List<String>,

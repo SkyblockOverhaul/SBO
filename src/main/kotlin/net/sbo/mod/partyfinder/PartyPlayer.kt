@@ -12,7 +12,9 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.SboApi
 import net.sbo.mod.utils.time.TimeUtil
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object PartyPlayer {
     var stats: AchievementStats = AchievementStats()
     private var lastCacheBypass: Long = 0

@@ -14,7 +14,9 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiMouseClickBefore
 import java.util.regex.Pattern
 import net.sbo.mod.utils.events.TickScheduler
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object SphinxSolver {
     private var currentSession: SphinxSession? = null
 

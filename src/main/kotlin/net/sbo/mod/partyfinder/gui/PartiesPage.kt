@@ -50,6 +50,7 @@ import net.sbo.mod.partyfinder.gui.PartyFinderGui.message
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyListFilter
 import net.sbo.mod.utils.TextUtil
 import java.util.UUID

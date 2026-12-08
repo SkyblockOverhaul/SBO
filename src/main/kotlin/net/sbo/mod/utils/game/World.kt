@@ -14,7 +14,7 @@ object World {
     private var isInSkyblock = false
 
     init {
-        Register.onTick(1) {
+        Register.onTick {
             isInSkyblock = Debug.alwaysInSkyblock || ScoreBoard.getTitle().contains("SKYBLOCK")
         }
     }

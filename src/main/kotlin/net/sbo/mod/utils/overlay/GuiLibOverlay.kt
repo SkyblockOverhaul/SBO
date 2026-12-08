@@ -74,7 +74,7 @@ class GuiLibOverlay(
 
     override fun overlayClicked(mouseX: Double, mouseY: Double) {
         if (!World.isInSkyblock()) return
-        if (!allowedScreens.any { it(mc.screen) }) return
+        if (!allowedScreens.any { it(mc.gui.screen()) }) return
         if (!isOverOverlay(mouseX, mouseY)) return
         elementClick?.let { click -> idAt(mouseX, mouseY)?.let(click) }
         val action = clickAction ?: return
@@ -114,7 +114,7 @@ class GuiLibOverlay(
 
     private fun drawTooltip(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
         val tooltip = tooltip ?: return
-        if (!allowedScreens.any { it(mc.screen) } || !isOverOverlay(mouseX, mouseY)) return
+        if (!allowedScreens.any { it(mc.gui.screen()) } || !isOverOverlay(mouseX, mouseY)) return
         val text = idAt(mouseX, mouseY)?.let(tooltip) ?: return
         RenderUtils2D.drawHoveringString(drawContext, text, mouseX, mouseY, mc.font)
     }

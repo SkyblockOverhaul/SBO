@@ -43,7 +43,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object CloudSync {
     /**
      * Two cloud saves for now, on the SBO server they are slots:

@@ -15,7 +15,9 @@ import net.sbo.mod.utils.waypoint.WaypointManager
 import net.minecraft.world.InteractionResult
 import net.sbo.mod.utils.math.SboVec.Companion.toSboVec
 import java.util.regex.Pattern
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object DianaEvents {
     var lastBlockClicked: SboVec? = null
         private set

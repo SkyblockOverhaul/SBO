@@ -1,6 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.data.configs.diana
 
-import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.events.annotations.CommonCode
 
 /**
  * The Diana drop counters of one SkyBlock profile: mobs since a rare drop, back to back drops, the highest Magic Find,
@@ -63,6 +65,4 @@ data class DianaStatsData(
     var b2bLootingLs: Boolean = false,
 
     var currentCoaUuid: String = "",
-) {
-    fun save() = DataManager.save(DataManager::dianaStatsData)
-}
+)

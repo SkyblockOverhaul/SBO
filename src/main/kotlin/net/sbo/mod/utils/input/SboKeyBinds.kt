@@ -38,7 +38,7 @@ object SboKeyBinds {
         },
         Action({ Keybinds.sphinxSolverKey }) { SphinxSolver.solve() },
         Action({ Keybinds.clearRareMobWorldWaypointsKey }) { WaypointManager.removeRareMobAndWorldWaypoints() },
-        Action({ Keybinds.dianaGuideKey }) { if (mc.screen == null) GuideGui.open() },
+        Action({ Keybinds.dianaGuideKey }) { if (mc.gui.screen() == null) GuideGui.open() },
     )
 
     @SboEvent
@@ -64,7 +64,7 @@ object SboKeyBinds {
      */
     @JvmStatic
     fun controlsButton(screen: Screen): Button =
-        Button.builder(Component.translatable("sbo.controls.keybinds")) { HubGui.openSettings(Keybinds) { mc.setScreen(screen) } }
+        Button.builder(Component.translatable("sbo.controls.keybinds")) { HubGui.openSettings(Keybinds) { mc.gui.setScreen(screen) } }
             .tooltip(Tooltip.create(Component.translatable("sbo.controls.keybinds.tooltip")))
             .build()
 }

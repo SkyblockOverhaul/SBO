@@ -28,8 +28,10 @@ import net.sbo.mod.utils.data.configs.diana.DianaTrackerMayorData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.math.NumberUtil
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** All Diana events: the running one, the past ones and the total, each with details. */
+@SboModule
 object EventsGui {
     private val STYLES = listOf("sbo:ui/events/events.css", SboLook.STYLE)
     private val SORTS = linkedMapOf("year" to "Year", "profit" to "Profit", "profitPerHour" to "Profit/h", "chimeras" to "Chimeras")
@@ -41,7 +43,7 @@ object EventsGui {
         GuiLib.open(App, STYLES, title = "SBO Events")
     }
 
-    fun register() {
+    fun init() {
         Register.command("sboevents", "sboapastdianaevents", "sbopevents", "sbopastevents", "sbopde") { mc.schedule { open() } }
     }
 

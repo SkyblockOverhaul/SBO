@@ -4,7 +4,9 @@ import net.sbo.mod.SBOKotlin
 import net.sbo.mod.utils.data.MayorResponse
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.Http
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object Mayor {
     /** Early Spring 1st, Year 1 */
     private const val SKYBLOCK_EPOCH_MILLIS = 1560275700000L

@@ -7,10 +7,8 @@ import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaMobs
 import net.sbo.mod.overlays.DianaStats
 import net.sbo.mod.overlays.MagicFind
-import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.settings.categories.Trackers
-import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.diana.DianaState.allowSackTracking
 import net.sbo.mod.diana.DianaState.dianaMobDiedRecently
 import net.sbo.mod.diana.DianaState.gotLootShareRecently
@@ -33,14 +31,16 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.GameCloseEvent
 import net.sbo.mod.utils.game.World.isInSkyblock
 import net.sbo.mod.utils.http.Http
-import net.sbo.mod.utils.time.TimeUtil
 import java.util.regex.Pattern
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** The Diana tracker: reads the chat, pickup log and sacks and counts into the mayor, session and total tracker. */
+@SboModule
 object Tracker {
     private val dugOutMessageRegex = Regex("^(.*?) §eYou just dug out(.*?)$")
+    internal val rareDropMessage: Pattern = Pattern.compile("^§6§lRARE DROP! (.*?)$")
 
     private val otherDrops = listOf("ENCHANTED_ANCIENT_CLAW", "ANCIENT_CLAW", "ENCHANTED_GOLD")
     private val sackDrops = listOf("Enchanted Gold", "Ancient Claw", "Enchanted Ancient Claw")
@@ -136,7 +136,7 @@ object Tracker {
             true
         }
 
-        Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! (.*?)$")) { _, matchResult ->
+        Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
             RareDrops.onChatDrop(matchResult.group(1))
             true
         }
@@ -180,45 +180,6 @@ object Tracker {
             DianaLoot.resetSession()
             // The sessions of the other SkyBlock profiles start over as well
             ProfileData.clearOthers(ProfileData.SESSION)
-        }
-    }
-
-    fun trackWithPickuplog(item: Item) {
-        val createdAt = item.creation
-        val secondsPassedSinceCreation = TimeUtil.getSecondsPassed(createdAt)
-
-        if (secondsPassedSinceCreation <= 6) {
-            trackWithPickuplog(item.itemId)
-            return
-        }
-
-        if (Debug.debugOnlyMessages) {
-            val timeStatus = when {
-                TimeUtil.isSynchronized -> "NTP synchronized, uncertainty≈${TimeUtil.synchronizationUncertaintyMillis}ms"
-                TimeUtil.synchronizationFailed -> "NTP synchronization FAILED"
-                else -> "NTP synchronization pending"
-            }
-
-            Chat.chat(
-                "SBO(debug): not tracking item with creation older than 6 seconds. " +
-                    "secondsPassedSinceCreation=$secondsPassedSinceCreation," +
-                    "createdAt=$createdAt," +
-                    "time=$timeStatus"
-            )
-        }
-    }
-
-    private fun trackWithPickuplog(itemId: String) {
-        when (itemId) {
-            "HILT_OF_REVELATIONS" -> DropAnnouncer.onRareDrop("Hilt of Revelations", showMessageOrTitle = Drops.hiltDropMessage,
-                trackLootshare = false,
-                magicFind = 0,
-                actuallyRare = false // makes it show the chat message but not the title
-            )
-            "CROWN_OF_GREED" -> DropAnnouncer.onRareDrop("Crown of Greed", showMessageOrTitle = true,
-                trackLootshare = false,
-                magicFind = 0
-            )
         }
     }
 

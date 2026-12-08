@@ -23,7 +23,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.Semaphore
 import javax.sound.sampled.*
 import kotlin.math.log10
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object SoundHandler {
     val SUPPORTED_EXTENSIONS = setOf(".ogg", ".mp3", ".wav", ".au", ".aif", ".aiff")
     private const val SOUND_DIR_PATH = "config/sbo/sounds"
@@ -192,8 +194,8 @@ object SoundHandler {
             ?.filter { it.isFile && SUPPORTED_EXTENSIONS.any { ext -> it.name.endsWith(ext, ignoreCase = true) } }
             ?.map { it.name }
             ?.sorted()
-            ?.toList()
             .orEmpty()
+            .toList()
     }
 
     /** Converts linear volume (0-1) to decibels for audio control */

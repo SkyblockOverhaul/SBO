@@ -14,8 +14,10 @@ import net.sbo.mod.utils.data.cloud.CloudSync
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.ScoreBoard
 import net.sbo.mod.utils.game.TabList
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** The player's own stats per party target, for "can I join?". They come from PlayerStatsCache, every category in one request. */
+@SboModule
 object OwnStats {
     private val profileIdRegex = Regex("^Profile ID: ([0-9a-fA-F-]{32,36})$")
     private val profileNameRegex = Regex("""^(?:You are playing on profile|Your profile was changed to): (\w+)(?: \(.+\))?$""")

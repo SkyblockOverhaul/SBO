@@ -2,7 +2,6 @@ package net.sbo.mod.general
 
 import net.sbo.mod.SBOKotlin
 import net.sbo.mod.diana.DianaStats
-import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.partyfinder.StatReporter
@@ -24,10 +23,11 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.*
-import java.util.concurrent.TimeUnit
 import net.sbo.mod.diana.DianaRates
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object PartyCommands {
     // How to add a new party command:
     //   PartyCommand(listOf("!alias"), { settings.dianaPartyCommands }) { "Response" }
@@ -212,11 +212,10 @@ object PartyCommands {
             "Playtime: ${formatTime(dianaTrackerMayorData.items.TIME)}"
         },
         PartyCommand(listOf("!profits", "!profit"), { settings.dianaPartyCommands }) {
-            val playtime = dianaTrackerMayorData.items.TIME
-            val playTimeHrs = playtime.toDouble() / TimeUnit.HOURS.toMillis(1)
-            val profit = DianaLoot.totalProfit(dianaTrackerMayorData) + CrownOfAvarice.getProfit(dianaTrackerMayorData)
+            val tracker = dianaTrackerMayorData
+            val profit = DianaLoot.shownProfit(tracker)
             val offerType = if (Trackers.npcOnlyPrices) "NPC Sell" else Trackers.bazaarSettingDiana.name
-            val profitHour = profit / playTimeHrs
+            val profitHour = DianaLoot.profitPerHour(tracker, profit)
             "Profit: ${formatNumber(profit)} (${TextUtil.toTitleCase(offerType)}) ${formatNumber(profitHour)}/h"
         },
     )

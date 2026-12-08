@@ -7,8 +7,10 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.overlay.Overlay
 import net.sbo.mod.utils.overlay.OverlayTextLine
+import net.sbo.mod.utils.events.annotations.SboModule
 
 
+@SboModule
 object Bobber {
     private var bobberCount: Int = 0
     val overlay: Overlay = Overlay("bobberOverlay", 10.0f, 10.0f)

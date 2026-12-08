@@ -22,6 +22,7 @@ import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.sqrt
 import net.sbo.mod.diana.DianaState
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Look For Max Chains: places to stand and use the spade to find a new chain.
@@ -50,6 +51,7 @@ import net.sbo.mod.diana.DianaState
  * place comes back. Searched blocks are cleared when a chain finishes (a new chain starts anywhere) and on
  * /sboclearburrows. A lobby swap keeps them, the burrows stay the same.
  */
+@SboModule
 object SpadeGuessOptimizer {
     /** Every block a burrow can be on in the Hub, see [loadSpots] for the format. */
     private const val SPOTS_RESOURCE = "/assets/sbo/diana/hub_spots.bin.gz"
@@ -164,7 +166,7 @@ object SpadeGuessOptimizer {
 
     /** Registers the tick that searches, picks and shows the place. */
     fun init() {
-        Register.onTick(1) { tick() }
+        Register.onTick { tick() }
     }
 
     /**

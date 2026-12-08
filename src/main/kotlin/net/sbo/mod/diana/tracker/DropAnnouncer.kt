@@ -59,7 +59,6 @@ internal object DropAnnouncer {
         val isCoG = itemId == "CROWN_OF_GREED"
 
         if (isCoG || itemId == "HILT_OF_REVELATIONS") {
-            // Hilt comes from the pickup log and the rare drop message, Crown of Greed only from the pickup log. The sound, clip and party message are here so whichever comes first plays them and the cooldown check above stops the second.
             playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume)
 
             if (isCoG) {

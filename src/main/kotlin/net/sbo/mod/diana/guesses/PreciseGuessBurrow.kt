@@ -22,6 +22,7 @@ import net.sbo.mod.utils.waypoint.Waypoint
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 import kotlin.math.*
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Guesses the burrow the spade points at from its dripping lava trail, see [SpadeCurve]. Measured in game this gives the
@@ -34,6 +35,7 @@ import kotlin.math.*
  * [NO_PARTICLE_TICKS] ticks with no burrow found at it (its particles would show there) is removed, like arrow guesses.
  * Only with Close Burrow Detection, without it no burrow is ever found from its particles.
  */
+@SboModule
 object PreciseGuessBurrow {
     private val particleLocations = mutableListOf<SboVec>()
     private var lastLavaParticle: Long = 0
@@ -75,7 +77,7 @@ object PreciseGuessBurrow {
     private const val NO_PARTICLE_TICKS = 10
 
     fun init() {
-        Register.onTick(1) {
+        Register.onTick {
             sentLook = SBOKotlin.mc.player?.let { lookOf(it.yRot, it.xRot) }
             removeGuessesWithoutParticles()
             restoreTitle()
@@ -300,64 +302,6 @@ object PreciseGuessBurrow {
             }
         }
 
-        val coefficients = fitters.map { it.fit() }
-        val startPointDerivative = SboVec.fromArray(
-            coefficients.map { evaluateDerivative(it, 0.0) }
-        )
-
-        val pitch = this.getPitchFromDerivative(startPointDerivative)
-        val controlPointDistance = sqrt(24 * sin(pitch - PI) + 25)
-        val t = 3 * controlPointDistance / startPointDerivative.length()
-        val result = coefficients.map { coeff ->
-            evaluatePolynomial(coeff, t)
-        }
-        return SboVec.fromArray(result)
-    }
-
-    private fun getPitchFromDerivative(derivative: SboVec): Double {
-        val xzLength = sqrt(derivative.x.pow(2) + derivative.z.pow(2))
-        val pitchRadians = -atan2(derivative.y, xzLength)
-
-        var guessPitch = pitchRadians
-        var windowMin = -PI / 2
-        var windowMax = PI / 2
-
-        repeat(100) {
-            val resultPitch = atan2(sin(guessPitch) - 0.75, cos(guessPitch))
-
-            if (resultPitch == pitchRadians) {
-                return@getPitchFromDerivative guessPitch
-            }
-
-            if (resultPitch < pitchRadians) {
-                windowMin = guessPitch
-            } else {
-                windowMax = guessPitch
-            }
-            guessPitch = (windowMin + windowMax) / 2
-        }
-        return guessPitch
-    }
-
-    private fun evaluatePolynomial(coefficients: List<Double>, t: Double): Double {
-        var result = 0.0
-        for (coefficient in coefficients.asReversed()) {
-            result = result * t + coefficient
-        }
-        return result
-    }
-
-    private fun evaluateDerivative(coefficients: List<Double>, t: Double): Double {
-        var result = 0.0
-        val derivativeCoefficients = coefficients
-            .mapIndexedNotNull { index, coefficient ->
-                if (index == 0) null else coefficient * index
-            }
-
-        for (coefficient in derivativeCoefficients.asReversed()) {
-            result = result * t + coefficient
-        }
-
-        return result
+        return SboVec.fromArray(extrapolateSpadeTrail(fitters.map { it.fit() }))
     }
 }

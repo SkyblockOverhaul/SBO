@@ -9,6 +9,8 @@ import net.sbo.guilib.core.dsl.useClipboard
 import net.sbo.mod.settings.Settings
 import net.sbo.mod.settings.categories.Themes
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Window sizes. A window's own size is null for the global one from the settings, [AUTO] for Minecraft's GUI scale. */
 object UiScale {
@@ -118,6 +120,7 @@ private fun ComponentScope.cssProblems(problems: List<String>, texts: Pair<Strin
     }
 }
 
+@SboModule
 object SboLook {
     const val STYLE = "sbo:ui/themes/themes.css"
 

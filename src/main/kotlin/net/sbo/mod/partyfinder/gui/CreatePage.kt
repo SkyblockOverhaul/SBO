@@ -38,6 +38,7 @@ import net.sbo.mod.partyfinder.OwnStats
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.ReqDef
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyDraft
 
 internal data class CreateProps(val target: PartyTarget, val own: MemberView?, val inQueue: Boolean, val onRules: () -> Unit = {})

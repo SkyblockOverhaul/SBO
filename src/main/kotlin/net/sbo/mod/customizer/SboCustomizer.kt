@@ -31,11 +31,13 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.http.SboApi
 import java.util.UUID
 import java.util.function.Supplier
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * SBO customizers and team tags: the list from the backend, the line above heads, sizes and the entry points the mixins call.
  * Tab list, chat, recoloring and effects live in [CustomizerTab], [CustomizerChat], [CustomizerRecolor] and [CustomizerEffects].
  */
+@SboModule
 object SboCustomizer {
     const val COMMAND = "sbocustomizer"
 

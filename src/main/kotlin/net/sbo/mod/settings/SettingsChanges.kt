@@ -13,9 +13,11 @@ import net.sbo.mod.guis.HubGui
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.events.annotations.SboModule
 
 // The settings new to a player after updating, for What's New in the settings and the "Disable All New Settings" switch.
 // A beta lists what that beta added, a release everything its betas added; versions the player skipped are included too.
+@SboModule
 object SettingsChanges {
     private val current: ModVersion? by lazy { ModVersion.parse(SBOKotlin.version) }
 

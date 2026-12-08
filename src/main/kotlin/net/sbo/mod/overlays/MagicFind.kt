@@ -8,7 +8,9 @@ import net.sbo.mod.utils.overlay.Overlay
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import net.sbo.mod.utils.overlay.mustHaveSpade
 import net.sbo.mod.utils.overlay.onlyInHub
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object MagicFind : DirtyFlushableOverlay() {
     override val overlay = Overlay("Diana MagicFind", 10f, 10f)
         .setCondition { Trackers.magicFindTracker }

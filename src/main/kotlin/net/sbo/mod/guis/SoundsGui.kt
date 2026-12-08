@@ -23,7 +23,9 @@ import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import net.sbo.mod.utils.events.Register
 import kotlin.math.roundToInt
 import kotlin.reflect.KMutableProperty1
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object SoundsGui {
     private val STYLES = listOf("sbo:ui/sounds/sounds.css", SboLook.STYLE)
 
@@ -33,7 +35,7 @@ object SoundsGui {
         GuiLib.open(App, STYLES, title = "SBO Sounds")
     }
 
-    fun register() {
+    fun init() {
         Register.command("sbosounds") { mc.schedule { open() } }
     }
 

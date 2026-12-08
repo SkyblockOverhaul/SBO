@@ -38,7 +38,7 @@ object ConfirmGui {
         onReject: () -> Unit = {},
         onConfirm: () -> Unit,
     ) {
-        val props = Props(title, text, confirmText, rejectText, danger, onConfirm, onReject, mc.screen)
+        val props = Props(title, text, confirmText, rejectText, danger, onConfirm, onReject, mc.gui.screen())
         // Only the window, the game stays visible behind it
         GuiLib.open(component("Confirm") { Window(props) }, STYLES, title, vanillaBackground = false)
     }
@@ -89,7 +89,7 @@ object ConfirmGui {
         useBackgroundBlur(false)
 
         fun close(action: () -> Unit) {
-            mc.setScreen(screenAfter(props.previous))
+            mc.gui.setScreen(screenAfter(props.previous))
             action()
         }
         useEscapeBack { close(props.onReject) }

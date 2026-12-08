@@ -26,7 +26,9 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.data.configs.achievements.AchievementsView
 import java.util.Locale
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object AchievementsGui {
     private val STYLES = listOf("sbo:ui/achievements/achievements.css", SboLook.STYLE)
     private val RARITIES = listOf("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Celestial", "Impossible")
@@ -36,7 +38,7 @@ object AchievementsGui {
         GuiLib.open(App, STYLES, title = "SBO Achievements")
     }
 
-    fun register() {
+    fun init() {
         Register.command("sboachievements") { mc.schedule { open() } }
     }
 

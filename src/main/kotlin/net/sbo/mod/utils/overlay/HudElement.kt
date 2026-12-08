@@ -220,7 +220,7 @@ abstract class HudElement(
 
     fun checkCondition(): Boolean = cachedCondition
 
-    protected fun inEditingScreen(): Boolean = mc.screen is OverlayEditScreen
+    protected fun inEditingScreen(): Boolean = mc.gui.screen() is OverlayEditScreen
 
     fun isOverOverlay(mouseX: Double, mouseY: Double): Boolean = isOverOverlay(mouseX, mouseY, contentWidth(), contentHeight())
 

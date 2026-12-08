@@ -9,6 +9,7 @@ import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyDraft
 import net.sbo.mod.utils.events.ClickActionManager
 import net.sbo.mod.utils.events.Register
@@ -17,6 +18,7 @@ import net.sbo.mod.utils.events.impl.game.SentCommandEvent
 import net.sbo.mod.utils.events.impl.guis.GuiMouseClickBefore
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import java.time.LocalDate
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** The settings of a Kuudra group in Hypixel's party finder. */
 private data class HypixelListing(val note: String? = null, val tier: String? = null, val combatLevel: Int? = null)
@@ -90,6 +92,7 @@ private class HypixelQueueSetup {
 }
 
 /** Offers to list a party on SBO too when it was just listed in Hypixel's party finder. */
+@SboModule
 object HypixelPartyFinder {
     private const val DEFAULT_TIER = "infernal"
     private const val MENU_ITEMS_DELAY_MS = 500L

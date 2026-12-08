@@ -6,6 +6,7 @@ This document covers the technical details of SBO's internal systems.
 
 ## Table of Contents
 
+- [Modules](#modules)
 - [Event System](#event-system)
   - [@SboEvent Annotation](#sboevent-annotation)
   - [Event Categories](#event-categories)
@@ -22,6 +23,29 @@ This document covers the technical details of SBO's internal systems.
 - [Mixins](#mixins)
 - [Common Code](#common-code)
 - [Common Patterns](#common-patterns)
+
+---
+
+## Modules
+
+A feature is an `object` with `@SboModule` and a function `init()`. SBO calls `init()` of every module once at startup. A new feature needs no line in `SBOKotlin.kt`.
+
+```kotlin
+import net.sbo.mod.utils.events.annotations.SboModule
+
+@SboModule
+object MyFeature {
+    fun init() {
+        Register.command("sbomyfeature") { /* ... */ }
+        Register.onTick(20) { /* ... */ }
+    }
+}
+```
+
+- Startup order in `SBOKotlin.onInitializeClient()`: `TimeUtil`, `DataManager`, the event bus, then all modules.
+- Modules run in the order of their full class names. A module must not depend on another module having run.
+- Use `init()` for commands, tick tasks and callbacks. Do not do this in a Kotlin `init {}` block, which runs whenever the object is first touched.
+- The KSP processor that handles `@SboEvent` also collects `@SboModule`. It fails the build if the class is no `object` or has no `init()` that is not private.
 
 ---
 

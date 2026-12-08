@@ -26,8 +26,10 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Join requests over `/pf/ws` instead of `/msg`, only connected while the own party is listed or an answer is due. */
+@SboModule
 object PartyFinderSocket {
     private val PING_NANOS = TimeUnit.SECONDS.toNanos(30)
     private val KEEP_OPEN_NANOS = TimeUnit.MINUTES.toNanos(2)

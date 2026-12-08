@@ -106,9 +106,9 @@ object Trackers : Category("Trackers") {
 
     var lootPlaytimeInHours by ObservableEntry(
         boolean(false) {
-            this.name = literal("Loot Playtime in Hours")
+            this.name = literal("Playtime in Hours instead of Days")
             this.since = "0.8.1-beta.2"
-            this.description = literal("Shows Diana Loot playtime in hours and minutes for durations under a week.")
+            this.description = literal("Shows Diana playtime in the Diana Loot HUD in hours and minutes for durations under a week, instead of going to days after 24h. E.g., instead of 1d 2h 30m, it will be 26h 30m to know exactly how many hours you've spent upfront. Durations over a week still turn to days to not show overly excessive amount of hours.")
             depends(notOff(::lootTracker))
         }
     ) { old, new ->

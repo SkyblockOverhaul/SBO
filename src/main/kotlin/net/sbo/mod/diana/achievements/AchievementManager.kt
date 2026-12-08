@@ -41,7 +41,9 @@ import net.sbo.mod.diana.DianaState
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.utils.events.TickScheduler
 import net.sbo.mod.utils.game.InventoryUtils
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object AchievementManager {
     private val kingSoulRegex = Regex("^§aYou added a §2Empyrean King Minos §7Lv1750 §asoul to your §9Summoning Ring§a!$")
 

@@ -9,6 +9,7 @@ import net.minecraft.network.chat.Component
 import net.sbo.mod.SBOKotlin.mc
 import net.sbo.mod.config.KeybindEntry
 import net.sbo.mod.settings.categories.Keybinds
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Keys bound twice, shown on the key in the SBO settings and in Minecraft's Key Binds.
@@ -16,6 +17,7 @@ import net.sbo.mod.settings.categories.Keybinds
  * Keys that work in the world clash with Minecraft's keys and with each other. Keys that only work in a menu (the
  * loadout keys) only clash with each other, so they can share the hotbar keys.
  */
+@SboModule
 object KeybindConflicts {
     private val keys: List<KeybindEntry> get() = Keybinds.entries.filterIsInstance<KeybindEntry>()
 
