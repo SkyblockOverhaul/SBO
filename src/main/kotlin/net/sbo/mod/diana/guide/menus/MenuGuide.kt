@@ -154,7 +154,7 @@ internal object MenuGuide {
     fun onTick(event: TickEvent) {
         if (active == null && onLeave == null) return
         val now = TimeUtil.currentTimeMillis()
-        if (mc.screen is AbstractContainerScreen<*> || mc.screen is AbstractSignEditScreen) {
+        if (mc.gui.screen() is AbstractContainerScreen<*> || mc.gui.screen() is AbstractSignEditScreen) {
             menuSeen = true
             leftAt = 0L
             return

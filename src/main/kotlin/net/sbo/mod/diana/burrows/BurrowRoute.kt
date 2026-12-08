@@ -70,9 +70,9 @@ object BurrowRoute {
 
     /** The burrow to go to before the chain end [pick], or [pick] if it isn't a chain end or going around it costs too much. */
     private fun endLast(from: SboVec, pick: Waypoint, targets: List<Waypoint>): Waypoint {
-        if (!ChainTracker.isChainEnd(pick.pos, pick.type)) return pick
+        if (!ChainTracker.isChainEnd(pick)) return pick
         val around = targets.filter {
-            it !== pick && it.pos.distanceToIgnoringY(pick.pos) <= END_DISTANCE && !ChainTracker.isChainEnd(it.pos, it.type)
+            it !== pick && it.pos.distanceToIgnoringY(pick.pos) <= END_DISTANCE && !ChainTracker.isChainEnd(it)
         }
         if (around.isEmpty() || around.size > MAX_BEFORE_END) return pick
 

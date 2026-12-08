@@ -179,7 +179,7 @@ object SpadeGuessOptimizer {
 
     /** Registers the tick that searches, picks and shows the place. */
     fun init() {
-        Register.onTick(1) { tick() }
+        Register.onTick { tick() }
     }
 
     /**

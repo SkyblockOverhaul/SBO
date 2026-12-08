@@ -192,8 +192,8 @@ object SoundHandler {
             ?.filter { it.isFile && SUPPORTED_EXTENSIONS.any { ext -> it.name.endsWith(ext, ignoreCase = true) } }
             ?.map { it.name }
             ?.sorted()
-            ?.toList()
             .orEmpty()
+            .toList()
     }
 
     /** Converts linear volume (0-1) to decibels for audio control */

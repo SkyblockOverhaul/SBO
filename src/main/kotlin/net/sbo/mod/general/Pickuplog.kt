@@ -45,7 +45,7 @@ object Pickuplog {
         overlay.setLabel("Pickup Log", "PL")
         overlay.setCondition { General.pickuplogOverlay }
 
-        Register.onTick(1) {
+        Register.onTick {
             if (!inventoryDirty) return@onTick
             inventoryDirty = false
             updateInventorySnapshot()
@@ -84,7 +84,7 @@ object Pickuplog {
         inventoryDirty = true
     }
 
-    // Hilt of Revelations & Crown of Greed (Before MF Rework), Enchanted Ancient Claw & Ancient Claw and Enchanted Gold (When not having relevant sacks) needs it, so still track if has a diana spade and is in the hub, even if the pickup log feature itself is disabled.
+    // Unsacked claws and enchanted gold still need inventory tracking while hunting.
     private fun shouldTrackInventoryChanges(): Boolean = General.pickuplogOverlay || DianaState.hasSpade && World.isInHub()
 
     private fun updateInventorySnapshot() {
@@ -151,9 +151,7 @@ object Pickuplog {
 
         for (item in newItems) {
             refreshOverlay(item.itemId, item.name, item.count)
-            if (item.itemUUID != "") {
-                Tracker.trackWithPickuplog(item)
-            } else {
+            if (item.itemUUID.isEmpty()) {
                 Tracker.trackWithPickuplogStackable(item, item.count)
             }
         }

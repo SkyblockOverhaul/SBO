@@ -144,13 +144,12 @@ jobs:
 
           for jar in jars/*.jar; do
             mc=$(sed -E 's/.*\+(.*)-fabric\.jar/\1/' <<< "$(basename "$jar")")
-            label="$mc"
             game_versions="[\"$mc\"]"
 
             data=$(jq -n \
               --arg project "$PROJECT_ID" \
               --arg name "Skyblock Overhaul (SBO) $version" \
-              --arg number "$version-$label" \
+              --arg number "$version-$mc" \
               --arg changelog "$changelog" \
               --arg type "$type" \
               --argjson featured "$featured" \
@@ -171,7 +170,7 @@ jobs:
                 file_parts: ["file"]
               }')
 
-            echo "Uploading $(basename "$jar") as $version-$label ($type)"
+            echo "Uploading $(basename "$jar") as $version-$mc ($type)"
             curl -fsS -X POST https://api.modrinth.com/v2/version \
               -H "Authorization: $MODRINTH_TOKEN" \
               -H "User-Agent: SkyblockOverhaul/SBO (github actions)" \

@@ -18,6 +18,7 @@ import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.render.FontMetrics
 import net.sbo.mod.utils.render.RenderUtils3D
 import java.time.Duration
+import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import net.sbo.mod.diana.DianaState
@@ -27,9 +28,6 @@ private const val MIN_OPACITY = 0.2f
 private const val MAX_OPACITY = 1.0f
 private const val FADE_START_DISTANCE = 4.5
 private const val FADE_END_DISTANCE = 100.0
-
-private val EMPTY_COMPONENT = Component.nullToEmpty("")
-private val EMPTY_FORMATTED_CHAR_SEQUENCE = EMPTY_COMPONENT.visualOrderText
 
 internal fun calculateDynamicOpacity(distance: Double): Float = when {
     !distance.isFinite() -> MAX_OPACITY
@@ -70,7 +68,6 @@ class Waypoint(
     var distanceToPlayer: Double = 0.0
         private set
     private var distanceText: String = ""
-    private var component: Component = EMPTY_COMPONENT
     private var formattedText: String = ""
         set(value) {
             if (field == value) return
@@ -99,13 +96,13 @@ class Waypoint(
     var preventInvalidRemoval = false
     var rareMobMissingTicks: Int = 0
     var preventStaleRareMobRemoval = false
+    internal var scannedRareMobUuid: UUID? = null
 
-    private var visualOrderText = EMPTY_FORMATTED_CHAR_SEQUENCE
+    private var visualOrderText = FormattedCharSequence.EMPTY
     private var visualTextLanguage: Language? = null
     private var measuredFontGeneration = -1
 
     private var secondaryTextSource: String? = null
-    private var secondaryText: Component? = null
     private var secondaryTextWidth = 0
     private var secondaryVisualOrderText: FormattedCharSequence? = null
     private var secondaryVisualTextDirty = false
@@ -161,7 +158,6 @@ class Waypoint(
         secondaryTextSource = newText
 
         if (newText == null) {
-            secondaryText = null
             secondaryTextWidth = 0
             secondaryVisualOrderText = null
             secondaryVisualTextDirty = false
@@ -176,18 +172,15 @@ class Waypoint(
         val generation = FontMetrics.generation
         val refreshLabels = language !== visualTextLanguage || generation != measuredFontGeneration
         if (visualTextDirty || refreshLabels) {
-            component = Component.nullToEmpty(formattedText)
-            visualOrderText = component.visualOrderText
+            visualOrderText = Component.nullToEmpty(formattedText).visualOrderText
             textWidth = mc.font.width(visualOrderText)
             visualTextDirty = false
         }
 
         val secondarySource = secondaryTextSource
         if (secondarySource != null && (secondaryVisualTextDirty || refreshLabels)) {
-            val component = Component.nullToEmpty(secondarySource)
-            val visualOrderText = component.visualOrderText
+            val visualOrderText = Component.nullToEmpty(secondarySource).visualOrderText
 
-            secondaryText = component
             secondaryVisualOrderText = visualOrderText
             secondaryTextWidth = mc.font.width(visualOrderText)
             secondaryVisualTextDirty = false
@@ -204,7 +197,7 @@ class Waypoint(
         val timesDug = this.timesDug
         val dist = Waypoints.showDistanceCutoff == 0 || distanceToPlayer < Waypoints.showDistanceCutoff
         // A treasure burrow that ends its chain is dug out with one click
-        val digsNeeded = if (this.text == "Treasure" && ChainTracker.isChainEnd(pos, this.type)) 1 else 2
+        val digsNeeded = if (this.text == "Treasure" && ChainTracker.isChainEnd(this)) 1 else 2
         val timesDugText = if (showTimesDug && dist) " §7[§" + (if (timesDug >= 1) "6" else "e") + timesDug + "§7/§a$digsNeeded§7]" else ""
 
         val waypointDistanceText = getWaypointDistanceText()
@@ -233,11 +226,11 @@ class Waypoint(
                 // A title we set ourselves last tick, an empty one, or one whose time ran out is overwritten, which resets its times to 1 tick every tick.
                 // A times packet arriving while a title shows (Hypixel) changes its time: with a stay of 0 the title is left with time 0 but is never cleared,
                 // so it counted as "showing" forever and the warp title never came back; with a long fade in it stayed almost invisible.
-                val currentTitle = mc.gui.title?.string.orEmpty()
-                val currentSubtitle = mc.gui.subtitle?.string.orEmpty()
+                val currentTitle = mc.gui.hud.title?.string.orEmpty()
+                val currentSubtitle = mc.gui.hud.subtitle?.string.orEmpty()
                 val isEmpty = currentTitle.isEmpty() && currentSubtitle.isEmpty()
                 val isOurs = currentTitle == lastWarpTitle && currentSubtitle == lastWarpSubtitle
-                val titleBusy = mc.gui.title != null && mc.gui.titleTime > 0 && !isEmpty && !isOurs
+                val titleBusy = mc.gui.hud.title != null && mc.gui.hud.titleTime > 0 && !isEmpty && !isOurs
 
                 if (!titleBusy) {
                     Chat.showTitle(title, subtitle, 0, 1, 0) // 1 tick because next tick this will be called again
@@ -261,7 +254,7 @@ class Waypoint(
         calculateDynamicOpacity(distanceToPlayer)
 
     private fun getColor(): Int {
-        if (Burrows.highlightChainEnds && (this.type == "guess" || this.type == "arrow" || this.type == "burrow") && ChainTracker.isChainEnd(this.pos, this.type)) {
+        if (Burrows.highlightChainEnds && (this.type == "guess" || this.type == "arrow" || this.type == "burrow") && ChainTracker.isChainEnd(this)) {
             return Burrows.ChainEndColor
         }
         return when (this.type) {

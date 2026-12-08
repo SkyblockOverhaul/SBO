@@ -17,6 +17,7 @@ import net.sbo.mod.partyfinder.gui.PartyFinderGui
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 
 /** Reads Hypixel's chest menus and adds an SBO Party Finder button above some of them, like the Kuudra party finder and the Safari entry. */
 internal object HypixelMenus {

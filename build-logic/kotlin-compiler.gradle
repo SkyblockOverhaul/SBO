@@ -22,6 +22,7 @@ extensions.getByName('kotlin').compilerOptions {
     ])
     // Enable additional Kotlin compiler warnings.
     extraWarnings.set(true)
+    progressiveMode.set(true)
     // Same as JavaCompile, keeps parameter metadata in methods for reflection compatibility
     javaParameters.set(true)
 }

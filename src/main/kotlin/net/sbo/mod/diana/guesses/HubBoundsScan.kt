@@ -97,7 +97,7 @@ object HubBoundsScan {
             }
         }
         Register.onTick(UPDATE_TICKS) { if (active) updateCoverage() }
-        Register.onTick(1) { if (active) updateHudLines() }
+        Register.onTick { if (active) updateHudLines() }
     }
 
     /** The Chunk Cache empties on disconnect, so the HUD starts over too. */

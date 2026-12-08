@@ -12,6 +12,7 @@ import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyFinderConfigState
 import net.sbo.mod.utils.events.ClickActionManager
 import net.sbo.mod.utils.events.Register
@@ -179,7 +180,7 @@ object PartyEventHints {
 
     private fun check() {
         val config = DataManager.partyFinderConfigState
-        if (!PartyHintKind.EVENTS.isOn(config) || !World.isInSkyblock() || mc.screen != null || busy()) return
+        if (!PartyHintKind.EVENTS.isOn(config) || !World.isInSkyblock() || mc.gui.screen() != null || busy()) return
         val now = TimeUtil.currentTimeMillis()
         if (inSkyblockSince == 0L || now - inSkyblockSince < JOIN_QUIET_MS) return
         if (!PartyEventRules.rested(PartyHintKind.EVENTS, config.hintsShownAt, now)) return
@@ -239,7 +240,7 @@ object PartyEventHints {
             safariHintAt = 0L
             return
         }
-        if (now < safariHintAt || !World.isInSkyblock() || mc.player == null || mc.screen != null) return
+        if (now < safariHintAt || !World.isInSkyblock() || mc.player == null || mc.gui.screen() != null) return
         safariHintAt = 0L
         offer(SAFARI)
     }

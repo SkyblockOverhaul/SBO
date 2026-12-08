@@ -7,15 +7,6 @@ import java.io.OutputStreamWriter
 private const val SBO_EVENT_ANNOTATION =
     "net.sbo.mod.utils.events.annotations.SboEvent"
 
-private const val TEMPLATE_REGISTRAR = """package @packageName
-
-object @fileName {
-    fun register() {
-@functionCalls
-    }
-}
-"""
-
 private fun KSClassDeclaration.getClassHierarchy(): List<KSClassDeclaration> {
     val hierarchy = mutableListOf<KSClassDeclaration>()
     var current: KSClassDeclaration? = this
@@ -33,7 +24,7 @@ class SboEventProcessor(
     private val logger: KSPLogger
 ) : SymbolProcessor {
 
-    private val generatedObjects = mutableSetOf<String>()
+    private val generatedOwners = mutableSetOf<String>()
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
         val symbols = resolver.getSymbolsWithAnnotation(SBO_EVENT_ANNOTATION)
@@ -67,17 +58,17 @@ class SboEventProcessor(
                 "${name.length}_$name"
             }
 
-            val fileName = "${generatedClassName}_SboEventRegister"
-            val registrarName = "$packageName.$fileName"
+            // Keep the former registrar sort order for listeners with equal priority.
+            val ownerName = "$packageName.${generatedClassName}_SboEventRegister"
+            if (ownerName in generatedOwners) return@forEach
 
-            // Already generated in an earlier processing round.
-            if (registrarName in generatedObjects) return@forEach
-
-            val instanceRef = hierarchy.joinToString(".") {
-                it.simpleName.asString()
+            val instanceRef = clazz.qualifiedName?.asString()
+            if (instanceRef == null) {
+                logger.error("Cannot resolve listener owner $ownerName", clazz)
+                return@forEach
             }
 
-            val functionCalls = mutableListOf<String>()
+            val listeners = mutableListOf<String>()
             var hasInvalidFunctions = false
             var hasUnresolvedTypes = false
 
@@ -98,7 +89,11 @@ class SboEventProcessor(
                     return@forEach
                 }
 
-                val qualifiedName = paramType.declaration.qualifiedName?.asString()
+                var declaration = paramType.declaration
+                while (declaration is KSTypeAlias) {
+                    declaration = declaration.type.resolve().declaration
+                }
+                val qualifiedName = declaration.qualifiedName?.asString()
 
                 if (qualifiedName == null) {
                     logger.error(
@@ -117,10 +112,14 @@ class SboEventProcessor(
                     it.name?.getShortName() == "priority"
                 }?.value?.toString()?.toIntOrNull() ?: 1
 
-                functionCalls.add(
-                    "net.sbo.mod.utils.events.SBOEvent.on($qualifiedName::class, $priority) " +
-                        "{ e -> $instanceRef.${fn.simpleName.asString()}(e) }"
-                )
+                val typeParameterCount = (declaration as? KSClassDeclaration)?.typeParameters?.size ?: 0
+                val castType = if (typeParameterCount == 0) {
+                    qualifiedName
+                } else {
+                    List(typeParameterCount) { "*" }.joinToString(", ", "$qualifiedName<", ">")
+                }
+                val function = "$instanceRef.${fn.simpleName.asString()}"
+                listeners.add("$qualifiedName\t$castType\t$priority\t$function")
             }
 
             if (hasUnresolvedTypes) {
@@ -135,30 +134,20 @@ class SboEventProcessor(
             }.toTypedArray()
 
             if (dependencies.isEmpty()) {
-                logger.error("Cannot determine source dependencies for $registrarName", clazz)
+                logger.error("Cannot determine source dependencies for $ownerName", clazz)
                 return@forEach
             }
 
-            val file = codeGenerator.createNewFile(
+            val metadataPath = "sbo-event-listeners/${ownerName.replace('.', '/')}"
+            val file = codeGenerator.createNewFileByPath(
                 Dependencies(aggregating = false, sources = dependencies),
-                packageName,
-                fileName
+                metadataPath,
+                "tsv"
             )
-
             OutputStreamWriter(file, Charsets.UTF_8).use { writer ->
-                writer.write(
-                    TEMPLATE_REGISTRAR
-                        .replace("@packageName", packageName)
-                        .replace("@fileName", fileName)
-                        .replace(
-                            "@functionCalls",
-                            functionCalls.joinToString("\n") { "        $it" }
-                        )
-                )
+                writer.write(listeners.joinToString("\n", postfix = "\n"))
             }
-
-            // Only mark the registrar as generated after successful writing.
-            generatedObjects.add(registrarName)
+            generatedOwners.add(ownerName)
         }
 
         return deferredSymbols

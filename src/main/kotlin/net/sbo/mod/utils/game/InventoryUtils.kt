@@ -24,7 +24,7 @@ object InventoryUtils {
     private val RECENT_HOLD_NS = TimeUnit.MILLISECONDS.toNanos(200L)
 
     fun init() {
-        Register.onTick(1) {
+        Register.onTick {
             val client = SBOKotlin.mc
             if (client.player == null) return@onTick
             if (!World.isInSkyblock()) return@onTick

@@ -78,7 +78,7 @@ val repositoryDirectory = layout.settingsDirectory
 
 apply(from = repositoryDirectory.file("build-logic/kotlin-compiler.gradle"))
 
-// The preprocessCode task takes too long otherwise, as it has to go through kotlin analysis api. With null mappings, it finishes almost instantly. All our MC version targets are unobfuscated (26.2+) anyways.
+// Disable remapping during preprocessing to skip Kotlin analysis. All supported Minecraft versions are unobfuscated.
 afterEvaluate {
     tasks.withType<PreprocessTask>().configureEach {
         sourceMappings = null
@@ -138,8 +138,12 @@ private fun versionedProperty(name: String, fallbackName: String? = null): Strin
 private fun isMCVersionGreaterOrEqualTo(version: String): Boolean = Version.parse(mcVersion) >= Version.parse(version)
 
 loom {
-    // Some stuff were made private / package-private in later versions, so we need this.
-    accessWidenerPath = file("src/main/resources/sbo.classtweaker")
+    val sourceProject = repositoryDirectory.file("versions/mainProject").asFile.readText().trim()
+    accessWidenerPath = if (mcProject == sourceProject) {
+        repositoryDirectory.file("src/main/resources/sbo.classtweaker").asFile
+    } else {
+        file("src/main/resources/sbo.classtweaker")
+    }
 
     runConfigs.named("client") {
         generateRunConfig.set(true)
@@ -184,25 +188,6 @@ private val versionedReplacements = buildList {
             "DefaultTooltipPositioner.INSTANCE, null)" to "DefaultTooltipPositioner.INSTANCE, null, false)"
         ))
     }
-    if (isMCVersionGreaterOrEqualTo("26.2")) {
-        addAll(listOf(
-            "mc.screen" to "mc.gui.screen()",
-            "mc.setScreen(" to "mc.gui.setScreen(",
-            "mc.toastManager" to "mc.gui.toastManager()",
-            "mc.gui.setTimes" to "mc.gui.hud.setTimes",
-            "mc.gui.setTitle" to "mc.gui.hud.setTitle",
-            "mc.gui.setSubtitle" to "mc.gui.hud.setSubtitle",
-            "mc.gui.titleTime" to "mc.gui.hud.titleTime",
-            "mc.gui.title" to "mc.gui.hud.title",
-            "mc.gui.subtitle" to "mc.gui.hud.subtitle",
-            "mc.gui.tabList" to "mc.gui.hud.tabList",
-            "SystemToast.multiline(mc, " to "SystemToast(",
-            "mc.gui.chat.addClientSystemMessage" to "mc.gui.hud.chat.addClientSystemMessage",
-            "formatting?.char" to "formatting?.code",
-            "mc.options.hideGui" to "mc.gui.hud.isHidden()",
-            "gameRenderer().mainCamera" to "gameRenderer().mainCamera()"
-        ))
-    }
 }.flatMap { (token, replacement) -> listOf(token, replacement) }
 
 val mainSourceSet = extensions.getByType<SourceSetContainer>().named("main")
@@ -219,8 +204,8 @@ val replaceKotlinSources = registerSourceReplacement("replaceMinecraftKotlinSour
 
 val generateEventRegistry = tasks.register<GenerateSboEventRegistry>("generateSboEventRegistry") {
     dependsOn("kspKotlin")
-    registrars.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/kotlin")) {
-        include("**/SboEvent_*_SboEventRegister.kt")
+    listenerMetadata.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources/sbo-event-listeners")) {
+        include("**/*.tsv")
     })
     registryFile.set(layout.buildDirectory.file("generated/sbo-event-registry/net/sbo/mod/utils/events/SboEventGeneratedRegistry.kt"))
 }
@@ -258,7 +243,7 @@ tasks.withType<KotlinJvmCompile>().configureEach {
         apiVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
         languageVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
 
-        // Default is project name which becomes e.g 26.2-fabric without the sbo naming; The module name is used when generating the mangled name for internal visibility items and the .kotlin_module file in the META-INF directory.
+        // Kotlin uses the module name to mangle internal declarations and name the .kotlin_module file in META-INF.
         moduleName.set("sbo-${projectVersion}-${mcVersion}")
     }
 }
@@ -473,6 +458,7 @@ tasks.named<Jar>("jar") {
 }
 
 tasks.named<ProcessResources>("processResources") {
+    exclude("sbo-event-listeners/**")
     val expandedFiles = listOf(
         "fabric.mod.json",
         "sbo.mixins.json"
@@ -485,7 +471,7 @@ tasks.named<ProcessResources>("processResources") {
 
     val fabricApiVersion = versionedProperty("fabricapi.version")
     val fabricApiConstraint = versionedProperty("fabricapi.version.constraint", "fabricapi.version")
-    val fabricLanguageKotlinVersion = project.property("fabriclanguagekotlin.version")
+    val fabricLanguageKotlinConstraint = project.property("fabriclanguagekotlin.constraint")
     val javaVersionMajor = Integer.parseInt(versionedProperty("java.version"))
 
     val hmApiVersion = versionedProperty("hmapi.version")
@@ -512,7 +498,7 @@ tasks.named<ProcessResources>("processResources") {
     inputs.property("fabric_loader_constraint", fabricLoaderConstraint)
     inputs.property("fabric_api_version", fabricApiVersion)
     inputs.property("fabric_api_constraint", fabricApiConstraint)
-    inputs.property("fabric_language_kotlin_version", fabricLanguageKotlinVersion)
+    inputs.property("fabric_language_kotlin_constraint", fabricLanguageKotlinConstraint)
     inputs.property("java_version_major", javaVersionMajor)
 
     inputs.property("hm_api_version", hmApiVersion)
@@ -534,7 +520,7 @@ tasks.named<ProcessResources>("processResources") {
         "fabric_loader_constraint" to fabricLoaderConstraint,
         "fabric_api_version" to fabricApiVersion,
         "fabric_api_constraint" to fabricApiConstraint,
-        "fabric_language_kotlin_version" to fabricLanguageKotlinVersion,
+        "fabric_language_kotlin_constraint" to fabricLanguageKotlinConstraint,
         "java_version_major" to javaVersionMajor,
 
         "hm_api_version" to hmApiVersion,

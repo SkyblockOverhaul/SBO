@@ -124,8 +124,8 @@ object SBOKotlin : ClientModInitializer {
 	fun id(path: String, owner: String = MOD_ID): Identifier = Identifier.fromNamespaceAndPath(owner, path)
 
     fun toast(title: Component, message: Component) {
-        mc.toastManager.addToast(
-            SystemToast.multiline(mc, SystemToast.SystemToastId.PERIODIC_NOTIFICATION, title, message)
+        mc.gui.toastManager().addToast(
+            SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION, title, message)
         )
     }
 
@@ -166,8 +166,7 @@ object SBOKotlin : ClientModInitializer {
 		// Load Custom Sound System
 		SoundHandler.init()
 
-		// Register Annotation Processor and Events
-		SboEventGeneratedRegistry.registerAll()
+		// Register annotated listeners and Fabric events
 		SBOEvent.init()
 		DianaEvents.init()
 

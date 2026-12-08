@@ -30,7 +30,7 @@ object SboTimerManager {
     internal val timerCoaSession = SBOTimer({ DataManager.dianaTrackerSessionData }, DianaItemsData::coaTime)
 
     internal fun init() {
-        Register.onTick(1) {
+        Register.onTick {
             val iterator = activeTimers.iterator()
             while (iterator.hasNext()) {
                 if (!iterator.next().tick()) iterator.remove()

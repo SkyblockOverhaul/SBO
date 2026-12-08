@@ -214,7 +214,7 @@ object ArrowGuessBurrow {
 
     /** Adds the particle to the arrows it can be part of, an arrow starts exactly 2 blocks above a block the player hit. */
     private fun findArrow(particle: SboVec): RaycastUtils.Ray? {
-        arrowParticles.keys.retainAll { it in recentClickedBlocks }
+        arrowParticles.keys.removeIf { it !in recentClickedBlocks }
         for (block in recentClickedBlocks) {
             val start = block.add(0.5, 2.0, 0.5)
             if (particle.distanceTo(start) > SHAFT_STEP * (SHAFT_LENGTH - 1) + PARTICLE_TOLERANCE) continue

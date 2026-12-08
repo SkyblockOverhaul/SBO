@@ -22,6 +22,7 @@ import net.sbo.mod.partyfinder.api.Problem
 import net.sbo.mod.partyfinder.api.RolesBody
 import net.sbo.mod.settings.Settings
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player
@@ -50,6 +51,8 @@ object PartyFinderManager {
     // Invited players join right away through SBO's auto accept, so after 10 seconds they won't join anymore
     private val INVITE_HOLD_NANOS = TimeUnit.SECONDS.toNanos(10)
     private val partyChatRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
+    /** The start of a party chat line in the formatted text of [ChatMessageEvent], which writes §r at every style change. */
+    private val partyChatLineRegex = Regex("^(?:§r)?§9[^§]+ (?:§r)?§[0-9a-fk-or]> ")
     private val chatFormatRegex = Regex("§.")
     private val roleCommandSeparator = Regex("\\s+")
     private val QUIET_QUEUE_HINT_NANOS = TimeUnit.MINUTES.toNanos(10)
@@ -136,7 +139,13 @@ object PartyFinderManager {
     private var partyMember: List<String> = emptyList()
     var isLeader = false
         private set
+    internal var partyChatSession = 0L
+        private set
     var isInParty = false
+        private set(value) {
+            if (field != value) partyChatSession++
+            field = value
+        }
 
     // Roles players picked when they asked to join, by uuid without dashes
     private val memberRoles = mutableMapOf<String, String>()
@@ -350,6 +359,7 @@ object PartyFinderManager {
 
     @SboEvent
     fun onDisconnect(event: DisconnectEvent) {
+        isInParty = false
         paused = null
         joinsBeingChecked.clear()
         invitedAt.clear()
@@ -805,8 +815,9 @@ object PartyFinderManager {
 
     // Players who come through Hypixel's party finder only get this message, no "joined the party"
     private fun onHypixelGroupJoin(join: HypixelJoin) {
-        isInParty = true
         val ownJoin = join.player.equals(Player.getName(), ignoreCase = true)
+        if (ownJoin && isInParty) partyChatSession++
+        isInParty = true
         if (ownJoin) isLeader = false
         onHypixelJoin(join)
         // For a listed party, the party info is requested after the player's check
@@ -1094,12 +1105,19 @@ object PartyFinderManager {
         }
     }
 
+    /**
+     * Tracks the party from chat. A party chat line proves you are in a party, in any Hypixel language.
+     * It runs before the chat listeners, so a party command reply to that line is not dropped.
+     */
     @SboEvent
     fun trackMemberRegister(event: ChatMessageEvent) {
         val text = event.message.toFormattedString()
         var match = false
         var someoneLeft = false
+        if (partyChatLineRegex.containsMatchIn(text)) isInParty = true
 
+        val joinedPartyLeader = ownJoinMatcher.matchGroup(text, 1)
+        if (joinedPartyLeader != null && isInParty) partyChatSession++
         if (leaderChangeMatchers.any { it.matches(text) }) {
             match = true
             paused = null
@@ -1125,7 +1143,7 @@ object PartyFinderManager {
             if (autoKicks == 0) removePartyFromQueue()
         }
 
-        ownJoinMatcher.matchGroup(text, 1)?.let { playerName ->
+        joinedPartyLeader?.let { playerName ->
             // The leader's mod updates the listed party first
             listener?.invoke(
                 true,

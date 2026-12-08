@@ -12,41 +12,94 @@ import org.gradle.api.tasks.TaskAction;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.util.TreeSet;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.TreeMap;
 
 @CacheableTask
 public abstract class GenerateSboEventRegistry extends DefaultTask {
     @InputFiles
     @PathSensitive(PathSensitivity.RELATIVE)
-    public abstract ConfigurableFileCollection getRegistrars();
+    public abstract ConfigurableFileCollection getListenerMetadata();
 
     @OutputFile
     public abstract RegularFileProperty getRegistryFile();
 
     @TaskAction
     public final void generate() throws IOException {
-        final var registrars = new TreeSet<String>();
-        getRegistrars().getAsFileTree().visit(details -> {
+        final var metadata = new TreeMap<String, Path>();
+        getListenerMetadata().getAsFileTree().visit(details -> {
             if (!details.isDirectory()) {
                 final var path = details.getRelativePath().getPathString();
-                registrars.add(path.substring(0, path.length() - ".kt".length()).replace('/', '.'));
+                metadata.put(path.replace('/', '.'), details.getFile().toPath());
             }
         });
+
+        final var source = generateSource(metadata.values());
+        final var output = getRegistryFile().get().getAsFile().toPath();
+        Files.createDirectories(output.getParent());
+        if (!Files.exists(output) || !Files.readString(output).equals(source)) {
+            Files.writeString(output, source);
+        }
+    }
+
+    static String generateSource(Iterable<Path> metadata) throws IOException {
+        final var listeners = new ArrayList<Listener>();
+        final var byEvent = new TreeMap<String, List<Listener>>();
+        for (final var path : metadata) {
+            for (final var line : Files.readAllLines(path)) {
+                final var fields = line.split("\t");
+                if (fields.length != 4) {
+                    throw new IOException("Invalid SBO event listener in " + path + ": " + line);
+                }
+                final var listener = new Listener(fields[0], fields[1], Integer.parseInt(fields[2]), fields[3]);
+                listeners.add(listener);
+                byEvent.computeIfAbsent(listener.eventType(), ignored -> new ArrayList<>()).add(listener);
+            }
+        }
 
         final var source = new StringBuilder("""
                 package net.sbo.mod.utils.events
 
-                object SboEventGeneratedRegistry {
+                internal object SboEventGeneratedRegistry {
+                    fun eventId(eventType: Class<*>): Int = when (eventType) {
+                """);
+        int eventId = 0;
+        for (final var eventType : byEvent.keySet()) {
+            source.append("        ").append(eventType).append("::class.java -> ").append(eventId++).append('\n');
+        }
+        source.append("""
+                        else -> -1
+                    }
+
+                    fun emit(eventId: Int, event: Any) {
+                        when (eventId) {
+                """);
+        eventId = 0;
+        for (final var handlers : byEvent.values()) {
+            // Stable sort preserves registration order among handlers with equal priority.
+            handlers.sort(Comparator.comparingInt(Listener::priority).reversed());
+            source.append("            ").append(eventId++).append(" -> {\n");
+            source.append("                val typedEvent = event as ").append(handlers.getFirst().castType()).append('\n');
+            for (final var handler : handlers) {
+                source.append("                ").append(handler.function()).append("(typedEvent)\n");
+            }
+            source.append("            }\n");
+        }
+        source.append("""
+                        }
+                    }
+
                     fun registerAll() {
                 """);
-        registrars.forEach(name -> source.append("        ").append(name).append(".register()\n"));
-        source.append("    }\n}\n");
-
-        final var output = getRegistryFile().get().getAsFile().toPath();
-        Files.createDirectories(output.getParent());
-        final var text = source.toString();
-        if (!Files.exists(output) || !Files.readString(output).equals(text)) {
-            Files.writeString(output, text);
+        for (final var listener : listeners) {
+            source.append("        SBOEvent.onAnnotated(").append(listener.eventType()).append("::class, ")
+                    .append(listener.priority()).append(") { event -> ").append(listener.function()).append("(event) }\n");
         }
+        return source.append("    }\n}\n").toString();
     }
+
+    private record Listener(String eventType, String castType, int priority, String function) {}
 }

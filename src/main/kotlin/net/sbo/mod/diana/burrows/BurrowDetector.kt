@@ -167,7 +167,7 @@ object BurrowDetector {
             true
         }
 
-        Register.onTick(1) {
+        Register.onTick {
             updateInternalStateWaypoints()
 
             pendingUseSpadeTitle?.let {

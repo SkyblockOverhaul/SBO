@@ -1,3 +1,5 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.events.annotations
 
 @Target(AnnotationTarget.FUNCTION)
