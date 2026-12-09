@@ -10,6 +10,7 @@ object Tools : Category("Tools") {
     override val description = "Fast AOTV and the overlays."
 
     override val section = "Quality of Life"
+    override val sharedByDefault = false
 
     init {
         sub {

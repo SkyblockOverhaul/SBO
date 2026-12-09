@@ -460,17 +460,42 @@ body {
 .cfg-preset-error { color: var(--bad); font-size: 7px; }
 .cfg-preset-valid { color: var(--ok); font-size: 7px; }
 .cfg-preset-notice { color: var(--ok); font-size: 7px; }
-/* What loading a preset changes, like a git diff */
-.cfg-diff { max-height: 150px; padding: 2px 4px; background-color: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
-.cfg-diff-category { margin-top: 4px; color: var(--title); font-size: 7px; }
-.cfg-diff-item { padding: 2px 0; border-bottom: 1px solid var(--border); }
-.cfg-diff-name { color: var(--text-soft); font-size: 7px; }
-.cfg-diff-line { display: flex; align-items: center; gap: 3px; padding: 0 3px; font-size: 7px; border-radius: 2px; }
-.cfg-diff-line.removed { color: #ff9a9a; background-color: rgba(238, 92, 92, 0.14); }
-.cfg-diff-line.added { color: #8ee39c; background-color: rgba(87, 201, 107, 0.14); }
-.cfg-diff-sign { width: 5px; flex-shrink: 0; }
-.cfg-diff-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cfg-diff-swatch { width: 6px; height: 6px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 1px; }
+/* What loading a preset changes. Like the Compare page of Cloud Sync: per category, a pick per setting. */
+.cfg-presets.wide { width: min(92vw, 340px); }
+.cfg-diff { max-height: 110px; }
+.cfg-diff-count { flex-grow: 1; color: var(--text-strong); font-weight: bold; }
+.cfg-diff-area { margin-bottom: 3px; border: 1px solid var(--border); border-radius: 4px; background-color: var(--card); }
+.cfg-diff-area .guilib-details-summary { padding: 3px 6px; }
+.cfg-diff-area .guilib-details-title { display: flex; flex-grow: 1; align-items: center; gap: 5px; }
+.cfg-diff-area-title { color: var(--text-strong); }
+.cfg-diff-area-count { padding: 0 4px; border-radius: 3px; background-color: var(--tint); color: var(--subtle); font-size: 7px; }
+.cfg-diff-area-taken { color: var(--title); font-size: 7px; }
+.cfg-diff-spacer { flex-grow: 1; }
+.cfg-diff-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 6px;
+    border-top: 1px solid var(--border);
+}
+.cfg-diff-field:hover { background-color: var(--card-hover); }
+.cfg-diff-columns { color: var(--dim); font-size: 7px; }
+.cfg-diff-columns:hover { background-color: transparent; }
+.cfg-diff-label { color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Both choices as wide as the Now and preset head above them */
+.cfg-diff-pick .guilib-segment { width: 70px; min-width: 70px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; font-size: 7px; }
+.cfg-diff-pick-head { display: flex; gap: 2px; padding: 0 3px; }
+.cfg-diff-pick-head span { width: 86px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-preset-bulk { display: flex; align-items: center; gap: 4px; }
+.cfg-preset-count { flex-grow: 1; color: var(--subtle); font-size: 7px; }
+/* Copy Code: every category with a tick, Pick opens its sections */
+.cfg-share { max-height: 90px; padding: 2px 4px; background-color: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
+.cfg-share-category { display: flex; align-items: center; gap: 4px; padding: 2px 0; border-bottom: 1px solid var(--border); }
+.cfg-share-category .guilib-checkbox { flex-grow: 1; min-width: 0; color: var(--text-strong); }
+.cfg-share-count { color: var(--dim); font-size: 7px; }
+.cfg-share-part { padding: 1px 0 1px 10px; }
+.cfg-share-part .guilib-checkbox { color: var(--text-soft); font-size: 7px; }
 .cfg-details-since { margin-top: 4px; color: var(--dim); font-size: 7px; }
 .cfg-row.subsetting { margin-left: 10px; border-left-color: var(--border); border-radius: 0 3px 3px 0; }
 

@@ -7,6 +7,7 @@ import net.sbo.mod.config.Option
 object ChatSettings : Category("Chat") {
     override val description = "Chat messages, party commands and waypoints from coordinates in chat."
     override val section = "Quality of Life"
+    override val sharedByDefault = false
 
     enum class HiddenMessage(override val label: String, override val description: String) : Option {
         DIANA("Diana spam", "The treasure arrow hint, ability cooldown, Warping..., blocks in the way, no burrow found, burrow defenders, burrow dug, Griffin Feather, Mythos Fragment and dug out coins messages."),

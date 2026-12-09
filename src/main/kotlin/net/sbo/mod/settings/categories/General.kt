@@ -11,6 +11,7 @@ object General : Category("General") {
     override val description = "SBO itself: Toggle Everything Off, new settings, achievements, sounds and your data."
 
     override val section = "SBO"
+    override val sharedByDefault = false
 
     /** A choice without an off option, so Toggle Everything Off and Disable All New Settings leave it alone. */
     enum class BphSharing(override val label: String, override val description: String) : Option {

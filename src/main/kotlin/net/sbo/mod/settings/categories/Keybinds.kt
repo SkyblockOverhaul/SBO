@@ -5,6 +5,7 @@ import net.sbo.mod.config.Category
 object Keybinds : Category("Keybinds") {
     override val description = "Every SBO key. Click a key and press the new one (or a mouse button), Escape unbinds it."
     override val section = "SBO"
+    override val sharedByDefault = false
 
     init {
         sub {

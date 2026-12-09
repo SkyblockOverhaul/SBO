@@ -9,10 +9,13 @@ package net.sbo.mod.config
 import net.sbo.guilib.core.dom.component
 import net.sbo.guilib.core.dsl.NodeBuilder
 import net.sbo.guilib.core.dsl.button
+import net.sbo.guilib.core.dsl.checkbox
+import net.sbo.guilib.core.dsl.details
 import net.sbo.guilib.core.dsl.div
 import net.sbo.guilib.core.dsl.input
 import net.sbo.guilib.core.dsl.modal
 import net.sbo.guilib.core.dsl.scroll
+import net.sbo.guilib.core.dsl.segmented
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.useClipboard
 import java.nio.file.FileAlreadyExistsException
@@ -34,11 +37,15 @@ internal data class PresetsMenuProps(
     val onRenamed: (String, String) -> Unit,
 )
 
+/** A status line under the list. Every message is a new object, so the same text again restarts its timer. */
+private class Notice(val text: String)
+
 /** The page the presets menu shows. */
 private sealed interface PresetPage {
     object Overview : PresetPage
     object New : PresetPage
     object Import : PresetPage
+    object Share : PresetPage
 
     /** What loading [name] changes, shown before it loads. */
     class Compare(val name: String, val changes: List<SettingChange>) : PresetPage
@@ -54,11 +61,19 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
     var name by useState("")
     var code by useState("")
     var error by useState<String?>(null)
-    var notice by useState<String?>(null)
+    var notice by useState<Notice?>(null)
     var renaming by useState<String?>(null)
     var deleting by useState<String?>(null)
     var listVersion by useState(0)
+    var skipped by useState(emptySet<SettingChange>())
+    var sharing by useState(emptySet<String>())
+    var opened by useState(emptySet<String>())
+    useEffect(notice) {
+        if (notice != null) setTimeout(NOTICE_MS) { notice = null }
+    }
     val saved = useMemo(listVersion, current) { runCatching { config.savedConfigs() }.getOrDefault(emptyList()) }
+    val full = saved.size >= MAX_PRESETS
+    val parts = useMemo(config) { config.parts() }
 
     /** Back to the list with fresh fields. */
     fun toList(message: String? = null) {
@@ -68,26 +83,16 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
         error = null
         renaming = null
         deleting = null
-        notice = message
+        notice = message?.let(::Notice)
         listVersion++
     }
 
     fun create() {
         val clean = name.trim()
-        error = nameError(clean, saved) ?: runCatching { config.saveAs(clean) }.exceptionOrNull()?.let { "Could not save: ${it.message}" }
+        error = (if (full) FULL else null) ?: nameError(clean, saved) ?: runCatching { config.saveAs(clean) }.exceptionOrNull()?.let { "Could not save: ${it.message}" }
         if (error != null) return
         onSwitched(clean)
         toList("Created $clean. Your changes now go into it.")
-    }
-
-    fun importCode() {
-        val clean = name.trim()
-        error = nameError(clean, saved) ?: if (Config.decodeCode(code) == null) BAD_CODE else null
-        if (error != null) return
-        error = runCatching { config.importAs(clean, code.trim()) }.exceptionOrNull()?.let {
-            if (it is FileAlreadyExistsException) "There already is a preset named $clean" else "Could not import: ${it.message}"
-        }
-        if (error == null) toList("Imported $clean. Load it to see what it changes.")
     }
 
     fun compare(preset: String) {
@@ -95,10 +100,24 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
         runCatching { config.diffWithSaved(preset) }
             .onSuccess {
                 page = PresetPage.Compare(preset, it)
+                skipped = emptySet()
                 error = null
                 notice = null
             }
             .onFailure { error = "Could not read $preset: ${it.message}" }
+    }
+
+    fun importCode() {
+        val clean = name.trim()
+        error = (if (full) FULL else null) ?: nameError(clean, saved) ?: if (Config.decodeCode(code) == null) BAD_CODE else null
+        if (error != null) return
+        error = runCatching { config.importAs(clean, code.trim()) }.exceptionOrNull()?.let {
+            if (it is FileAlreadyExistsException) "There already is a preset named $clean" else "Could not import: ${it.message}"
+        }
+        if (error != null) return
+        listVersion++
+        val same = runCatching { config.diffWithSaved(clean).isEmpty() }.getOrDefault(false)
+        if (same) toList("Imported $clean. It has the same settings as you have now.") else compare(clean)
     }
 
     fun load(preset: String) {
@@ -109,6 +128,30 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
         }
         onSwitched(preset)
         onClose()
+    }
+
+    fun applyPicked(taken: List<SettingChange>) {
+        val failure = runCatching { config.apply(taken) }.exceptionOrNull()
+        if (failure != null) {
+            error = "Could not change the settings: ${failure.message}"
+            return
+        }
+        onSwitched(current)
+        onClose()
+    }
+
+    fun copyCode() {
+        val picked = parts.filter { it.key in sharing }
+        error = when {
+            picked.isEmpty() -> "Tick at least one part"
+            else -> runCatching { clipboard.set(config.exportCode(picked.takeIf { it.size < parts.size })) }.exceptionOrNull()?.let { "Could not copy: ${it.message}" }
+        }
+        val what = when {
+            picked.size == parts.size -> current
+            picked.size == 1 -> "1 part of $current"
+            else -> "${picked.size} parts of $current"
+        }
+        if (error == null) toList("Copied the code of $what. Others add it with Import Code.")
     }
 
     fun rename(from: String) {
@@ -161,7 +204,7 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
 
     fun NodeBuilder.messages() {
         error?.let { div(className = "cfg-preset-error") { +it } }
-        notice?.let { div(className = "cfg-preset-notice") { +it } }
+        notice?.let { div(className = "cfg-preset-notice") { +it.text } }
     }
 
     fun NodeBuilder.listPage() {
@@ -170,21 +213,26 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
             +"A preset is a full copy of your settings. The one in use saves every change you make. Load another one to switch."
         }
         scroll(className = "cfg-preset-list guilib-autohide") { saved.forEach { presetRow(it) } }
+        if (full) div(className = "cfg-preset-text") { +FULL }
         messages()
         div(className = "cfg-preset-actions") {
-            button(className = "cfg-button cfg-preset-primary", title = "Copy your current settings into a new preset", onClick = {
+            button(className = "cfg-button cfg-preset-primary", disabled = full, title = "Copy your current settings into a new preset", onClick = {
                 page = PresetPage.New
                 error = null
                 notice = null
             }) { +"New Preset" }
-            button(className = "cfg-button", title = "Add a preset from a code someone shared", onClick = {
+            button(className = "cfg-button", disabled = full, title = "Add a preset from a code someone shared", onClick = {
                 page = PresetPage.Import
+                opened = emptySet()
                 error = null
                 notice = null
             }) { +"Import Code" }
-            button(className = "cfg-button", title = "Copy a code of $current to share it", onClick = {
-                error = runCatching { clipboard.set(config.exportCode()) }.exceptionOrNull()?.let { "Could not copy: ${it.message}" }
-                notice = if (error == null) "Copied the code of $current. Others add it with Import Code." else null
+            button(className = "cfg-button", title = "Pick what of $current to share and copy its code", onClick = {
+                page = PresetPage.Share
+                sharing = parts.filter { part -> topOf(config, part).sharedByDefault }.mapTo(HashSet()) { it.key }
+                opened = emptySet()
+                error = null
+                notice = null
             }) { +"Copy Code" }
         }
     }
@@ -206,17 +254,52 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
         }
     }
 
+    /** Ticks for [available] by sidebar category. Pick opens the sections of a category. */
+    fun NodeBuilder.partsTree(available: List<SettingsPart>, picked: Set<String>, onPick: (Set<String>) -> Unit) {
+        div(className = "cfg-preset-bulk") {
+            span(className = "cfg-preset-count") { +"${available.count { it.key in picked }} of ${available.size} parts" }
+            button(className = "cfg-preset-icon", onClick = { onPick(available.mapTo(HashSet()) { it.key }) }) { +"All" }
+            button(className = "cfg-preset-icon", onClick = { onPick(emptySet()) }) { +"None" }
+        }
+        scroll(className = "cfg-share guilib-autohide") {
+            (listOf<Category>(config) + config.children).forEach { top ->
+                val own = available.filter { topOf(config, it) === top }
+                if (own.isEmpty()) return@forEach
+                val count = own.count { it.key in picked }
+                val open = top.id in opened
+                div(className = "cfg-share-category", key = "top:${top.id}") {
+                    checkbox(checked = count == own.size, label = if (top === config) "General" else top.name, onChange = {
+                        val keys = own.map { it.key }.toSet()
+                        onPick(if (count == own.size) picked - keys else picked + keys)
+                    })
+                    if (own.size > 1) {
+                        span(className = "cfg-share-count") { +"$count/${own.size}" }
+                        button(className = "cfg-preset-icon", onClick = { opened = if (open) opened - top.id else opened + top.id }) {
+                            +if (open) "Hide" else "Pick"
+                        }
+                    }
+                }
+                if (open && own.size > 1) {
+                    own.forEach { part ->
+                        val label = if (part.category === top) part.sub?.title ?: "Other settings" else config.partName(part)
+                        div(className = "cfg-share-part", key = part.key) {
+                            checkbox(checked = part.key in picked, label = label, onChange = {
+                                onPick(if (part.key in picked) picked - part.key else picked + part.key)
+                            })
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     fun NodeBuilder.importPage() {
         div(className = "cfg-preset-title") { +"Import Code" }
-        div(className = "cfg-preset-text") {
-            +"Adds a preset from a code made with Copy Code. Your settings stay the same until you load it."
-        }
-        div(className = "cfg-preset-label") { +"Name" }
+        div(className = "cfg-preset-text") { +"Paste a code from Copy Code. Before loading it you pick what to take." }
         input(className = "cfg-preset-input", value = name, placeholder = "Name for the new preset", autoFocus = true, onInput = {
             name = it.value
             error = null
         }, onKeyDown = { if (it.key == "Enter") importCode() })
-        div(className = "cfg-preset-label") { +"Code" }
         div(className = "cfg-preset-code") {
             input(className = "cfg-preset-input", value = code, placeholder = "SBO1:…", onInput = {
                 code = it.value
@@ -240,56 +323,99 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
     }
 
     fun NodeBuilder.comparePage(compare: PresetPage.Compare) {
-        div(className = "cfg-preset-title") { +"Load ${compare.name}?" }
         val changes = compare.changes
+        val taken = changes.filter { it !in skipped }
+        div(className = "cfg-preset-title") { +"Load ${compare.name}?" }
         if (changes.isEmpty()) {
             div(className = "cfg-preset-text") { +"${compare.name} has the same settings as you have now." }
         } else {
-            div(className = "cfg-preset-text") {
-                +"${changes.size} ${if (changes.size == 1) "setting changes" else "settings change"}. "
-                +"Red is what you have now. Green is what ${compare.name} has."
+            div(className = "cfg-preset-text") { +"Pick per setting which value you want to keep." }
+            div(className = "cfg-preset-bulk") {
+                span(className = "cfg-diff-count") { +"${changes.size} ${if (changes.size == 1) "difference" else "differences"}" }
             }
             scroll(className = "cfg-diff guilib-autohide") {
                 changes.groupBy { it.category }.forEach { (category, group) ->
-                    div(className = "cfg-diff-category", key = "cat:${category.id}") { +category.name }
-                    group.forEachIndexed { i, change -> diffRow(change, "${category.id}:$i") }
+                    val fromPreset = group.count { it !in skipped }
+                    details(
+                        summary = {
+                            span(className = "cfg-diff-area-title") { +if (category === config) "General" else category.name }
+                            span(className = "cfg-diff-area-count") { +"${group.size}" }
+                            div(className = "cfg-diff-spacer")
+                            if (fromPreset > 0) span(className = "cfg-diff-area-taken") { +"$fromPreset from ${compare.name}" }
+                        },
+                        defaultOpen = true,
+                        className = "cfg-diff-area",
+                        key = "cat:${category.id}",
+                    ) {
+                        div(className = "cfg-diff-field cfg-diff-columns") {
+                            span { +"Setting" }
+                            div(className = "cfg-diff-pick-head") {
+                                span { +"Now" }
+                                span { +compare.name }
+                            }
+                        }
+                        group.forEachIndexed { i, change ->
+                            val element = change.element
+                            val label = if (element is Sub) "${element.title} (section)" else (element as ConfigEntry<*>).name
+                            div(className = "cfg-diff-field", key = "${category.id}:$i") {
+                                span(className = "cfg-diff-label", title = label) { +label }
+                                segmented(value = if (change in skipped) NOW else PRESET, onChange = {
+                                    skipped = if (it == NOW) skipped + change else skipped - change
+                                }, className = "cfg-diff-pick") {
+                                    option(NOW, valueText(element, change.from), title = "Now")
+                                    option(PRESET, valueText(element, change.to), title = compare.name)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
         messages()
         div(className = "cfg-preset-footer") {
             button(className = "cfg-button", onClick = { toList() }) { +"Back" }
-            button(className = "cfg-button cfg-preset-primary", onClick = { load(compare.name) }) { +"Load ${compare.name}" }
+            if (changes.isNotEmpty()) {
+                button(className = "cfg-button", title = "Keep every value you have now", onClick = { skipped = changes.toSet() }) { +"All now" }
+                button(className = "cfg-button", title = "Take every value of ${compare.name}", onClick = { skipped = emptySet() }) { +"All from ${compare.name}" }
+            }
+            div(className = "cfg-diff-spacer")
+            when {
+                taken.size == changes.size -> button(className = "cfg-button cfg-preset-primary", title = "Switch to ${compare.name}", onClick = { load(compare.name) }) { +"Load ${compare.name}" }
+                else -> button(
+                    className = "cfg-button cfg-preset-primary",
+                    disabled = taken.isEmpty(),
+                    title = "Change only the picked settings and stay on $current",
+                    onClick = { applyPicked(taken) },
+                ) { +"Apply ${taken.size} to $current" }
+            }
         }
     }
 
-    modal(open = true, onClose = onClose, className = "cfg-presets") {
+    fun NodeBuilder.sharePage() {
+        div(className = "cfg-preset-title") { +"Copy Code" }
+        div(className = "cfg-preset-text") { +"Pick what of $current goes into the code. Others only get these parts." }
+        partsTree(parts, sharing) { sharing = it }
+        messages()
+        div(className = "cfg-preset-footer") {
+            button(className = "cfg-button", onClick = { toList() }) { +"Back" }
+            button(className = "cfg-button cfg-preset-primary", disabled = sharing.isEmpty(), onClick = { copyCode() }) { +"Copy Code" }
+        }
+    }
+
+    modal(open = true, onClose = onClose, className = if (page is PresetPage.Compare) "cfg-presets wide" else "cfg-presets") {
         when (val shown = page) {
             PresetPage.Overview -> listPage()
             PresetPage.New -> newPage()
             PresetPage.Import -> importPage()
+            PresetPage.Share -> sharePage()
             is PresetPage.Compare -> comparePage(shown)
         }
     }
 }
 
-/** One changed setting: its name, then the old value in red and the new one in green. */
-private fun NodeBuilder.diffRow(change: SettingChange, key: String) {
-    val element = change.element
-    div(className = "cfg-diff-item", key = key) {
-        div(className = "cfg-diff-name") { +if (element is Sub) "${element.title} (section)" else (element as ConfigEntry<*>).name }
-        diffLine("removed", "-", element, change.from)
-        diffLine("added", "+", element, change.to)
-    }
-}
-
-private fun NodeBuilder.diffLine(kind: String, sign: String, element: ConfigElement, value: Any?) {
-    div(className = "cfg-diff-line $kind") {
-        span(className = "cfg-diff-sign") { +sign }
-        if (element is ColorEntry && value is Int) span(className = "cfg-diff-swatch", style = "background: ${rgbHex(value)}") {}
-        span(className = "cfg-diff-value") { +valueText(element, value) }
-    }
-}
+/** The category in the settings sidebar that [part] sits in. */
+private fun topOf(config: Config, part: SettingsPart): Category =
+    part.path.firstOrNull()?.let { id -> config.children.firstOrNull { it.id == id } } ?: config
 
 /** How the settings screen would show [value] of [element], cut to one short line. */
 private fun valueText(element: ConfigElement, value: Any?): String {
@@ -326,6 +452,11 @@ private fun nameError(name: String, saved: List<String>, renamed: String? = null
     else -> null
 }
 
+private const val NOW = "now"
+private const val PRESET = "preset"
+private const val MAX_PRESETS = 5
+private const val FULL = "You have $MAX_PRESETS presets, the most there can be. Delete one to add another."
 private const val BAD_CODE = "This is not an SBO settings code. Get one with Copy Code in this menu."
 private const val MAX_PRESET_NAME = 48
 private const val MAX_VALUE_TEXT = 60
+private const val NOTICE_MS = 5000L

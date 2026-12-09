@@ -5,6 +5,7 @@ import net.sbo.mod.config.Category
 object Performance : Category("Performance") {
     override val description = "The Chunk Cache keeps the hub loaded. Recommended for Diana: with the whole hub cached, arrow guesses are false less often."
     override val section = "Quality of Life"
+    override val sharedByDefault = false
 
     init {
         sub {

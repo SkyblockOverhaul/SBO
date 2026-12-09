@@ -33,6 +33,9 @@ open class Category(val id: String) : EntriesBuilder() {
     /** The heading the category sits under in the settings sidebar, like Diana. Empty for none. */
     open val section: String get() = ""
 
+    /** Whether Copy Code ticks this category at first. Off for settings that are personal rather than a play style. */
+    open val sharedByDefault: Boolean get() = true
+
     internal val categories = LinkedHashMap<String, Category>()
 
     fun <T : Category> category(category: T): T {
@@ -100,6 +103,18 @@ open class Category(val id: String) : EntriesBuilder() {
         return subChanges + entryChanges + categories.flatMap { (id, category) -> category.diff(json?.get(id) as? JsonObject) }
     }
 
+    /**
+     * The pieces these settings split into for sharing and loading only some of them. Every category gives one for its
+     * settings outside titled subs and one per titled sub. Sub categories follow with their own pieces.
+     */
+    fun parts(path: List<String> = emptyList()): List<SettingsPart> {
+        val own = buildList {
+            if (entries.any { it.sub?.toggleable != true }) add(SettingsPart(this@Category, path, null))
+            subs.filter { it.toggleable && it.entries.isNotEmpty() }.forEach { add(SettingsPart(this@Category, path, it)) }
+        }
+        return own + categories.flatMap { (id, child) -> child.parts(path + id) }
+    }
+
     private fun ConfigEntry<*>.isDefault(): Boolean = value.let { if (it is Array<*>) it.contentEquals(default as Array<*>) else it == default }
 
     internal fun resetAll() {
@@ -135,6 +150,28 @@ open class Category(val id: String) : EntriesBuilder() {
  * @property to the value after loading
  */
 class SettingChange(val category: Category, val element: ConfigElement, val from: Any?, val to: Any?)
+
+/**
+ * A piece of the settings that can be shared or loaded on its own.
+ *
+ * @property path the ids of the sub categories from the config down to [category]. Empty for the config itself.
+ * @property sub the titled sub of the piece. Null stands for the settings of [category] outside titled subs.
+ */
+class SettingsPart(val category: Category, val path: List<String>, val sub: Sub?) {
+    /** Names the piece in a settings code. */
+    val key: String get() = path.joinToString("/") + "|" + sub?.title.orEmpty()
+
+    /** Whether [entry] belongs to this piece. */
+    fun owns(entry: ConfigEntry<*>): Boolean = if (sub == null) entry.sub?.toggleable != true else entry.sub === sub
+}
+
+/** The object at [path] below this one. Missing objects are added when [create] is true. */
+private fun JsonObject.objectAt(path: List<String>, create: Boolean): JsonObject? = path.fold(this as JsonObject?) { parent, id ->
+    parent?.get(id) as? JsonObject ?: if (create && parent != null) JsonObject().also { parent.add(id, it) } else null
+}
+
+private fun JsonObject.disabledSubs(): MutableSet<String> = (get(Category.DISABLED_SUBS_KEY) as? JsonArray)
+    ?.mapNotNullTo(LinkedHashSet()) { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.asString } ?: LinkedHashSet()
 
 open class Config(val file: String) : Category(file) {
 
@@ -268,17 +305,72 @@ open class Config(val file: String) : Category(file) {
 
     /** Saves the settings of a code from [exportCode] as [name], fails when that name is taken. */
     fun importAs(name: String, code: String) {
-        val json = requireNotNull(decodeCode(code)) { "this is not an SBO settings code" }
+        val decoded = requireNotNull(decodeCode(code)) { "this is not an SBO settings code" }
+        val json = withParts(decoded)
         Files.createDirectories(savedDir)
         Files.writeString(savedDir.resolve(savedFileName(name)), json.toString(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
     }
 
-    /** These settings as a short code to share: only what differs from the defaults, deflated. */
-    fun exportCode(): String {
-        val json = changed().apply { addProperty(VERSION_KEY, version) }
+    /**
+     * These settings as a short code to share, deflated. Without [parts] it holds what differs from the defaults.
+     * With [parts] it holds every value of those pieces and their keys. Importing that changes only those pieces.
+     */
+    fun exportCode(parts: Collection<SettingsPart>? = null): String {
+        val json = (if (parts == null) changed() else partsJson(parts)).apply { addProperty(VERSION_KEY, version) }
         val bytes = ByteArrayOutputStream()
         DeflaterOutputStream(bytes, Deflater(Deflater.BEST_COMPRESSION)).use { it.write(json.toString().toByteArray(Charsets.UTF_8)) }
         return CODE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray())
+    }
+
+    private fun partsJson(parts: Collection<SettingsPart>): JsonObject = JsonObject().also { out ->
+        out.add(PARTS_KEY, JsonArray().apply { parts.forEach { add(it.key) } })
+        for (part in parts) {
+            val target = checkNotNull(out.objectAt(part.path, create = true))
+            part.category.entries.filter(part::owns).forEach { target.add(it.id, it.toJson()) }
+            val sub = part.sub
+            if (sub != null && !sub.enabled) target.add(DISABLED_SUBS_KEY, JsonArray().apply { (target.disabledSubs() + sub.title).forEach(::add) })
+        }
+    }
+
+    /** The current settings with the pieces of [code] put in. A code without parts holds every piece with defaults left out. */
+    private fun withParts(code: JsonObject): JsonObject {
+        val whole = !code.has(PARTS_KEY)
+        upgrade(code)
+        val base = values().apply { addProperty(VERSION_KEY, version) }
+        for (part in partsOf(code)) {
+            val source = code.objectAt(part.path, create = false) ?: if (whole) JsonObject() else continue
+            val target = checkNotNull(base.objectAt(part.path, create = true))
+            part.category.entries.filter(part::owns).forEach { entry ->
+                val value = source.get(entry.id)
+                if (value != null) target.add(entry.id, value) else if (whole) target.remove(entry.id)
+            }
+            val sub = part.sub ?: continue
+            val disabled = target.disabledSubs().apply { if (sub.title in source.disabledSubs()) add(sub.title) else remove(sub.title) }
+            target.add(DISABLED_SUBS_KEY, JsonArray().apply { disabled.forEach(::add) })
+        }
+        return base
+    }
+
+    private fun partsOf(code: JsonObject): List<SettingsPart> {
+        val keys = (code.get(PARTS_KEY) as? JsonArray ?: return parts()).mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.asString }
+        val known = parts().associateBy { it.key }
+        return keys.mapNotNull(known::get)
+    }
+
+    /** How the settings screen names [part]. */
+    fun partName(part: SettingsPart): String {
+        val category = if (part.category === this) "General" else part.category.name
+        return part.sub?.let { "$category: ${it.title}" } ?: category
+    }
+
+    /** Sets the new value of every change and saves. Changes into the preset in use. */
+    fun apply(changes: Collection<SettingChange>) {
+        changes.forEach { change -> (change.element as? Sub)?.setEnabled(change.to == true) }
+        changes.forEach { change ->
+            @Suppress("UNCHECKED_CAST")
+            (change.element as? ConfigEntry<Any?>)?.set(change.to)
+        }
+        save()
     }
 
     /** Replaces every setting with the config saved as [name] and saves that as the current one. */
@@ -301,6 +393,7 @@ open class Config(val file: String) : Category(file) {
         fun parse(text: String): JsonObject = JsonParser.parseString(text).asJsonObject
 
         private const val CODE_PREFIX = "SBO1:"
+        private const val PARTS_KEY = "sbo:parts"
         private const val MAX_CODE = 1_000_000
 
         /** The settings of a code from [exportCode], null for any other text. Missing settings are the defaults. */
