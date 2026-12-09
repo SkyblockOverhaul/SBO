@@ -95,7 +95,7 @@ open class EntriesBuilder {
 
     fun sub(builder: SubBuilder.() -> Unit) {
         val sub = SubBuilder().apply(builder)
-        add(Sub(sub.title, sub.description, sub.condition))
+        add(Sub(sub.title, sub.description, sub.condition, sub.sharedByDefault))
     }
 
     fun <T, E : ConfigEntry<T>> observable(entry: ConfigDelegateProvider<T, E>, onChange: (T, T) -> Unit) =
@@ -243,4 +243,7 @@ class SubBuilder {
     var title: String = ""
     var description: String = ""
     var condition: () -> Boolean = { true }
+
+    /** Whether Copy Code ticks this sub at first. Off for settings that are personal rather than a play style. */
+    var sharedByDefault: Boolean = true
 }

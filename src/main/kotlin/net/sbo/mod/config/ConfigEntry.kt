@@ -20,10 +20,12 @@ import kotlin.reflect.jvm.isAccessible
 
 sealed interface ConfigElement
 
+/** @property sharedByDefault whether Copy Code ticks this sub at first, set with `sharedByDefault` in its builder */
 class Sub(
     val title: String,
     val description: String,
     val condition: () -> Boolean,
+    val sharedByDefault: Boolean = true,
 ) : ConfigElement {
     /** Only subs with a title can be switched off, the others just separate. */
     val toggleable: Boolean get() = title.isNotEmpty()

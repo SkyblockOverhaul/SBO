@@ -258,6 +258,7 @@ object Trackers : Category("Trackers") {
     init {
         sub {
             this.title = "Look"
+            this.sharedByDefault = false
         }
 
         panel(

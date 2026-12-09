@@ -167,7 +167,7 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
     var savesOpen by useState(false)
     var configName by useStateLazy {
         val name = DataManager.sboData.configName
-        runCatching { config.ensureSaved(name) }
+        runCatching { config.ensureSaved(name) }.onFailure { Category.logger.error("Could not save the preset {}", name, it) }
         name
     }
 

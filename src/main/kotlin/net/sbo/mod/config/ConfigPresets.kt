@@ -229,7 +229,7 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
             }) { +"Import Code" }
             button(className = "cfg-button", title = "Pick what of $current to share and copy its code", onClick = {
                 page = PresetPage.Share
-                sharing = parts.filter { part -> topOf(config, part).sharedByDefault }.mapTo(HashSet()) { it.key }
+                sharing = parts.filter { part -> topOf(config, part).sharedByDefault && part.sub?.sharedByDefault != false }.mapTo(HashSet()) { it.key }
                 opened = emptySet()
                 error = null
                 notice = null

@@ -106,6 +106,8 @@ object SboFolder {
     /** Stays in config/sbo for all accounts. */
     private const val SOUNDS = "sounds"
     private const val CONFIG = "config.jsonc"
+    /** The setting presets, see Config.saveAs. */
+    private const val PRESETS = "configs"
     const val CUSTOMIZER_PRESETS = "sbocustomizer.json"
     private const val THEMES = "themes"
     private const val CHUNK_CACHE = "chunk-cache"
@@ -351,7 +353,7 @@ object SboFolder {
      */
     private fun isShared(name: String) =
         name == SOUNDS || name == MIGRATIONS || name == OLD_COPIED || name == OLD_ACCOUNTS || name.startsWith(".") ||
-            name == THEMES || name == CHUNK_CACHE || name.startsWith(CONFIG) || name == CUSTOMIZER_PRESETS ||
+            name == THEMES || name == CHUNK_CACHE || name.startsWith(CONFIG) || name == PRESETS || name == CUSTOMIZER_PRESETS ||
             ACCOUNT_FOLDER.matches(name.substringBefore('.'))
 
     /**

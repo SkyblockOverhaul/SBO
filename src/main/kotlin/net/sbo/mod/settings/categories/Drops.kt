@@ -8,6 +8,7 @@ import net.sbo.mod.diana.DropMessages
 object Drops : Category("Drops") {
     override val section = "Diana"
     override val description = "What happens when you drop something: chat and screen announcements, the drop messages and Medal clips."
+    override val sharedByDefault = false
 
     enum class MedalDrop(override val label: String) : Option {
         CHIMERA("Chimera"),

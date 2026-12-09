@@ -415,7 +415,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    width: min(90vw, 250px);
+    width: min(90vw, 290px);
     padding: 8px;
     background-color: var(--bg);
     border: 1px solid var(--border);
@@ -425,7 +425,7 @@ body {
 .cfg-preset-text { color: var(--muted); font-size: 7px; margin-bottom: 2px; }
 .cfg-preset-label { color: var(--subtle); font-size: 7px; margin-top: 2px; }
 .cfg-preset-input { width: 100%; min-width: 0; box-sizing: border-box; }
-.cfg-preset-list { max-height: 110px; border: 1px solid var(--border); border-radius: 4px; }
+.cfg-preset-list { max-height: 40vh; border: 1px solid var(--border); border-radius: 4px; }
 .cfg-preset-row {
     display: flex;
     align-items: center;
@@ -461,8 +461,9 @@ body {
 .cfg-preset-valid { color: var(--ok); font-size: 7px; }
 .cfg-preset-notice { color: var(--ok); font-size: 7px; }
 /* What loading a preset changes. Like the Compare page of Cloud Sync: per category, a pick per setting. */
-.cfg-presets.wide { width: min(92vw, 340px); }
-.cfg-diff { max-height: 110px; }
+.cfg-presets.wide { width: min(92vw, 360px); }
+/* As high as the screen allows next to the title and buttons. A short list stays short. */
+.cfg-diff { max-height: 45vh; }
 .cfg-diff-count { flex-grow: 1; color: var(--text-strong); font-weight: bold; }
 .cfg-diff-area { margin-bottom: 3px; border: 1px solid var(--border); border-radius: 4px; background-color: var(--card); }
 .cfg-diff-area .guilib-details-summary { padding: 3px 6px; }
@@ -490,7 +491,7 @@ body {
 .cfg-preset-bulk { display: flex; align-items: center; gap: 4px; }
 .cfg-preset-count { flex-grow: 1; color: var(--subtle); font-size: 7px; }
 /* Copy Code: every category with a tick, Pick opens its sections */
-.cfg-share { max-height: 90px; padding: 2px 4px; background-color: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
+.cfg-share { max-height: 45vh; padding: 2px 4px; background-color: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
 .cfg-share-category { display: flex; align-items: center; gap: 4px; padding: 2px 0; border-bottom: 1px solid var(--border); }
 .cfg-share-category .guilib-checkbox { flex-grow: 1; min-width: 0; color: var(--text-strong); }
 .cfg-share-count { color: var(--dim); font-size: 7px; }
