@@ -65,6 +65,7 @@ private val kotlinLanguageVersion = providers.gradleProperty("kotlin.language.ve
 plugins {
     id("net.sbo.build-logic")
     java
+    idea
     kotlin("jvm")
     kotlin("plugin.serialization")
     alias(libs.plugins.loom)
@@ -78,7 +79,7 @@ val repositoryDirectory = layout.settingsDirectory
 
 apply(from = repositoryDirectory.file("build-logic/kotlin-compiler.gradle"))
 
-// The preprocessCode task takes too long otherwise, as it has to go through kotlin analysis api. With null mappings, it finishes almost instantly. All our MC version targets are unobfuscated (26.1+) anyways.
+// Disable remapping during preprocessing to skip Kotlin analysis. All supported Minecraft versions are unobfuscated.
 afterEvaluate {
     tasks.withType<PreprocessTask>().configureEach {
         sourceMappings = null
@@ -138,8 +139,12 @@ private fun versionedProperty(name: String, fallbackName: String? = null): Strin
 private fun isMCVersionGreaterOrEqualTo(version: String): Boolean = Version.parse(mcVersion) >= Version.parse(version)
 
 loom {
-    // Some stuff were made private / package-private in later versions, so we need this.
-    accessWidenerPath = file("src/main/resources/sbo.classtweaker")
+    val sourceProject = repositoryDirectory.file("versions/mainProject").asFile.readText().trim()
+    accessWidenerPath = if (mcProject == sourceProject) {
+        repositoryDirectory.file("src/main/resources/sbo.classtweaker").asFile
+    } else {
+        file("src/main/resources/sbo.classtweaker")
+    }
 
     runConfigs.named("client") {
         generateRunConfig.set(true)
@@ -184,25 +189,6 @@ private val versionedReplacements = buildList {
             "DefaultTooltipPositioner.INSTANCE, null)" to "DefaultTooltipPositioner.INSTANCE, null, false)"
         ))
     }
-    if (isMCVersionGreaterOrEqualTo("26.2")) {
-        addAll(listOf(
-            "mc.screen" to "mc.gui.screen()",
-            "mc.setScreen(" to "mc.gui.setScreen(",
-            "mc.toastManager" to "mc.gui.toastManager()",
-            "mc.gui.setTimes" to "mc.gui.hud.setTimes",
-            "mc.gui.setTitle" to "mc.gui.hud.setTitle",
-            "mc.gui.setSubtitle" to "mc.gui.hud.setSubtitle",
-            "mc.gui.titleTime" to "mc.gui.hud.titleTime",
-            "mc.gui.title" to "mc.gui.hud.title",
-            "mc.gui.subtitle" to "mc.gui.hud.subtitle",
-            "mc.gui.tabList" to "mc.gui.hud.tabList",
-            "SystemToast.multiline(mc, " to "SystemToast(",
-            "mc.gui.chat.addClientSystemMessage" to "mc.gui.hud.chat.addClientSystemMessage",
-            "formatting?.char" to "formatting?.code",
-            "mc.options.hideGui" to "mc.gui.hud.isHidden()",
-            "gameRenderer().mainCamera" to "gameRenderer().mainCamera()"
-        ))
-    }
 }.flatMap { (token, replacement) -> listOf(token, replacement) }
 
 val mainSourceSet = extensions.getByType<SourceSetContainer>().named("main")
@@ -219,10 +205,23 @@ val replaceKotlinSources = registerSourceReplacement("replaceMinecraftKotlinSour
 
 val generateEventRegistry = tasks.register<GenerateSboEventRegistry>("generateSboEventRegistry") {
     dependsOn("kspKotlin")
-    registrars.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/kotlin")) {
-        include("**/SboEvent_*_SboEventRegister.kt")
+    listenerMetadata.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources/sbo-event-listeners")) {
+        include("**/*.tsv")
+    })
+    moduleMetadata.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources/sbo-modules")) {
+        include("**/*.txt")
     })
     registryFile.set(layout.buildDirectory.file("generated/sbo-event-registry/net/sbo/mod/utils/events/SboEventGeneratedRegistry.kt"))
+}
+
+// compileKotlin gets the registry file directly, so IntelliJ does not see it through the source set.
+// Marking the folder here lets the IDE resolve SboEventGeneratedRegistry and SboModules.
+idea {
+    module {
+        val registryDir = layout.buildDirectory.dir("generated/sbo-event-registry").get().asFile
+        sourceDirs.add(registryDir)
+        generatedSourceDirs.add(registryDir)
+    }
 }
 
 tasks.named<JavaCompile>("compileJava") {
@@ -258,7 +257,7 @@ tasks.withType<KotlinJvmCompile>().configureEach {
         apiVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
         languageVersion = KotlinVersion.fromVersion(kotlinLanguageVersion)
 
-        // Default is project name which becomes e.g 1.21.11-fabric or 26.1.2-fabric without the sbo naming; The module name is used when generating the mangled name for internal visibility items and the .kotlin_module file in the META-INF directory.
+        // Kotlin uses the module name to mangle internal declarations and name the .kotlin_module file in META-INF.
         moduleName.set("sbo-${projectVersion}-${mcVersion}")
     }
 }
@@ -473,6 +472,7 @@ tasks.named<Jar>("jar") {
 }
 
 tasks.named<ProcessResources>("processResources") {
+    exclude("sbo-event-listeners/**")
     val expandedFiles = listOf(
         "fabric.mod.json",
         "sbo.mixins.json"
@@ -485,10 +485,11 @@ tasks.named<ProcessResources>("processResources") {
 
     val fabricApiVersion = versionedProperty("fabricapi.version")
     val fabricApiConstraint = versionedProperty("fabricapi.version.constraint", "fabricapi.version")
-    val fabricLanguageKotlinVersion = project.property("fabriclanguagekotlin.version")
+    val fabricLanguageKotlinConstraint = project.property("fabriclanguagekotlin.constraint")
     val javaVersionMajor = Integer.parseInt(versionedProperty("java.version"))
 
     val hmApiVersion = versionedProperty("hmapi.version")
+    val renderChestVersion = versionedProperty("renderchest.version")
     val modMenuVersion = versionedProperty("modmenu.version")
 
     val modName = project.property("mod.name")
@@ -511,10 +512,11 @@ tasks.named<ProcessResources>("processResources") {
     inputs.property("fabric_loader_constraint", fabricLoaderConstraint)
     inputs.property("fabric_api_version", fabricApiVersion)
     inputs.property("fabric_api_constraint", fabricApiConstraint)
-    inputs.property("fabric_language_kotlin_version", fabricLanguageKotlinVersion)
+    inputs.property("fabric_language_kotlin_constraint", fabricLanguageKotlinConstraint)
     inputs.property("java_version_major", javaVersionMajor)
 
     inputs.property("hm_api_version", hmApiVersion)
+    inputs.property("render_chest_version", renderChestVersion)
     inputs.property("guilib_version", project.property("guilib.version"))
     inputs.property("modmenu_version", modMenuVersion)
 
@@ -532,10 +534,11 @@ tasks.named<ProcessResources>("processResources") {
         "fabric_loader_constraint" to fabricLoaderConstraint,
         "fabric_api_version" to fabricApiVersion,
         "fabric_api_constraint" to fabricApiConstraint,
-        "fabric_language_kotlin_version" to fabricLanguageKotlinVersion,
+        "fabric_language_kotlin_constraint" to fabricLanguageKotlinConstraint,
         "java_version_major" to javaVersionMajor,
 
         "hm_api_version" to hmApiVersion,
+        "render_chest_version" to renderChestVersion,
         "guilib_version" to project.property("guilib.version"),
         "modmenu_version" to modMenuVersion
     ) + inputs.properties
@@ -566,6 +569,7 @@ dependencies {
     implementation(include("net.sbo:guilib-$mcProject:${property("guilib.version")}")!!)
 
     implementation(include("net.azureaaron:hm-api:${versionedProperty("hmapi.version")}")!!)
+    implementation(include("net.azureaaron:render-chest:${versionedProperty("renderchest.version")}")!!)
     compileOnly("org.polyfrost.oneconfig:mod-toggles:1.0.0")
     implementation("com.terraformersmc:modmenu:${versionedProperty("modmenu.version")}")
 
@@ -574,20 +578,12 @@ dependencies {
 
     when (mcProject) {
         "26.3-fabric" -> {
-            implementation(include("net.azureaaron:render-chest:${versionedProperty("renderchest.version")}")!!)
             compileOnly("maven.modrinth:iris:${versionedProperty("iris.version")}+26.3-fabric")
             compileOnly("maven.modrinth:sodium:mc26.3-${versionedProperty("sodium.version")}-fabric")
         }
         "26.2-fabric" -> {
-            // TODO Move out of conditional block when dropping 26.1.2 support, add it to fabric.mod.json dependencies and remove the legacy glow of ours (remove EntityMixin, EntityAccessor and clean up RareMobHighlight)
-            implementation(include("net.azureaaron:render-chest:${versionedProperty("renderchest.version")}")!!)
-
             compileOnly("maven.modrinth:iris:${versionedProperty("iris.version")}+26.2-fabric")
             compileOnly("maven.modrinth:sodium:mc26.2-${versionedProperty("sodium.version")}-fabric")
-        }
-        "26.1.2-fabric" -> {
-            compileOnly("maven.modrinth:iris:${versionedProperty("iris.version")}+26.1-fabric")
-            compileOnly("maven.modrinth:sodium:mc26.1.2-${versionedProperty("sodium.version")}-fabric")
         }
         else -> throw AssertionError("build.gradle.kts needs updating for $mcProject")
     }

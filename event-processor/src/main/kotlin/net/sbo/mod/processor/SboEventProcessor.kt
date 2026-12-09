@@ -1,5 +1,7 @@
 package net.sbo.mod.processor
 
+import com.google.devtools.ksp.getDeclaredFunctions
+import com.google.devtools.ksp.isPrivate
 import com.google.devtools.ksp.processing.*
 import com.google.devtools.ksp.symbol.*
 import java.io.OutputStreamWriter
@@ -7,14 +9,8 @@ import java.io.OutputStreamWriter
 private const val SBO_EVENT_ANNOTATION =
     "net.sbo.mod.utils.events.annotations.SboEvent"
 
-private const val TEMPLATE_REGISTRAR = """package @packageName
-
-object @fileName {
-    fun register() {
-@functionCalls
-    }
-}
-"""
+private const val SBO_MODULE_ANNOTATION =
+    "net.sbo.mod.utils.events.annotations.SboModule"
 
 private fun KSClassDeclaration.getClassHierarchy(): List<KSClassDeclaration> {
     val hierarchy = mutableListOf<KSClassDeclaration>()
@@ -33,9 +29,14 @@ class SboEventProcessor(
     private val logger: KSPLogger
 ) : SymbolProcessor {
 
-    private val generatedObjects = mutableSetOf<String>()
+    private val generatedOwners = mutableSetOf<String>()
+    private val generatedModules = mutableSetOf<String>()
 
     override fun process(resolver: Resolver): List<KSAnnotated> {
+        resolver.getSymbolsWithAnnotation(SBO_MODULE_ANNOTATION)
+            .filterIsInstance<KSClassDeclaration>()
+            .forEach(::writeModule)
+
         val symbols = resolver.getSymbolsWithAnnotation(SBO_EVENT_ANNOTATION)
 
         val classSymbols = symbols.filterIsInstance<KSFunctionDeclaration>()
@@ -67,17 +68,17 @@ class SboEventProcessor(
                 "${name.length}_$name"
             }
 
-            val fileName = "${generatedClassName}_SboEventRegister"
-            val registrarName = "$packageName.$fileName"
+            // Keep the former registrar sort order for listeners with equal priority.
+            val ownerName = "$packageName.${generatedClassName}_SboEventRegister"
+            if (ownerName in generatedOwners) return@forEach
 
-            // Already generated in an earlier processing round.
-            if (registrarName in generatedObjects) return@forEach
-
-            val instanceRef = hierarchy.joinToString(".") {
-                it.simpleName.asString()
+            val instanceRef = clazz.qualifiedName?.asString()
+            if (instanceRef == null) {
+                logger.error("Cannot resolve listener owner $ownerName", clazz)
+                return@forEach
             }
 
-            val functionCalls = mutableListOf<String>()
+            val listeners = mutableListOf<String>()
             var hasInvalidFunctions = false
             var hasUnresolvedTypes = false
 
@@ -98,7 +99,11 @@ class SboEventProcessor(
                     return@forEach
                 }
 
-                val qualifiedName = paramType.declaration.qualifiedName?.asString()
+                var declaration = paramType.declaration
+                while (declaration is KSTypeAlias) {
+                    declaration = declaration.type.resolve().declaration
+                }
+                val qualifiedName = declaration.qualifiedName?.asString()
 
                 if (qualifiedName == null) {
                     logger.error(
@@ -117,10 +122,14 @@ class SboEventProcessor(
                     it.name?.getShortName() == "priority"
                 }?.value?.toString()?.toIntOrNull() ?: 1
 
-                functionCalls.add(
-                    "net.sbo.mod.utils.events.SBOEvent.on($qualifiedName::class, $priority) " +
-                        "{ e -> $instanceRef.${fn.simpleName.asString()}(e) }"
-                )
+                val typeParameterCount = (declaration as? KSClassDeclaration)?.typeParameters?.size ?: 0
+                val castType = if (typeParameterCount == 0) {
+                    qualifiedName
+                } else {
+                    List(typeParameterCount) { "*" }.joinToString(", ", "$qualifiedName<", ">")
+                }
+                val function = "$instanceRef.${fn.simpleName.asString()}"
+                listeners.add("$qualifiedName\t$castType\t$priority\t$function")
             }
 
             if (hasUnresolvedTypes) {
@@ -135,32 +144,52 @@ class SboEventProcessor(
             }.toTypedArray()
 
             if (dependencies.isEmpty()) {
-                logger.error("Cannot determine source dependencies for $registrarName", clazz)
+                logger.error("Cannot determine source dependencies for $ownerName", clazz)
                 return@forEach
             }
 
-            val file = codeGenerator.createNewFile(
+            val metadataPath = "sbo-event-listeners/${ownerName.replace('.', '/')}"
+            val file = codeGenerator.createNewFileByPath(
                 Dependencies(aggregating = false, sources = dependencies),
-                packageName,
-                fileName
+                metadataPath,
+                "tsv"
             )
-
             OutputStreamWriter(file, Charsets.UTF_8).use { writer ->
-                writer.write(
-                    TEMPLATE_REGISTRAR
-                        .replace("@packageName", packageName)
-                        .replace("@fileName", fileName)
-                        .replace(
-                            "@functionCalls",
-                            functionCalls.joinToString("\n") { "        $it" }
-                        )
-                )
+                writer.write(listeners.joinToString("\n", postfix = "\n"))
             }
-
-            // Only mark the registrar as generated after successful writing.
-            generatedObjects.add(registrarName)
+            generatedOwners.add(ownerName)
         }
 
         return deferredSymbols
+    }
+
+    /**
+     * Writes the name of a @SboModule object to sbo-modules/.
+     * The registry task turns these names into SboModules.initAll().
+     * Fails the build when the class is no object or has no fun init() that is not private.
+     */
+    private fun writeModule(clazz: KSClassDeclaration) {
+        val name = clazz.qualifiedName?.asString()
+            ?: return logger.error("Cannot resolve the name of this @SboModule", clazz)
+        if (name in generatedModules) return
+        if (clazz.classKind != ClassKind.OBJECT) {
+            return logger.error("@SboModule can only be used on objects: $name", clazz)
+        }
+        val init = clazz.getDeclaredFunctions().firstOrNull {
+            it.simpleName.asString() == "init" && it.parameters.isEmpty()
+        }
+        if (init == null || init.isPrivate()) {
+            return logger.error("@SboModule $name needs a fun init() without parameters that is not private", clazz)
+        }
+        val source = clazz.containingFile
+            ?: return logger.error("Cannot determine the source file of $name", clazz)
+
+        val file = codeGenerator.createNewFileByPath(
+            Dependencies(aggregating = false, source),
+            "sbo-modules/${name.replace('.', '/')}",
+            "txt"
+        )
+        OutputStreamWriter(file, Charsets.UTF_8).use { it.write(name) }
+        generatedModules.add(name)
     }
 }

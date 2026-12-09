@@ -138,8 +138,6 @@ body {
     from { box-shadow: 0 0 0 0 rgba(42, 136, 255, 0); }
     to { box-shadow: 0 0 4px 1px rgba(42, 136, 255, 0.85); }
 }
-.dg-close { padding: 1px 5px; background-color: transparent; border-color: transparent; }
-.dg-close:hover { background-color: var(--danger); }
 .dg-tabs .guilib-tab-list { border-bottom-width: 0; }
 .dg-tabs .guilib-tab { padding: 3px 7px; }
 /* The tab list scrolls on its own in narrow windows, same idle-hiding scrollbar as .guilib-autohide */

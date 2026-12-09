@@ -13,7 +13,9 @@ import net.sbo.mod.utils.events.impl.guis.GuiCloseEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.overlay.*
 import net.sbo.mod.utils.math.NumberUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object DianaStats : DianaOverlay<DianaStats.View>("Diana Stats", Trackers.TrackerLook.STATS, { Trackers.statsTracker }) {
     fun init() {
         initOverlays()

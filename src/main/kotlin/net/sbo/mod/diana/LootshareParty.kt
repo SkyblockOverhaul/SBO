@@ -5,7 +5,7 @@ import net.minecraft.ChatFormatting.AQUA
 import net.minecraft.ChatFormatting.LIGHT_PURPLE
 import net.minecraft.ChatFormatting.RED
 import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.overlays.DianaOverlay
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.settings.categories.RareMobs
@@ -20,14 +20,18 @@ import net.sbo.mod.utils.overlay.OverlayEditScreen
 import net.sbo.mod.utils.overlay.OverlayExamples
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import java.util.UUID
+import java.util.regex.Pattern
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.ChatSettings
 
 /**
  * While a rare mob is around, lists the party with who lootshared it: red until they sent the
  * lootshare party message from [LootshareDisplay] (ends in its marker), aqua after. Whoever shared the
  * mob's coords in party chat is shown as the spawner, they always get the loot.
  */
+@SboModule
 object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trackers.TrackerLook.LOOTSHARE, { RareMobs.lootsharePartyOverlay },
     y = 60f,
     allowedScreens = listOf(CHAT_SCREEN_FILTER),
@@ -39,7 +43,7 @@ object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trac
     // How long the overlay stays after the last rare mob is gone
     private val LINGER_NS = TimeUnit.SECONDS.toNanos(10L)
 
-    private val partyChatRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
+    private val partyChatRegex = Pattern.compile("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
     // Older SBO versions send "[SBO] Lootshared <mob>!", newer ones any text ending in the marker
     private val lootsharedRegex = Regex("""^\[SBO] Lootshared .+!$|.*${Regex.escape(LootshareDisplay.MARKER)}$""")
     // The rare mob share from DianaMobDetect.onRareSpawn: "x: 1, y: 2, z: 3 | King Minos"
@@ -64,14 +68,18 @@ object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trac
 
         HypixelModApi.onPartyInfo { _, _, members -> memberUuids = members }
 
-        Register.onChatMessage(partyChatRegex) { _, match ->
-            val sender = TextUtil.getPlayerName(match.groupValues[1]).lowercase()
-            val text = match.groupValues[2].removeFormatting().trim()
+        Register.onChatMessageCancelable(partyChatRegex) { _, match ->
+            val sender = TextUtil.getPlayerName(match.group(1)).lowercase()
+            val text = match.group(2).removeFormatting().trim()
             val now = System.nanoTime()
             when {
-                lootsharedRegex.matches(text) -> lootshared[sender] = now
+                lootsharedRegex.matches(text) -> {
+                    lootshared[sender] = now
+                    return@onChatMessageCancelable ChatSettings.HiddenMessage.LOOTSHARE !in ChatSettings.hideMessages
+                }
                 RareMob.fromName(spawnShareRegex.find(text)?.groupValues?.get(1).orEmpty()) != null -> spawners[sender] = now
             }
+            true
         }
 
         Register.onTick(5) { update() }
@@ -127,7 +135,7 @@ object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trac
 
     override fun view(): View {
         // An example in /sboguis while no rare mob is around, so it can be placed
-        val mobs = shownMobs ?: return if (mc.screen is OverlayEditScreen) EXAMPLE else View("", emptyList())
+        val mobs = shownMobs ?: return if (mc.gui.screen() is OverlayEditScreen) EXAMPLE else View("", emptyList())
         return View(mobs.joinToString(", ") { it.display }.ifEmpty { "Gone" }, members.map { (name, status) -> memberRow(name, status) })
     }
 

@@ -380,7 +380,15 @@ data class TrackingSource(
 )
 
 @Serializable
-data class StatsReportBody(val bph: BphReport)
+internal data class StatsReportBody(
+    val bph: BphReport,
+    /**
+     * Why the report was sent: "start" shortly after the game started, "scheduled" for the regular one, "hour" once a
+     * profile has the playtime for a value, "leave" when the player leaves SkyBlock, "close" when the game closes and
+     * "private" when the player stopped sharing.
+     */
+    val trigger: String,
+)
 
 @Serializable
 data class RulesData(val intro: String = "", val rules: List<Rule> = emptyList(), val outro: String = "")
@@ -406,32 +414,48 @@ enum class ReportReason(val id: String, val label: String) {
     }
 }
 
-/** Running totals of the Diana mayor tracker. */
+/** The event record of the current mayor term, see EventRecord. [burrows] and [playtimeMs] add up its profiles. */
 @Serializable
-data class BphReport(
+internal data class BphReport(
     val burrows: Long,
     val playtimeMs: Long,
     val mayorYear: Int,
-    /** Goes up with every reset and restore of the tracker. */
-    val resetCount: Int,
-    /** Another mod hooks into the Diana tracker. */
+    /** Another mod hooks into the Diana tracker or the event record. */
     val modified: Boolean,
-    /** The tracker file was changed outside of SBO. */
-    val edited: Boolean,
     val mods: List<String> = emptyList(),
-    /** The same for each SkyBlock profile of the event, the SBO server judges them one by one. The fields above add them up. */
-    val profiles: List<BphProfileReport> = emptyList(),
+    /** Each SkyBlock profile's counts from the event record. */
+    val eventRecord: List<BphRecordProfile> = emptyList(),
+    /** False when the player stopped sharing, the report carries no burrows or playtime then. */
+    val share: Boolean? = null,
 )
 
-/** One SkyBlock profile's event tracker in [BphReport.profiles]. */
+/** One SkyBlock profile's counts of the event record for the current mayor term. */
 @Serializable
-data class BphProfileReport(
-    /** Profile id without dashes, or "unassigned" for the trackers from before the profiles. */
+internal data class BphRecordProfile(
     val id: String,
-    /** The name Hypixel shows, like Papaya, once SBO saw it. */
     val name: String? = null,
     val burrows: Long,
     val playtimeMs: Long,
-    val resetCount: Int,
-    val edited: Boolean,
+    /** The burrows by the rarity of the summoned Griffin. */
+    val griffin: Map<String, Long>? = null,
+    /** The burrows that spawned a mob, by the rarity of the summoned Griffin. */
+    val mobs: Map<String, Long>? = null,
 )
+
+/** The answer to a report, empty from servers that say nothing more. */
+@Serializable
+internal data class StatsReportAnswer(
+    /** Report again after this many seconds instead of the normal pace, null for the normal pace. */
+    val nextReportSeconds: Int? = null,
+    /** Per profile id: the playtime still missing until the party finder shows a value, missing once it shows one. */
+    val showsAfterMs: Map<String, Long> = emptyMap(),
+    /** What the party finder shows for the profile the player is on, null for nothing. */
+    val partyFinderBph: Int? = null,
+)
+
+/** The server's copy of the event record of the key's account for the current mayor term. */
+@Serializable
+internal data class EventRecordData(val mayorYear: Int = 0, val profiles: List<EventRecordCopy> = emptyList())
+
+@Serializable
+internal data class EventRecordCopy(val id: String, val burrows: Long = 0, val playtimeMs: Long = 0)

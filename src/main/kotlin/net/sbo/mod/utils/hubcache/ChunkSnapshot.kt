@@ -2,12 +2,16 @@ package net.sbo.mod.utils.hubcache
 
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.core.SectionPos
+import net.minecraft.nbt.ByteArrayTag
 import net.minecraft.nbt.CompoundTag
+import net.minecraft.nbt.ListTag
+import net.minecraft.nbt.NbtOps
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.LightLayer
 import net.minecraft.world.level.chunk.DataLayer
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.LevelChunkSection
+import net.minecraft.world.level.chunk.PalettedContainerFactory
 import net.minecraft.world.level.levelgen.Heightmap
 
 /**
@@ -39,7 +43,55 @@ class ChunkSnapshot private constructor(
         return chunk
     }
 
+    /**
+     * Writes this snapshot for [ChunkCacheDisk]. Block states and biomes are saved by name, so the file does not
+     * depend on the ids of one connection. Not thread safe for one snapshot, [ChunkCacheDisk] uses one thread.
+     *
+     * @param factory Codecs of the connection the snapshot was captured on.
+     */
+    fun toTag(factory: PalettedContainerFactory): CompoundTag {
+        val tag = CompoundTag()
+        tag.putInt(MIN_SECTION_Y, minSectionY)
+        tag.putInt(SECTION_COUNT, sections.size)
+
+        val sectionList = ListTag()
+        for (i in sections.indices) {
+            val section = sections[i] ?: continue
+            val sectionTag = CompoundTag()
+            sectionTag.putInt(INDEX, i)
+            sectionTag.put(BLOCK_STATES, factory.blockStatesContainerCodec().encodeStart(NbtOps.INSTANCE, section.states).getOrThrow())
+            sectionTag.put(BIOMES, factory.biomeContainerCodec().encodeStart(NbtOps.INSTANCE, section.biomes).getOrThrow())
+            sectionList.add(sectionTag)
+        }
+        tag.put(SECTIONS, sectionList)
+
+        tag.putInt(MIN_LIGHT_SECTION, minLightSection)
+        tag.put(BLOCK_LIGHT, lightToTag(blockLight))
+        tag.put(SKY_LIGHT, lightToTag(skyLight))
+
+        val heightmapTag = CompoundTag()
+        for ((type, data) in heightmaps) heightmapTag.putLongArray(type.serializedName, data)
+        tag.put(HEIGHTMAPS, heightmapTag)
+
+        val blockEntityList = ListTag()
+        blockEntityList.addAll(blockEntities)
+        tag.put(BLOCK_ENTITIES, blockEntityList)
+        return tag
+    }
+
     companion object {
+        private const val MIN_SECTION_Y = "MinSectionY"
+        private const val SECTION_COUNT = "SectionCount"
+        private const val SECTIONS = "Sections"
+        private const val INDEX = "Index"
+        private const val BLOCK_STATES = "BlockStates"
+        private const val BIOMES = "Biomes"
+        private const val MIN_LIGHT_SECTION = "MinLightSection"
+        private const val BLOCK_LIGHT = "BlockLight"
+        private const val SKY_LIGHT = "SkyLight"
+        private const val HEIGHTMAPS = "Heightmaps"
+        private const val BLOCK_ENTITIES = "BlockEntities"
+
         private val DARK = DataLayer(0)
         private val LIT = DataLayer(15)
 
@@ -81,6 +133,82 @@ class ChunkSnapshot private constructor(
             return ChunkSnapshot(
                 chunk.minSectionY, sections, minLightSection, blockLight, fillSkyLight(skyLight), heightmaps, blockEntities
             )
+        }
+
+        /**
+         * Reads a snapshot written by [toTag]. Returns null when a part is missing or a block state or biome is
+         * unknown to this game, the chunk then loads from the server again.
+         *
+         * @param factory Codecs of the connection the snapshot is used on.
+         */
+        fun fromTag(tag: CompoundTag, factory: PalettedContainerFactory): ChunkSnapshot? {
+            val minSectionY = tag.getInt(MIN_SECTION_Y).orElse(null) ?: return null
+            val sectionCount = tag.getInt(SECTION_COUNT).orElse(null) ?: return null
+            if (sectionCount !in 1..MAX_SECTIONS) return null
+
+            val sections = arrayOfNulls<LevelChunkSection>(sectionCount)
+            for (entry in tag.getListOrEmpty(SECTIONS)) {
+                val sectionTag = entry as? CompoundTag ?: return null
+                val index = sectionTag.getInt(INDEX).orElse(-1)
+                if (index !in sections.indices) return null
+                val statesTag = sectionTag.get(BLOCK_STATES) ?: return null
+                val biomesTag = sectionTag.get(BIOMES) ?: return null
+                val states = factory.blockStatesContainerCodec().parse(NbtOps.INSTANCE, statesTag).result().orElse(null) ?: return null
+                val biomes = factory.biomeContainerCodec().parse(NbtOps.INSTANCE, biomesTag).result().orElse(null) ?: return null
+                sections[index] = LevelChunkSection(states, biomes)
+            }
+
+            val minLightSection = tag.getInt(MIN_LIGHT_SECTION).orElse(null) ?: return null
+            val blockLight = lightFromTag(tag.getListOrEmpty(BLOCK_LIGHT)) ?: return null
+            val skyLight = lightFromTag(tag.getListOrEmpty(SKY_LIGHT)) ?: return null
+            if (blockLight.size != skyLight.size) return null
+
+            val heightmaps = HashMap<Heightmap.Types, LongArray>()
+            val heightmapTag = tag.getCompoundOrEmpty(HEIGHTMAPS)
+            for (type in Heightmap.Types.entries) {
+                heightmapTag.getLongArray(type.serializedName).ifPresent { heightmaps[type] = it }
+            }
+
+            val blockEntities = tag.getListOrEmpty(BLOCK_ENTITIES).mapNotNull { it as? CompoundTag }
+
+            return ChunkSnapshot(minSectionY, sections, minLightSection, blockLight, skyLight, heightmaps, blockEntities)
+        }
+
+        /** More than any dimension can have, guards against broken files. */
+        private const val MAX_SECTIONS = 4096
+
+        /** One byte array per layer: one byte for a layer that has the same level everywhere, else all 2048 bytes. */
+        private fun lightToTag(layers: Array<DataLayer>): ListTag {
+            val list = ListTag()
+            for (layer in layers) {
+                val bytes = when {
+                    layer === DARK -> byteArrayOf(0)
+                    layer === LIT -> byteArrayOf(15)
+                    layer.isDefinitelyHomogenous() -> byteArrayOf(layer.get(0, 0, 0).toByte())
+                    else -> layer.data.copyOf()
+                }
+                list.add(ByteArrayTag(bytes))
+            }
+            return list
+        }
+
+        private fun lightFromTag(list: ListTag): Array<DataLayer>? {
+            val layers = arrayOfNulls<DataLayer>(list.size)
+            for (i in list.indices) {
+                val bytes = (list[i] as? ByteArrayTag)?.asByteArray()?.orElse(null) ?: return null
+                layers[i] = when (bytes.size) {
+                    1 -> when (val value = bytes[0].toInt()) {
+                        0 -> DARK
+                        15 -> LIT
+                        in 1..14 -> DataLayer(value)
+                        else -> return null
+                    }
+                    DataLayer.SIZE -> compact(DataLayer(bytes))
+                    else -> return null
+                }
+            }
+            @Suppress("UNCHECKED_CAST")
+            return layers as Array<DataLayer>
         }
 
         /** Copies a light layer, or shares one instance when the whole section has the same level. */

@@ -1,12 +1,12 @@
 package net.sbo.mod.general
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.DianaStats
-import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.partyfinder.PartyFinderManager
+import net.sbo.mod.partyfinder.StatReporter
 import net.sbo.mod.settings.categories.Trackers
-import net.sbo.mod.settings.categories.PartyCommands
+import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
@@ -23,10 +23,11 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.*
-import java.util.concurrent.TimeUnit
 import net.sbo.mod.diana.DianaRates
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object PartyCommands {
     // How to add a new party command:
     //   PartyCommand(listOf("!alias"), { settings.dianaPartyCommands }) { "Response" }
@@ -39,7 +40,7 @@ object PartyCommands {
     private val commandRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
     private val commandSeparator = Regex("\\s+")
 
-    val settings = PartyCommands
+    val settings = ChatSettings
 
     private val carrot = listOf(
         "As I see it, Carrot",
@@ -74,7 +75,7 @@ object PartyCommands {
     }
 
     private val helpCommands = listOf(
-        "!chim", "!chimls", "!stick", "!relic", "!feathers",
+        "!chim", "!chimls", "!stick", "!relic", "!dye", "!feathers",
         "!profit", "!playtime", "!mobs", "!burrows", "!mf",
         "!stats <playername>",
         "!since (chim, chimls, relic, stick, inq, king, manti, core, corels, wool, woolls)"
@@ -127,8 +128,8 @@ object PartyCommands {
         PartyCommand(listOf("!burrows", "!burrow"), { settings.dianaPartyCommands }) {
             val burrows = dianaTrackerMayorData.items.TOTAL_BURROWS
             val perHr = DianaRates.getBurrowsPerHr(dianaTrackerMayorData, SboTimerManager.timerMayor)
-            val edited = if (dianaTrackerMayorData.edited) " (edited)" else ""
-            "Burrows: ${formatNumber(burrows, withCommas = true)} ($perHr/h)$edited"
+            val partyFinder = StatReporter.partyFinderText?.let { " | Verified: $it" }.orEmpty()
+            "Burrows: ${formatNumber(burrows, withCommas = true)} ($perHr/h)$partyFinder"
         },
         PartyCommand(listOf("!relic", "!relics"), { settings.dianaPartyCommands }) {
             fmt("Relics", dianaTrackerMayorData.items.MINOS_RELIC, dianaTrackerMayorData.mobs.MINOS_CHAMPION)
@@ -211,11 +212,10 @@ object PartyCommands {
             "Playtime: ${formatTime(dianaTrackerMayorData.items.TIME)}"
         },
         PartyCommand(listOf("!profits", "!profit"), { settings.dianaPartyCommands }) {
-            val playtime = dianaTrackerMayorData.items.TIME
-            val playTimeHrs = playtime.toDouble() / TimeUnit.HOURS.toMillis(1)
-            val profit = DianaLoot.totalProfit(dianaTrackerMayorData) + CrownOfAvarice.getProfit()
+            val tracker = dianaTrackerMayorData
+            val profit = DianaLoot.shownProfit(tracker)
             val offerType = if (Trackers.npcOnlyPrices) "NPC Sell" else Trackers.bazaarSettingDiana.name
-            val profitHour = profit / playTimeHrs
+            val profitHour = DianaLoot.profitPerHour(tracker, profit)
             "Profit: ${formatNumber(profit)} (${TextUtil.toTitleCase(offerType)}) ${formatNumber(profitHour)}/h"
         },
     )
@@ -280,7 +280,7 @@ object PartyCommands {
                 "!sessionstats", "!sessionstat" -> if (settings.dianaPartyCommands && secondArg.equals(user, ignoreCase = true)) {
                     DianaStats.sendPlayerStats(null)
                 }
-                "!version" -> sendResponse("SBO version: ${SBOKotlin.version} | Minecraft version: ${SBOKotlin.mcVersion}")
+                "!version" -> sendResponse("SBO version: ${SBO.version} | Minecraft version: ${SBO.mcVersion}")
                 "!help" -> if (settings.dianaPartyCommands) {
                     help()
                     sendResponse("Available diana party commands: ${helpCommands.joinToString(",")}")

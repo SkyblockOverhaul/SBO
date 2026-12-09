@@ -2,7 +2,7 @@ package net.sbo.mod.diana.burrows
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.collection.TimeLimitedSet
@@ -15,12 +15,14 @@ import net.sbo.mod.utils.math.SboVec
 import java.util.concurrent.TimeUnit
 import kotlin.math.floor
 import kotlin.time.Duration.Companion.hours
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Sends the blocks this player dug a particle-confirmed burrow from to the SBO backend, which adds them to one count
  * per block (no player data) to map where burrows spawn. Only while the backend collects, it is switched on for one
  * Diana mayor term; nothing is kept on disk.
  */
+@SboModule
 object BurrowMap {
     private const val SEND_TICKS = 20 * 60
     /** BURROW_UPLOAD_MAX_DIGS of the backend. */
@@ -87,8 +89,8 @@ object BurrowMap {
     private fun askCollecting() {
         state = State.ASKING
         SboApi.burrowsCollecting()
-            .toJsonObject { body -> SBOKotlin.mc.execute { answered(body.getBoolean("collecting")) } }
-            .error { SBOKotlin.mc.execute { answered(false) } }
+            .toJsonObject { body -> SBO.mc.execute { answered(body.getBoolean("collecting")) } }
+            .error { SBO.mc.execute { answered(false) } }
     }
 
     private fun answered(collecting: Boolean) {
@@ -105,7 +107,7 @@ object BurrowMap {
         sending = true
         SboApi.burrowUpload(json.encodeToString(Upload(batch)))
             .toJsonObject { body ->
-                SBOKotlin.mc.execute {
+                SBO.mc.execute {
                     sending = false
                     failures = 0
                     // Collection ended, or the key was refused: stop until the next check
@@ -113,7 +115,7 @@ object BurrowMap {
                 }
             }
             .error {
-                SBOKotlin.mc.execute {
+                SBO.mc.execute {
                     sending = false
                     // Backend down or refusing the batch: stop until the next check instead of sending it every minute
                     if (++failures >= MAX_FAILURES) {

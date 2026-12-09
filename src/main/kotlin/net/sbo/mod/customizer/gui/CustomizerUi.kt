@@ -84,9 +84,23 @@ internal val EFFECT_HINTS = mapOf(
 private const val TAG_BRACKETS = "#AAAAAA"
 private const val RAINBOW = "linear-gradient(90deg, #FF5555, #FFFF55, #55FF55, #55FFFF, #5555FF, #FF55FF)"
 
-/** A bracket as it looks in game: its own color, else gray for the team tag and the part's color otherwise. */
+/**
+ * Brackets as Hypixel colors them: dark gray around the level, the rank color around the rank. The rank is the one of
+ * the preview, see SAMPLE_RANK.
+ */
+private val HYPIXEL_BRACKETS = mapOf(CustomizerPart.LEVEL to "#555555", CustomizerPart.RANK to "#55FFFF")
+
+/**
+ * A bracket as it looks in game: its own color, else gray for the team tag, Hypixel's color while the part keeps the
+ * Hypixel colors and the part's color otherwise.
+ */
 internal fun bracketOf(part: String, color: PartColor, close: Boolean): String = (if (close) color.close else color.open)
-    ?: if (part == CustomizerPart.TAG && color.chain != true) TAG_BRACKETS else if (close) color.to ?: color.color else color.color
+    ?: when {
+        part == CustomizerPart.TAG && color.chain != true -> TAG_BRACKETS
+        color.bracketsKeepHypixel(part) -> HYPIXEL_BRACKETS.getValue(part)
+        close -> color.to ?: color.color
+        else -> color.color
+    }
 
 internal fun hex(color: Int): String = "#%06X".format(Locale.ROOT, color and 0xFFFFFF)
 

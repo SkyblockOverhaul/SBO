@@ -360,8 +360,7 @@ object CloudDiff {
         if (isEmptyTracker(mayor)) return files
         val past = parse(files[PAST_EVENTS] ?: "{}")
         val events = past.get("events") as? JsonArray ?: JsonArray()
-        // Past events keep no reset count
-        events.add(mayor.deepCopy().apply { addProperty("resetCount", 0) })
+        events.add(mayor.deepCopy())
         past.add("events", events)
         return files + (PAST_EVENTS to past.toString())
     }
@@ -397,8 +396,7 @@ object CloudDiff {
         val tracker = trackerPath(change.file, path)
         if (tracker != null) return when (tracker) {
             // These only grow, a change of CoA is handled in merge
-            listOf("items", COA_START), listOf("lastTrackedAt"), listOf("resetCount") -> maxNumber(change)
-            listOf("edited") -> Decided(JsonPrimitive(isTrue(change.pc) || isTrue(change.cloud)))
+            listOf("items", COA_START), listOf("lastTrackedAt") -> maxNumber(change)
             else -> null
         }
         if (change.file != ACHIEVEMENTS) return null
@@ -548,7 +546,7 @@ object CloudDiff {
 
     /**
      * A file in the shape it is compared in: empty texts that mean "not set" left out, the real CoA time, past events
-     * keyed by year.
+     * keyed by year, without the tracker fields only older versions wrote.
      */
     private fun read(file: String, text: String): JsonObject {
         val json = parse(text)
@@ -556,9 +554,17 @@ object CloudDiff {
             val value = json.get(key) as? JsonPrimitive
             if (value != null && value.isString && value.asString.isEmpty()) json.remove(key)
         }
-        if (file in TRACKER_FILES) realCoaTime(json)
+        if (file in TRACKER_FILES) {
+            dropOldFields(json)
+            realCoaTime(json)
+        }
         if (file == PAST_EVENTS) (json.get("events") as? JsonArray)?.let { events ->
-            events.forEach { event -> if (event is JsonObject) realCoaTime(event) }
+            events.forEach { event ->
+                if (event is JsonObject) {
+                    dropOldFields(event)
+                    realCoaTime(event)
+                }
+            }
             val byYear = JsonObject()
             events.forEachIndexed { i, event ->
                 val name = if (event is JsonObject && event.has("year")) "Year ${number(event, "year").toLong()}" else "Entry ${i + 1}"
@@ -571,6 +577,16 @@ object CloudDiff {
         }
         return json
     }
+
+    /** Fields older versions kept in each tracker, also in the trees of the other SkyBlock profiles. */
+    private fun dropOldFields(tracker: JsonObject) {
+        OLD_TRACKER_FIELDS.forEach(tracker::remove)
+        tracker.getAsJsonObjectOrNull("profiles")?.entrySet()?.forEach { (_, profile) ->
+            if (profile is JsonObject) OLD_TRACKER_FIELDS.forEach(profile::remove)
+        }
+    }
+
+    private val OLD_TRACKER_FIELDS = listOf("edited", "resetCount", "seal")
 
     /**
      * A CoA time of -1 is not set yet and means the Diana playtime (DianaItemsData.coaTime), so it is compared as that.

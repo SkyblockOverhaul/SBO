@@ -1,4 +1,4 @@
-package net.sbo.mod.guis
+package net.sbo.mod.guis.events
 
 import net.sbo.guilib.core.dom.component
 import net.sbo.guilib.core.dsl.NodeBuilder
@@ -12,25 +12,9 @@ import net.sbo.mod.utils.data.DataManager
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.ceil
-import kotlin.math.floor
 import kotlin.math.hypot
-import kotlin.math.log10
-import kotlin.math.pow
 import net.sbo.mod.utils.math.NumberUtil
-
-/** One event in the chart; [profitPerHour] and [chimeraRate] are null when there is nothing to divide by. */
-internal data class ChartPoint(
-    val year: Int,
-    val profit: Long,
-    val profitPerHour: Long?,
-    val chimeras: Int,
-    val current: Boolean,
-    /** Profit split into [EventsChart.PARTS], in that order. */
-    val parts: List<Long>,
-    /** Chimeras per inquisitor in percent (lootshare included). */
-    val chimeraRate: Double?,
-)
+import net.sbo.mod.guis.look.closeButton
 
 /** [points] oldest first; [metric] is the sort of the events list; [onSelect] opens the details of a year. */
 internal data class ChartProps(
@@ -40,9 +24,6 @@ internal data class ChartProps(
 )
 
 private val VIEWS = linkedMapOf("value" to "Value", "split" to "Profit split", "lines" to "Lines", "luck" to "Luck")
-
-/** Labels of the profit parts; the colors are `.ev-part-0` … in events.css. */
-internal val PARTS = listOf("Chimeras", "Sticks & Relics", "Other drops", "Coins")
 
 /** Bar chart of the events above the list: the sorted value, where the profit came from, or chimera luck. */
 internal val EventsChart = component<ChartProps>("EventsChart") { (points, metric, onSelect) ->
@@ -67,7 +48,7 @@ internal val EventsChart = component<ChartProps>("EventsChart") { (points, metri
                 VIEWS.forEach { (id, label) -> option(id, label) }
             }
             if (big) {
-                button(className = "ev-chart-expand", title = "Close the big view", onClick = { expanded = false }) { +"x" }
+                closeButton("ev-chart-expand", title = "Close the big view") { expanded = false }
             } else {
                 button(className = "ev-chart-expand", title = "Show the chart big", onClick = { expanded = true }) { +"Expand" }
             }
@@ -102,12 +83,6 @@ private fun metricLabel(metric: String) = when (metric) {
     else -> "Profit"
 }
 
-private fun metricValue(p: ChartPoint, metric: String): Double? = when (metric) {
-    "profitPerHour" -> p.profitPerHour?.toDouble()
-    "chimeras" -> p.chimeras.toDouble()
-    else -> p.profit.toDouble()
-}
-
 private fun format(value: Double, metric: String) = when (metric) {
     "chimeras" -> NumberUtil.formatNumber(value.toInt())
     "profitPerHour" -> "${NumberUtil.formatNumber(value)}/h"
@@ -120,7 +95,7 @@ private fun height(value: Double, max: Double) = if (max <= 0.0 || value <= 0.0)
 private fun pct(value: Double) = String.format(Locale.ROOT, "%.2f%%", value)
 
 private fun NodeBuilder.valueChart(points: List<ChartPoint>, metric: String, onSelect: (Int) -> Unit) {
-    val values = points.map { metricValue(it, metric) }
+    val values = points.map { it.metricValue(metric) }
     val max = values.maxOf { it ?: 0.0 }
     // The average and the best of the finished events, like the badges in the list
     val finished = points.indices.filter { !points[it].current && values[it] != null }
@@ -178,7 +153,10 @@ private fun NodeBuilder.splitChart(points: List<ChartPoint>, onSelect: (Int) -> 
 private fun NodeBuilder.luckChart(points: List<ChartPoint>, onSelect: (Int) -> Unit) {
     val rated = points.filter { !it.current && it.chimeraRate != null }
     val avg = if (rated.isEmpty()) null else rated.sumOf { it.chimeraRate!! } / rated.size
-    val maxDiff = points.maxOf { p -> if (avg == null || p.chimeraRate == null) 0.0 else abs(p.chimeraRate - avg) }
+    val maxDiff = points.maxOf { p ->
+        val rate = p.chimeraRate
+        if (avg == null || rate == null) 0.0 else abs(rate - avg)
+    }
     div(className = "ev-chart-plot ev-chart-luck") {
         div(className = "ev-chart-zero", title = avg?.let { "Your average: ${pct(it)}" })
         points.forEach { p ->
@@ -201,9 +179,6 @@ private fun NodeBuilder.luckChart(points: List<ChartPoint>, onSelect: (Int) -> U
 }
 
 private data class LinesProps(val points: List<ChartPoint>, val onSelect: (Int) -> Unit, val big: Boolean)
-
-/** A line of the line chart: label, CSS class for its color and the value per point. */
-private class Series(val id: String, val label: String, val colorClass: String, val values: List<Long>)
 
 private const val MAX_ZOOM = 10f
 
@@ -248,15 +223,9 @@ private val ProfitLines = component<LinesProps>("EventsProfitLines") { (points, 
         zoom = z
     }
 
-    val series = buildList {
-        add(Series("total", "Total", "ev-sc-total", points.map { it.parts.sum() }))
-        PARTS.forEachIndexed { n, label ->
-            val values = points.map { it.parts[n] }
-            if (values.any { it > 0 }) add(Series("part$n", label, "ev-sc-$n", values))
-        }
-    }
+    val series = profitSeries(points)
     val shown = series.filter { it.id !in hidden }
-    val ticks = niceTicks(shown.maxOfOrNull { s -> s.values.max() } ?: 0L)
+    val ticks = profitAxisTicks(shown.maxOfOrNull { s -> s.values.max() } ?: 0L)
     val top = ticks.last().toDouble()
     val (w, h) = size
     fun tickY(t: Long) = if (top <= 0.0) 100.0 else (1.0 - t / top) * 100.0
@@ -348,13 +317,3 @@ private val ProfitLines = component<LinesProps>("EventsProfitLines") { (points, 
 }
 
 private fun px(v: Float) = String.format(Locale.ROOT, "%.2fpx", v)
-
-/** 0 and about 4 round steps up to at least [max] (1, 2, 2.5 or 5 times a power of ten). */
-private fun niceTicks(max: Long): List<Long> {
-    if (max <= 0L) return listOf(0L, 1L)
-    val raw = max / 4.0
-    val power = 10.0.pow(floor(log10(raw)))
-    val step = listOf(1.0, 2.0, 2.5, 5.0, 10.0).first { it * power >= raw } * power
-    val steps = ceil(max / step).toInt()
-    return (0..steps).map { (it * step).toLong() }
-}

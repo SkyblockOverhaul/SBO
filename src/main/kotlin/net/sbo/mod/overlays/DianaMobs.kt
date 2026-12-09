@@ -24,7 +24,9 @@ import java.math.RoundingMode
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.math.NumberUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLook.MOBS, { Trackers.mobTracker != Trackers.TrackerMode.OFF }) {
     private val changeView: OverlayTextLine = OverlayTextLine("${YELLOW}Change View")
         .onClick {

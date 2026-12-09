@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideApi
 import net.sbo.mod.diana.guide.ProfileSaved
@@ -115,12 +115,12 @@ internal object EquipmentReader {
     @SboEvent
     fun onTick(event: TickEvent) {
         val now = TimeUtil.currentTimeMillis()
-        held.removeAll { now - it.second > HELD_KEEP_MS }
+        held.removeIf { now - it.second > HELD_KEEP_MS }
         mc.player?.mainHandItem?.takeIf { !it.isEmpty }?.let { stack ->
-            held.removeAll { ItemStack.matches(it.first, stack) }
+            held.removeIf { ItemStack.matches(it.first, stack) }
             held += stack.copy() to now
         }
-        val screen = mc.screen as? AbstractContainerScreen<*>
+        val screen = mc.gui.screen() as? AbstractContainerScreen<*>
         val title = screen?.title?.string?.removeFormatting()
         if (screen == null || title == null || TITLES.none { title.startsWith(it) }) {
             openScreen?.let(::read)

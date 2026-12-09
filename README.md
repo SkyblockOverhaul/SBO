@@ -10,7 +10,7 @@
 
 ## What it does
 
-[SBO] SkyblockOverhaul is a Hypixel SkyBlock mod for Minecraft Fabric, made mainly for the Diana event. It also has the SBO Party Finder, a profile viewer, trackers and QOL features. It runs on Minecraft 26.1.x, 26.2 and 26.3.
+[SBO] SkyblockOverhaul is a Hypixel SkyBlock mod for Minecraft Fabric, made mainly for the Diana event. It also has the SBO Party Finder, a profile viewer, trackers and QOL features. It runs on Minecraft 26.2 and 26.3.
 
 ---
 
@@ -50,7 +50,7 @@
 * **Fabric Language Kotlin**: SBO is written in Kotlin. [Download from Modrinth](https://modrinth.com/mod/fabric-language-kotlin)
 * **Mod Menu** (optional): shows SBO in the mod list. [Download from Modrinth](https://modrinth.com/mod/modmenu)
 
-GuiLib and HM API come inside the SBO jar, you don't need to install them.
+GuiLib, HM API and Render Chest are bundled with the SBO jar.
 
 ### Step-by-Step Installation
 
@@ -60,7 +60,6 @@ GuiLib and HM API come inside the SBO jar, you don't need to install them.
 
 2. **Install SkyblockOverhaul**
    - Download from [Modrinth](https://modrinth.com/mod/skyblock-overhaul) or the [Releases](https://github.com/SkyblockOverhaul/SBO/releases)
-   - The 26.1.2 jar runs on all of 26.1.x
 
 3. **Launch the Game**
    - Open SBO with `/sbo`
@@ -128,7 +127,7 @@ All trackers move with `/sboguis`.
 | **Look** | New box look with font, background, opacity and outline options, or the legacy text look (`/sbolegacylook`) |
 | **Prices** | Bazaar & AH, NPC for some items, or NPC only (Ironman). Instasell or sell offer for bazaar items |
 | **Past Events** | View the trackers of past Diana events with `/sboevents` |
-| **AFK Timeout** | Pauses the trackers after inactivity (15 to 900 seconds) |
+| **AFK Pause** | The trackers pause after 15 seconds without a tracked burrow, mob or drop |
 | **Assume All LS** | Assumes loot share on all Kings, Inquisitors and Manticores |
 
 ### Loot Announcers
@@ -261,7 +260,6 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sboresetstatstracker` | - | Reset the stats tracker |
 | `/sboreloadstats` | - | Reload the stats from the data file |
 | `/sbolegacylook <yes\|no>` | - | Switch all trackers to the legacy look or keep the new one |
-| `/sbosetprimarycoa` | - | Set the equipped helmet as your primary Crown of Avarice |
 | `/sboresetcoasession` | - | Reset the CoA session tracker |
 | `/sboresetcoaevent` | - | Reset the CoA event tracker |
 | `/sbosounds` | - | Open the custom sounds window |
@@ -317,8 +315,10 @@ Set them in the **Keybinds** category of the SBO settings. All are unbound by de
 
 ## Configuration
 
-- **Config Location**: `config/sbo/`
+- **Config Location**: `config/sbo/`, settings and themes there are the same for every Minecraft account
+- **Account Data**: `config/sbo/<account UUID>/`, trackers and the rest of the data of each Minecraft account
 - **Sounds Folder**: `config/sbo/sounds/`
+- **Old Files**: `config/sbo/migration-backups/`, the files of older SBO versions as a zip, with a README on how to go back
 - **Overlays**: move them with `/sboguis`
 
 All settings are in:

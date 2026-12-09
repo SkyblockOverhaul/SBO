@@ -9,6 +9,7 @@ import net.sbo.guilib.core.dsl.slider
 import net.sbo.guilib.core.dsl.switch
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.configs.sbo.SboData
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -29,6 +30,8 @@ internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (
     var chatAnimations by useState(data.customizerAnimationsInChat)
     var looks by useState(data.customizerLooksOfOthers)
     var sizes by useState(data.customizerSizesOfOthers)
+    var headColors by useState(!data.customizerPlainHeads)
+    var offInRuns by useState(data.customizerHideInRuns)
 
     fun saved(relook: Boolean = false) {
         data.save()
@@ -37,12 +40,50 @@ internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (
     }
 
     div(className = "cz-hint cz-note") { +"Changes how other supporters look on your screen. The preview shows one." }
-    section("Where they show", "Their SBO logo and name colors.")
-    row("Tab list", "Their logo and name colors in the tab list.") {
+    val allOff = !inTab && !inChat && namesInChat == SboCustomizer.NAMES_OFF && !everywhere && !colors && !motion && !tabAnimations &&
+        chatAnimations == SboCustomizer.NAMES_OFF && !looks && !sizes && !headColors && offInRuns
+    div(className = "cz-inline cz-note") {
+        button(className = if (allOff) "cz-primary" else "cz-danger", onClick = {
+            val defaults = SboData()
+            inTab = allOff; inChat = allOff; everywhere = allOff && defaults.customizerReplaceEverywhere
+            namesInChat = if (allOff) defaults.customizerNamesInChat else SboCustomizer.NAMES_OFF
+            chatAnimations = if (allOff) defaults.customizerAnimationsInChat else SboCustomizer.NAMES_OFF
+            colors = allOff; motion = allOff; tabAnimations = allOff; looks = allOff; sizes = allOff; headColors = allOff; offInRuns = !allOff
+            data.customizerInTab = inTab; data.customizerInChat = inChat; data.customizerReplaceEverywhere = everywhere
+            data.customizerNamesInChat = namesInChat; data.customizerAnimationsInChat = chatAnimations
+            data.customizerAnimationsOfOthers = colors; data.customizerMotionOfOthers = motion; data.customizerAnimationsInTab = tabAnimations
+            data.customizerLooksOfOthers = looks; data.customizerSizesOfOthers = sizes
+            data.customizerPlainHeads = !headColors; data.customizerHideInRuns = offInRuns
+            saved(relook = true)
+        }) { +if (allOff) "Turn everything on" else "Turn everything off" }
+    }
+    section("Above heads", "The line and name tag over their head.")
+    row("Colors and effects above heads", "Off removes the logo and all colors, effects and symbols above their head. Their stat line stays in plain white.") {
+        switch(checked = headColors, onChange = { headColors = it.checked; data.customizerPlainHeads = !it.checked; saved(relook = true) })
+    }
+    row("Logo line", "Text size of the logo and stat line. For every supporter, yours too.") {
+        textSizeSlider(textSizes.tag) { onTextSizes(textSizes.copy(tag = it)); data.customizerLineSize = it; saved() }
+    }
+    row("Name line", "Text size of the name with rank and level. For every supporter, yours too.") {
+        textSizeSlider(textSizes.name) { onTextSizes(textSizes.copy(name = it)); data.customizerNameSize = it; saved() }
+    }
+    section("Tab list", "Their logo and name colors in the tab list.")
+    row("Tab list", "Off shows them like everyone else there.") {
         switch(checked = inTab, onChange = { inTab = it.checked; data.customizerInTab = it.checked; saved() })
     }
-    row("Chat", "Their logo and name colors when they write in chat.") {
+    row("Animate tab list", "Moving colors in the tab list. Off also stops your own there.") {
+        switch(checked = tabAnimations, onChange = { tabAnimations = it.checked; data.customizerAnimationsInTab = it.checked; saved(relook = true) })
+    }
+    section("Chat", "Their logo and name colors in chat.")
+    row("Chat", "Their look when they write in chat.") {
         switch(checked = inChat, onChange = { inChat = it.checked; data.customizerInChat = it.checked; saved() })
+    }
+    row("Animate chat", "Whose customizers move in chat. Everyone still follows Moving colors and Moving letters.") {
+        select(value = chatAnimations, onChange = { chatAnimations = it.value; data.customizerAnimationsInChat = it.value; saved() }, className = "cz-select") {
+            option(SboCustomizer.NAMES_OFF, "Nobody")
+            option(SboCustomizer.NAMES_OWN, "Only mine")
+            option(SboCustomizer.NAMES_ALL, "Everyone")
+        }
     }
     row("Names in messages", "Also color names someone writes in a message, not only the sender.") {
         select(value = namesInChat, onChange = { namesInChat = it.value; data.customizerNamesInChat = it.value; saved() }, className = "cz-select") {
@@ -59,36 +100,21 @@ internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (
             switch(checked = everywhere, onChange = { everywhere = it.checked; data.customizerReplaceEverywhere = it.checked; saved() })
         }
     }
-    section("Animations", "Off makes them stand still. Your own customizer always moves.")
+    section("Everywhere", "For every place above. Your own customizer always moves.")
     row("Moving colors", "Wave, pulse, chroma and the other color effects.") {
         switch(checked = colors, onChange = { colors = it.checked; data.customizerAnimationsOfOthers = it.checked; saved(relook = true) })
     }
     row("Moving letters", "Wavy, bounce, shake and glitch letters.") {
         switch(checked = motion, onChange = { motion = it.checked; data.customizerMotionOfOthers = it.checked; saved(relook = true) })
     }
-    row("Animate tab list", "Moving colors in the tab list. Off also stops your own there.") {
-        switch(checked = tabAnimations, onChange = { tabAnimations = it.checked; data.customizerAnimationsInTab = it.checked; saved(relook = true) })
-    }
-    row("Animate chat", "Whose customizers move in chat. Everyone still follows the two switches above.") {
-        select(value = chatAnimations, onChange = { chatAnimations = it.value; data.customizerAnimationsInChat = it.value; saved() }, className = "cz-select") {
-            option(SboCustomizer.NAMES_OFF, "Nobody")
-            option(SboCustomizer.NAMES_OWN, "Only mine")
-            option(SboCustomizer.NAMES_ALL, "Everyone")
-        }
-    }
-    section("Style and size", "Off shows them plain and in normal size.")
     row("Symbols and styles", "Symbols next to their names and bold, italic, underlined or struck text.") {
         switch(checked = looks, onChange = { looks = it.checked; data.customizerLooksOfOthers = it.checked; saved(relook = true) })
     }
     row("Player sizes", "The model size they picked.") {
         switch(checked = sizes, onChange = { sizes = it.checked; data.customizerSizesOfOthers = it.checked; saved() })
     }
-    section("Text above heads", "For every supporter, yours too.")
-    row("Logo line", "The SBO logo and stat line on top.") {
-        textSizeSlider(textSizes.tag) { onTextSizes(textSizes.copy(tag = it)); data.customizerLineSize = it; saved() }
-    }
-    row("Name line", "The name with rank and level below it.") {
-        textSizeSlider(textSizes.name) { onTextSizes(textSizes.copy(name = it)); data.customizerNameSize = it; saved() }
+    row("Turn off in instances", "Hides them completely in Dungeons and Kuudra runs.") {
+        switch(checked = offInRuns, onChange = { offInRuns = it.checked; data.customizerHideInRuns = it.checked; saved(relook = true) })
     }
 }
 

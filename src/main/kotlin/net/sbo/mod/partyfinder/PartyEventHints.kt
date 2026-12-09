@@ -4,7 +4,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.item.ItemStack
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.partyfinder.api.CategoryDef
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.gui.PartyFinderGui
@@ -12,6 +12,7 @@ import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyFinderConfigState
 import net.sbo.mod.utils.events.ClickActionManager
 import net.sbo.mod.utils.events.Register
@@ -23,6 +24,7 @@ import net.sbo.mod.utils.game.World
 import java.util.concurrent.TimeUnit
 import kotlin.reflect.KMutableProperty1
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** An event party type that is running, or starts soon when startsInMs is set. */
 private data class PartyEventHint(val event: String, val partyType: String, val subType: String, val label: String, val startsInMs: Long?) {
@@ -124,6 +126,7 @@ private object PartyEventRules {
  * Players who start something alone that others do in parties, like placing a Summoning Eye, also get a reminder for those parties.
  * Each kind of reminder is shown at most once every 2 days.
  */
+@SboModule
 object PartyEventHints {
     // Short, because a check only requests the party types from the server when the cached ones are outdated
     private const val CHECK_TICKS = 20 * 5
@@ -179,7 +182,7 @@ object PartyEventHints {
 
     private fun check() {
         val config = DataManager.partyFinderConfigState
-        if (!PartyHintKind.EVENTS.isOn(config) || !World.isInSkyblock() || mc.screen != null || busy()) return
+        if (!PartyHintKind.EVENTS.isOn(config) || !World.isInSkyblock() || mc.gui.screen() != null || busy()) return
         val now = TimeUtil.currentTimeMillis()
         if (inSkyblockSince == 0L || now - inSkyblockSince < JOIN_QUIET_MS) return
         if (!PartyEventRules.rested(PartyHintKind.EVENTS, config.hintsShownAt, now)) return
@@ -239,7 +242,7 @@ object PartyEventHints {
             safariHintAt = 0L
             return
         }
-        if (now < safariHintAt || !World.isInSkyblock() || mc.player == null || mc.screen != null) return
+        if (now < safariHintAt || !World.isInSkyblock() || mc.player == null || mc.gui.screen() != null) return
         safariHintAt = 0L
         offer(SAFARI)
     }

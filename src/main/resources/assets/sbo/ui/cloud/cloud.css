@@ -125,7 +125,6 @@ body {
 .cs-spacer { flex-grow: 1; }
 .cs-icon { padding: 1px 5px; background-color: transparent; border-color: transparent; }
 .cs-header .cs-icon:first-child { margin-left: -6px; }
-.cs-close:hover { background-color: var(--danger); }
 .cs-header-button { padding: 0 5px; font-size: 7px; }
 .cs-size { min-width: 46px; padding-top: 0; padding-bottom: 0; }
 

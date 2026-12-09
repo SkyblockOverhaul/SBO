@@ -1,9 +1,8 @@
 package net.sbo.mod.general
 
 import net.minecraft.network.chat.HoverEvent
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.tracker.Tracker
-import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.data.Item
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -17,7 +16,11 @@ import java.util.regex.Pattern
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.game.InventoryUtils
 import net.sbo.mod.utils.game.ScoreBoard
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.ChatSettings
+import net.sbo.mod.settings.categories.Tools
 
+@SboModule
 object Pickuplog {
     private val OVERLAY_LINE_LIFETIME_NANOS = TimeUnit.SECONDS.toNanos(6)
 
@@ -30,7 +33,7 @@ object Pickuplog {
     private var oldInventory = emptyMap<String, Item>()
     private var newInventory = emptyMap<String, Item>()
 
-    private val regex = Regex("""\+([\d,]+) ([^(]+)""")
+    private val regex = Regex("""([+-])([\d,]+) ([^(]+)""")
 
     private val overlay: Overlay = Overlay("pickuplog", 5f, 5f,
         allowedScreens = listOf(CHAT_SCREEN_FILTER, CRAFTING_PLAYER_INVENTORY_FILTER),
@@ -43,33 +46,37 @@ object Pickuplog {
     fun init() {
         overlay.init()
         overlay.setLabel("Pickup Log", "PL")
-        overlay.setCondition { General.pickuplogOverlay }
+        overlay.setCondition { Tools.pickuplogOverlay }
 
-        Register.onTick(1) {
+        Register.onTick {
             if (!inventoryDirty) return@onTick
             inventoryDirty = false
             updateInventorySnapshot()
         }
 
         Register.onChatMessageCancelable(
-            Pattern.compile("""^.*Sacks.*\s+(?:§.)?\+\d+ items\..*\(Last \d+s\.\)(?:§.)*$""")
+            Pattern.compile("""^.*Sacks.*\s+(?:§.)?[+-][\d,]+(?:§.)* items?(?:§.)*[.,].*\(Last \d+s\.\)(?:§.)*$""")
         ) { message, _ ->
             var cancel = true
             if (World.isInSkyblock()) {
+                val added = mutableMapOf<String, Int>()
+                val removed = mutableMapOf<String, Int>()
                 message.siblings.forEach { part ->
                     if (" item" in part.string) {
                         val hover = part.style.hoverEvent
                         if (hover is HoverEvent.ShowText) {
                             val plain = hover.value().string
                             regex.findAll(plain).forEach { match ->
-                                val amount = match.groupValues[1].replace(",", "")
-                                val item = match.groupValues[2].trim()
-                                Tracker.trackWithSacksMessage(item, amount.toInt())
+                                val amount = match.groupValues[2].replace(",", "").toInt()
+                                val item = match.groupValues[3].trim()
+                                val target = if (match.groupValues[1] == "+") added else removed
+                                target.merge(item, amount, Int::plus)
                             }
                         }
-                        cancel = General.HiddenMessage.SACKS !in General.hideMessages
+                        cancel = ChatSettings.HiddenMessage.SACKS !in ChatSettings.hideMessages
                     }
                 }
+                Tracker.trackWithSacksMessage(added, removed)
             }
             cancel
         }
@@ -80,8 +87,8 @@ object Pickuplog {
         inventoryDirty = true
     }
 
-    // Hilt of Revelations & Crown of Greed (Before MF Rework), Enchanted Ancient Claw & Ancient Claw and Enchanted Gold (When not having relevant sacks) needs it, so still track if has a diana spade and is in the hub, even if the pickup log feature itself is disabled.
-    private fun shouldTrackInventoryChanges(): Boolean = General.pickuplogOverlay || DianaState.hasSpade && World.isInHub()
+    // Unsacked claws and enchanted gold still need inventory tracking while hunting.
+    private fun shouldTrackInventoryChanges(): Boolean = Tools.pickuplogOverlay || DianaState.hasSpade && World.isInHub()
 
     private fun updateInventorySnapshot() {
         if (mc.player == null || !World.isInSkyblock() || World.isNone() || !shouldTrackInventoryChanges()) {
@@ -147,9 +154,7 @@ object Pickuplog {
 
         for (item in newItems) {
             refreshOverlay(item.itemId, item.name, item.count)
-            if (item.itemUUID != "") {
-                Tracker.trackWithPickuplog(item)
-            } else {
+            if (item.itemUUID.isEmpty()) {
                 Tracker.trackWithPickuplogStackable(item, item.count)
             }
         }

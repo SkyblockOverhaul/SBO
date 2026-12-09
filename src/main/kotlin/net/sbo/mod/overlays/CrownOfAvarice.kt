@@ -6,7 +6,7 @@ import net.sbo.guilib.core.dsl.NodeBuilder
 import net.sbo.guilib.core.dsl.div
 import net.sbo.guilib.core.dsl.item
 import net.sbo.guilib.core.dsl.span
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.nextOption
 import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.settings.categories.Trackers
@@ -36,7 +36,9 @@ import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.game.ItemPrices
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object CrownOfAvarice {
     private const val MAX_COINS = 1_000_000_000L
     private const val RATE_REFRESH_MS = 5_000L
@@ -44,6 +46,10 @@ object CrownOfAvarice {
     private val PROFIT_TOOLTIP =
         "${GOLD}Profit is calculated by taking the difference between the price of a clean CoA and a maxed CoA\n" +
             "${GOLD}multiplied by the number of coins earned and divided by 1b (the amount of coins needed to max a CoA)."
+
+    private const val MAXED_MESSAGE = "§6[SBO] §aYour CoA just reached 1B coins! §7Put on your next CoA and SBO tracks it on its own. §b[Click]"
+
+    private const val NOT_WORN = "No CoA worn. Put on a CoA to track it. Another CoA takes over the tracking on its own."
 
     // Both looks share one name, so they share the saved position; only the chosen one is shown
     private const val OVERLAY_NAME = "Diana Crown Of Avarice"
@@ -95,6 +101,9 @@ object CrownOfAvarice {
     private var lastHelmet: ItemStack? = null
     private var lastTrackerOn = false
     private var lastAlphaBlocked = false
+
+    /** False while outside the hub or without a Diana spade. Coins gained then do not count, see [resetBaselines]. */
+    private var wasDiana = false
     private var lastRateTime = 0L
 
     // Set by updateLines, the overlay is refreshed on the next tick: never while the game is still starting, and
@@ -130,10 +139,18 @@ object CrownOfAvarice {
         // The helmet slot holds a new ItemStack whenever the server changes it (equipping, more coins in the lore,
         // world change), so comparing the reference each tick finds every change without reading the lore.
         // Rates (/h, maxed in) move with the playtime, they are refreshed every few seconds while it runs.
-        Register.onTick(1) {
-            if (!World.isInHub() || !DianaState.hasSpade) return@onTick
+        Register.onTick {
+            if (!World.isInHub() || !DianaState.hasSpade) {
+                wasDiana = false
+                return@onTick
+            }
 
             val stack = mc.player?.inventory?.getItem(39)
+            if (!wasDiana) {
+                wasDiana = true
+                resetBaselines()
+                lastHelmet = null
+            }
             val trackerOn = tracker != null
             val blocked = alphaBlocked
             // Turning the tracker on or the alpha data coming in or going reads the worn CoA again
@@ -167,51 +184,15 @@ object CrownOfAvarice {
                 Chat.chat("§6[SBO] §aCoA event tracker has been reset.")
             }
         }
-
-        Register.command("sbosetprimarycoa") {
-            helmet = mc.player?.inventory?.getItem(39)
-            if (helmet == null) {
-                Chat.chat("§6[SBO] §cFailed to detect your helmet")
-                return@command
-            }
-
-            if (!helmet.isCrownOfAvarice()) {
-                Chat.chat("§6[SBO] §cYour helmet is not a Crown of Avarice")
-                return@command
-            }
-
-            if (tracker == null) {
-                Chat.chat("§6[SBO] §cPlease enable your CoA tracker (Settings -> Trackers -> CoA Tracker) first")
-                return@command
-            }
-
-            if (alphaBlocked) {
-                Chat.chat("§6[SBO] §cThe CoA tracker only tracks on the Alpha Network with Debug -> Separate Alpha Data on")
-                return@command
-            }
-
-            // Set primary CoA & currentCoins to the new CoA's values
-            val uuid = ItemLookup(helmet!!).uuid
-            DataManager.dianaStatsData.currentCoaUuid = uuid
-            primaryCoaUuid = uuid
-
-            val startCoins = getCurrentCoins(helmet)
-            cachedCoaCoins = startCoins
-
-            // Reset the start coins on all trackers
-            listOf(
-                DataManager.dianaTrackerTotalData,
-                DataManager.dianaTrackerMayorData,
-                DataManager.dianaTrackerSessionData
-            ).forEach { it.items.CURRENT_COA_START_COINS = startCoins }
-
-            Chat.chat("§6[SBO] §aYour primary CoA has been set to this CoA")
-
-            updateLines()
-        }
     }
 
-    // Reads the worn CoA and counts its gained coins, only when the helmet changed (see the tick in init)
+    /**
+     * Reads the worn CoA and counts its gained coins, only when the helmet changed (see the tick in init).
+     * A worn CoA that is not the primary one becomes the primary one. Its coins are the new baseline.
+     * So every CoA leveled counts, not only the first one.
+     * A CoA that reaches 1b coins while worn counts as maxed on every tracker. The chat says so once, in that moment.
+     * Coins above 1b never count. A maxed CoA levels nothing.
+     */
     private fun onHelmetChanged(stack: ItemStack?) {
         helmet = stack
         val worn = if (helmet.isCrownOfAvarice()) ItemLookup(helmet!!) else null
@@ -234,8 +215,7 @@ object CrownOfAvarice {
             primaryCoaUuid = DataManager.dianaStatsData.currentCoaUuid
         }
 
-        // Set the first detected CoA as the primary one if we don't have a saved one yet
-        if (primaryCoaUuid == null && worn != null && tracker != null) {
+        if (worn != null && tracker != null && worn.uuid != primaryCoaUuid) {
             primaryCoaUuid = worn.uuid
             DataManager.dianaStatsData.currentCoaUuid = worn.uuid
 
@@ -246,9 +226,6 @@ object CrownOfAvarice {
                 DataManager.dianaTrackerMayorData,
                 DataManager.dianaTrackerSessionData
             ).forEach { it.items.CURRENT_COA_START_COINS = startCoins }
-
-            Chat.chat("§6[SBO] §aYour worn CoA was automatically set as your primary CoA. It's used to track your coins and profit/h.", true)
-            Chat.chat("§6[SBO] §7Wearing a different CoA? Use §e/sbosetprimarycoa §7to switch.", true)
         }
 
         // Only trust the coins if the CoA on our head is the primary one.
@@ -260,6 +237,7 @@ object CrownOfAvarice {
 
         // Only count gains while the PRIMARY CoA is worn
         if (tracker != null && cachedCoaCoins != -1L) {
+            var justMaxed = false
             // Update all trackers so Total/Event/Session stay in sync when you switch the setting
             listOf(
                 DataManager.dianaTrackerTotalData,
@@ -274,7 +252,11 @@ object CrownOfAvarice {
 
                 val gained = cachedCoaCoins - t.items.CURRENT_COA_START_COINS
                 if (gained > 0) {
-                    t.items.COA_COINS += gained
+                    t.items.COA_COINS += cachedCoaCoins.coerceAtMost(MAX_COINS) - t.items.CURRENT_COA_START_COINS.coerceAtMost(MAX_COINS)
+                    if (t.items.CURRENT_COA_START_COINS < MAX_COINS && cachedCoaCoins >= MAX_COINS) {
+                        t.items.COA_MAXED++
+                        justMaxed = true
+                    }
                     t.items.CURRENT_COA_START_COINS = cachedCoaCoins // move the baseline forward
                 } else if (gained < 0) {
                     // Coins consumed only grow, so fewer means another copy of the CoA (the Alpha Network copies
@@ -282,9 +264,22 @@ object CrownOfAvarice {
                     t.items.CURRENT_COA_START_COINS = cachedCoaCoins
                 }
             }
+            if (justMaxed) Chat.chat(MAXED_MESSAGE, true)
         }
 
         updateLines()
+    }
+
+    /**
+     * Sets the baseline of all trackers to unset. The next read of the worn CoA sets it again without counting.
+     * Called when Diana starts again, so coins the CoA gained outside of Diana never count.
+     */
+    private fun resetBaselines() {
+        listOf(
+            DataManager.dianaTrackerTotalData,
+            DataManager.dianaTrackerMayorData,
+            DataManager.dianaTrackerSessionData
+        ).forEach { it.items.CURRENT_COA_START_COINS = -1L }
     }
 
     private fun isSameItemSameComponents(previous: ItemStack, current: ItemStack): Boolean {
@@ -299,6 +294,7 @@ object CrownOfAvarice {
     private fun resetCoa(data: DianaTracker, timer: SboTimerManager.SBOTimer) {
         timer.reset()
         data.items.COA_COINS = 0L
+        data.items.COA_MAXED = 0
         updateLines()
     }
 
@@ -344,6 +340,7 @@ object CrownOfAvarice {
         val profit: String,
         val profitPerHour: String,
         val maxedIn: String,
+        val maxedCount: String,
         val notEquipped: Boolean,
         val alpha: Boolean,
         val inventory: Boolean,
@@ -375,6 +372,7 @@ object CrownOfAvarice {
             profit = formatNumber(getProfit()),
             profitPerHour = "${formatNumber(getProfitPerHour())}/h",
             maxedIn = maxedInText(coins),
+            maxedCount = (tracker?.items?.COA_MAXED ?: 0).toString(),
             notEquipped = cachedCoaCoins == -1L,
             alpha = alphaBlocked,
             inventory = isCraftingScreenOpen(),
@@ -395,10 +393,11 @@ object CrownOfAvarice {
             OverlayTextLine("§7 - §aCoins: §b${view.coins} §7/ 1B §8(${view.percent})"),
             OverlayTextLine("§7 - §aEarned: §b${view.earned} §7[§b${view.earnedPerHour}§7]"),
             profitLine,
-            OverlayTextLine("§7 - §aMaxed In: §b${view.maxedIn}")
+            OverlayTextLine("§7 - §aMaxed In: §b${view.maxedIn}"),
+            OverlayTextLine("§7 - §aCoAs Maxed: §b${view.maxedCount}")
         )
         if (view.alpha) lines += OverlayTextLine("§7 - §cNot tracked on Alpha (Separate Alpha Data off)")
-        else if (view.notEquipped) lines += OverlayTextLine("§7 - §cPrimary CoA not equipped")
+        else if (view.notEquipped) lines += OverlayTextLine("§7 - §c$NOT_WORN")
         if (view.inventory) lines.add(0, changeView)
         return lines
     }
@@ -423,8 +422,9 @@ object CrownOfAvarice {
             row("Earned", view.earned, view.earnedPerHour)
             row("Profit", view.profit, view.profitPerHour, "profit", id = "profit")
             row("Maxed in", view.maxedIn)
+            row("CoAs maxed", view.maxedCount)
             if (view.alpha) div(className = "coa-warn") { +"Not tracked on Alpha (Separate Alpha Data off)" }
-            else if (view.notEquipped) div(className = "coa-warn") { +"Primary CoA not equipped" }
+            else if (view.notEquipped) div(className = "coa-warn") { +NOT_WORN }
             if (view.inventory) div(className = "coa-hint") { +"Click the view to change it" }
             if (view.lookNotice) lookNotice("coa")
         }
@@ -452,17 +452,26 @@ object CrownOfAvarice {
     }
 
     /** Profit/h = total CoA profit / hours played */
-    fun getProfitPerHour(): Double {
+    fun getProfitPerHour(): Double = getProfitPerHour(tracker)
+
+    /** CoA profit per hour of CoA playtime of [tracker]. The loot overlay passes its own tracker here. */
+    fun getProfitPerHour(tracker: DianaTracker?): Double {
         val hours = (tracker?.items?.coaTime ?: 0L) / 3_600_000.0
-        return if (hours > 0.0) getProfit() / hours else 0.0
+        return if (hours > 0.0) getProfit(tracker) / hours else 0.0
     }
 
     /** Total profit from leveling COAs with this tracker */
-    fun getProfit(): Double {
+    fun getProfit(): Double = getProfit(tracker)
+
+    /** Total profit from leveling COAs with [tracker]. The loot overlay passes its own tracker here. */
+    fun getProfit(tracker: DianaTracker?): Double {
+        val coins = tracker?.items?.COA_COINS ?: return 0.0
+        if (coins == 0L) return 0.0
         if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) updateCoaPrice()
+        if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) return 0.0
 
         val profitPerCOA = maxCOAPrice - cleanCOAPrice
-        return profitPerCOA * getTotalCoins() / MAX_COINS.toDouble()
+        return profitPerCOA.toDouble() * coins / MAX_COINS
     }
 
     /** Total coins made from leveling COAs with this tracker */
@@ -470,6 +479,9 @@ object CrownOfAvarice {
 
     // Infinite while nothing was earned yet
     private fun maxedIn(coins: Long): Double = (MAX_COINS - coins.coerceAtLeast(0L)) / getCoinsPerHour()
+
+    /** True while a CoA that is not maxed is worn. It consumes the coins you get, so the loot tracker does not count them as coins. */
+    fun consumesCoins(): Boolean = getCurrentCoins() in 0L until MAX_COINS
 
     /** Current COA's coins, or -1 if the item isn't a CoA */
     private fun getCurrentCoins(item: ItemStack? = null): Long {

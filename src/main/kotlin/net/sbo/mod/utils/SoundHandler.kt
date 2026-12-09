@@ -5,8 +5,8 @@ import com.google.gson.JsonParser
 import javazoom.jl.player.Player
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.openPath
-import net.sbo.mod.SBOKotlin.MOD_ID
-import net.sbo.mod.SBOKotlin.logger
+import net.sbo.mod.SBO.MOD_ID
+import net.sbo.mod.SBO.logger
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.game.World
@@ -23,7 +23,9 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.Semaphore
 import javax.sound.sampled.*
 import kotlin.math.log10
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object SoundHandler {
     val SUPPORTED_EXTENSIONS = setOf(".ogg", ".mp3", ".wav", ".au", ".aif", ".aiff")
     private const val SOUND_DIR_PATH = "config/sbo/sounds"
@@ -73,7 +75,7 @@ object SoundHandler {
 
     // Must run before the config registers, ResourcefulConfig drops the old option from config.jsonc
     fun readLegacyMasterVolume() {
-        val config = SboFolder.account.resolve("config.jsonc").toFile()
+        val config = SboFolder.shared.resolve("config.jsonc").toFile()
         legacyMasterVolume = runCatching {
             JsonParser.parseString(config.readText()).asJsonObject
                 .getAsJsonObject("Customization")?.get("masterVolume")?.asFloat
@@ -192,8 +194,8 @@ object SoundHandler {
             ?.filter { it.isFile && SUPPORTED_EXTENSIONS.any { ext -> it.name.endsWith(ext, ignoreCase = true) } }
             ?.map { it.name }
             ?.sorted()
-            ?.toList()
             .orEmpty()
+            .toList()
     }
 
     /** Converts linear volume (0-1) to decibels for audio control */

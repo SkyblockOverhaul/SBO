@@ -2,52 +2,41 @@ package net.sbo.mod.utils.render
 
 import com.mojang.blaze3d.vertex.PoseStack
 import com.mojang.math.Axis
+//#if MC < 26.3
+import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases
+//#endif
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.minecraft.client.Camera
 import net.minecraft.client.gui.Font
 import net.minecraft.client.renderer.blockentity.BeaconRenderer
-import net.minecraft.gizmos.GizmoStyle
-import net.minecraft.gizmos.Gizmos
+//#if MC < 26.3
+import net.minecraft.client.renderer.feature.TextFeatureRenderer
+//#endif
 import net.minecraft.network.chat.Component
 import net.minecraft.util.ARGB
-//#if MC > 26.1
-//$$ import net.minecraft.util.FormattedCharSequence
-//#endif
-import net.minecraft.world.phys.AABB
+import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.phys.Vec3
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.settings.categories.Waypoints
+import net.minecraft.world.phys.shapes.Shapes
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.math.SboVec
-import kotlin.math.max
-import kotlin.math.sqrt
 //#if MC < 26.3
 import org.joml.Matrix4f
 //#endif
-//#if MC > 26.1 && MC < 26.3
-//$$ import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases
-//$$ import net.minecraft.client.renderer.feature.TextFeatureRenderer
-//#endif
+import kotlin.math.max
+import kotlin.math.sqrt
+import net.sbo.mod.settings.categories.Burrows
 
 object RenderUtils3D {
     private const val OPEN_FACE_MIN_ALPHA = 0.8f
+    private const val BLOCK_OUTLINE_WIDTH = 2.5f
 
     fun renderWaypoint(
         context: LevelRenderContext,
         renderText: Boolean,
-        //#if MC < 26.2
-        text: Component,
-        //#endif
         textWidth: Int,
-        //#if MC > 26.1
-        //$$ visualOrderText: FormattedCharSequence,
-        //#endif
-        //#if MC < 26.2
-        secondaryText: Component?,
-        //#endif
+        visualOrderText: FormattedCharSequence,
         secondaryTextWidth: Int,
-        //#if MC > 26.1
-        //$$ secondaryVisualOrderText: FormattedCharSequence?,
-        //#endif
+        secondaryVisualOrderText: FormattedCharSequence?,
         pos: SboVec,
         rgb: Int,
         textAlpha: Float,
@@ -59,9 +48,9 @@ object RenderUtils3D {
     ) {
         val waypointColor = ARGB.color(alpha.coerceIn(0f, 1f), rgb)
         if (openFaces != null) {
-            drawOpenFaces(pos, openFaces, rgb, alpha)
+            drawOpenFaces(context, pos, openFaces, rgb, alpha)
         } else {
-            drawFilledBox(pos, waypointColor)
+            drawFilledBox(context, pos, waypointColor)
         }
 
         if (drawLine) {
@@ -82,40 +71,26 @@ object RenderUtils3D {
             drawString(
                 context,
                 pos,
-                if (Waypoints.lookAlike) 1.0 else 1.5,
+                if (Burrows.lookAlike) 1.0 else 1.5,
                 0.0,
-                //#if MC < 26.2
-                text,
-                //#endif
                 textWidth,
-                //#if MC > 26.1
-                //$$ visualOrderText,
-                //#endif
+                visualOrderText,
                 textColor,
-                Waypoints.waypointTextShadow,
-                if (Waypoints.lookAlike) 1.5 * Waypoints.waypointTextScale / 12.0 else Waypoints.waypointTextScale / 100.0
+                Burrows.waypointTextShadow,
+                if (Burrows.lookAlike) 1.5 * Burrows.waypointTextScale / 12.0 else Burrows.waypointTextScale / 100.0
             )
 
-            //#if MC > 26.1
-            //$$ if (secondaryVisualOrderText != null) {
-            //#else
-            if (secondaryText != null) {
-            //#endif
+            if (secondaryVisualOrderText != null) {
                 drawString(
                     context,
                     pos,
-                    if (Waypoints.lookAlike) 1.0 else 11.5,
-                    if (Waypoints.lookAlike) 10.0 else 0.0,
-                    //#if MC < 26.2
-                    secondaryText,
-                    //#endif
+                    if (Burrows.lookAlike) 1.0 else 11.5,
+                    if (Burrows.lookAlike) 10.0 else 0.0,
                     secondaryTextWidth,
-                    //#if MC > 26.1
-                    //$$ secondaryVisualOrderText,
-                    //#endif
+                    secondaryVisualOrderText,
                     textColor,
-                    Waypoints.waypointTextShadow,
-                    if (Waypoints.lookAlike) 1.7 * Waypoints.waypointTextScale / 12.0 else Waypoints.waypointTextScale / 100.0
+                    Burrows.waypointTextShadow,
+                    if (Burrows.lookAlike) 1.7 * Burrows.waypointTextScale / 12.0 else Burrows.waypointTextScale / 100.0
                 )
             }
         }
@@ -123,68 +98,117 @@ object RenderUtils3D {
 
     /**
      * Draws a filled box at the specified world coordinates.
+     * @param context The world render context.
      * @param pos The position in the world where the box should be drawn.
      * @param color The packed ARGB color of the box.
      */
     private fun drawFilledBox(
+        context: LevelRenderContext,
         pos: SboVec,
         color: Int
     ) {
-        val bPos = pos.toBlockPos().immutable()
-        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), GizmoStyle.fill(color)).setAlwaysOnTop()
+        if (ARGB.alpha(color) == 0) return
+
+        val blockPos = pos.toBlockPos()
+        val camera = context.getCamera().position()
+        context.pushPop {
+            translate(blockPos.x - camera.x, blockPos.y - camera.y, blockPos.z - camera.z)
+            context.submitNodeCollector().submitCustomGeometry(this, SboRenderLayers.QUADS_THROUGH_WALLS) { pose, consumer ->
+                fun vertex(x: Float, y: Float, z: Float) {
+                    consumer.addVertex(pose, x, y, z).setColor(color)
+                }
+
+                // Emit both faces perpendicular to each axis. The fill layer draws both sides.
+                for (side in 0..1) {
+                    val s = side.toFloat()
+                    vertex(s, 0f, 0f)
+                    vertex(s, 1f, 0f)
+                    vertex(s, 1f, 1f)
+                    vertex(s, 0f, 1f)
+
+                    vertex(0f, s, 0f)
+                    vertex(0f, s, 1f)
+                    vertex(1f, s, 1f)
+                    vertex(1f, s, 0f)
+
+                    vertex(0f, 0f, s)
+                    vertex(1f, 0f, s)
+                    vertex(1f, 1f, s)
+                    vertex(0f, 1f, s)
+                }
+            }
+        }
     }
 
     /**
      * Draws the outline of the block at the specified world coordinates and fills only the given parts of its faces.
+     * @param context The world render context.
      * @param pos The position in the world of the block.
      * @param openFaces The parts to fill, each one the corners of a convex shape.
      * @param rgb The RGB color.
      * @param alpha The alpha value for transparency (0.0 to 1.0), raised so small parts stay easy to see.
      */
     private fun drawOpenFaces(
+        context: LevelRenderContext,
         pos: SboVec,
         openFaces: List<List<Vec3>>,
         rgb: Int,
         alpha: Float,
     ) {
-        val bPos = pos.toBlockPos().immutable()
-        val outline = GizmoStyle.stroke(ARGB.opaque(rgb))
-        Gizmos.cuboid(AABB.encapsulatingFullBlocks(bPos, bPos), outline).setAlwaysOnTop()
+        val blockPos = pos.toBlockPos()
+        val camera = context.getCamera().position()
+        val outlineColor = ARGB.opaque(rgb)
+        context.pushPop {
+            translate(blockPos.x - camera.x, blockPos.y - camera.y, blockPos.z - camera.z)
+            context.submitNodeCollector().submitCustomGeometry(this, SboRenderLayers.LINES_THROUGH_WALLS) { pose, consumer ->
+                Shapes.block().forAllEdges { x1, y1, z1, x2, y2, z2 ->
+                    val nx = (x2 - x1).toFloat()
+                    val ny = (y2 - y1).toFloat()
+                    val nz = (z2 - z1).toFloat()
+                    consumer.addVertex(pose, x1.toFloat(), y1.toFloat(), z1.toFloat())
+                        .setNormal(pose, nx, ny, nz)
+                        .setColor(outlineColor)
+                        .setLineWidth(BLOCK_OUTLINE_WIDTH)
+                    consumer.addVertex(pose, x2.toFloat(), y2.toFloat(), z2.toFloat())
+                        .setNormal(pose, nx, ny, nz)
+                        .setColor(outlineColor)
+                        .setLineWidth(BLOCK_OUTLINE_WIDTH)
+                }
+            }
+        }
 
-        val fill = GizmoStyle.fill(ARGB.color(alpha.coerceIn(OPEN_FACE_MIN_ALPHA, 1f), rgb))
-        for (part in openFaces) {
-            // A fan of quads around the first corner, the last one is a triangle if the number of corners is odd
-            for (i in 1 until part.size - 1 step 2) {
-                Gizmos.rect(part[0], part[i], part[i + 1], part[minOf(i + 2, part.size - 1)], fill).setAlwaysOnTop()
+        if (openFaces.isEmpty()) return
+        val fillColor = ARGB.color(alpha.coerceIn(OPEN_FACE_MIN_ALPHA, 1f), rgb)
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), SboRenderLayers.QUADS_THROUGH_WALLS) { pose, consumer ->
+            fun vertex(point: Vec3) {
+                consumer.addVertex(
+                    pose,
+                    (point.x - camera.x).toFloat(),
+                    (point.y - camera.y).toFloat(),
+                    (point.z - camera.z).toFloat()
+                ).setColor(fillColor)
+            }
+
+            for (part in openFaces) {
+                // Emit a fan of quads, repeating the last vertex for a trailing triangle.
+                for (i in 1 until part.size - 1 step 2) {
+                    vertex(part[0])
+                    vertex(part[i])
+                    vertex(part[i + 1])
+                    vertex(part[minOf(i + 2, part.size - 1)])
+                }
             }
         }
     }
-
-    //#if MC < 26.2
-    private val legacyDrawString = mutableListOf<DrawInBatchParameters>()
-
-    class DrawInBatchParameters(
-        val text: Component,
-        val xOffset: Float,
-        val yOffset: Float,
-        val color: Int,
-        val shadow: Boolean,
-        val layerType: Font.DisplayMode,
-        val backgroundColor: Int,
-        val packedLightCoords: Int,
-        val pose: Matrix4f
-    )
-    //#endif
 
     /**
      * Draws a string in the 3D world that always faces the player.
      * @param context The render context used for transformations.
      * @param pos The position in the world where the text should be drawn.
      * @param worldYOffset The vertical offset of the text in world space.
-     * @param screenYOffset The vertical offset of the text in screen space, used when [Waypoints.lookAlike] is enabled.
-     * @param text The text [Component] to draw. Only used in Minecraft versions below 26.2, above 26.2 the visualOrderText is used instead.
+     * @param screenYOffset The vertical offset of the text in screen space, used when [Burrows.lookAlike] is enabled.
      * @param textWidth The width of the text in pixels, used to center it horizontally.
-     * @param visualOrderText The text in visual order for rendering. Only used in Minecraft versions 26.2 and above, lower versions use the text parameter (a [Component]).
+     * @param visualOrderText The text in visual order for rendering.
      * @param color The color of the text in ARGB format.
      * @param shadow Whether to draw the text with a shadow.
      * @param scale The scale of the text.
@@ -194,13 +218,8 @@ object RenderUtils3D {
         pos: SboVec,
         worldYOffset: Double,
         screenYOffset: Double,
-        //#if MC < 26.2
-        text: Component,
-        //#endif
         textWidth: Int,
-        //#if MC > 26.1
-        //$$ visualOrderText: FormattedCharSequence,
-        //#endif
+        visualOrderText: FormattedCharSequence,
         color: Int,
         shadow: Boolean,
         scale: Double
@@ -233,13 +252,13 @@ object RenderUtils3D {
             val textDistance = textOffset.length()
             val effectiveDistance = minOf(distance, maxTextDistance)
 
-            val dynamicScale = if (Waypoints.lookAlike) {
+            val dynamicScale = if (Burrows.lookAlike) {
                 distRender * scale * 0.05
             } else {
                 max(effectiveDistance, 2.5) * scale
             }
 
-            val renderPos = if (Waypoints.lookAlike) {
+            val renderPos = if (Burrows.lookAlike) {
                 val compression = distRender / distToPlayer
 
                 Vec3(
@@ -260,18 +279,14 @@ object RenderUtils3D {
             mulPose(Axis.YP.rotationDegrees(-cameraYaw))
             mulPose(Axis.XP.rotationDegrees(cameraPitch))
 
-            if (Waypoints.lookAlike) translate(0.0, -screenYOffset * dynamicScale, 0.0)
+            if (Burrows.lookAlike) translate(0.0, -screenYOffset * dynamicScale, 0.0)
 
             scale(-dynamicScale.toFloat(), -dynamicScale.toFloat(), dynamicScale.toFloat())
 
             val xOffset = -textWidth / 2f
             val yOffset = 0f
 
-            //#if MC > 26.1
-            //$$ submitText(context, xOffset, yOffset, visualOrderText, color, shadow)
-            //#else
-            submitText(context, xOffset, yOffset, text, color, shadow)
-            //#endif
+            submitText(context, xOffset, yOffset, visualOrderText, color, shadow)
         }
     }
 
@@ -301,11 +316,7 @@ object RenderUtils3D {
 
             val visualOrderText = text.visualOrderText
             val yOffset = -(mc.font.lineHeight * (linesUp + 1) + linesUp).toFloat()
-            //#if MC > 26.1
-            //$$ submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, visualOrderText, -1, true)
-            //#else
-            submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, text, -1, true)
-            //#endif
+            submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, visualOrderText, -1, true)
         }
     }
 
@@ -324,90 +335,39 @@ object RenderUtils3D {
         context: LevelRenderContext,
         xOffset: Float,
         yOffset: Float,
-        //#if MC < 26.2
-        text: Component,
-        //#endif
-        //#if MC > 26.1
-        //$$ visualOrderText: FormattedCharSequence,
-        //#endif
+        visualOrderText: FormattedCharSequence,
         color: Int,
         shadow: Boolean
     ) {
         val layerType = Font.DisplayMode.SEE_THROUGH
-        //#if MC > 26.1
-        //$$ val outlineColor = 0 // NOTE: has to be zero or otherwise SEE_THROUGH won't work since buildGroup overrides it to NORMAL and then POLYGLON_OFFSET if outlineColor is not zero. So zero is required to render the text through walls.
-        //#endif
-
+        // An outline would override SEE_THROUGH with a depth-tested render layer.
+        val outlineColor = 0
         val backgroundColor = 0
 
         val packedLightCoords = mc.entityRenderDispatcher.getPackedLightCoords(mc.player!!, mc.deltaTracker.getGameTimeDeltaPartialTick(true))
 
-        // Workaround for https://mojira.dev/MC-298659
-        // Adapted from https://github.com/hannibal002/SkyHanni/pull/6458
-
-        // 26.3 and above: Use submitText triggered from COLLECT_SUBMITS and submitted at COLLECT_SUBMITS since bug is fixed.
-        // 26.2: Use submitCustom triggered from COLLECT_SUBMITS and submitted at SubmitRenderPhases.AFTER_TERRAIN with TextFeatureRenderer.Submit.
-        // 26.1.2: Add to a list triggered from COLLECT_SUBMITS which submits at AFTER_TRANSLUCENT_TERRAIN later with the legacy Font#drawInBatch method.
-
         //#if MC > 26.2
         //$$ context.submitNodeCollector().submitText(context.poseStack(), xOffset, yOffset, visualOrderText, shadow, layerType, packedLightCoords, color, backgroundColor, outlineColor)
-        //#elseif MC > 26.1
-        //$$ context.submitNodeCollector().submitCustom(
-        //$$    SubmitRenderPhases.AFTER_TERRAIN,
-        //$$    TextFeatureRenderer.Submit(
-        //$$        Matrix4f(context.poseStack().last().pose()),
-        //$$        xOffset,
-        //$$        yOffset,
-        //$$        visualOrderText,
-        //$$        shadow,
-        //$$        layerType,
-        //$$        packedLightCoords,
-        //$$        color,
-        //$$        backgroundColor,
-        //$$        outlineColor,
-        //$$    ),
-        //$$ )
         //#else
-        legacyDrawString.add(
-            DrawInBatchParameters(
-                text,
+        // On 26.2, defer until after terrain as a workaround for https://mojira.dev/MC-298659.
+        // Adapted from https://github.com/hannibal002/SkyHanni/pull/6458
+        context.submitNodeCollector().submitCustom(
+            SubmitRenderPhases.AFTER_TERRAIN,
+            TextFeatureRenderer.Submit(
+                Matrix4f(context.poseStack().last().pose()),
                 xOffset,
                 yOffset,
-                color,
+                visualOrderText,
                 shadow,
                 layerType,
-                backgroundColor,
                 packedLightCoords,
-                Matrix4f(context.poseStack().last().pose())
-            )
+                color,
+                backgroundColor,
+                outlineColor,
+            ),
         )
         //#endif
     }
-
-    //#if MC < 26.2
-    fun flushLegacyDrawString(context: LevelRenderContext) {
-        val iterator = legacyDrawString.iterator()
-
-        while (iterator.hasNext()) {
-            val params = iterator.next()
-
-            mc.font.drawInBatch(
-                params.text,
-                params.xOffset,
-                params.yOffset,
-                params.color,
-                params.shadow,
-                params.pose,
-                context.bufferSource(),
-                params.layerType,
-                params.backgroundColor,
-                params.packedLightCoords
-            )
-
-            iterator.remove()
-        }
-    }
-    //#endif
 
     /**
      * Draws a line from the player's eyes to a target point in the world.
@@ -516,7 +476,7 @@ object RenderUtils3D {
         rgb: Int
     ) {
         val player = mc.player ?: return
-        if (vec.center().distanceTo(player.x, player.y, player.z) < Waypoints.beamDistance) return
+        if (vec.center().distanceTo(player.x, player.y, player.z) < Burrows.beamDistance) return
 
         val world = mc.level ?: return
         val partialTicks = mc.deltaTracker.getGameTimeDeltaPartialTick(true)
@@ -541,7 +501,7 @@ object RenderUtils3D {
         }
     }
 
-    private fun LevelRenderContext.getCamera(): Camera = gameRenderer().mainCamera
+    private fun LevelRenderContext.getCamera(): Camera = gameRenderer().mainCamera()
 
     private inline fun LevelRenderContext.pushPop(function: PoseStack.() -> Unit) {
         val matrix = poseStack()

@@ -15,15 +15,15 @@ class ProfileDataTest {
 
     private fun json(text: String): JsonObject = JsonParser.parseString(text).asJsonObject
 
-    private fun tracker(burrows: Int, chimeras: Int, year: Int = 528, time: Long = 1000, resets: Int = 0, edited: Boolean = false) = json(
-        """{"year":$year,"items":{"Total Burrows":$burrows,"Chimera":$chimeras,"time":$time,"CoA Time":-1},"mobs":{"Minos Inquisitor":$chimeras},"edited":$edited,"resetCount":$resets,"lastTrackedAt":$year}""",
+    private fun tracker(burrows: Int, chimeras: Int, year: Int = 528, time: Long = 1000) = json(
+        """{"year":$year,"items":{"Total Burrows":$burrows,"Chimera":$chimeras,"time":$time,"CoA Time":-1},"mobs":{"Minos Inquisitor":$chimeras},"lastTrackedAt":$year}""",
     )
 
     private fun profiles(tree: JsonObject) = tree.getAsJsonObject("profiles").keySet()
 
     @Test
     fun `profiles stay apart and older SBO versions read them added up`() {
-        val saved = ProfileData.joinTree(main, tracker(100, 2, time = 1000), mapOf(alt to tracker(50, 1, time = 500, edited = true)))
+        val saved = ProfileData.joinTree(main, tracker(100, 2, time = 1000), mapOf(alt to tracker(50, 1, time = 500)))
 
         assertEquals(setOf(main, alt), profiles(saved))
         val old = ProfileData.oldFormat(ProfileData.TOTAL, saved)
@@ -34,7 +34,6 @@ class ProfileDataTest {
         // -1 means "not set", it stays when no profile has a value
         assertEquals(-1, items.get("CoA Time").asInt)
         assertEquals(3, old.getAsJsonObject("mobs").get("Minos Inquisitor").asInt)
-        assertTrue(old.get("edited").asBoolean)
 
         val (mine, others) = ProfileData.splitTree(saved, alt)
         assertEquals(50, mine.getAsJsonObject("items").get("Total Burrows").asInt)
@@ -44,22 +43,6 @@ class ProfileDataTest {
         assertTrue(ProfileData.isEmpty(ProfileData.TOTAL, new))
         new.add("items", json("""{"COA Start Coins":263502374}"""))
         assertTrue(ProfileData.isEmpty(ProfileData.TOTAL, new))
-    }
-
-    @Test
-    fun `the BPH report sends each profile of this event, not those still on the last event`() {
-        val profiles = ProfileData.eventProfiles(
-            528, main, tracker(100, 2, year = 528, time = 1000, resets = 1), currentPlaytimeMs = 5000,
-            others = mapOf(
-                alt to tracker(40, 0, year = 528, time = 2000, resets = 2, edited = true),
-                "3".repeat(32) to tracker(999, 9, year = 527, time = 9999),
-            ),
-        )
-        // The running timer of the current profile, the saved time of the others
-        assertEquals(
-            listOf(ProfileData.EventProfile(main, 100, 5000, 1, false), ProfileData.EventProfile(alt, 40, 2000, 2, true)),
-            profiles,
-        )
     }
 
     @Test
@@ -100,5 +83,27 @@ class ProfileDataTest {
         val pc = mapOf(ProfileData.TOTAL to ProfileData.joinTree(main, tracker(100, 2), mapOf(alt to tracker(10, 0))).toString())
         val old = mapOf(ProfileData.TOTAL to tracker(110, 2).toString())
         assertEquals(tracker(100, 2), json(CloudProfiles.view(old, main, pc).getValue(ProfileData.TOTAL)))
+    }
+
+    @Test
+    fun `old data is added to a profile that tracked on its own`() {
+        val total = ProfileData.merge(ProfileData.TOTAL, tracker(10, 1, time = 300), tracker(100, 2, time = 1000))
+        assertEquals(110, total.getAsJsonObject("items").get("Total Burrows").asInt)
+        assertEquals(1300, total.getAsJsonObject("items").get("time").asLong)
+        assertEquals(3, total.getAsJsonObject("mobs").get("Minos Inquisitor").asInt)
+
+        // The mayor tracker of an older event does not count into this one
+        assertEquals(tracker(10, 1, year = 529), ProfileData.merge(ProfileData.MAYOR, tracker(10, 1, year = 529), tracker(100, 2)))
+        assertEquals(tracker(10, 1), ProfileData.merge(ProfileData.SESSION, tracker(10, 1), tracker(100, 2)))
+
+        val events = ProfileData.merge(ProfileData.PAST_EVENTS, json("""{"events":[{"year":529}]}"""), json("""{"events":[{"year":527},{"year":528}]}"""))
+        assertEquals(listOf(527, 528, 529), events.getAsJsonArray("events").map { it.asJsonObject.get("year").asInt })
+
+        val stats = ProfileData.merge(
+            ProfileData.STATS,
+            json("""{"mobsSinceInq":3,"highestChimMagicFind":200,"lastInqDate":50,"b2bInq":false,"currentCoaUuid":""}"""),
+            json("""{"mobsSinceInq":40,"highestChimMagicFind":350,"lastInqDate":20,"b2bInq":true,"currentCoaUuid":"coa"}"""),
+        )
+        assertEquals(json("""{"mobsSinceInq":3,"highestChimMagicFind":350,"lastInqDate":50,"b2bInq":true,"currentCoaUuid":"coa"}"""), stats)
     }
 }

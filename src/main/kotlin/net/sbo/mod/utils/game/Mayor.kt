@@ -1,10 +1,12 @@
 package net.sbo.mod.utils.game
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.data.MayorResponse
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.Http
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object Mayor {
     /** Early Spring 1st, Year 1 */
     private const val SKYBLOCK_EPOCH_MILLIS = 1560275700000L
@@ -90,7 +92,7 @@ object Mayor {
         refreshingMayor = false
         mayorApiError = true
         applyFallback()
-        SBOKotlin.logger.error("API Mayor error: $message")
+        SBO.logger.error("API Mayor error: $message")
     }
 
     private fun applyFallback() {

@@ -6,7 +6,9 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.diana.DropMessages
 
 object Drops : Category("Drops") {
+    override val section = "Diana"
     override val description = "What happens when you drop something: chat and screen announcements, the drop messages and Medal clips."
+    override val sharedByDefault = false
 
     enum class MedalDrop(override val label: String) : Option {
         CHIMERA("Chimera"),
@@ -29,39 +31,71 @@ object Drops : Category("Drops") {
         CRETAN_URN("Cretan Urn"),
     }
 
+    /** The drops with a chat, title or party announce. The constant name is the item id. */
+    enum class AnnounceDrop(override val label: String) : Option {
+        CHIMERA("Chimera"),
+        SHIMMERING_WOOL("Shimmering Wool"),
+        BRAIN_FOOD("Brain Food"),
+        LOOTING_7("Looting 7"),
+        MINOS_RELIC("Minos Relic"),
+        MANTI_CORE("Manti-core"),
+        FATEFUL_STINGER("Fateful Stinger"),
+        DAEDALUS_STICK("Daedalus Stick"),
+        BRAIDED_GRIFFIN_FEATHER("Braided Griffin Feather"),
+        MYTHOLOGICAL_DYE("Mythological Dye"),
+        MYTH_THE_FISH("Myth the Fish"),
+        CROWN_OF_GREED("Crown of Greed"),
+        HILT_OF_REVELATIONS("Hilt of Revelations"),
+    }
+
     init {
         sub {
             this.title = "Announcer"
         }
     }
 
+    var dropAnnouncer by boolean(true) {
+        this.name = literal("Drop Announcer")
+        this.description = literal("Announces your rare drops in chat, on screen and in party chat. Pick where and which drops below.")
+    }
+
     var lootAnnouncerChat by boolean(true) {
-        this.name = literal("Rare Drop Announcer")
+        this.name = literal("Chat")
+        depends(::dropAnnouncer)
         this.description = literal("Announces relic/shelmet/plushie/remedies in chat.")
     }
 
     var hiltDropMessage by boolean(true) {
-        this.name = literal("Hilt of Revelations Drop Message")
+        this.name = literal("Hilt Drop Message")
         this.description = literal("Sends rare drop message for Hilt of Revelations, since Hypixel does not send one.")
     }
 
     var lootAnnouncerScreen by boolean(true) {
-        this.name = literal("Loot Screen Announcer")
+        this.name = literal("Screen")
+        depends(::dropAnnouncer)
         this.description = literal("Announces chimera/stick/relic on screen.")
     }
 
     var announceCrownOfGreed by boolean(true) {
-        this.name = literal("Crown Of Greed Title")
+        this.name = literal("Crown of Greed Title")
         this.description = literal("Whether you want \"§6Crown Of Greed§r\" to appear on your screen when dropping one")
     }
 
     var lootAnnouncerParty by boolean(true) {
-        this.name = literal("Loot Party Announcer")
+        this.name = literal("Party")
+        depends(::dropAnnouncer)
         this.description = literal("Announces chimera/wool/stinger/food in party chat.")
     }
 
+    var announcedDrops by options(AnnounceDrop.entries) {
+        this.name = literal("Drops")
+        depends(::dropAnnouncer)
+        this.since = "0.8.1-beta.4"
+        this.description = literal("The drops that get a chat, screen and party announce. Deselected drops are still tracked.")
+    }
+
     var sendSinceMessage by boolean(true) {
-        this.name = literal("Stats Message")
+        this.name = literal("Mobs Since Message")
         this.description = literal("Sends the chat Message with stat: [SBO] Took 120 Mobs to get a Minos Inquisitor!")
     }
 
@@ -142,13 +176,13 @@ object Drops : Category("Drops") {
     }
 
     var medalEnabled by boolean(false) {
-        this.name = literal("Enable Medal Clips")
+        this.name = literal("Medal Clips")
         this.description = literal("Saves Medal clips on selected Diana drops")
     }
 
     // Was one Clip ... switch per drop
     var medalClips by options(MedalDrop.entries) {
-        this.name = literal("Clip Drops")
+        this.name = literal("Drops")
         this.since = "0.7.2-beta.2"
         depends(::medalEnabled)
         this.description = literal("The drops that save a Medal clip.")
@@ -157,7 +191,7 @@ object Drops : Category("Drops") {
     var medalClipDurationSeconds by int(30) {
         this.range = 1..120
         this.slider = true
-        this.name = literal("Clip Duration (seconds)")
+        this.name = literal("Length")
         depends(::medalEnabled)
         this.description = literal("How long Medal clips should be")
     }
@@ -165,7 +199,7 @@ object Drops : Category("Drops") {
     var medalCaptureDelayMs by int(10000) {
         this.range = 0..60000
         this.slider = true
-        this.name = literal("Capture Delay (ms)")
+        this.name = literal("Capture Delay")
         depends(::medalEnabled)
         this.description = literal("Delay before Medal captures clips")
     }

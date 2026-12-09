@@ -31,12 +31,13 @@ internal object StatView {
 
     fun label(statId: String): String = PartyCategories.stat(statId)?.label ?: statId
 
-    /** A value with its accuracy mark: "42+" for checked minimums, "~620" for estimates. */
-    fun value(statId: String, value: JsonElement?): String = valuePieces(statId, value).joinToString("") { it.text }
+    /** A value with its accuracy mark: "42+" for checked minimums, "~620" for estimates. [own] is the player's own value. */
+    fun value(statId: String, value: JsonElement?, own: Boolean = false): String =
+        valuePieces(statId, value, own).joinToString("") { it.text }
 
     /** [value] in pieces, colored by themes with Hypixel colors. */
-    fun valuePieces(statId: String, value: JsonElement?): List<Piece> {
-        if (value == null || value === JsonNull) return listOf(Piece(ProblemText.value(statId, value)))
+    fun valuePieces(statId: String, value: JsonElement?, own: Boolean = false): List<Piece> {
+        if (value == null || value === JsonNull) return listOf(Piece(ProblemText.value(statId, value, own)))
         val pieces = when {
             value is JsonArray && value.isNotEmpty() -> value.flatMapIndexed { i, item ->
                 val id = (item as? JsonObject)?.get("id")?.text() ?: item.text() ?: "?"
@@ -62,7 +63,7 @@ internal object StatView {
 
     fun estimated(statId: String): Boolean = PartyCategories.stat(statId)?.accuracy.let { it != null && it != "exact" }
 
-    /** What a requirement asks for, e.g. "50+", "Legendary or better", "Terror Armor (Fiery or better)". */
+    /** What a requirement asks for, e.g. "50+", "Legendary only", "Terror Armor (Fiery or better)". */
     fun need(def: ReqDef, need: JsonElement): String = needPieces(def, need).joinToString("") { it.text }
 
     /** [need] in pieces, colored by themes with Hypixel colors. */

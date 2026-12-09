@@ -122,14 +122,42 @@ internal object ProfileData {
             val values = counted.mapNotNull { it.get(key) }
             out.add(key, when (key) {
                 "items", "mobs" -> addUp(values.filterIsInstance<JsonObject>())
-                "edited" -> JsonPrimitive(values.any { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean && it.asBoolean })
                 "year", "lastTrackedAt" -> JsonPrimitive(values.maxOf { numberOf(it) }.toLong())
-                // Goes up with a reset on any profile, so the SBO server still sees every reset
-                "resetCount" -> JsonPrimitive(values.sumOf { numberOf(it) }.toLong())
                 else -> values.first()
             })
         }
         return out
+    }
+
+    /**
+     * The data from before the profiles ([old]) added to a profile with Diana data of its own ([own]), see
+     * DataManager.askAboutOldData. The trackers are added up like for older SBO versions, the mayor tracker only within
+     * the same event, and the past events of both are kept. The session stays this profile's, it is the one of this game.
+     * Of the drop counters the highest Magic Find and the newest dates win; the counters since a drop are this
+     * profile's, as long as it has counted any.
+     */
+    internal fun merge(fileName: String, own: JsonObject, old: JsonObject): JsonObject {
+        val name = baseName(fileName)
+        if (name == SESSION || isEmpty(name, old)) return own.deepCopy()
+        if (isEmpty(name, own)) return old.deepCopy()
+        return when (name) {
+            PAST_EVENTS -> summary(name, listOf(old, own))
+            STATS -> JsonObject().apply {
+                (own.keySet() + old.keySet()).forEach { key ->
+                    val mine = own.get(key)
+                    val theirs = old.get(key)
+                    val picked = when {
+                        mine == null -> theirs
+                        theirs == null || isUnset(theirs) -> mine
+                        isUnset(mine) -> theirs
+                        key.startsWith("highest") || key.startsWith("last") -> if (numberOf(theirs) > numberOf(mine)) theirs else mine
+                        else -> mine
+                    }
+                    add(key, picked?.deepCopy())
+                }
+            }
+            else -> summary(name, listOf(own, old))
+        }
     }
 
     /**
@@ -172,6 +200,12 @@ internal object ProfileData {
         }
     }
 
+    /**
+     * Whether data in this file makes a profile one with Diana data of its own. The drop counters alone don't, they also
+     * count on a profile that never tracked anything and would keep it from taking over the data from before the profiles.
+     */
+    internal fun countsAsOwnData(fileName: String) = baseName(fileName) != STATS
+
     /** What the Crown of Avarice overlay notes as soon as the crown is worn, also on a profile without any Diana data. */
     private val COA_MARKS = setOf("COA Start Coins", "CoA Time")
 
@@ -193,33 +227,4 @@ internal object ProfileData {
         val counters = statsOf(sboData) ?: return null
         return JsonObject().apply { add(PROFILES, JsonObject().apply { add(UNASSIGNED, counters) }) }
     }
-
-    // === BPH ===
-
-    /** One profile's event tracker for the BPH report, see [eventProfiles]. */
-    internal data class EventProfile(val id: String, val burrows: Long, val playtimeMs: Long, val resetCount: Int, val edited: Boolean)
-
-    /**
-     * The event tracker of [year] of each profile, for the BPH report: the SBO server judges every profile on its own and
-     * compares it with Hypixel's burrows of that profile. [current] is the tracker of the profile the player is on
-     * ([currentId]), with [currentPlaytimeMs] from its running timer. Profiles still on an older event are left out.
-     */
-    internal fun eventProfiles(
-        year: Int,
-        currentId: String,
-        current: JsonObject,
-        currentPlaytimeMs: Long,
-        others: Map<String, JsonObject> = othersOf(MAYOR),
-    ): List<EventProfile> = (listOf(Triple(currentId, current, currentPlaytimeMs)) + others.map { (id, tree) -> Triple(id, tree, null) })
-        .filter { (_, tree, _) -> number(tree, "year").toInt() == year }
-        .map { (id, tree, playtime) ->
-            val items = tree.get("items") as? JsonObject ?: JsonObject()
-            EventProfile(
-                id,
-                number(items, "Total Burrows").toLong(),
-                playtime ?: number(items, "time").toLong(),
-                number(tree, "resetCount").toInt(),
-                tree.get("edited")?.takeIf { it.isJsonPrimitive }?.asBoolean == true,
-            )
-        }
 }

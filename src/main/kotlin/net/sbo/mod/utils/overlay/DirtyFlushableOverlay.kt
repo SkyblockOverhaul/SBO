@@ -8,7 +8,7 @@ abstract class DirtyFlushableOverlay {
     abstract val overlay: Overlay
 
     init {
-        Register.onTick(1) {
+        Register.onTick {
             flushUpdateLines()
         }
     }

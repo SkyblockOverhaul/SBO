@@ -4,8 +4,8 @@ import net.sbo.mod.config.Category
 import net.sbo.mod.config.ObservableEntry
 import net.sbo.mod.config.OffOption
 import net.sbo.mod.config.Option
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.guis.EventsGui
+import net.sbo.mod.SBO.mc
+import net.sbo.mod.guis.events.EventsGui
 import net.sbo.mod.diana.LootshareParty
 import net.sbo.mod.overlays.Chains
 import net.sbo.mod.overlays.CrownOfAvarice
@@ -14,6 +14,7 @@ import net.sbo.mod.overlays.DianaMobs
 import net.sbo.mod.overlays.DianaStats
 
 object Trackers : Category("Trackers") {
+    override val section = "Diana"
     override val description = "The loot, mob, stats and magic find trackers. You can interact with the trackers in the inventory, /sboguis moves them."
 
     // Saved as the lower case names, the migration turns the names saved before into those
@@ -106,9 +107,9 @@ object Trackers : Category("Trackers") {
 
     var lootPlaytimeInHours by ObservableEntry(
         boolean(false) {
-            this.name = literal("Loot Playtime in Hours")
+            this.name = literal("Playtime in Hours")
             this.since = "0.8.1-beta.2"
-            this.description = literal("Shows Diana Loot playtime in hours and minutes for durations under a week.")
+            this.description = literal("Shows Diana playtime in the Diana Loot HUD in hours and minutes for durations under a week, instead of going to days after 24h. E.g., instead of 1d 2h 30m, it will be 26h 30m to know exactly how many hours you've spent upfront. Durations over a week still turn to days to not show overly excessive amount of hours.")
             depends(notOff(::lootTracker))
         }
     ) { old, new ->
@@ -257,11 +258,18 @@ object Trackers : Category("Trackers") {
     init {
         sub {
             this.title = "Look"
+            this.sharedByDefault = false
         }
+
+        panel(
+            "Tracker Look",
+            "How the trackers look: font, background, text outline, the compact look and the legacy look.",
+        )
     }
 
     var legacyTrackers by ObservableEntry(options<TrackerLook> {
-            this.name = literal("Tracker Legacy Look")
+            this.under = "Tracker Look"
+            this.name = literal("Legacy Look")
             this.since = "0.7.2-beta.2"
             this.description = literal("The trackers shown as Minecraft text lines like the other overlays instead of the new box. Slightly better performance: plain text is the cheapest overlay to draw every frame.")
         }
@@ -270,7 +278,8 @@ object Trackers : Category("Trackers") {
     }
 
     var compactTrackers by ObservableEntry(options<CompactTracker> {
-            this.name = literal("Tracker Compact Look")
+            this.under = "Tracker Look"
+            this.name = literal("Compact Look")
             this.since = "0.7.2-beta.3"
             this.description = literal(
                 "The trackers that take as little space as possible: a few lines with short names and several entries per line, only the rare mobs and the main loot, no prices or percentages. " +
@@ -283,7 +292,8 @@ object Trackers : Category("Trackers") {
     }
 
     var trackerFont by ObservableEntry(option(TrackerFont.MINECRAFT) {
-            this.name = literal("Tracker Font")
+            this.under = "Tracker Look"
+            this.name = literal("Font")
             this.since = "0.7.2-beta.2"
             depends(state(::legacyTrackers, "not all legacy") { it.size < TrackerLook.entries.size })
             this.description = literal("Font of the trackers with the new look. Minecraft has better performance (about 30% less work per frame than Inter), Inter looks smoother.")
@@ -293,7 +303,8 @@ object Trackers : Category("Trackers") {
     }
 
     private val trackerBackground by ObservableEntry(options(TrackerLook.entries) {
-            this.name = literal("Tracker Background")
+            this.under = "Tracker Look"
+            this.name = literal("Background")
             this.since = "0.7.2-beta.2"
             depends(state(::legacyTrackers, "not all legacy") { it.size < TrackerLook.entries.size })
             this.description = literal("The trackers with the new look that get a dark box behind them. The others show only the text, with a shadow so it stays readable, and slightly better performance since the box isn't drawn.")
@@ -303,7 +314,7 @@ object Trackers : Category("Trackers") {
     }
 
     var trackerBackgroundOpacity by ObservableEntry(int(DEFAULT_BACKGROUND_OPACITY) {
-            this.name = literal("Tracker Background Opacity")
+            this.name = literal("Opacity")
             this.since = "0.7.2-beta.3"
             this.range = 10..100
             depends(state(::trackerBackground, "a tracker with background") { it.isNotEmpty() })
@@ -314,7 +325,8 @@ object Trackers : Category("Trackers") {
     }
 
     var trackerOutline by ObservableEntry(options<TrackerLook> {
-            this.name = literal("Tracker Text Outline")
+            this.under = "Tracker Look"
+            this.name = literal("Text Outline")
             this.since = "0.7.2-beta.3"
             depends(state(::legacyTrackers, "not all legacy") { it.size < TrackerLook.entries.size })
             this.description = literal("The trackers with the new look whose text gets a black outline instead of the shadow, readable on any ground even without a box. Slightly more work per frame: the text is drawn five times.")
@@ -368,9 +380,10 @@ object Trackers : Category("Trackers") {
         this.description = literal("Bazaar setting to set the price for loot.")
     }
 
-    var excludeCoinsFromProfit by boolean(false) {
-        this.name = literal("Exclude Coins from Profit")
-        this.description = literal("Excludes coins from the loot tracker's profit calculation when enabled, useful if using a non-1B crown since coins are consumed.")
+    var excludeCoaFromProfit by boolean(false) {
+        this.name = literal("Exclude CoA from Profit")
+        this.since = "0.8.1-beta.4"
+        this.description = literal("Excludes the Crown of Avarice profit from the loot tracker profit, profit/h and profit/burrow. The CoA Coins line still shows it.")
     }
 
     val npcOnlyPrices: Boolean get() = priceSource == PriceSource.NPC_ONLY
@@ -379,12 +392,6 @@ object Trackers : Category("Trackers") {
         sub {
             this.title = "Tracking"
         }
-    }
-
-    var afkTimeout by int(60) {
-        this.name = literal("AFK Timeout")
-        this.description = literal("Pause the trackers if it is not modified for this amount of seconds. Minimum 15, maximum 900 seconds is allowed.")
-        this.range = 15..900
     }
 
     var assumeAllLS by boolean(false) {

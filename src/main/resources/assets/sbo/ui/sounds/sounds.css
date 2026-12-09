@@ -118,8 +118,6 @@ body {
 }
 .snd-title { font-weight: bold; color: var(--title); white-space: nowrap; }
 .snd-spacer { flex-grow: 1; }
-.snd-close { padding: 1px 5px; background-color: transparent; border-color: transparent; }
-.snd-close:hover { background-color: var(--danger); }
 
 .snd-body { flex-grow: 1; min-height: 0; padding: 2px 8px 8px 8px; }
 .snd-section {

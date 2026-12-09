@@ -1,5 +1,6 @@
 package net.sbo.mod.customizer
 
+import net.azureaaron.hmapi.events.HypixelPacketEvents
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FontDescription
@@ -7,8 +8,8 @@ import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
 import net.minecraft.resources.Identifier
 import net.minecraft.util.FormattedCharSequence
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.customizer.CustomizerEffects.changesAt
 import net.sbo.mod.customizer.CustomizerEffects.movesAt
 import net.sbo.mod.customizer.CustomizerRecolor.colored
@@ -18,24 +19,42 @@ import net.sbo.mod.customizer.CustomizerRecolor.stylesShown
 import net.sbo.mod.customizer.CustomizerRecolor.symbolsOf
 import net.sbo.mod.customizer.CustomizerRecolor.tagOf
 import net.sbo.mod.customizer.gui.CustomizerGui
+import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.World
-import net.sbo.mod.utils.http.Http.getBoolean
 import net.sbo.mod.utils.http.SboApi
 import java.util.UUID
 import java.util.function.Supplier
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * SBO customizers and team tags: the list from the backend, the line above heads, sizes and the entry points the mixins call.
  * Tab list, chat, recoloring and effects live in [CustomizerTab], [CustomizerChat], [CustomizerRecolor] and [CustomizerEffects].
  */
+@SboModule
 object SboCustomizer {
     const val COMMAND = "sbocustomizer"
+
+    /**
+     * Set by the JVM argument `-Dsbo.lite=true`. SBOMixinPlugin then leaves out the customizer mixins and the list is never loaded.
+     * `-D` sets a Java system property before the game starts. The value must be exactly true. It takes effect after a full restart.
+     *
+     * Where players add the argument:
+     * - Modrinth App: instance, Settings, Java and memory, Java arguments
+     * - Prism and MultiMC: instance, Edit, Settings, Java, JVM arguments. Tick Java arguments first.
+     * - CurseForge: Settings, Minecraft, Java Settings, Additional Arguments. This is for every instance.
+     * - Vanilla launcher: Installations, the profile, More options, JVM Arguments
+     * - ATLauncher: instance, Settings, Java Parameters
+     *
+     * Separate it from the other arguments with a space.
+     */
+    val LITE: Boolean = java.lang.Boolean.getBoolean("sbo.lite")
 
     /**
      * The viewer's switch for other supporters' and contributors' customizers in the tab list, [showInChat] the same for chat.
@@ -86,7 +105,7 @@ object SboCustomizer {
         private set
     @Volatile private var fetching = false
 
-    @Volatile private var ownRefreshed = false
+    @Volatile private var refreshedAccount: String? = null
 
     fun init() {
         Register.onTick(20 * 60 * LIST_REFRESH_MINUTES) { _ ->
@@ -95,7 +114,23 @@ object SboCustomizer {
         Register.command(COMMAND) {
             mc.schedule { CustomizerGui.open() }
         }
+        HypixelPacketEvents.LOCATION_UPDATE.register { _ ->
+            mc.schedule { if (lastList != null && hiddenHere() != hiddenInList) relook() }
+        }
     }
+
+    /**
+     * Whether other supporters are hidden right now: in Dungeons and Kuudra while the viewer turned that on.
+     * Checked on the Hypixel location update after each world load. The world change itself comes before the new location.
+     * The check is queued so [HypixelModApi] has taken the new mode first.
+     */
+    private fun hiddenHere(): Boolean = DataManager.sboData.customizerHideInRuns && HypixelModApi.inInstance
+
+    /** What [hiddenHere] was when the current list was built. The list is built again once it changes. */
+    @Volatile private var hiddenInList = false
+
+    /** Other supporters whose look above the head is off, see [plainAtHead]. */
+    @Volatile private var plainHeads: Set<UUID> = emptySet()
 
     @SboEvent
     fun onWorldChange(event: WorldChangeEvent) {
@@ -108,7 +143,7 @@ object SboCustomizer {
     }
 
     fun fetch() {
-        if (fetching) return
+        if (fetching || LITE) return
         fetching = true
         SboApi.customizers(version)
             .toJson<CustomizerListResponse>(ignoreUnknownKeys = true) { response ->
@@ -119,7 +154,7 @@ object SboCustomizer {
             }
             .error {
                 fetching = false
-                SBOKotlin.logger.debug("[SboCustomizer] list failed: ${it.message}")
+                SBO.logger.debug("[SboCustomizer] list failed: ${it.message}")
             }
     }
 
@@ -128,9 +163,20 @@ object SboCustomizer {
      * Names recolored everywhere move like names inside chat messages, with their rank always colored.
      */
     private fun apply(response: CustomizerListResponse) {
-        val customizers = response.customizers.map { customizer -> if (uuidOf(customizer.uuid)?.let(::movesChars) != false) customizer else customizer.still() }
-        val holders = customizers.mapNotNull { customizer -> uuidOf(customizer.uuid)?.let { it to customizer } }.toMap()
         val members = response.team.mapNotNull { member -> uuidOf(member.uuid)?.let { it to member } }.toMap()
+        val hideOthers = hiddenHere()
+        hiddenInList = hideOthers
+        val plainOn = DataManager.sboData.customizerPlainHeads
+        val plainIds = HashSet<UUID>()
+        val customizers = response.customizers
+            .filter { customizer -> !hideOthers || isOwn(customizer) || uuidOf(customizer.uuid) in members }
+            .map { customizer ->
+                val plain = plainOn && !isOwn(customizer) && uuidOf(customizer.uuid) !in members
+                if (plain) uuidOf(customizer.uuid)?.let(plainIds::add)
+                val shown = if (plain) customizer.plainAtHead() else customizer
+                if (uuidOf(customizer.uuid)?.let(::movesChars) != false) shown else shown.still()
+            }
+        val holders = customizers.mapNotNull { customizer -> uuidOf(customizer.uuid)?.let { it to customizer } }.toMap()
         ranks = response.ranks
         team = members
         teamNames = members.values.mapTo(HashSet()) { it.name.lowercase() }
@@ -156,6 +202,7 @@ object SboCustomizer {
         fixedLines = holders.filter { (uuid, customizer) -> !changesAt(customizer.colorOf(CustomizerPart.STAT), CustomizerPart.STAT, TeamTagPlace.HEAD, animates(uuid)) }
             .mapValues { line(it.value, animate = false) }
         byUuid = holders
+        this.plainHeads = plainIds
         byName = customizers.associateBy { it.name.lowercase() }
         version = response.version
         lastList = response
@@ -170,10 +217,10 @@ object SboCustomizer {
     }
 
     /** Your own customizer always moves, other players' only while the viewer allows it. */
-    internal fun animates(uuid: UUID): Boolean = DataManager.sboData.customizerAnimationsOfOthers || uuid == uuidOf(Player.accountUuid())
+    internal fun animates(uuid: UUID): Boolean = DataManager.sboData.customizerAnimationsOfOthers || uuid == ownUuid()
 
     /** Your own customizer's chars always move, other players' only while the viewer allows it; their colors still move. */
-    private fun movesChars(uuid: UUID): Boolean = DataManager.sboData.customizerMotionOfOthers || uuid == uuidOf(Player.accountUuid())
+    private fun movesChars(uuid: UUID): Boolean = DataManager.sboData.customizerMotionOfOthers || uuid == ownUuid()
 
     /** The customizer with its chars standing still. */
     private fun PlayerCustomizer.still(): PlayerCustomizer {
@@ -185,12 +232,52 @@ object SboCustomizer {
     /** [customizer] with its chars standing still, for the customizer's sample supporter while Moving letters is off. */
     fun withoutMotion(customizer: PlayerCustomizer): PlayerCustomizer = customizer.still()
 
+    /**
+     * The customizer without its look above the head. The name tag keeps the colors Hypixel gives it and the logo is gone.
+     * The stat line stays in plain white without effects, symbols or styles. Tab list and chat do not change.
+     */
+    private fun PlayerCustomizer.plainAtHead(): PlayerCustomizer {
+        fun placesOf(part: String) = TeamTagPlace.ALL.filter { shows(part, it) && (it != TeamTagPlace.HEAD || part == CustomizerPart.STAT) }
+        val parts = colors ?: CustomizerColors(colorOf(CustomizerPart.STAT), colorOf(CustomizerPart.NAME), colorOf(CustomizerPart.LEVEL), colorOf(CustomizerPart.TAG), colorOf(CustomizerPart.RANK))
+        return copy(
+            places = CustomizerPlaces(
+                logo = placesOf(CustomizerPart.LOGO), name = placesOf(CustomizerPart.NAME), level = placesOf(CustomizerPart.LEVEL),
+                rank = placesOf(CustomizerPart.RANK), stat = placesOf(CustomizerPart.STAT),
+            ),
+            colors = parts.copy(stat = PartColor(PLAIN_STAT)),
+        )
+    }
+
+    /** [customizer] as the viewer sees other supporters while Plain above heads is on, for the sample supporter. */
+    fun withPlainHead(customizer: PlayerCustomizer): PlayerCustomizer = customizer.plainAtHead()
+
+    private const val PLAIN_STAT = "#FFFFFF"
+
+    /**
+     * Invisible marker on the name tags of [plainHeads]. Names recolored everywhere skip text with it.
+     * Otherwise the chat look would come back on the name tag.
+     */
+    internal const val PLAIN_MARK = "sbo:plain-head"
+
     private fun refreshOwn() {
-        if (ownRefreshed || own() == null) return
-        ownRefreshed = true
+        val owner = SboFolder.uuid
+        if (refreshedAccount == owner || hasAccess() != true || !SboFolder.sameAccount()) return
+        refreshedAccount = owner
         SboApi.ownCustomizer()
-            .toJsonObject { if (it.getBoolean("Success")) fetch() }
-            .error { SBOKotlin.logger.debug("[SboCustomizer] own customizer failed: ${it.message}") }
+            .toJson<OwnCustomizerResponse>(ignoreUnknownKeys = true) { response ->
+                mc.execute {
+                    if (owner != SboFolder.uuid || !SboFolder.sameAccount() || !response.success) return@execute
+                    response.settings?.let { live ->
+                        runCatching { CustomizerPresets.load(CustomizerPresets.file, live) }
+                            .onFailure { SBO.logger.warn("[SboCustomizer] Could not load local presets", it) }
+                    }
+                    fetch()
+                }
+            }
+            .error {
+                if (refreshedAccount == owner) refreshedAccount = null
+                SBO.logger.debug("[SboCustomizer] own customizer failed: ${it.message}")
+            }
     }
 
     fun hasAccess(): Boolean? = if (own() != null) true else DataManager.sboData.customizerAccess[Player.accountUuid()]
@@ -202,7 +289,10 @@ object SboCustomizer {
         DataManager.sboData.save()
     }
 
-    fun own(): PlayerCustomizer? = uuidOf(Player.accountUuid())?.let { byUuid[it] }
+    fun own(): PlayerCustomizer? = byUuid[ownUuid()]
+
+    /** The account uuid as the game holds it. Hot paths compare with it instead of parsing [Player.accountUuid] every frame. */
+    internal fun ownUuid(): UUID = mc.user.profileId
 
     internal fun isOwn(customizer: PlayerCustomizer): Boolean = customizer.uuid.replace("-", "").equals(Player.accountUuid().replace("-", ""), ignoreCase = true)
 
@@ -214,14 +304,14 @@ object SboCustomizer {
         if (byUuid.isEmpty()) return 1f
         val customizer = byUuid[uuid] ?: return 1f
         val size = customizer.look?.size ?: return 1f
-        if (!DataManager.sboData.customizerSizesOfOthers && !isOwn(customizer)) return 1f
+        if (!DataManager.sboData.customizerSizesOfOthers && uuid != ownUuid()) return 1f
         return size.coerceIn(MIN_SIZE, MAX_SIZE)
     }
 
     /** Set while a menu (the inventory) builds a player model: no customizer, name tag or size there. Render thread only. */
     var menuModel = false
 
-    private const val MIN_SIZE = 0.1f
+    private const val MIN_SIZE = 0.25f
     private const val MAX_SIZE = 1f
 
     /** Text size of the customizer line above heads, the viewer's own choice for every customizer. */
@@ -254,6 +344,7 @@ object SboCustomizer {
 
     /** A name tag without the player's name (another mod changed it) still gets the tag in front. */
     private fun colorNameTagOf(uuid: UUID, nameTag: Component): Component {
+        if (uuid in plainHeads) return nameTag.copy().withStyle { it.withInsertion(PLAIN_MARK) }
         val customizer = byUuid[uuid]
         val tag = tags[uuid]
         if (customizer == null && tag == null) return nameTag
@@ -275,7 +366,7 @@ object SboCustomizer {
     /** Your own name tag shows in third person when you have a customizer or a team tag. */
     fun showOwnNameTag(): Boolean {
         if (!DataManager.sboData.customizerOwnInF5) return false
-        val uuid = uuidOf(Player.accountUuid()) ?: return false
+        val uuid = ownUuid()
         return uuid in byUuid || uuid in tags
     }
 
@@ -350,7 +441,7 @@ object SboCustomizer {
     } catch (e: Exception) {
         if (!loggedError) {
             loggedError = true
-            SBOKotlin.logger.error("[SboCustomizer] decorating failed, showing the line without customizer", e)
+            SBO.logger.error("[SboCustomizer] decorating failed, showing the line without customizer", e)
         }
         fallback
     }

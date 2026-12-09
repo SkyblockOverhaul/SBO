@@ -7,12 +7,11 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.CustomData
 import net.sbo.mod.diana.RareMob
-import net.sbo.mod.SBOKotlin.logger
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.logger
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot.totalProfit
-import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.HypixelModApi.isOnHypixel
 import net.sbo.mod.utils.data.DataManager.dianaStatsData
@@ -42,7 +41,9 @@ import net.sbo.mod.diana.DianaState
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.utils.events.TickScheduler
 import net.sbo.mod.utils.game.InventoryUtils
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object AchievementManager {
     private val kingSoulRegex = Regex("^§aYou added a §2Empyrean King Minos §7Lv1750 §asoul to your §9Summoning Ring§a!$")
 
@@ -268,7 +269,8 @@ object AchievementManager {
         if (mobsData.SPHINX >= 1) unlockAchievement(115)
         if (mobsData.MANTICORE >= 1) unlockAchievement(112)
 
-        if (totalProfit(dianaTrackerMayorData) >= 1_000_000_000L) unlockAchievement(84)
+        val eventProfit = totalProfit(dianaTrackerMayorData) + CrownOfAvarice.getProfit(dianaTrackerMayorData).toLong()
+        if (eventProfit >= 1_000_000_000L) unlockAchievement(84)
     }
 
     fun trackSince() {
@@ -424,12 +426,7 @@ object AchievementManager {
                 }
             }
 
-            mf >= 10 -> {
-                unlockAchievement(124)
-                if (CrownOfAvarice.helmet.isCrownOfAvarice() && CrownOfAvarice.helmet != null &&
-                    lookup.uuid == CrownOfAvarice.primaryCoaUuid && Trackers.coaTracker != Trackers.TrackerMode.OFF)
-                    Chat.chat("§6[SBO] §aYour CoA just reached 1B Coins! If you buy a new CoA, don't forget to do /sbosetprimarycoa on the new one to continue tracking your CoA stats.", true)
-            }
+            mf >= 10 -> unlockAchievement(124)
 
             mf >= 9 -> unlockAchievement(123)
             mf >= 8 -> unlockAchievement(122)

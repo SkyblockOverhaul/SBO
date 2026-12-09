@@ -11,7 +11,7 @@ object ChatUtils {
 
     private fun getColorFormatChar(color: TextColor): Char? {
         val formatting = colorToFormatChar[color]
-        return formatting?.char
+        return formatting?.code
     }
 
     private fun Style.getFormatCodes() = buildString {

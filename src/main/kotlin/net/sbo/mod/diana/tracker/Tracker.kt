@@ -7,10 +7,7 @@ import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaMobs
 import net.sbo.mod.overlays.DianaStats
 import net.sbo.mod.overlays.MagicFind
-import net.sbo.mod.settings.categories.Drops
-import net.sbo.mod.settings.categories.General
 import net.sbo.mod.settings.categories.Trackers
-import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.diana.DianaState.allowSackTracking
 import net.sbo.mod.diana.DianaState.dianaMobDiedRecently
 import net.sbo.mod.diana.DianaState.gotLootShareRecently
@@ -19,6 +16,7 @@ import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.data.ProfileData
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.Player
+import net.sbo.mod.partyfinder.EventRecord
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.Item
@@ -32,16 +30,23 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.GameCloseEvent
 import net.sbo.mod.utils.game.World.isInSkyblock
 import net.sbo.mod.utils.http.Http
-import net.sbo.mod.utils.time.TimeUtil
 import java.util.regex.Pattern
+import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.ChatSettings
 
 /** The Diana tracker: reads the chat, pickup log and sacks and counts into the mayor, session and total tracker. */
+@SboModule
 object Tracker {
     private val dugOutMessageRegex = Regex("^(.*?) §eYou just dug out(.*?)$")
+    internal val rareDropMessage: Pattern = Pattern.compile("^§6§lRARE DROP! (.*?)$")
 
     private val otherDrops = listOf("ENCHANTED_ANCIENT_CLAW", "ANCIENT_CLAW", "ENCHANTED_GOLD")
     private val sackDrops = listOf("Enchanted Gold", "Ancient Claw", "Enchanted Ancient Claw")
+    private const val CLAWS_PER_ENCHANTED = 160
+    private const val CLAW_NAME = "Ancient Claw"
+    private const val ENCHANTED_CLAW_NAME = "Enchanted Ancient Claw"
     private val isMobOnCooldown: MutableMap<String, Boolean> = mutableMapOf()
     private val isItemOnCooldown: MutableMap<String, Boolean> = mutableMapOf()
 
@@ -81,14 +86,14 @@ object Tracker {
                 allowScavTracking = true
             }
             val coins = matchResult.group(1).replace(",", "").toIntOrNull() ?: 0
-            if (coins > 0) trackItem("COINS", coins)
-            true
+            if (coins > 0 && !CrownOfAvarice.consumesCoins()) trackItem("COINS", coins)
+            ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
         }
 
         Register.onChatMessageCancelable(Pattern.compile("(.*?) §efound a §cPhoenix §epet!(.*?)$")) { _, matchResult ->
             val player = matchResult.group(1).removeFormatting().lowercase()
             if (!player.contains(Player.getName().orEmpty().lowercase())) return@onChatMessageCancelable true
-            if (General.phoenixAnnouncer) {
+            if (ChatSettings.phoenixAnnouncer) {
                 Chat.chat("§6[SBO] §cGG §eFound a §cPhoenix §epet!")
                 Chat.showTitle("§c§lPhoenix Pet!", "", 0, 25, 35)
             }
@@ -101,37 +106,44 @@ object Tracker {
         Register.onChatMessageCancelable(Pattern.compile("^§eYou (.*?) Griffin [Bb]urrow(.*?)$")) { _, matchResult ->
             if (matchResult.group(2).removeFormatting().contains("(1/")) lastBurrow = BurrowType.START // The first one is always Start
             trackItem("TOTAL_BURROWS", 1)
-            if (Trackers.fourEyedFish) {
+            if (Trackers.fourEyedFish && !CrownOfAvarice.consumesCoins()) {
                 val fishCoins = if (lastBurrow != BurrowType.START) 4000 else 2000
                 trackItem("FISH_COINS", fishCoins)
                 trackItem("COINS", fishCoins)
             }
-            General.HiddenMessage.DIANA !in General.hideMessages
+            ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
         }
 
         Register.onChatMessageCancelable(Pattern.compile("(.*?) §eYou dug (.*?)§2(.*?)§e!(.*?)$")) { _, matchResult ->
             lastBurrow = BurrowType.MOB
             val mob = matchResult.group(3)
-            if (!isMobOnCooldown.getOrDefault(mob, false)) trackMobOnSpawnAndSave(mob)
-            General.HiddenMessage.DIANA !in General.hideMessages
+            if (!isMobOnCooldown.getOrDefault(mob, false)) {
+                EventRecord.onMobBurrow()
+                trackMobOnSpawnAndSave(mob)
+            }
+            ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
         }
 
         Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! §eYou dug out a (.*?)§e!$")) { _, matchResult ->
             if (!(lastBurrow == BurrowType.MOB && lastSpawnedMob == "Sphinx")) lastBurrow = BurrowType.TREASURE
             when (val drop = matchResult.group(1).drop(2)) {
-                "Griffin Feather", "Mythos Fragment" -> trackItem(drop, 1)
+                "Griffin Feather", "Mythos Fragment" -> {
+                    trackItem(drop, 1)
+                    return@onChatMessageCancelable ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
+                }
                 "Braided Griffin Feather" -> RareDrops.onBraidedFeather()
             }
             true
         }
 
-        Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! (.*?)$")) { _, matchResult ->
+        Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
             RareDrops.onChatDrop(matchResult.group(1))
             true
         }
 
         Register.onChatMessageCancelable(
-            Pattern.compile("^§d§lWOW! (.*?) §6found a §2Mythological Dye.*$")
+            Pattern.compile("^[A-Z ]*WOW! (.*?) \\w+ a Mythological Dye.*$"),
+            noFormatting = true
         ) { _, matchResult ->
             val player = matchResult.group(1).removeFormatting().lowercase().trim()
             if (player.contains(Player.getName()?.lowercase()?.trim().orEmpty())) RareDrops.onMythologicalDye()
@@ -144,7 +156,7 @@ object Tracker {
             )
         ) { _, matchResult ->
             trackShard(matchResult.group(3), matchResult.group(2))
-            true
+            ChatSettings.HiddenMessage.CHARM !in ChatSettings.hideMessages
         }
 
         Register.onChatMessageCancelable(
@@ -171,45 +183,6 @@ object Tracker {
         }
     }
 
-    fun trackWithPickuplog(item: Item) {
-        val createdAt = item.creation
-        val secondsPassedSinceCreation = TimeUtil.getSecondsPassed(createdAt)
-
-        if (secondsPassedSinceCreation <= 6) {
-            trackWithPickuplog(item.itemId)
-            return
-        }
-
-        if (Debug.debugOnlyMessages) {
-            val timeStatus = when {
-                TimeUtil.isSynchronized -> "NTP synchronized, uncertainty≈${TimeUtil.synchronizationUncertaintyMillis}ms"
-                TimeUtil.synchronizationFailed -> "NTP synchronization FAILED"
-                else -> "NTP synchronization pending"
-            }
-
-            Chat.chat(
-                "SBO(debug): not tracking item with creation older than 6 seconds. " +
-                    "secondsPassedSinceCreation=$secondsPassedSinceCreation," +
-                    "createdAt=$createdAt," +
-                    "time=$timeStatus"
-            )
-        }
-    }
-
-    private fun trackWithPickuplog(itemId: String) {
-        when (itemId) {
-            "HILT_OF_REVELATIONS" -> DropAnnouncer.onRareDrop("Hilt of Revelations", showMessageOrTitle = Drops.hiltDropMessage,
-                trackLootshare = false,
-                magicFind = 0,
-                actuallyRare = false // makes it show the chat message but not the title
-            )
-            "CROWN_OF_GREED" -> DropAnnouncer.onRareDrop("Crown of Greed", showMessageOrTitle = true,
-                trackLootshare = false,
-                magicFind = 0
-            )
-        }
-    }
-
     fun trackWithPickuplogStackable(item: Item, amount: Int) {
         sleep (1000) {
             if (!dianaMobDiedRecently(3) && !gotLootShareRecently(3)) return@sleep
@@ -220,19 +193,43 @@ object Tracker {
         }
     }
 
-    fun trackWithSacksMessage(itemName: String, amount: Int) {
+    /**
+     * Counts the drops of one sack message. Added and removed hold the amount per item name.
+     * Auto compact turns 160 Ancient Claws into one Enchanted Ancient Claw inside the sack.
+     * The same message then adds the Enchanted Ancient Claws and removes the claws.
+     * Those Enchanted Ancient Claws are no drop. The tracked claws turn into them instead.
+     * A sell from the sack only removes claws and changes nothing.
+     */
+    fun trackWithSacksMessage(added: Map<String, Int>, removed: Map<String, Int>) {
         if (!allowSackTracking) return
+        val compacted = minOf(added[ENCHANTED_CLAW_NAME] ?: 0, (removed[CLAW_NAME] ?: 0) / CLAWS_PER_ENCHANTED)
+        if (compacted > 0) compactClaws(compacted)
         if (!dianaMobDiedRecently(30)) return
-        val item = itemName.replace("Ingot", "").trim()
-        if (sackDrops.contains(item)) {
-            trackItem(item, amount)
+        added.forEach { (itemName, amount) ->
+            val item = itemName.replace("Ingot", "").trim()
+            val dropped = if (item == ENCHANTED_CLAW_NAME) amount - compacted else amount
+            if (item in sackDrops && dropped > 0) trackItem(item, dropped)
         }
+    }
+
+    /**
+     * Turns tracked claws into Enchanted Ancient Claws in the mayor, session and total tracker.
+     * Compacting often takes claws that were in the sack before the tracker counted them.
+     * So each tracker only turns as many as its own claws allow, and its value stays the same.
+     * This runs without a recent Diana mob since compacting can come at any time.
+     */
+    private fun compactClaws(enchanted: Int) {
+        listOf(dianaTrackerMayorData, dianaTrackerSessionData, dianaTrackerTotalData).forEach {
+            Counters.compact(it, "ANCIENT_CLAW", "ENCHANTED_ANCIENT_CLAW", CLAWS_PER_ENCHANTED, enchanted)
+        }
+        saveTrackerData()
+        DianaLoot.updateLines()
     }
 
     fun trackScavengerCoins(amount: Long) {
         if (amount <= 0) return
         if (!dianaMobDiedRecently(4)) return
-        if (amount > 150000 || !allowScavTracking) return
+        if (amount > 150000 || !allowScavTracking || CrownOfAvarice.consumesCoins()) return
         trackItem("SCAVENGER_COINS", amount.toInt())
         trackItem("COINS", amount.toInt())
     }
@@ -295,6 +292,7 @@ object Tracker {
         DianaMobs.updateLines()
         DianaLoot.updateLines()
         SboTimerManager.updateAllActivity()
+        EventRecord.onTracked(if (itemName == "TOTAL_BURROWS") amount else 0)
         AchievementManager.trackAchievementsItem(dianaTrackerMayorData)
         AchievementManager.trackSince()
 

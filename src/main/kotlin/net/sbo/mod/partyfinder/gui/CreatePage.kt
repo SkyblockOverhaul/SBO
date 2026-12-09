@@ -38,6 +38,7 @@ import net.sbo.mod.partyfinder.OwnStats
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.ReqDef
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyDraft
 
 internal data class CreateProps(val target: PartyTarget, val own: MemberView?, val inQueue: Boolean, val onRules: () -> Unit = {})
@@ -317,8 +318,9 @@ private fun NodeBuilder.reqField(def: ReqDef, draft: PartyDraft, own: MemberView
                     val lowest = ReqMatcher.RARITIES.first()
                     val rarity = (saved as? JsonPrimitive)?.contentOrNull?.takeUnless { it.equals(lowest, ignoreCase = true) }.orEmpty()
                     select(value = rarity, onChange = { e -> save(e.value.takeIf { it.isNotEmpty() }?.let { "\"$it\"" }) }) {
-                        ReqMatcher.RARITIES.forEachIndexed { index, rarity ->
-                            option(if (index == 0) "" else rarity, ProblemText.rarityNeed(rarity), className = StatView.rarityColor(rarity))
+                        option("", "Any")
+                        ReqMatcher.RARITIES.drop(1).forEach { rarity ->
+                            option(rarity, ProblemText.rarityNeed(rarity), className = StatView.rarityColor(rarity))
                         }
                     }
                 }
@@ -327,7 +329,7 @@ private fun NodeBuilder.reqField(def: ReqDef, draft: PartyDraft, own: MemberView
         }
         if (own != null) {
             val meets = saved?.let { StatView.meets(def, it, own) }
-            val text = "You: ${StatView.value(stat, own.stats[stat])}"
+            val text = "You: ${StatView.value(stat, own.stats[stat], own = true)}"
             // Always met or not met colors, never Hypixel colors
             span(className = classNames("pf-own", "ok" to (meets == true), "bad" to (meets == false)), title = text) {
                 if (meets == false) span(className = "pf-mark") { +"× " }

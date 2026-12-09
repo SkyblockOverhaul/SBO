@@ -17,8 +17,8 @@ import net.sbo.guilib.core.dsl.scroll
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.tabs
 import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.attributes.AttributeMenuReader
 import net.sbo.mod.diana.guide.attributes.AttributeShopping
 import net.sbo.mod.diana.guide.attributes.ShardStock
@@ -45,12 +45,16 @@ import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.ScreenBack
 
 /**
  * The Diana guide window (`/sboguide`). It shows the gear of the player next to the inhouse Diana Guide.
  * Pet rules, tracking and the written technique chapter have their own tabs.
  * The advice comes from [GuideData] and the items of the player from [GearScan].
  */
+@SboModule
 object GuideGui {
     private val STYLES = listOf("sbo:ui/dianaguide/dianaguide.css", SboLook.STYLE)
 
@@ -110,10 +114,10 @@ object GuideGui {
         }
         startTab = tab
         GuideData.fetch()
-        GuiLib.open(App, STYLES, title = "SBO Diana Guide")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Diana Guide") }
     }
 
-    fun register() {
+    fun init() {
         Register.command("sboguide") { mc.schedule { open() } }
         AttributeMenuReader.register()
         ShardStock.register()
@@ -209,7 +213,7 @@ object GuideGui {
                             reload++
                         }
                     ) { img(src = "${StatView.ICONS}/refresh.svg", className = "dg-icon") }
-                    button(className = "dg-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
+                    closeButton("dg-close") { GuiLib.close() }
                 }
                 tabs(value = chapter, onChange = { chapter = it }, className = "dg-tabs") {
                     TABS.forEach { (value, label) -> tab(value, label) }
@@ -295,5 +299,5 @@ internal fun ago(ms: Long): String {
  */
 internal fun NodeBuilder.link(label: String, url: String) {
     val site = url.substringAfter("://").substringBefore('/')
-    a(className = "dg-link", title = "Opens $site in your browser", onClick = { SBOKotlin.openInBrowser(url) }) { +"$label ↗" }
+    a(className = "dg-link", title = "Opens $site in your browser", onClick = { SBO.openInBrowser(url) }) { +"$label ↗" }
 }

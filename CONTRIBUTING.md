@@ -29,7 +29,7 @@ cd SBO
 ./gradlew :26.2-fabric:runClient
 ```
 
-Each Minecraft version has its own project (`:26.1.2-fabric`, `:26.2-fabric`, `:26.3-fabric`). IntelliJ also gets a **Minecraft Client** run configuration per version.
+Each Minecraft version has its own project (`:26.2-fabric`, `:26.3-fabric`). Shared sources in `src/` target 26.2. IntelliJ also gets a **Minecraft Client** run configuration per version.
 
 ### 4. Build the Mod
 
@@ -38,7 +38,6 @@ Each Minecraft version has its own project (`:26.1.2-fabric`, `:26.2-fabric`, `:
 ./gradlew build
 
 # Build one version
-./gradlew :26.1.2-fabric:build
 ./gradlew :26.2-fabric:build
 ./gradlew :26.3-fabric:build
 
@@ -59,7 +58,7 @@ SBO-Kotlin/
 │       ├── java/net/sbo/mod/mixin/        # Mixins (Java)
 │       └── kotlin/
 │           └── net/sbo/mod/
-│               ├── SBOKotlin.kt          # Main mod entry point
+│               ├── SBO.kt                # Main mod entry point
 │               ├── config/                # Config framework and settings GUI
 │               ├── customizer/            # SBO Customizer
 │               ├── diana/                 # Diana event logic
@@ -83,7 +82,7 @@ SBO-Kotlin/
 │                   ├── chat/              # Chat utilities
 │                   └── ...
 ├── versions/                              # One project per Minecraft version, plus common/
-├── event-processor/                       # KSP processor for @SboEvent
+├── event-processor/                       # KSP processor for @SboEvent and @SboModule
 ├── detekt-rules/                          # Own detekt rules
 ├── build.gradle.kts                       # Build configuration
 └── gradle.properties                      # Version and dependency versions

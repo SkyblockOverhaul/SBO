@@ -15,8 +15,6 @@ data class SboData(
     var whatsNewOpenedVersion: String = "",
     var whatsNewChatVersion: String = "",
     var downloadMsg: Boolean = false,
-    /** Set once the Diana trackers were saved with a seal, from then on a missing seal means an edited file. */
-    internal var trackersSealed: Boolean = false,
     var hideTrackerLines: MutableSet<String> = mutableSetOf(),
     var collapsedOverlays: MutableSet<String> = mutableSetOf(), // overlay names collapsed with their eye, only in the inventory
     var trackerOrder: MutableMap<String, MutableList<String>> = mutableMapOf(), // "loot"/"mobs"/"stats" -> line keys for the "Custom" sort, missing lines go last
@@ -53,13 +51,17 @@ data class SboData(
     /** Symbols and text styles (bold, italic...) of other players' names. */
     @SerializedName("customizerLooksOfOthers", alternate = ["badgeLooksOfOthers"]) var customizerLooksOfOthers: Boolean = true,
     @SerializedName("customizerSizesOfOthers", alternate = ["badgeSizesOfOthers"]) var customizerSizesOfOthers: Boolean = true,
+    /** Hides other supporters in Dungeons and Kuudra. The team and your own customizer still show. */
+    var customizerHideInRuns: Boolean = false,
+    /** Other supporters above heads: names keep the colors Hypixel gives them and the stat line shows plain. Tab list and chat stay. */
+    var customizerPlainHeads: Boolean = false,
     /** Text size of the customizer line above heads, only on your screen. */
     @SerializedName("customizerLineSize", alternate = ["badgeLineSize"]) var customizerLineSize: Float = 1f,
     /** Text size of every player's name line above heads, only on your screen. */
     @SerializedName("customizerNameSize", alternate = ["badgeNameSize"]) var customizerNameSize: Float = 1f,
     /** Account uuid to whether it may use the customizer. */
     @SerializedName("customizerAccess", alternate = ["badgeAccess"]) var customizerAccess: MutableMap<String, Boolean> = mutableMapOf(),
-    var collapsedSettings: MutableSet<String> = mutableSetOf(), // collapsed subs in the settings, "Diana/Waypoints"
+    var configName: String = "Default", // the preset in use, the Presets menu saves every change into it too
     // Cloud Sync combines both sides on its own when they both changed. It is uploaded, so it is the same on every PC
     var cloudAutoMerge: Boolean = true,
     var chainTargets: List<ChainTarget> = emptyList(),

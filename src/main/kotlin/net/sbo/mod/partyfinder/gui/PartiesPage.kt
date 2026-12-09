@@ -50,6 +50,7 @@ import net.sbo.mod.partyfinder.gui.PartyFinderGui.message
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyListFilter
 import net.sbo.mod.utils.TextUtil
 import java.util.UUID
@@ -752,7 +753,7 @@ private fun NodeBuilder.joinButton(full: Boolean, rolesTaken: Boolean, problems:
     val reason = when {
         full -> "This party is full."
         rolesTaken -> "All roles are taken."
-        problems.isNotEmpty() -> "You don't meet: " + problems.joinToString("; ") { ProblemText.describe(it, target) }
+        problems.isNotEmpty() -> "You don't meet: " + problems.joinToString("; ") { ProblemText.describe(it, target, own = true) }
         else -> null
     }
     val button: NodeBuilder.() -> Unit = {
