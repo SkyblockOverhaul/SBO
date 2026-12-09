@@ -7,7 +7,7 @@ import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.item.ItemStack
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.render.FontMetrics
 import java.util.function.BooleanSupplier
 

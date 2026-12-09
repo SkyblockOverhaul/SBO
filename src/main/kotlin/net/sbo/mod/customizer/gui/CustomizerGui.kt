@@ -13,7 +13,7 @@ import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.useEscapeBack
 import net.sbo.guilib.core.dsl.useToast
 import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.useFitScale
@@ -26,6 +26,8 @@ import net.sbo.mod.customizer.OwnCustomizerResponse
 import net.sbo.mod.customizer.PartColor
 import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.http.SboApi
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.ScreenBack
 
 /**
  * SBO Customizer (/sbocustomizer): your customizer, the look of your name and your player size.
@@ -34,7 +36,7 @@ import net.sbo.mod.utils.http.SboApi
  */
 object CustomizerGui {
     fun open() {
-        GuiLib.open(App, STYLES, title = "SBO Customizer")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Customizer") }
     }
 }
 
@@ -200,7 +202,7 @@ private val App = component("Customizer") {
                     +if (saving) "Saving..." else "Save"
                 }
             }
-            button(className = "cz-icon cz-close", title = "Close", onClick = { close() }) { +"x" }
+            closeButton("cz-close") { close() }
         }
         div(className = "cz-body") {
             val supportersProps = SupportersProps(textSizes, { textSizes = it }) { supportersChanges++ }

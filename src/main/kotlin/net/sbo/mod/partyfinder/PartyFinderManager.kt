@@ -9,8 +9,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import net.azureaaron.hmapi.network.packet.v2.s2c.PartyInfoS2CPacket
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.profileviewer.ProfileViewerGui
 import net.sbo.mod.partyfinder.api.CheckBody
 import net.sbo.mod.partyfinder.api.CheckData
@@ -1225,7 +1225,7 @@ object PartyFinderManager {
         val queuedAt = quietSinceNanos ?: return
         if (!inQueue || System.nanoTime() - queuedAt < QUIET_QUEUE_HINT_NANOS) return
         quietSinceNanos = null
-        SBOKotlin.toast(
+        SBO.toast(
             Component.literal("SBO Party Finder").withStyle(ChatFormatting.GOLD),
             Component.literal("Nobody joined in 10 minutes. Try lowering your requirements.").withStyle(ChatFormatting.YELLOW)
         )

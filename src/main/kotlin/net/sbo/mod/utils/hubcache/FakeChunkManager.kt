@@ -10,11 +10,11 @@ import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.LightLayer
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.status.ChunkStatus
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.SBO.mc
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.settings.categories.Performance
 
-fun renderHubIslandOnlyEnabled(): Boolean = General.chunkCacheRenderHubIslandOnly
+fun renderHubIslandOnlyEnabled(): Boolean = Performance.chunkCacheRenderHubIslandOnly
 
 /**
  * Shows fake chunks in one level (one Hub server). Chunks the server unloads are copied into the

@@ -1,7 +1,7 @@
 package net.sbo.mod.diana.guide
 
 import kotlinx.serialization.KSerializer
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.partyfinder.OwnStats
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.utils.data.LocalStore
@@ -29,7 +29,7 @@ internal class ProfileSaved<T>(fileName: String, private val serializer: KSerial
         loadedKey = key
         value = store[key]?.let { text ->
             runCatching { PartyFinderApi.json.decodeFromString(serializer, text) }
-                .onFailure { SBOKotlin.logger.warn("[SBO] Could not read the saved $what", it) }
+                .onFailure { SBO.logger.warn("[SBO] Could not read the saved $what", it) }
                 .getOrNull()
         }
         return value
@@ -42,7 +42,7 @@ internal class ProfileSaved<T>(fileName: String, private val serializer: KSerial
         val key = key() ?: return
         loadedKey = key
         runCatching { store[key] = PartyFinderApi.json.encodeToString(serializer, toFile) }
-            .onFailure { SBOKotlin.logger.warn("[SBO] Could not save $what", it) }
+            .onFailure { SBO.logger.warn("[SBO] Could not save $what", it) }
     }
 
     /** The account and profile the value belongs to. Null before Hypixel named the profile. */

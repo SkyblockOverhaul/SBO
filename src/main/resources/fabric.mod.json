@@ -30,7 +30,7 @@
     "client": [
       {
         "adapter": "kotlin",
-        "value": "${mod_group}.SBOKotlin"
+        "value": "${mod_group}.SBO"
       }
     ],
     "modmenu": [

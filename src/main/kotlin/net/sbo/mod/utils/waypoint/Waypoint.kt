@@ -5,13 +5,12 @@ import net.minecraft.locale.Language
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.network.chat.Component
 import net.minecraft.world.phys.Vec3
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.burrows.OpenBurrowFaces
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Warps
-import net.sbo.mod.settings.categories.Waypoints
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
@@ -23,6 +22,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.settings.categories.Spade
+import net.sbo.mod.settings.categories.ChatSettings
+import net.sbo.mod.settings.categories.RareMobs
 
 private const val MIN_OPACITY = 0.2f
 private const val MAX_OPACITY = 1.0f
@@ -31,7 +33,7 @@ private const val FADE_END_DISTANCE = 100.0
 
 internal fun calculateDynamicOpacity(distance: Double): Float = when {
     !distance.isFinite() -> MAX_OPACITY
-    Waypoints.lookAlike -> (0.1f + 0.005f * (distance * distance).toFloat()).coerceIn(MIN_OPACITY, MAX_OPACITY)
+    Burrows.lookAlike -> (0.1f + 0.005f * (distance * distance).toFloat()).coerceIn(MIN_OPACITY, MAX_OPACITY)
     distance <= FADE_START_DISTANCE -> MIN_OPACITY
     distance >= FADE_END_DISTANCE -> MAX_OPACITY
     else -> MIN_OPACITY + (MAX_OPACITY - MIN_OPACITY) * ((distance - FADE_START_DISTANCE) / (FADE_END_DISTANCE - FADE_START_DISTANCE)).toFloat()
@@ -135,19 +137,19 @@ class Waypoint(
 
     private fun setDistanceText() {
         val dist = distanceToPlayer.roundToInt()
-        val showDistance = Waypoints.showDistanceCutoff <= 0 || dist > Waypoints.showDistanceCutoff
+        val showDistance = Burrows.showDistanceCutoff <= 0 || dist > Burrows.showDistanceCutoff
 
         distanceText = if (showDistance) {
-            if (Waypoints.lookAlike) "§e${dist}m" else " §b[${dist}m]"
+            if (Burrows.lookAlike) "§e${dist}m" else " §b[${dist}m]"
         } else {
             ""
         }
     }
 
-    private fun getWaypointDistanceText(): String = if (Waypoints.lookAlike) "" else distanceText
+    private fun getWaypointDistanceText(): String = if (Burrows.lookAlike) "" else distanceText
 
     private fun updateSecondaryDistanceText(show: Boolean) {
-        val newText = if (show && Waypoints.lookAlike && distanceText.isNotEmpty()) {
+        val newText = if (show && Burrows.lookAlike && distanceText.isNotEmpty()) {
             distanceText.trim()
         } else {
             null
@@ -193,9 +195,9 @@ class Waypoint(
     }
 
     private fun setWarpText() {
-        val showTimesDug = Waypoints.showTimesDug && this.type == "burrow" && this.text != "Start" && this.text != "Guess"
+        val showTimesDug = Burrows.showTimesDug && this.type == "burrow" && this.text != "Start" && this.text != "Guess"
         val timesDug = this.timesDug
-        val dist = Waypoints.showDistanceCutoff == 0 || distanceToPlayer < Waypoints.showDistanceCutoff
+        val dist = Burrows.showDistanceCutoff == 0 || distanceToPlayer < Burrows.showDistanceCutoff
         // A treasure burrow that ends its chain is dug out with one click
         val digsNeeded = if (this.text == "Treasure" && ChainTracker.isChainEnd(this)) 1 else 2
         val timesDugText = if (showTimesDug && dist) " §7[§" + (if (timesDug >= 1) "6" else "e") + timesDug + "§7/§a$digsNeeded§7]" else ""
@@ -217,7 +219,7 @@ class Waypoint(
             if (title && closest != null && World.isInHub() && DianaState.hasSpade) {
                 val warpName = closest.replaceFirstChar(Char::titlecase)
 
-                val text = "§" + (if (this.type == "rareMob") "d" else "b") + "Warp §e$warpName${if (Waypoints.lookAlike) " §b[${distanceToPlayer.roundToInt()}m]" else distanceText}"
+                val text = "§" + (if (this.type == "rareMob") "d" else "b") + "Warp §e$warpName${if (Burrows.lookAlike) " §b[${distanceToPlayer.roundToInt()}m]" else distanceText}"
                 val asSubtitle = Warps.warpTitleAsSubtitle
                 val title = if (asSubtitle) "" else text
                 val subtitle = if (asSubtitle) text else ""
@@ -258,18 +260,18 @@ class Waypoint(
             return Burrows.ChainEndColor
         }
         return when (this.type) {
-            "guess", "arrow" -> if (isClosest) Waypoints.ClosestGuessColor else Waypoints.OtherGuessColor
+            "guess", "arrow" -> if (isClosest) Burrows.ClosestGuessColor else Burrows.OtherGuessColor
             "burrow" -> when (this.text) {
-                "Guess" -> if (isClosest) Waypoints.ClosestGuessColor else Waypoints.OtherGuessColor
-                "Start" -> Waypoints.StartColor
-                "Mob" -> Waypoints.MobColor
-                "Treasure" -> Waypoints.TreasureColor
+                "Guess" -> if (isClosest) Burrows.ClosestGuessColor else Burrows.OtherGuessColor
+                "Start" -> Burrows.StartColor
+                "Mob" -> Burrows.MobColor
+                "Treasure" -> Burrows.TreasureColor
                 else -> 0xFFFFFF
             }
-            "rareMob" -> Waypoints.RareMobColor
-            "world" -> Waypoints.OtherWaypointColor
-            "subGuess" -> Waypoints.SubGuessColor
-            "spadeSpot" -> Burrows.SpadeGuessOptimizerColor
+            "rareMob" -> RareMobs.RareMobColor
+            "world" -> ChatSettings.OtherWaypointColor
+            "subGuess" -> Burrows.SubGuessColor
+            "spadeSpot" -> Spade.LookForMaxChainsColor
             else -> 0xFFFFFF
         }
     }
@@ -277,14 +279,14 @@ class Waypoint(
     fun format(rareMobWaypoints: List<Waypoint>) {
         computeDistanceToPlayer()
 
-        this.dynamicOpacity = if (Waypoints.dynamicWaypointOpacity) updateDynamicOpacity() else (Waypoints.waypointOpacity / 100.0).toFloat().coerceIn(0.2f, 1.0f)
+        this.dynamicOpacity = if (Burrows.dynamicWaypointOpacity) updateDynamicOpacity() else (Burrows.waypointOpacity / 100.0).toFloat().coerceIn(0.2f, 1.0f)
 
         setDistanceText()
 
         when (this.type) {
             "guess", "arrow", "burrow", "spadeSpot" -> {
                 if (isClosest && !rareMobWaypoints.isEmpty()) isClosest = false
-                this.line = Waypoints.guessAndBurrowLine && isClosest
+                this.line = Burrows.guessAndBurrowLine && isClosest
 
                 setWarpText()
             }
@@ -293,7 +295,7 @@ class Waypoint(
                 val newest = rareMobWaypoints.last() == this
 
                 if (newest) isClosest = true
-                this.line = newest && Waypoints.inqLine && this.distanceToPlayer >= 8.0
+                this.line = newest && Burrows.inqLine && this.distanceToPlayer >= 8.0
 
                 if (newest) {
                     setWarpText()
@@ -338,18 +340,18 @@ class Waypoint(
 
         RenderUtils3D.renderWaypoint(
             context,
-            this.hasText,
+            this.hasText && Burrows.waypointText,
             this.textWidth,
             visualOrderText,
             this.secondaryTextWidth,
             secondaryVisualOrderText,
             this.pos,
             getColor(),
-            (Waypoints.waypointTextOpacity / 100.0).toFloat(),
+            (Burrows.waypointTextOpacity / 100.0).toFloat(),
             this.dynamicOpacity,
             this.line,
-            Waypoints.dianaLineWidth.toFloat(),
-            if (type == "subGuess") false else Waypoints.showBeaconBeam,
+            Burrows.dianaLineWidth.toFloat(),
+            if (type == "subGuess") false else Burrows.showBeaconBeam,
             getOpenFaces()
         )
     }

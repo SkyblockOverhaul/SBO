@@ -1,28 +1,16 @@
 package net.sbo.mod.settings.categories
 
-import net.sbo.mod.config.Category
 import java.awt.Color
+import net.sbo.mod.config.Category
 
 object Burrows : Category("Burrows") {
-    override val description = "Finding burrows: the guesses, burrow detection and chains."
+    override val description = "Finding burrows: arrow guesses, burrow detection, chains and how the waypoints look."
+    override val section = "Diana"
 
     init {
         sub {
-            this.title = "Burrow Detection"
-            this.description = "You should keep all of these On for the optimal experience. Without the Arrow Guess, your rates will be much worse, and without the Close Burrow Detection your burrows will not turn into Mob/Treasure/Start burrows when getting close and holding a spade, and it will also make your experience and rates worse."
+            this.title = "Guesses"
         }
-    }
-
-    var spadeGuess by boolean(true) {
-        this.name = literal("Spade Guess")
-        this.description = literal("Guess the burrow location when using spade ability. Needs Dripping Lava Particles and set /particlequality to Extreme for more accuracy.")
-    }
-
-    var curveSpadeGuess by boolean(true) {
-        this.name = literal("Curve Spade Guess (WIP)")
-        this.since = "0.7.2-beta.2"
-        this.description = literal("Guesses the exact block from the spade trail's curve, from the second particle on. Turn off to use the old spade guess if it acts up.")
-        depends(::spadeGuess)
     }
 
     var arrowGuess by boolean(true) {
@@ -33,52 +21,77 @@ object Burrows : Category("Burrows") {
         )
     }
 
+    var ClosestGuessColor by color(
+        Color(0.6f, 0.2f, 0.8f).rgb) {
+        this.name = literal("Closest Color")
+        dependsAny(::arrowGuess, Spade::spadeGuess)
+        this.description = literal("Pick a color for closest guess.")
+        this.allowAlpha = false
+    }
+
+    var OtherGuessColor by color(
+        Color(0.0f, 0.964f, 1.0f).rgb) {
+        this.name = literal("Color")
+        dependsAny(::arrowGuess, Spade::spadeGuess)
+        this.description = literal("Pick a color for other guesses.")
+        this.allowAlpha = false
+    }
+
+    var showArrowSubGuesses by boolean(false) {
+        this.name = literal("Arrow Sub Guesses")
+        depends(::arrowGuess)
+        this.description = literal("Shows the other blocks the arrow guess could point at as grey waypoints, until the guess moves on. Off by default, it can be confusing for new players.")
+    }
+
+    var SubGuessColor by color(
+        Color(0.55f, 0.55f, 0.55f).rgb
+    ) {
+        this.name = literal("Color")
+        depends(::showArrowSubGuesses)
+        this.description = literal("Color of inactive arrow guess locations.")
+        this.allowAlpha = false
+    }
+
+    var showTextOnSubGuess by boolean(false) {
+        this.name = literal("Text")
+        depends(::showArrowSubGuesses)
+        this.description = literal("Writes Possible on sub guesses too, not only the block highlight. Easier to see, but more clutter.")
+    }
+
     var closeBurrowDetection by boolean(true) {
-        this.name = literal("Close Burrow Detection")
-        this.description = literal("Detects burrow locations when being close to them from the particles when holding shovel to register/update it as a Treasure, Mob or Start burrow. Needs Critical Hit and Enchant particles, and set /particlequality extreme. To reset waypoints type /sboclearburrows.")
+        this.name = literal("Burrow Detection")
+        this.recommended = true
+        this.description = literal("Finds burrows near you from their particles while you hold a shovel and marks them as Start, Mob or Treasure. Needs Critical Hit and Enchant particles and /particlequality extreme. /sboclearburrows resets the waypoints.")
+    }
+
+    var StartColor by color(
+        Color(0.333f, 1.0f, 0.333f).rgb) {
+        this.name = literal("Start Color")
+        depends(::closeBurrowDetection)
+        this.description = literal("Pick a color for start burrows.")
+        this.allowAlpha = false
+    }
+
+    var MobColor by color(
+        Color(1.0f, 0.333f, 0.333f).rgb) {
+        this.name = literal("Mob Color")
+        depends(::closeBurrowDetection)
+        this.description = literal("Pick a color for mob burrows.")
+        this.allowAlpha = false
+    }
+
+    var TreasureColor by color(
+        Color(1f, 0.666f, 0.0f).rgb) {
+        this.name = literal("Treasure Color")
+        depends(::closeBurrowDetection)
+        this.description = literal("Pick a color for treasure burrows.")
+        this.allowAlpha = false
     }
 
     var avoidDeadMobHitbox by boolean(false) {
         this.name = literal("Avoid Dead Mob Hitbox")
         this.since = "0.8.1-beta.2"
-        this.description = literal("While a mob that just died still takes your clicks, only the parts of the burrow you can hit past it are highlighted. This includes sides in the ground, as hits go through dirt and other blocks your spade breaks instantly.")
-    }
-
-    init {
-        sub {
-            this.title = "Guesses"
-        }
-    }
-
-    var showArrowSubGuesses by boolean(false) {
-        this.name = literal("Show Arrow Sub Guesses")
-        this.description = literal("Displays the other possible arrow guess locations as gray (configurable) waypoints until the active guess advances. This is not recommended for inexperienced users to reduce confusion and is so defaults to being disabled.")
-    }
-
-    var showTextOnSubGuess by boolean(false) {
-        this.name = literal("Show Text On Sub Guess")
-        depends(::showArrowSubGuesses)
-        this.description = literal("Shows \"Possible\" text on sub guesses in addition to the block highlight. Might increase visual clutter in exchange of making sub guesses more visible.")
-    }
-
-    var showTitleWhenChainEnds by boolean(true) {
-        this.name = literal("Show Title When Chain Ends")
-        this.description = literal("Shows a title to use spade when the burrow chain is complete and there's no guess or burrow within Chain End Title Distance, which will usually point to a new Start burrow to hold up your concurrent chains. Recommended to keep it enabled.")
-    }
-
-    var chainEndTitleDistance by int(90) {
-        this.range = 0..150
-        this.slider = true
-        this.name = literal("Chain End Title Distance")
-        this.since = "0.8.0"
-        depends(::showTitleWhenChainEnds)
-        dependsOff(::spadeGuessOptimizer)
-        this.description = literal("The Use Spade title only shows if no guess or burrow is within this many blocks of you when a chain ends. Lower shows it more often, 0 always shows it.")
-    }
-
-    var showTitleWhenFailure by boolean(false) {
-        this.name = literal("Show Title When Failure")
-        this.description = literal("Shows a title to use spade when the arrow guess fails to solve the next burrow's block from the arrow particles, or when the blocks it can be on are too far apart to find it by its particles (the spade guess then picks the right one). A failure might sometimes show wrongfully even if a later attempt of the solver succeeded and added a waypoint. Recommended to keep it disabled, as the title is useless most of the time, since arrow guess automatically runs again next tick when particles are handled again.")
+        this.description = literal("While a dying mob still takes your clicks, only the parts of the burrow you can hit past it are highlighted, including sides in the ground.")
     }
 
     init {
@@ -88,15 +101,16 @@ object Burrows : Category("Burrows") {
     }
 
     var highlightChainEnds by boolean(true) {
-        this.name = literal("Highlight Chain Ends")
+        this.name = literal("Highlight Chain End")
+        this.recommended = true
         this.since = "0.7.2-beta.2"
-        this.description = literal("Gives the last burrow of a chain its own color, also while it is still a spade or arrow guess. Known once you dig the burrow before it.")
+        this.description = literal("Gives the last burrow of a chain its own color, also while it is a guess. Known once you dig the burrow before it.")
     }
 
     var ChainEndColor by color(
         Color(1.0f, 0.84f, 0.0f).rgb
     ) {
-        this.name = literal("Chain End Color")
+        this.name = literal("Color")
         this.since = "0.7.2-beta.2"
         depends(::highlightChainEnds)
         this.description = literal("Color of the last burrow of a chain, also while it is a guess.")
@@ -104,70 +118,139 @@ object Burrows : Category("Burrows") {
     }
 
     var showChainStep by boolean(false) {
-        this.name = literal("Show Chain Step")
+        this.name = literal("Chain number")
         this.since = "0.7.2-beta.2"
         this.description = literal("Shows which burrow of the chain a spade or arrow guess is, like 3/10. Known once you dig the burrow before it.")
     }
 
     var ongoingChainsDisplay by boolean(false) {
-        this.name = literal("Ongoing Chains Display")
+        this.name = literal("Chain Overlay")
         this.description = literal("Shows a display on screen with active chains amount. You can get up to 7 chains running at the same time.")
     }
 
     var simpleChainsOverlayMode by boolean(true) {
-        this.name = literal("Simple Chains Overlay Mode")
+        this.name = literal("Simple Mode")
         depends(::ongoingChainsDisplay)
-        this.description = literal("Only shows Pending Start and Active waypoint amount, never showing internal state mismatch issues aimed at users that want to troubleshoot/debug mod issues.")
+        this.description = literal("Only shows the Pending Start and Active counts, without the details for finding mod issues.")
     }
 
     init {
         sub {
-            this.title = "Spade Guess Optimizer"
+            this.title = "Waypoints"
+            this.description = "§bDisable View Bobbing in controls if lines are buggy."
         }
     }
 
-    var spadeGuessOptimizer by boolean(false) {
-        this.name = literal("Spade Guess Optimizer (WIP)")
-        depends(::spadeGuess)
-        this.since = "0.8.0"
-        this.description = literal("When you finish a chain and using your spade there finds no new chain, shows the best place within Optimizer Detour of your last burrow to use it again. Works with any number of chains. The guess line goes to this place before any burrow. It can be up to 5 blocks farther for every chain you have under 7.")
-        this.caution = "Work in progress: it can currently hurt your rates. Only use it if you want to test it and give feedback."
+    var waypointLines by boolean(true) {
+        this.name = literal("Lines")
+        this.description = literal("Lines from you to the closest guess or burrow and to rare mobs. Pick which below.")
     }
 
-    var optimizerDetour by int(35) {
-        this.range = 10..150
+    var dianaLineWidth by int(5) {
+        this.range = 1..20
         this.slider = true
-        this.name = literal("Optimizer Detour")
-        this.since = "0.8.0"
-        depends(::spadeGuessOptimizer)
-        this.description = literal("How many blocks away from the chain's last burrow you're willing to go for a place to use your spade.")
+        this.name = literal("Width")
+        depends(::waypointLines)
+        dependsAny(::guessAndBurrowLine, ::inqLine)
+        this.description = literal("The width of the lines drawn for Diana waypoints.")
     }
 
-    var lookForMaxChains by boolean(false) {
-        this.name = literal("Look For Max Chains")
-        depends(::spadeGuess)
-        this.since = "0.8.0"
-        this.description = literal("After starting your game or /sboclearburrows, shows places across the hub to use your spade until you discover 7 chains. The guess line and warp key go to them during the process until 4 spade guesses in a row fail to discover a new chain, which then the feature stops and redirects you to your guess burrows. After /sboclearburrows in the middle of a chain, the places show once that chain is finished or after a lobby swap.")
+    var guessAndBurrowLine by boolean(true) {
+        this.name = literal("Guess & Burrow")
+        depends(::waypointLines)
+        this.description = literal("Draws line to the closest guess and/or burrow, Disable View Bobbing in controls if its buggy.")
     }
 
-    var SpadeGuessOptimizerColor by color(
-        Color(1.0f, 0.65f, 0.0f).rgb
-    ) {
-        this.name = literal("Spade Guess Optimizer Color")
-        this.since = "0.8.0"
-        dependsAny(::spadeGuessOptimizer, ::lookForMaxChains)
-        this.description = literal("Color of the place to stand and use your spade to find a new chain.")
+    var inqLine by boolean(true) {
+        this.name = literal("Rare Mob")
+        depends(::waypointLines)
+        this.description = literal("Draws line to rare mob waypoints, Disable View Bobbing in controls if its buggy.")
+    }
+
+    var drawOptimalOrderLines by boolean(true) {
+        this.name = literal("Optimal Order")
+        this.recommended = true
+        this.description = literal("Draws lines between your burrows in the best order to dig them, from the closest to the farthest.")
+    }
+
+    var OptimalOrderLineColor by color(
+        Color(1.0f, 1.0f, 1.0f).rgb) {
+        this.name = literal("Color")
+        depends(::drawOptimalOrderLines)
+        this.description = literal("Color of the line drawn between guesses in the optimal order to them.")
         this.allowAlpha = false
     }
 
+    var showBeaconBeam by boolean(true) {
+        this.name = literal("Beacon Beam")
+        this.description = literal("Shows a beacon beam for waypoints going to the sky if enabled.")
+    }
+
+    var beamDistance by int(8) {
+        this.name = literal("Hide Distance")
+        depends(::showBeaconBeam)
+        this.description = literal("Hide the beam when this many blocks or more close to it.")
+    }
+
     init {
         sub {
-            this.title = "Spade"
+            this.title = "Waypoint Look"
         }
     }
 
-    var muteBuggedSpadeSounds by boolean(true) {
-        this.name = literal("Mute Bugged Spade Sounds")
-        this.description = literal("Fixes an Hypixel issue where using the Ancestral, Archaic or the Deific spade sometimes would play a bugged Minecraft music that does not end and could be scary for people. This does the exact same thing SkyHanni option under the same name does, which is to cancel the bugged music from playing, until Hypixel fixes the issue server-side.")
+    var lookAlike by boolean(true) {
+        this.name = literal("SkyHanni Look")
+        this.description = literal("Makes the block outlines and the guess and distance text look like SkyHanni, if you are used to its look.")
+    }
+
+    var dynamicWaypointOpacity by boolean(true) {
+        this.name = literal("Dynamic Opacity")
+        this.description = literal("Waypoints get more see-through the closer you are. Opacity below does nothing while this is on.")
+    }
+
+    var waypointOpacity by int(50) {
+        this.range = 0..100
+        this.name = literal("Opacity")
+        dependsOff(::dynamicWaypointOpacity)
+        this.description = literal("The opacity of the rendered waypoints. 50 will make it 50% transparent, 100% fully opaque, 0% fully invisible, etc. (default 50)")
+    }
+
+    var waypointText by boolean(true) {
+        this.name = literal("Waypoint Text")
+        this.description = literal("Shows the name and distance above waypoints. Turn it off to see only the block highlight, the line and the beam.")
+    }
+
+    var waypointTextOpacity by int(100) {
+        this.range = 0..100
+        this.name = literal("Opacity")
+        depends(::waypointText)
+        this.description = literal("How see-through the text above waypoints is: 100 is solid, 0 is invisible.")
+    }
+
+    var waypointTextShadow by boolean(true) {
+        this.name = literal("Shadow")
+        depends(::waypointText)
+        this.description = literal("Enables shadow for waypoint text.")
+    }
+
+    var waypointTextScale by float(0.7f) {
+        this.name = literal("Size")
+        depends(::waypointText)
+        this.description = literal("Scale of the waypoint text.")
+        this.range = 0.3f..2.0f
+        this.slider = true
+    }
+
+    var showTimesDug by boolean(true) {
+        this.name = literal("Times Dug")
+        depends(::waypointText)
+        this.description = literal("Shows times dug on the waypoint text for known burrows.")
+    }
+
+    var showDistanceCutoff by int(50) {
+        this.range = 0..150
+        this.name = literal("Distance")
+        depends(::showTimesDug)
+        this.description = literal("Closer than this many blocks, the text shows times dug instead of the distance. 0 always shows both.")
     }
 }

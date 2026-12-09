@@ -3,7 +3,7 @@ package net.sbo.mod.utils.data
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import net.fabricmc.loader.api.FabricLoader
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -26,7 +26,7 @@ class LocalStore(fileName: String) {
         cache = try {
             if (modified != null) gson.fromJson<Map<String, String>>(Files.readString(file), mapType).orEmpty() else emptyMap()
         } catch (e: Exception) {
-            SBOKotlin.logger.error("Could not read $file", e)
+            SBO.logger.error("Could not read $file", e)
             emptyMap()
         }
         cachedAt = modified

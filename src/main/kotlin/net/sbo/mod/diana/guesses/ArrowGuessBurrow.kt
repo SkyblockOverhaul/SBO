@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.status.ChunkStatus
 import net.minecraft.world.phys.AABB
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.diana.burrows.ChainTracker
@@ -35,6 +35,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlin.time.Duration.Companion.seconds
+import net.sbo.mod.settings.categories.Spade
 
 /**
  * A utility object to guess the location of Griffin Burrows based on arrow particle effects.
@@ -314,13 +315,13 @@ object ArrowGuessBurrow {
             // Dig tracking also uses these waypoints when their display is disabled.
             entry.getRemaining().forEach(WaypointManager::addArrowSubGuess)
 
-            if (Burrows.showTitleWhenFailure && Burrows.curveSpadeGuess && isTie(entry, ray.origin)) {
+            if (Spade.showTitleWhenFailure && isTie(entry, ray.origin)) {
                 tie = entry to ray.origin
                 BurrowDetector.requestSpade("tie")
             }
         }
 
-        if (Burrows.showTitleWhenFailure) {
+        if (Spade.showTitleWhenFailure) {
             if (!hasOne && failedArrow == null) BurrowDetector.requestSpade("failure")
             if (hasOne && failedArrow == ray) BurrowDetector.cancelSpade("failure")
         }

@@ -1,7 +1,7 @@
 package net.sbo.mod.utils.events
 
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -28,7 +28,7 @@ object DianaEvents {
     internal fun init() {
         registerBurrowDug()
         AttackBlockCallback.EVENT.register { player, _, _, pos, _ ->
-            if (player === SBOKotlin.mc.player && World.isInHub()) {
+            if (player === SBO.mc.player && World.isInHub()) {
                 val blockPos = pos.toSboVec()
                 ArrowGuessBurrow.recentClickedBlocks.add(blockPos)
                 processBlockInteraction(blockPos)

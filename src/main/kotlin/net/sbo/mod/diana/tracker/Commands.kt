@@ -32,9 +32,9 @@ internal object Commands {
             if (legacy) {
                 Trackers.legacyTrackers = Trackers.TrackerLook.entries.toSet()
                 Settings.save()
-                Chat.chat("§6[SBO] §aAll trackers use the legacy look now. §7Change it per tracker in Trackers > Tracker Legacy Look.")
+                Chat.chat("§6[SBO] §aAll trackers use the legacy look now. §7Change it per tracker in Trackers > Tracker Look > Legacy Look.")
             } else {
-                Chat.chat("§6[SBO] §aKeeping the new tracker look. §7You can still switch in Trackers > Tracker Legacy Look.")
+                Chat.chat("§6[SBO] §aKeeping the new tracker look. §7You can still switch in Trackers > Tracker Look > Legacy Look.")
             }
             // The notice goes away on the next refresh of the trackers
             Trackers.onTrackerLookChanged()

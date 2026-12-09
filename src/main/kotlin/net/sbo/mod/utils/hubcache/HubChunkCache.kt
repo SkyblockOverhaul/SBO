@@ -5,9 +5,8 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.chunk.PalettedContainerFactory
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -18,6 +17,8 @@ import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.World
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.Performance
 
 /**
  * Lightweight Bobby for the Hub: chunks the server unloads are kept in memory and rendered as fake chunks,
@@ -28,10 +29,10 @@ import java.util.concurrent.TimeUnit
  * Bobby by Johni0702 uses (https://github.com/Johni0702/bobby). This is an independent implementation,
  * no Bobby code is used.
  *
- * Differences to Bobby: only the areas from [General.chunkCacheAreas] (tab list "Area:", default Hub),
- * unless [General.chunkCacheWorkEverywhere] is enabled,
+ * Differences to Bobby: only the areas from [Performance.chunkCacheAreas] (tab list "Area:", default Hub),
+ * unless [Performance.chunkCacheWorkEverywhere] is enabled,
  * optionally only the Hub island and only while the client render distance is above the server's,
- * memory only (cleared on disconnect) unless [General.chunkCachePersistent] saves them with [ChunkCacheDisk].
+ * memory only (cleared on disconnect) unless [Performance.chunkCachePersistent] saves them with [ChunkCacheDisk].
  */
 @SboModule
 object HubChunkCache {
@@ -62,8 +63,8 @@ object HubChunkCache {
     /** A level that was already checked and gets no fake chunks (not a cached world, or Bobby runs in it). */
     private var skippedLevel: ClientLevel? = null
     private var lastAreas: Set<String> = emptySet()
-    private var lastWorkEverywhere = General.chunkCacheWorkEverywhere
-    private var lastIslandOnly = General.chunkCacheHubIslandOnly
+    private var lastWorkEverywhere = Performance.chunkCacheWorkEverywhere
+    private var lastIslandOnly = Performance.chunkCacheHubIslandOnly
     private var ticks = 0
 
     /** Counts connections, a file load that finishes after a disconnect is dropped. */
@@ -125,7 +126,7 @@ object HubChunkCache {
             it.captureLoaded()
             it.close(unloadFakes = false)
             (mc.connection as? FakeLightQueueExt)?.sbo_flushFakeLightRemoval()
-            SBOKotlin.logger.debug("[HubChunkCache] Left ${it.world}, ${it.storedChunkCount} chunks stored")
+            SBO.logger.debug("[HubChunkCache] Left ${it.world}, ${it.storedChunkCount} chunks stored")
         }
         clearManager()
         resetHubRenderArea()
@@ -146,7 +147,7 @@ object HubChunkCache {
             stores.clear()
             resetDisk()
             connection++
-            SBOKotlin.logger.debug("[HubChunkCache] Disconnected, stores cleared")
+            SBO.logger.debug("[HubChunkCache] Disconnected, stores cleared")
         }
     }
 
@@ -164,7 +165,7 @@ object HubChunkCache {
 
     /** Starts reading the saved chunks of [area] once per connection. */
     private fun loadFromDisk(area: String, level: ClientLevel) {
-        if (!General.chunkCachePersistent || area in diskReady || area in diskLoading) return
+        if (!Performance.chunkCachePersistent || area in diskReady || area in diskLoading) return
         val server = diskServer ?: ChunkCacheDisk.serverKey()?.also { diskServer = it } ?: return
         val factory = diskFactory ?: PalettedContainerFactory.create(level.registryAccess()).also { diskFactory = it }
         val started = connection
@@ -186,7 +187,7 @@ object HubChunkCache {
         if (diskDirty.isEmpty()) return
         val server = diskServer
         val factory = diskFactory
-        if (General.chunkCachePersistent && server != null && factory != null) {
+        if (Performance.chunkCachePersistent && server != null && factory != null) {
             for (area in diskDirty) {
                 if (area !in diskReady) continue
                 val store = stores[area]
@@ -214,7 +215,7 @@ object HubChunkCache {
 
     private fun tick() {
         val current = manager
-        if (!General.hubChunkCache) {
+        if (!Performance.hubChunkCache) {
             if (current != null) {
                 current.close(unloadFakes = true)
                 clearManager()
@@ -228,7 +229,7 @@ object HubChunkCache {
         }
 
         val areas = cachedAreas()
-        val workEverywhere = General.chunkCacheWorkEverywhere
+        val workEverywhere = Performance.chunkCacheWorkEverywhere
         if (areas != lastAreas || workEverywhere != lastWorkEverywhere) {
             lastAreas = areas
             lastWorkEverywhere = workEverywhere
@@ -245,8 +246,8 @@ object HubChunkCache {
             }
         }
 
-        if (General.chunkCacheHubIslandOnly != lastIslandOnly) {
-            lastIslandOnly = General.chunkCacheHubIslandOnly
+        if (Performance.chunkCacheHubIslandOnly != lastIslandOnly) {
+            lastIslandOnly = Performance.chunkCacheHubIslandOnly
             if (current != null) {
                 // Restarted next tick with the new limit.
                 current.close(unloadFakes = true)
@@ -292,26 +293,26 @@ object HubChunkCache {
         val key = world.lowercase()
         val store = stores.getOrPut(key) { ConcurrentHashMap() }
         skippedLevel = null
-        val newManager = FakeChunkManager(level, key, store, key == "hub" && General.chunkCacheHubIslandOnly)
+        val newManager = FakeChunkManager(level, key, store, key == "hub" && Performance.chunkCacheHubIslandOnly)
         (newManager.chunkCache as ChunkStorageExt).sbo_setFakeChunkManager(newManager)
         manager = newManager
         loadFromDisk(key, level)
-        SBOKotlin.logger.info("[HubChunkCache] Showing fake chunks in $world, ${store.size} chunks stored")
+        SBO.logger.info("[HubChunkCache] Showing fake chunks in $world, ${store.size} chunks stored")
     }
 
     /**
      * Fake chunks only fill the client render distance, so while the server already sends that far they only
-     * help right after a lobby switch. [General.chunkCacheAboveServerOnly] skips them then.
+     * help right after a lobby switch. [Performance.chunkCacheAboveServerOnly] skips them then.
      */
     private fun extendsServerView(): Boolean {
-        if (!General.chunkCacheAboveServerOnly) return true
+        if (!Performance.chunkCacheAboveServerOnly) return true
         return mc.options.renderDistance().get() > 8
     }
 
     private fun logStats(current: FakeChunkManager) {
         val runtime = Runtime.getRuntime()
         val usedMb = runtime.totalMemory() - runtime.freeMemory() shr 20
-        SBOKotlin.logger.debug(
+        SBO.logger.debug(
             "[HubChunkCache] {}: fake={} stored={} areas={} heap={}MB/{}MB",
             current.world,
             current.fakeChunkCount,
@@ -324,7 +325,7 @@ object HubChunkCache {
 
     // One area per line, commas also split since no area name has one
     private fun cachedAreas(): Set<String> =
-        General.chunkCacheAreas.asSequence().flatMap { it.split(',') }.mapNotNullTo(HashSet()) { it.trim().lowercase().ifEmpty { null } }
+        Performance.chunkCacheAreas.asSequence().flatMap { it.split(',') }.mapNotNullTo(HashSet()) { it.trim().lowercase().ifEmpty { null } }
 
     private fun isAreaCached(area: String, areas: Set<String>, workEverywhere: Boolean): Boolean =
         workEverywhere || area in areas
@@ -338,7 +339,7 @@ object HubChunkCache {
             val instance = bobby.getMethod("getInstance").invoke(null)
             bobby.getMethod("isEnabled").invoke(instance) as Boolean
         } catch (e: ReflectiveOperationException) {
-            SBOKotlin.logger.warn("[HubChunkCache] Could not check if Bobby is enabled", e)
+            SBO.logger.warn("[HubChunkCache] Could not check if Bobby is enabled", e)
             true // play safe, never run both
         }
 

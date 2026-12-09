@@ -7,8 +7,8 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.CustomData
 import net.sbo.mod.diana.RareMob
-import net.sbo.mod.SBOKotlin.logger
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.logger
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot.totalProfit

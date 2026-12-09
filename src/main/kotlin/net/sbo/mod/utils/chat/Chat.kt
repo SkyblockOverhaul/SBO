@@ -6,11 +6,11 @@ import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.partyfinder.PartyFinderManager
-import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.ClickActionManager
+import net.sbo.mod.settings.categories.ChatSettings
 
 object Chat {
 
@@ -24,7 +24,7 @@ object Chat {
      */
     fun pc(text: String, sendIf: () -> Boolean = { true }, onSent: () -> Unit = {}) {
         if (!sendIf()) return
-        if (General.assumeMuted) {
+        if (ChatSettings.assumeMuted) {
             // User is muted (or we assume it bc of the opt-in setting that's false by default)
             // trying to send message will show up a huge output about the remaining mute time,
             // server rules and all that yapping with no other output about the text we want

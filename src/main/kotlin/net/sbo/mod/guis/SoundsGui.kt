@@ -16,7 +16,7 @@ import net.sbo.guilib.core.dsl.slider
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.useToast
 import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.SoundHandler
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
@@ -24,6 +24,7 @@ import net.sbo.mod.utils.events.Register
 import kotlin.math.roundToInt
 import kotlin.reflect.KMutableProperty1
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
 
 @SboModule
 object SoundsGui {
@@ -32,7 +33,7 @@ object SoundsGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        GuiLib.open(App, STYLES, title = "SBO Sounds")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Sounds") }
     }
 
     fun init() {
@@ -103,7 +104,7 @@ object SoundsGui {
             header(className = "snd-header") {
                 span(className = "snd-title") { +"Sounds" }
                 div(className = "snd-spacer")
-                button(className = "snd-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
+                closeButton("snd-close") { GuiLib.close() }
             }
 
             scroll(className = "snd-body guilib-autohide") {

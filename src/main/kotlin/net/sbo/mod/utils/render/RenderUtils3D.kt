@@ -17,14 +17,14 @@ import net.minecraft.util.ARGB
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.Shapes
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.settings.categories.Waypoints
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.math.SboVec
 //#if MC < 26.3
 import org.joml.Matrix4f
 //#endif
 import kotlin.math.max
 import kotlin.math.sqrt
+import net.sbo.mod.settings.categories.Burrows
 
 object RenderUtils3D {
     private const val OPEN_FACE_MIN_ALPHA = 0.8f
@@ -71,26 +71,26 @@ object RenderUtils3D {
             drawString(
                 context,
                 pos,
-                if (Waypoints.lookAlike) 1.0 else 1.5,
+                if (Burrows.lookAlike) 1.0 else 1.5,
                 0.0,
                 textWidth,
                 visualOrderText,
                 textColor,
-                Waypoints.waypointTextShadow,
-                if (Waypoints.lookAlike) 1.5 * Waypoints.waypointTextScale / 12.0 else Waypoints.waypointTextScale / 100.0
+                Burrows.waypointTextShadow,
+                if (Burrows.lookAlike) 1.5 * Burrows.waypointTextScale / 12.0 else Burrows.waypointTextScale / 100.0
             )
 
             if (secondaryVisualOrderText != null) {
                 drawString(
                     context,
                     pos,
-                    if (Waypoints.lookAlike) 1.0 else 11.5,
-                    if (Waypoints.lookAlike) 10.0 else 0.0,
+                    if (Burrows.lookAlike) 1.0 else 11.5,
+                    if (Burrows.lookAlike) 10.0 else 0.0,
                     secondaryTextWidth,
                     secondaryVisualOrderText,
                     textColor,
-                    Waypoints.waypointTextShadow,
-                    if (Waypoints.lookAlike) 1.7 * Waypoints.waypointTextScale / 12.0 else Waypoints.waypointTextScale / 100.0
+                    Burrows.waypointTextShadow,
+                    if (Burrows.lookAlike) 1.7 * Burrows.waypointTextScale / 12.0 else Burrows.waypointTextScale / 100.0
                 )
             }
         }
@@ -206,7 +206,7 @@ object RenderUtils3D {
      * @param context The render context used for transformations.
      * @param pos The position in the world where the text should be drawn.
      * @param worldYOffset The vertical offset of the text in world space.
-     * @param screenYOffset The vertical offset of the text in screen space, used when [Waypoints.lookAlike] is enabled.
+     * @param screenYOffset The vertical offset of the text in screen space, used when [Burrows.lookAlike] is enabled.
      * @param textWidth The width of the text in pixels, used to center it horizontally.
      * @param visualOrderText The text in visual order for rendering.
      * @param color The color of the text in ARGB format.
@@ -252,13 +252,13 @@ object RenderUtils3D {
             val textDistance = textOffset.length()
             val effectiveDistance = minOf(distance, maxTextDistance)
 
-            val dynamicScale = if (Waypoints.lookAlike) {
+            val dynamicScale = if (Burrows.lookAlike) {
                 distRender * scale * 0.05
             } else {
                 max(effectiveDistance, 2.5) * scale
             }
 
-            val renderPos = if (Waypoints.lookAlike) {
+            val renderPos = if (Burrows.lookAlike) {
                 val compression = distRender / distToPlayer
 
                 Vec3(
@@ -279,7 +279,7 @@ object RenderUtils3D {
             mulPose(Axis.YP.rotationDegrees(-cameraYaw))
             mulPose(Axis.XP.rotationDegrees(cameraPitch))
 
-            if (Waypoints.lookAlike) translate(0.0, -screenYOffset * dynamicScale, 0.0)
+            if (Burrows.lookAlike) translate(0.0, -screenYOffset * dynamicScale, 0.0)
 
             scale(-dynamicScale.toFloat(), -dynamicScale.toFloat(), dynamicScale.toFloat())
 
@@ -483,7 +483,7 @@ object RenderUtils3D {
         rgb: Int
     ) {
         val player = mc.player ?: return
-        if (vec.center().distanceTo(player.x, player.y, player.z) < Waypoints.beamDistance) return
+        if (vec.center().distanceTo(player.x, player.y, player.z) < Burrows.beamDistance) return
 
         val world = mc.level ?: return
         val partialTicks = mc.deltaTracker.getGameTimeDeltaPartialTick(true)

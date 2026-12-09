@@ -6,7 +6,6 @@ import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
 import net.sbo.guilib.core.dom.component
 import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
 import net.sbo.guilib.core.dsl.chips
 import net.sbo.guilib.core.dsl.classNames
 import net.sbo.guilib.core.dsl.div
@@ -18,7 +17,7 @@ import net.sbo.guilib.core.dsl.segmented
 import net.sbo.guilib.core.dsl.select
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.achievements.Achievement
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.settings.categories.Debug
@@ -27,6 +26,7 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.data.configs.achievements.AchievementsView
 import java.util.Locale
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
 
 @SboModule
 object AchievementsGui {
@@ -35,7 +35,7 @@ object AchievementsGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        GuiLib.open(App, STYLES, title = "SBO Achievements")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Achievements") }
     }
 
     fun init() {
@@ -105,7 +105,7 @@ object AchievementsGui {
                 select(value = UiScale.id(UiScale.own(view.uiScale)), onChange = { e -> update(view.copy(uiScale = UiScale.parse(e.value))) }, className = "ach-scale-select") {
                     UiScale.OWN_CHOICES.forEach { scale -> option(UiScale.id(scale), "Size: ${UiScale.label(scale)}") }
                 }
-                button(className = "ach-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
+                closeButton("ach-close") { GuiLib.close() }
             }
 
             div(className = "ach-toolbar") {

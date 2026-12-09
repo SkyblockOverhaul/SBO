@@ -5,7 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.renderer.RenderPipelines
 import net.sbo.guilib.fabric.image.Images
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.overlayData
 import net.sbo.mod.utils.data.configs.overlay.OverlayValues

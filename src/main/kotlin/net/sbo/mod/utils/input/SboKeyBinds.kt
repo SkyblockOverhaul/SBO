@@ -7,11 +7,10 @@ import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.GuideGui
 import net.sbo.mod.diana.sphinx.SphinxSolver
 import net.sbo.mod.guis.HubGui
-import net.sbo.mod.settings.categories.Keybinds
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -21,8 +20,9 @@ import net.sbo.mod.utils.waypoint.WaypointManager
 //$$ import org.lwjgl.sdl.SDLKeyboard
 //#endif
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.settings.categories.Keybinds
 
-/** The keys from the Keybinds settings that work outside of menus, each fires once per press. */
+/** The SBO keys that work outside of menus, each fires once per press. */
 object SboKeyBinds {
     /**
      * @property key the name of the bound key, read from the settings every tick

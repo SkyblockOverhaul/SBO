@@ -14,6 +14,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 import net.sbo.mod.utils.math.NumberUtil
+import net.sbo.mod.guis.look.closeButton
 
 /** [points] oldest first; [metric] is the sort of the events list; [onSelect] opens the details of a year. */
 internal data class ChartProps(
@@ -47,7 +48,7 @@ internal val EventsChart = component<ChartProps>("EventsChart") { (points, metri
                 VIEWS.forEach { (id, label) -> option(id, label) }
             }
             if (big) {
-                button(className = "ev-chart-expand", title = "Close the big view", onClick = { expanded = false }) { +"x" }
+                closeButton("ev-chart-expand", title = "Close the big view") { expanded = false }
             } else {
                 button(className = "ev-chart-expand", title = "Show the chart big", onClick = { expanded = true }) { +"Expand" }
             }

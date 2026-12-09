@@ -5,8 +5,8 @@ import com.google.gson.JsonParser
 import javazoom.jl.player.Player
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.openPath
-import net.sbo.mod.SBOKotlin.MOD_ID
-import net.sbo.mod.SBOKotlin.logger
+import net.sbo.mod.SBO.MOD_ID
+import net.sbo.mod.SBO.logger
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.game.World

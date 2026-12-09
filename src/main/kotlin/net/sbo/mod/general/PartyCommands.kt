@@ -1,12 +1,12 @@
 package net.sbo.mod.general
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.DianaStats
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.partyfinder.StatReporter
 import net.sbo.mod.settings.categories.Trackers
-import net.sbo.mod.settings.categories.PartyCommands
+import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
@@ -40,7 +40,7 @@ object PartyCommands {
     private val commandRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
     private val commandSeparator = Regex("\\s+")
 
-    val settings = PartyCommands
+    val settings = ChatSettings
 
     private val carrot = listOf(
         "As I see it, Carrot",
@@ -280,7 +280,7 @@ object PartyCommands {
                 "!sessionstats", "!sessionstat" -> if (settings.dianaPartyCommands && secondArg.equals(user, ignoreCase = true)) {
                     DianaStats.sendPlayerStats(null)
                 }
-                "!version" -> sendResponse("SBO version: ${SBOKotlin.version} | Minecraft version: ${SBOKotlin.mcVersion}")
+                "!version" -> sendResponse("SBO version: ${SBO.version} | Minecraft version: ${SBO.mcVersion}")
                 "!help" -> if (settings.dianaPartyCommands) {
                     help()
                     sendResponse("Available diana party commands: ${helpCommands.joinToString(",")}")

@@ -3,7 +3,7 @@ package net.sbo.mod.partyfinder
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import net.sbo.mod.SBOKotlin.logger
+import net.sbo.mod.SBO.logger
 import net.sbo.mod.diana.guide.menus.PetReader
 import net.sbo.mod.partyfinder.api.BphRecordProfile
 import net.sbo.mod.partyfinder.api.PartyFinderApi

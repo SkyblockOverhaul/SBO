@@ -2,7 +2,7 @@ package net.sbo.mod.partyfinder
 
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.partyfinder.gui.CreatePrefill
 import net.sbo.mod.partyfinder.gui.PartyFinderGui
 import net.sbo.mod.utils.TextUtil.removeFormatting
