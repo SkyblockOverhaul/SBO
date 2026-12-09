@@ -1,8 +1,8 @@
 package net.sbo.mod.utils.hubcache
 
 import net.fabricmc.loader.api.FabricLoader
-import net.minecraft.client.multiplayer.ClientChunkCache
 import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.chunk.PalettedContainerFactory
 import net.sbo.mod.SBOKotlin
@@ -11,13 +11,13 @@ import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
+import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.GameCloseEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.World
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Lightweight Bobby for the Hub: chunks the server unloads are kept in memory and rendered as fake chunks,
@@ -54,6 +54,10 @@ object HubChunkCache {
 
     @Volatile
     private var manager: FakeChunkManager? = null
+
+    @Volatile
+    private var hubRenderAreaConfirmed = false
+
     private var levelChangedAt = System.nanoTime()
     /** A level that was already checked and gets no fake chunks (not a cached world, or Bobby runs in it). */
     private var skippedLevel: ClientLevel? = null
@@ -81,16 +85,6 @@ object HubChunkCache {
         Register.onTick { tick() }
     }
 
-    @JvmStatic
-    fun managerFor(cache: ClientChunkCache?): FakeChunkManager? {
-        val current = manager
-
-        if (current == null) return null
-        if (current.chunkCache !== cache) return null
-
-        return current
-    }
-
     /** True while fake chunks are shown, the render distance then ignores the server's limit. */
     @JvmStatic
     fun isActive(): Boolean = manager != null
@@ -101,13 +95,27 @@ object HubChunkCache {
      */
     @JvmStatic
     fun hidesChunk(chunkX: Int, chunkZ: Int): Boolean =
-        World.isInHub() && renderHubIslandOnlyEnabled() && !HubIsland.contains(chunkX, chunkZ)
+        hubRenderAreaConfirmed && World.isInHub() && renderHubIslandOnlyEnabled() && !HubIsland.contains(chunkX, chunkZ)
+
+    fun resetHubRenderArea() {
+        hubRenderAreaConfirmed = false
+    }
+
+    fun confirmHubRenderArea(packet: ClientboundPlayerInfoUpdatePacket) {
+        // Rebuilding the tab list can still pick up the previous server's Area entry.
+        if (!hubRenderAreaConfirmed && packet.entries().any { it.displayName()?.string?.trim() == "Area: Hub" }) {
+            hubRenderAreaConfirmed = true
+        }
+    }
 
     /** Debug line for F3, appended to the client chunk cache stats. */
     @JvmStatic
-    fun debugString(): String {
-        val current = manager ?: return "SBO: off"
-        return "SBO: F ${current.fakeChunkCount} S ${current.storedChunkCount}"
+    fun debugString(current: FakeChunkManager): String = "SBO: F ${current.fakeChunkCount} S ${current.storedChunkCount}"
+
+    private fun clearManager() {
+        // The client may already have switched levels.
+        manager?.let { (it.chunkCache as ChunkStorageExt).sbo_setFakeChunkManager(null) }
+        manager = null
     }
 
     @SboEvent
@@ -119,7 +127,8 @@ object HubChunkCache {
             (mc.connection as? FakeLightQueueExt)?.sbo_flushFakeLightRemoval()
             SBOKotlin.logger.debug("[HubChunkCache] Left ${it.world}, ${it.storedChunkCount} chunks stored")
         }
-        manager = null
+        clearManager()
+        resetHubRenderArea()
         skippedLevel = null
         levelChangedAt = System.nanoTime()
     }
@@ -129,7 +138,8 @@ object HubChunkCache {
         // Fired on the network thread, everything here belongs to the client thread.
         mc.execute {
             manager?.close(unloadFakes = false)
-            manager = null
+            clearManager()
+            resetHubRenderArea()
             skippedLevel = null
             saveDirty()
             // Biomes in the snapshots belong to this connection's registries.
@@ -207,7 +217,7 @@ object HubChunkCache {
         if (!General.hubChunkCache) {
             if (current != null) {
                 current.close(unloadFakes = true)
-                manager = null
+                clearManager()
             }
             if (stores.isNotEmpty()) {
                 saveDirty()
@@ -230,7 +240,7 @@ object HubChunkCache {
             }
             if (current != null && !isAreaCached(current.world, areas, workEverywhere)) {
                 current.close(unloadFakes = true)
-                manager = null
+                clearManager()
                 return
             }
         }
@@ -240,7 +250,7 @@ object HubChunkCache {
             if (current != null) {
                 // Restarted next tick with the new limit.
                 current.close(unloadFakes = true)
-                manager = null
+                clearManager()
                 skippedLevel = null
                 return
             }
@@ -250,10 +260,10 @@ object HubChunkCache {
         if (current != null) {
             if (current.level !== level) {
                 current.close(unloadFakes = false)
-                manager = null
+                clearManager()
             } else if (!extendsServerView()) {
                 current.close(unloadFakes = true)
-                manager = null
+                clearManager()
             } else {
                 current.tick()
                 if (++ticks % 200 == 0) logStats(current)
@@ -282,7 +292,9 @@ object HubChunkCache {
         val key = world.lowercase()
         val store = stores.getOrPut(key) { ConcurrentHashMap() }
         skippedLevel = null
-        manager = FakeChunkManager(level, key, store, key == "hub" && General.chunkCacheHubIslandOnly)
+        val newManager = FakeChunkManager(level, key, store, key == "hub" && General.chunkCacheHubIslandOnly)
+        (newManager.chunkCache as ChunkStorageExt).sbo_setFakeChunkManager(newManager)
+        manager = newManager
         loadFromDisk(key, level)
         SBOKotlin.logger.info("[HubChunkCache] Showing fake chunks in $world, ${store.size} chunks stored")
     }

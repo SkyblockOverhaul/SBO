@@ -104,9 +104,9 @@ public final class SboBuildLogicPlugin implements Plugin<Project> {
                     final var versionResources = project.fileTree("src/main/resources");
                     versionResources.include("fabric.mod.json", "sbo.mixins.json", "sbo.classtweaker");
                     final var buildFiles = project.fileTree(repositoryDirectory);
-                    buildFiles.include("build.gradle.kts", "root.gradle.kts", "settings.gradle.kts",
+                    buildFiles.include("build.gradle", "root.gradle", "settings.gradle",
                             "gradle.properties", "gradle/libs.versions.toml", "versions/mainProject",
-                            "build-logic/**/*.java", "build-logic/**/*.gradle.kts", "build-logic/kotlin-compiler.gradle");
+                            "build-logic/**/*.java", "build-logic/build.gradle", "build-logic/kotlin-compiler.gradle");
 
                     task.getRelevantFiles().from(mixinSources, mixinTestSource, rootResources,
                             versionResources, buildFiles);

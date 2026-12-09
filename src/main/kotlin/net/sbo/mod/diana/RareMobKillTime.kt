@@ -15,7 +15,6 @@ import net.sbo.mod.utils.events.annotations.SboModule
 /** Tracks rare-mob combat time separately from the cocoon hatch animation. */
 @SboModule
 object RareMobKillTime {
-    private const val HATCH_LOOKUP_TIMEOUT_NS = 20_000_000_000L
     private val mobTimers = mutableMapOf<String, MutableList<MobTimer>>()
     private val pendingCocoons = mutableListOf<PendingCocoon>()
 
@@ -85,10 +84,14 @@ object RareMobKillTime {
         pendingCocoons += PendingCocoon(mob, System.nanoTime(), knownIds)
     }
 
+    internal fun clearTimers() {
+        pendingCocoons.clear()
+        mobTimers.clear()
+    }
+
     private fun trackCocoonHatches() {
         if (!World.isInHub()) {
-            pendingCocoons.clear()
-            mobTimers.clear()
+            clearTimers()
             return
         }
 
@@ -104,7 +107,7 @@ object RareMobKillTime {
                 val hatchMs = (now - pending.caughtNs).coerceAtLeast(0L) / 1_000_000L
                 mobTimers.getOrPut(pending.mob) { mutableListOf() }.add(MobTimer(now, hatchMs, cocoon = true))
                 iterator.remove()
-            } else if (now - pending.caughtNs >= HATCH_LOOKUP_TIMEOUT_NS) {
+            } else if (now - pending.caughtNs >= DianaMobDetect.COCOON_HATCH_WINDOW_NS) {
                 // If the nametag never becomes trackable, retain a usable kill timer
                 // from CAUGHT! and clearly mark the hatch duration as unavailable.
                 mobTimers.getOrPut(pending.mob) { mutableListOf() }

@@ -2,6 +2,7 @@ package net.sbo.mod.diana
 
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
+import net.minecraft.client.gui.Font
 import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityAttachment
@@ -12,6 +13,7 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.diana.DianaMobDetect.RareMobOwnership
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.settings.categories.RareMobs
 import net.sbo.mod.settings.categories.Debug
@@ -57,12 +59,10 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     private const val NAME_STAND_MAX_DISTANCE = 6.0
     private const val NAME_STAND_MAX_DISTANCE_SQ = NAME_STAND_MAX_DISTANCE * NAME_STAND_MAX_DISTANCE
     private const val SPLASH_MAX_DISTANCE_SQ = 5.0 * 5.0
-    private const val OWN_SPAWN_MAX_DISTANCE_SQ = 20.0 * 20.0
     private const val LABEL_HEIGHT_SMOOTHING = 0.1
     private const val LABEL_GAP = 0.03
     // Where vanilla puts a name tag on top of an entity, used until the name stand is found
     private const val DEFAULT_NAME_TAG_HEIGHT = 0.5
-    private val OWN_SPAWN_WINDOW_NS = TimeUnit.SECONDS.toNanos(5L)
     private val RESPAWN_WINDOW_NS = TimeUnit.SECONDS.toNanos(3L)
     private const val RESPAWN_MAX_DISTANCE_SQ = 8.0 * 8.0
     private const val MAX_RECENT_DIAGNOSTIC_TARGETS = 10
@@ -125,8 +125,13 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         var lastSplashCandidate: String? = null
     }
 
-    private class Target(val mob: LivingEntity, val type: RareMob, var own: Boolean) {
+    private class Target(val mob: LivingEntity, val type: RareMob) {
+        var ownership: RareMobOwnership? = null
         var nameStand: ArmorStand? = null
+            set(value) {
+                if (field !== value && !own) ownership = null
+                field = value
+            }
         var maxHealth: Double? = null
         var diagnostics: TargetDiagnostics? = null
         var damage = MeleeDamage()
@@ -136,16 +141,29 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         var labelHeight = mob.bbHeight + DEFAULT_NAME_TAG_HEIGHT
         var hasLabelHeight = false
 
+        val own: Boolean get() = ownership == RareMobOwnership.OWN
+
         // Sharing controls your spawns. Receiving controls mobs you assist.
         val isEnabled: Boolean
             get() = if (own) type in RareMobs.ShareMobs else type in RareMobs.ReceiveMobs
 
         // Debug test mode also labels your own mobs
         val isLabeled: Boolean
-            get() = isEnabled && (!own || Debug.lootshareDisplayTest)
+            get() = isEnabled && (ownership == RareMobOwnership.OTHER || Debug.lootshareDisplayTest)
+
+        // The first hit can arrive before the ownership lookup can classify the nametag.
+        val shouldRecordDamage: Boolean
+            get() = RareMobs.lootshareDamageMessage || isEnabled && (!own || Debug.lootshareDisplayTest)
 
         val isLootshared: Boolean
             get() = maxHealth?.let { damage.total >= it * LOOTSHARE_DAMAGE_FRACTION } == true
+
+        fun updateOwnership(now: Long) {
+            if (own) return
+            val stand = nameStand ?: return
+            // Keep the last result for this stand if it unloaded before the death event.
+            ownership = DianaMobDetect.rareMobOwnership(stand, type, now) ?: ownership
+        }
     }
 
     private val targets = mutableMapOf<Int, Target>()
@@ -156,8 +174,6 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     // Targets whose entity just went away, in case the server replaces the mob with a new entity right after spawning
     private val removedTargets = mutableListOf<Target>()
     private fun trackedTargets() = targets.values.asSequence() + removedTargets.asSequence()
-    private var ownSpawn: RareMob? = null
-    private var ownSpawnNanos = 0L
     private var diagnosticsEnabled = false
     private val recentDiagnostics = ArrayDeque<String>()
 
@@ -188,9 +204,12 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
             val now = System.nanoTime()
 
-            targets.values.toList().forEach { if (!it.mob.isValidEntityInHub(checkInvisibility = false)) removeTarget(it.mob) }
+            targets.values.toList().forEach { if (!it.mob.isValidEntityInHub()) removeTarget(it.mob) }
             checkPendingMobs(now)
-            targets.values.forEach { it.updateNameStand() }
+            targets.values.forEach {
+                it.updateNameStand()
+                it.updateOwnership(now)
+            }
 
             checkPendingSplashes(now)
             targets.values.forEach { it.announceLootshare() }
@@ -208,12 +227,6 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         LevelRenderEvents.COLLECT_SUBMITS.register(this)
     }
 
-    /** Called when you spawn a rare mob, so the next one of that type showing up near you is not labeled. */
-    internal fun onOwnRareSpawn(type: RareMob) {
-        ownSpawn = type
-        ownSpawnNanos = System.nanoTime()
-    }
-
     private fun clear() {
         if (diagnosticsEnabled) trackedTargets().forEach(::rememberDiagnostics)
         targets.clear()
@@ -221,7 +234,6 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         pendingHits.clear()
         pendingSplashes.clear()
         removedTargets.clear()
-        ownSpawn = null
     }
 
     @SboEvent
@@ -248,7 +260,8 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     /** Queue the damage report for this fight and return whether it earned a new lootshare. */
     internal fun onMobDeath(name: String, deathStand: ArmorStand): Boolean {
         val type = RareMob.fromName(name) ?: return false
-        if (pendingHits.isNotEmpty()) checkPendingMobs(System.nanoTime())
+        val now = System.nanoTime()
+        if (pendingHits.isNotEmpty()) checkPendingMobs(now)
         val candidates = trackedTargets().filter { it.type == type && it.mob.level() === deathStand.level() }
         val target = candidates.firstOrNull { it.nameStand === deathStand }
             ?: candidates.filter { (it.nameStand == null || it.nameStand?.isRemoved == true && !it.damage.deathConfirmed) &&
@@ -256,6 +269,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
                 .minByOrNull { it.mob.distanceToSqr(deathStand) }
             ?: return false
         target.nameStand = deathStand
+        target.updateOwnership(now)
         target.damage.confirmDeath()
         if (!target.isLabeled || !target.isLootshared || target.lootshareConsumed) return false
         target.lootshareConsumed = true
@@ -348,7 +362,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             pendingMobs.remove(mob)
             trackMob(mob, namedType ?: RareMob.SPHINX, now).also { it.nameStand = stand }
         }
-        if (RareMobs.lootshareDamageMessage || target.isLabeled) {
+        if (target.shouldRecordDamage) {
             target.diagnostics?.let { it.meleeHits++ }
             target.damage.recordHit(now)
         }
@@ -364,12 +378,12 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             if (previous.mob === mob) return previous
             removeTarget(previous.mob)
         }
-        val target = Target(mob, type, consumeOwnSpawn(type, mob, now))
+        val target = Target(mob, type)
         if (diagnosticsEnabled) target.diagnostics = TargetDiagnostics()
         target.takeOverRemoved(now)
         targets[mob.id] = target
         val hits = pendingHits.remove(mob)
-        if (RareMobs.lootshareDamageMessage || target.isLabeled) {
+        if (target.shouldRecordDamage) {
             if (hits != null) target.diagnostics?.let { it.meleeHits += hits.size }
             hits?.forEach(target.damage::recordHit)
         }
@@ -378,7 +392,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
     private fun Target.debugStatus(): String? {
         val stats = diagnostics ?: return null
-        return "${type.display} body=${mob.debugHitName()}, own=$own, stand=${nameStand?.id}, damage=${damage.total}, maxHealth=$maxHealth, " +
+        return "${type.display} body=${mob.debugHitName()}, own=$own, ownership=$ownership, stand=${nameStand?.id}, damage=${damage.total}, maxHealth=$maxHealth, " +
             "meleeHits=${stats.meleeHits}, matchedSplashes=${stats.matchedSplashes}, pendingHits=${damage.pendingHitCount}, " +
             "previousBody=${stats.previousBodyId}, nearbyClicks=${stats.clicksNearby}(last=${stats.lastClick}), " +
             "nearbyCallbacks=${stats.callbacksNearby}(last=${stats.lastCallback}), lastSplashCandidate=${stats.lastSplashCandidate}, " +
@@ -406,7 +420,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         val iterator = pendingMobs.entries.iterator()
         while (iterator.hasNext()) {
             val (mob, loadNanos) = iterator.next()
-            if (!mob.isValidEntityInHub(checkInvisibility = false)) {
+            if (!mob.isValidEntityInHub()) {
                 pendingHits.remove(mob)
                 iterator.remove()
                 continue
@@ -422,14 +436,6 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         }
     }
 
-    private fun consumeOwnSpawn(type: RareMob, mob: LivingEntity, now: Long): Boolean {
-        val player = mc.player ?: return false
-        if (ownSpawn != type || now - ownSpawnNanos > OWN_SPAWN_WINDOW_NS) return false
-        if (player.distanceToSqr(mob) > OWN_SPAWN_MAX_DISTANCE_SQ) return false
-        ownSpawn = null
-        return true
-    }
-
     // Keep damage dealt to the old entity when the same mob shows up again as a new entity
     private fun Target.takeOverRemoved(now: Long) {
         val old = removedTargets
@@ -440,7 +446,8 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         removedTargets.remove(old)
         diagnostics = old.diagnostics ?: diagnostics
         diagnostics?.previousBodyId = old.mob.id
-        own = own || old.own
+        old.updateOwnership(now)
+        if (old.own) ownership = RareMobOwnership.OWN
         damage = old.damage
         maxHealth = old.maxHealth
         announced = old.announced
@@ -460,7 +467,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     private fun Target.updateNameStand() {
         if (damage.deathConfirmed) return
         val cached = nameStand
-        val cachedHealth = cached?.takeIf { it.isValidEntityInHub(checkInvisibility = false) }?.let { healthOn(it, type) }
+        val cachedHealth = cached?.takeIf { it.isValidEntityInHub() }?.let { healthOn(it, type) }
         val stand = if (cached != null && cachedHealth != null) {
             maxHealth = cachedHealth
             cached
@@ -513,7 +520,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         val iterator = pendingSplashes.entries.iterator()
         while (iterator.hasNext()) {
             val (stand, loadNanos) = iterator.next()
-            if (!stand.isValidEntityInHub(checkInvisibility = false) || now - loadNanos > NAME_CHECK_TIMEOUT_NS) {
+            if (!stand.isValidEntityInHub() || now - loadNanos > NAME_CHECK_TIMEOUT_NS) {
                 iterator.remove()
                 continue
             }
@@ -559,7 +566,8 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             RenderUtils3D.drawLabel(
                 context,
                 Vec3(pos.x, pos.y + target.labelHeight + LABEL_GAP, pos.z),
-                if (target.isLootshared) lootshared else notLootshared
+                if (target.isLootshared) lootshared else notLootshared,
+                displayMode = Font.DisplayMode.NORMAL,
             )
         }
     }

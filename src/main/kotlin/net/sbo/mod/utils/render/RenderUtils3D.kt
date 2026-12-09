@@ -291,21 +291,28 @@ object RenderUtils3D {
     }
 
     /**
-     * Draws a camera-facing label like a vanilla name tag, rendering through walls.
+     * Draws a camera-facing label like a vanilla name tag.
      * It keeps the vanilla name tag size up close and grows with distance so it stays readable.
      * @param context The world render context.
      * @param pos The exact world position of the label's bottom edge, usually an interpolated entity position.
      * @param text The text to draw, colors and styles come from the component.
      * @param linesUp How many text lines above [pos] the label is drawn, so it can stack on top of an existing name tag.
+     * @param displayMode Controls depth testing. Defaults to rendering through walls.
      */
-    fun drawLabel(context: LevelRenderContext, pos: Vec3, text: Component, linesUp: Int = 0) {
+    fun drawLabel(
+        context: LevelRenderContext,
+        pos: Vec3,
+        text: Component,
+        linesUp: Int = 0,
+        displayMode: Font.DisplayMode = Font.DisplayMode.SEE_THROUGH,
+    ) {
         context.pushPop {
             val camera = context.getCamera()
             val cameraPos = camera.position()
             val growth = (cameraPos.distanceTo(pos) / LABEL_VANILLA_SIZE_DISTANCE).coerceIn(1.0, LABEL_MAX_GROWTH)
             val labelScale = (VANILLA_NAME_TAG_SCALE * growth).toFloat()
 
-            // Variable names must match the 26.3 replacements in build.gradle.kts
+            // Variable names must match the 26.3 replacements in build.gradle
             val cameraYaw = camera.yRot()
             val cameraPitch = camera.xRot()
 
@@ -316,7 +323,7 @@ object RenderUtils3D {
 
             val visualOrderText = text.visualOrderText
             val yOffset = -(mc.font.lineHeight * (linesUp + 1) + linesUp).toFloat()
-            submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, visualOrderText, -1, true)
+            submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, visualOrderText, -1, true, displayMode)
         }
     }
 
@@ -329,7 +336,7 @@ object RenderUtils3D {
     private const val LABEL_MAX_GROWTH = 5.0
 
     /**
-     * Submits already transformed text with the current pose of [context]'s pose stack, rendering through walls.
+     * Submits already transformed text with the current pose of [context]'s pose stack.
      */
     private fun submitText(
         context: LevelRenderContext,
@@ -337,9 +344,9 @@ object RenderUtils3D {
         yOffset: Float,
         visualOrderText: FormattedCharSequence,
         color: Int,
-        shadow: Boolean
+        shadow: Boolean,
+        displayMode: Font.DisplayMode = Font.DisplayMode.SEE_THROUGH,
     ) {
-        val layerType = Font.DisplayMode.SEE_THROUGH
         // An outline would override SEE_THROUGH with a depth-tested render layer.
         val outlineColor = 0
         val backgroundColor = 0
@@ -347,7 +354,7 @@ object RenderUtils3D {
         val packedLightCoords = mc.entityRenderDispatcher.getPackedLightCoords(mc.player!!, mc.deltaTracker.getGameTimeDeltaPartialTick(true))
 
         //#if MC > 26.2
-        //$$ context.submitNodeCollector().submitText(context.poseStack(), xOffset, yOffset, visualOrderText, shadow, layerType, packedLightCoords, color, backgroundColor, outlineColor)
+        //$$ context.submitNodeCollector().submitText(context.poseStack(), xOffset, yOffset, visualOrderText, shadow, displayMode, packedLightCoords, color, backgroundColor, outlineColor)
         //#else
         // On 26.2, defer until after terrain as a workaround for https://mojira.dev/MC-298659.
         // Adapted from https://github.com/hannibal002/SkyHanni/pull/6458
@@ -359,7 +366,7 @@ object RenderUtils3D {
                 yOffset,
                 visualOrderText,
                 shadow,
-                layerType,
+                displayMode,
                 packedLightCoords,
                 color,
                 backgroundColor,

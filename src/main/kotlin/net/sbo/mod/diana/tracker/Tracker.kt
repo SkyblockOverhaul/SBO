@@ -3,6 +3,7 @@ package net.sbo.mod.diana.tracker
 import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
+import net.sbo.mod.diana.guide.menus.KnownPet
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaMobs
 import net.sbo.mod.overlays.DianaStats
@@ -242,18 +243,18 @@ object Tracker {
         lastSpawnedMob = mob
         lastSpawnedMobTime = System.nanoTime()
         RareMobKillTime.onMobSpawn(mob, fromCocoon)
-        RareMobs.countSpawn(mob)
+        RareMobs.countSpawn(mob, fromCocoon)
         DataManager.save(DataManager::sboData)
         DataManager.save(DataManager::dianaStatsData)
     }
 
-    internal fun trackMob(item: String) {
+    internal fun trackMob(item: String, pet: KnownPet?) {
         if (isMobOnCooldown.getOrDefault(item, false)) return
         isMobOnCooldown[item] = true
 
         trackItem(item, 1)
         trackItem("TOTAL_MOBS", 1)
-        RareMobs.countMob(1)
+        RareMobs.countMob(dianaStatsData, pet)
         DataManager.save(DataManager::dianaStatsData)
 
         sleep(500) {

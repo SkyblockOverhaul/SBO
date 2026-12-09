@@ -167,6 +167,7 @@ class Overlay(
         }
 
         val lineStates = mutableListOf<LineRenderState>()
+        val textBatch = OverlayTextBatch(drawContext, textRenderer)
 
         getLines().fastForEach { line ->
             if (!line.checkCondition()) return@fastForEach
@@ -179,7 +180,7 @@ class Overlay(
             val lineY = currentY.toInt()
 
             lineStates += LineRenderState(line, lineX, lineY)
-            line.draw(drawContext, lineX, lineY, textRenderer)
+            line.draw(drawContext, lineX, lineY, textRenderer, textBatch)
 
             if (line.linebreak) {
                 currentY += line.height
@@ -188,6 +189,8 @@ class Overlay(
                 currentX += line.width
             }
         }
+
+        textBatch.flush()
 
         if (lineStates.isNotEmpty()) {
             val shouldRender = allowedScreens.any { it(mc.gui.screen()) }

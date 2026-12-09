@@ -1,5 +1,8 @@
 package net.sbo.mod.utils.input
 
+//#if MC < 26.3
+import com.mojang.blaze3d.platform.InputConstants
+//#endif
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
@@ -14,6 +17,9 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.waypoint.WaypointManager
+//#if MC >= 26.3
+//$$ import org.lwjgl.sdl.SDLKeyboard
+//#endif
 import java.util.concurrent.TimeUnit
 
 /** The keys from the Keybinds settings that work outside of menus, each fires once per press. */
@@ -43,8 +49,18 @@ object SboKeyBinds {
 
     @SboEvent
     fun onTick(event: TickEvent) {
+        //#if MC >= 26.3
+        //$$ // SDL exposes the state of every key through one native call.
+        //$$ val keyboardState = if (mc.gui.screen() == null) SDLKeyboard.SDL_GetKeyboardState() else null
+        //#endif
         for (action in actions) {
-            val down = KeyInput.isDown(action.key())
+            val down = KeyInput.isDown(action.key()) { key ->
+                //#if MC >= 26.3
+                //$$ keyboardState != null && keyboardState.get(key).toInt() != 0
+                //#else
+                InputConstants.isKeyDown(mc.window, key)
+                //#endif
+            }
             if (down && !action.held) {
                 val now = System.nanoTime()
                 val lastRun = action.lastRunNanos
