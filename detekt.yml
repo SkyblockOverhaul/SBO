@@ -20,8 +20,6 @@ style:
     active: true
     ignoreAnnotated:
       - 'net.sbo.mod.utils.events.annotations.SboEvent'
-  AlsoCouldBeApply:
-    active: true
   CanBeNonNullable:
     active: true
   CollapsibleIfStatements:
@@ -42,13 +40,9 @@ style:
     active: true
   TrailingWhitespace:
     active: true
-  UnnecessaryLet:
-    active: true
   UnnecessaryParentheses:
     active: true
   UnusedImport:
-    active: true
-  UseEmptyCounterpart:
     active: true
 
 potential-bugs:
@@ -57,8 +51,6 @@ potential-bugs:
   UnsafeCallOnNullableType:
     active: false
   IgnoredReturnValue:
-    active: false
-  DoubleMutabilityForCollection:
     active: false
   NullCheckOnMutableProperty:
     active: true
@@ -120,7 +112,18 @@ comments:
 
 performance:
   severity: warning
+
+standard-library:
+  severity: warning
+  AlsoCouldBeApply:
+    active: true
   CouldBeSequence:
+    active: true
+  DoubleMutabilityForCollection:
+    active: false
+  UnnecessaryLet:
+    active: true
+  UseEmptyCounterpart:
     active: true
 
 sbo:

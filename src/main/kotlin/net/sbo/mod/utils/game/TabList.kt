@@ -1,13 +1,15 @@
 package net.sbo.mod.utils.game
 
 import net.minecraft.client.multiplayer.PlayerInfo
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.chat.toFormattedString
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object TabList {
     /**
      * Holds cached tab lines, rebuilt only when the tab list changed.

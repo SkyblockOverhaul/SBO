@@ -4,7 +4,6 @@ import kotlinx.serialization.json.JsonNull
 import net.sbo.guilib.core.dsl.NodeBuilder
 import net.sbo.guilib.core.dsl.aside
 import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.button
 import net.sbo.guilib.core.dsl.classNames
 import net.sbo.guilib.core.dsl.div
 import net.sbo.guilib.core.dsl.playerHead
@@ -14,6 +13,7 @@ import net.sbo.guilib.core.dsl.tooltip
 import net.sbo.mod.partyfinder.PartyTarget
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyView
+import net.sbo.mod.guis.look.closeButton
 
 internal data class InspectedPlayer(val member: MemberView, val party: PartyView)
 
@@ -26,7 +26,7 @@ internal fun NodeBuilder.playerPanel(inspected: InspectedPlayer, target: PartyTa
         div(className = "pf-panel-head") {
             playerHead(uuidOf(member.uuid), className = "pf-head")
             b(className = "pf-panel-name") { +name }
-            button(className = "pf-close", title = "Close", onClick = { onClose() }) { +"✕" }
+            closeButton("pf-close") { onClose() }
         }
         div(className = "pf-panel-sub") {
             +if (member.uuid == party.id) "Leader, ${target.label}" else target.label

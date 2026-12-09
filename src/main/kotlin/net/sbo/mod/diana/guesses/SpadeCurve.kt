@@ -32,19 +32,30 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
     private val pieceY = DoubleArray(PIECES)
     private val pieceZ = DoubleArray(PIECES)
     private val pieceEnd = DoubleArray(PIECES)
+    private val distanceToSteps: Double
+    private val lengthBoundSlack: Double
 
     init {
         val last = DoubleArray(4)
-        val point = DoubleArray(4)
         for (i in 0..PIECES) {
-            weigh(i * PIECE_T, point)
-            if (i > 0) {
-                pieceX[i - 1] = point[0] - last[0]
-                pieceY[i - 1] = point[1] - last[1]
-                pieceZ[i - 1] = point[2] - last[2]
-                pieceEnd[i - 1] = point[3] - last[3]
+            weigh(i * PIECE_T) { x, y, z, endWeight ->
+                if (i > 0) {
+                    pieceX[i - 1] = x - last[0]
+                    pieceY[i - 1] = y - last[1]
+                    pieceZ[i - 1] = z - last[2]
+                    pieceEnd[i - 1] = endWeight - last[3]
+                }
+                last[0] = x
+                last[1] = y
+                last[2] = z
+                last[3] = endWeight
             }
-            point.copyInto(last)
+        }
+        distanceToSteps = pieceEnd.sum() / STEP_LENGTH
+        lengthBoundSlack = if (withinBoundRange(p0.x, p0.y, p0.z) && withinBoundRange(p1.x, p1.y, p1.z)) {
+            stepCount(p0.x, p0.y, p0.z) + N_SLACK + BOUND_ROUNDING_ALLOWANCE
+        } else {
+            Double.POSITIVE_INFINITY
         }
     }
 
@@ -83,13 +94,14 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
         val n = stepCount(x, y, z)
         if (n < points.size - 1) return Double.MAX_VALUE
         var worst = 0.0
-        val point = DoubleArray(4)
         for (i in 1..<points.size) {
-            weigh(i / n, point)
-            val dx = point[0] + point[3] * x - points[i].x
-            val dy = point[1] + point[3] * y - points[i].y
-            val dz = point[2] + point[3] * z - points[i].z
-            worst = max(worst, dx * dx + dy * dy + dz * dz)
+            weigh(i / n) { baseX, baseY, baseZ, endWeight ->
+                val particle = points[i]
+                val dx = baseX + endWeight * x - particle.x
+                val dy = baseY + endWeight * y - particle.y
+                val dz = baseZ + endWeight * z - particle.z
+                worst = max(worst, dx * dx + dy * dy + dz * dz)
+            }
         }
         return sqrt(worst)
     }
@@ -100,28 +112,30 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
      */
     private fun ends(points: List<SboVec>): List<SboVec> {
         val ends = ArrayList<SboVec>()
-        val point = DoubleArray(4)
         var end = SboVec.ZERO
         var off = Double.MAX_VALUE
         var offBefore = Double.MAX_VALUE
-        val first = ceil((max(N_MIN, points.size - 1.0) - N_MIN) / N_STEP).toInt()
+        val size = points.size
+        val first = ceil((max(N_MIN, size - 1.0) - N_MIN) / N_STEP).toInt()
         for (k in first..<N_COUNT) {
             val n = N_MIN + k * N_STEP
             var x = 0.0
             var y = 0.0
             var z = 0.0
             var weight = 0.0
-            for (i in 1..<points.size) {
-                weigh(i / n, point)
-                x += point[3] * (points[i].x - point[0])
-                y += point[3] * (points[i].y - point[1])
-                z += point[3] * (points[i].z - point[2])
-                weight += point[3] * point[3]
+            for (i in 1..<size) {
+                weigh(i / n) { baseX, baseY, baseZ, endWeight ->
+                    val particle = points[i]
+                    x += endWeight * (particle.x - baseX)
+                    y += endWeight * (particle.y - baseY)
+                    z += endWeight * (particle.z - baseZ)
+                    weight += endWeight * endWeight
+                }
             }
             x /= weight
             y /= weight
             z /= weight
-            val offNow = abs(stepCount(x, y, z) - n)
+            val offNow = stepCountError(x, y, z, n)
             if (off < N_SLACK && off <= offBefore && off <= offNow) ends.add(end)
             offBefore = off
             off = offNow
@@ -131,28 +145,49 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
         return ends
     }
 
+    private fun stepCountError(x: Double, y: Double, z: Double, n: Double): Double {
+        val dx = x - p0.x
+        val dy = y - p0.y
+        val dz = z - p0.z
+        val straightSteps = sqrt(dx * dx + dy * dy + dz * dz) * distanceToSteps
+        // Moving the endpoint adds a nonnegative multiple of (dx, dy, dz) to each piece. By the triangle
+        // inequality in both directions, their summed length differs from the straight length by at most
+        // the summed length with the endpoint at p0.
+        if (abs(straightSteps - n) > lengthBoundSlack && withinBoundRange(x, y, z)) {
+            return Double.POSITIVE_INFINITY
+        }
+        return abs(stepCount(x, y, z) - n)
+    }
+
+    private fun withinBoundRange(x: Double, y: Double, z: Double): Boolean =
+        abs(x) <= BOUND_COORDINATE_LIMIT && abs(y) <= BOUND_COORDINATE_LIMIT && abs(z) <= BOUND_COORDINATE_LIMIT
+
     /** The step count of the curve ending at (x, y, z). */
     private fun stepCount(x: Double, y: Double, z: Double): Double {
         var length = 0.0
-        for (i in 0..<PIECES) {
-            val dx = pieceX[i] + pieceEnd[i] * x
-            val dy = pieceY[i] + pieceEnd[i] * y
-            val dz = pieceZ[i] + pieceEnd[i] * z
-            length += sqrt(dx * dx + dy * dy + dz * dz)
-        }
+        for (i in 0..<PIECES) length += pieceLength(i, x, y, z)
         return length / STEP_LENGTH
     }
 
-    /** The curve's point at [t] is the first three values put in [point] + the fourth * P3. */
-    private fun weigh(t: Double, point: DoubleArray) {
+    private fun pieceLength(i: Int, x: Double, y: Double, z: Double): Double {
+        val dx = pieceX[i] + pieceEnd[i] * x
+        val dy = pieceY[i] + pieceEnd[i] * y
+        val dz = pieceZ[i] + pieceEnd[i] * z
+        return sqrt(dx * dx + dy * dy + dz * dz)
+    }
+
+    /** The curve's point at [t] is the base coordinates plus the end weight times P3. */
+    private inline fun weigh(t: Double, use: (Double, Double, Double, Double) -> Unit) {
         val u = 1 - t
         val a = u * u * u
         val b = 3 * u * u * t
         val c = 3 * u * t * t
-        point[0] = a * p0.x + b * p1.x
-        point[1] = a * p0.y + b * p1.y + 3 * c
-        point[2] = a * p0.z + b * p1.z
-        point[3] = c + t * t * t
+        use(
+            a * p0.x + b * p1.x,
+            a * p0.y + b * p1.y + 3 * c,
+            a * p0.z + b * p1.z,
+            c + t * t * t,
+        )
     }
 
     companion object {
@@ -164,6 +199,11 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
         private const val PIECE_T = 0.05
         private const val PICK_SIDE = 3
         private const val PICK_UP = 2
+
+        // Within this coordinate range each 19-piece sum stays below 2e11 blocks. Allow for rounding in both
+        // sums and the straight length before rejecting a candidate.
+        private const val BOUND_COORDINATE_LIMIT = 1e9
+        private const val BOUND_ROUNDING_ALLOWANCE = 0.002
 
         // The step counts tried for the curve: N_MIN, N_MIN + N_STEP, ... up to 260
         private const val N_MIN = 1.0

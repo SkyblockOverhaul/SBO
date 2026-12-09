@@ -1,16 +1,16 @@
 package net.sbo.mod.mixin.customizer;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
 import java.util.List;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Component;
 import net.sbo.mod.customizer.SboCustomizer;
 import org.jspecify.annotations.NonNull;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 
 /**
@@ -19,19 +19,17 @@ import org.spongepowered.asm.mixin.injection.At;
  */
 @Mixin(GuiMessage.class)
 final class GuiMessageMixin {
-    @WrapOperation(
+    @Shadow @Final private Component content;
+
+    @ModifyExpressionValue(
             method = "splitLines(Lnet/minecraft/client/gui/Font;I)Ljava/util/List;",
             at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ComponentRenderUtils;wrapComponents(Lnet/minecraft/network/chat/FormattedText;ILnet/minecraft/client/gui/Font;)Ljava/util/List;"),
             require = 0
     )
     private final @NonNull List<FormattedCharSequence> sbo$rememberAnimatedLines(
-            @NonNull final FormattedText text, final int width, @NonNull final Font font,
-            @NonNull final Operation<List<FormattedCharSequence>> original
+            @NonNull final List<FormattedCharSequence> lines, @Local(argsOnly = true, index = 2) final int width
     ) {
-        final var lines = original.call(text, width, font);
-        if (text instanceof final Component component) {
-            SboCustomizer.INSTANCE.splitChatLines(component, width, lines);
-        }
+        SboCustomizer.INSTANCE.splitChatLines(this.content, width, lines);
         return lines;
     }
 }

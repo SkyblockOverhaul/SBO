@@ -197,7 +197,7 @@
     }
   ],
   "magicFind": {
-    "max": 101.5,
+    "max": 105.5,
     "sources": [
       { "name": "Crown of Avarice", "group": "Setup", "mf": "9 to 10", "value": 9, "full": 10, "slot": "helmet", "price": "CROWN_OF_AVARICE", "scope": "Mythological" },
       { "name": "Golden Fleece", "group": "Setup", "mf": "5", "value": 5, "slot": "cloak", "price": "GOLDEN_FLEECE", "scope": "Mythological" },
@@ -207,10 +207,11 @@
       { "name": "Looting VII", "group": "Setup", "mf": "25", "value": 25, "stats": "Daedalus Blade", "slot": "weapon", "enchant": "looting", "level": 7, "price": "LOOTING_7" },
       { "name": "Pulse Heirloom", "group": "Accessories", "mf": "2", "value": 2, "stats": "Pulse", "price": "PULSE_RING", "buy": "Pulse Ring", "item": "PULSE_RING" },
       { "name": "Anguish Artifact", "group": "Accessories", "mf": "1.5", "value": 1.5, "stats": "Anguish", "price": "ANGUISH_ARTIFACT", "item": "ANGUISH_ARTIFACT" },
+      { "name": "Four-leaf Clover", "group": "Accessories", "mf": "4", "value": 4, "stats": "Four-leaf Clover", "price": "FOUR_LEAF_CLOVER", "item": "FOUR_LEAF_CLOVER" },
       { "name": "Bestiary Talisman", "group": "Accessories", "mf": "1", "value": 1, "stats": "Beastslayer|Bestiary Talisman", "item": "BEASTSLAYERS_CODEX", "obtain": "Obtain" },
       { "name": "Combat 60", "group": "Buffs and progress", "mf": "20", "value": 20, "stats": "Combat Skill", "grind": true, "skill": "combat", "skillLevel": 60 },
       { "name": "Booster Cookie", "group": "Buffs and progress", "mf": "10", "value": 10, "stats": "Booster Cookie", "price": "BOOSTER_COOKIE" },
-      { "name": "Divine Gift", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Divine Gift", "fixedPrice": 250000000, "priceNote": "5 books at about 50M each from Shen's Auction" },
+      { "name": "Divine Gift", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Divine Gift", "fixedPrice": 100000000, "priceNote": "20M coins each from the Regalia Room. Consume up to 5 for +1 permanent Magic Find each." },
       { "name": "Petscore", "group": "Buffs and progress", "mf": "13", "value": 13, "full": 13, "stats": "Pet Score", "grind": true },
       { "name": "Elizabeth upgrade", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Magic Find · Community Shop", "obtain": "Bits" },
       { "name": "Diana's Bookshelf", "group": "Buffs and progress", "mf": "1", "value": 1, "stats": "Diana's Bookshelf", "price": "DIANAS_BOOKSHELF" },
@@ -394,8 +395,8 @@
     {
       "title": "Burrows",
       "parts": [
-        { "text": "Every player has 7 burrow chains around the Hub. Each chain begins with a start burrow and is 4 long; each spade upgrade and reforge (Archaic, Deific, then Erudite) increases the max burrows a chain can progress through by 2. Mob and Treasure burrows need two digs except for when the last burrow in the chain is a treasure burrow. At the end of a chain, right click your spade: arrow guesses don't find new start burrows, and SBO reminds you when it's time.", "settings": [{ "label": "Show Title When Chain Ends", "id": "showTitleWhenChainEnds" }] },
-        { "heading": "Total Chain retention", "text": "You can discover new chains from using your spade after an end chain. At that point the spade points to any nearest burrow, which includes undiscovered chains. By adjusting the chain end title distance down to 40 instead of 90, you'll more frequently use spade to find these new chains. You should also consider recoloring end chains to something discernable if you'd like to be more technical. When a cluster of nearby burrows has an end chain, SBO will naturally try to navigate you to the end chain last which clears the area out of burrows, giving you higher odds of the spade pointing to a new chain. If you'd like you can recolor end chains to better notice why SBO may navigate you to a further away burrow inside of a cluster.", "settings": [{ "label": "Chain End Title Distance", "id": "chainEndTitleDistance" }, { "label": "Highlight Chain Ends", "id": "highlightChainEnds" }, { "label": "Chain End Color", "id": "ChainEndColor" }] }
+        { "text": "Every player has 7 burrow chains around the Hub. Each chain begins with a start burrow and is 4 long; each spade upgrade and reforge (Archaic, Deific, then Erudite) increases the max burrows a chain can progress through by 2. Mob and Treasure burrows need two digs except for when the last burrow in the chain is a treasure burrow. At the end of a chain, right click your spade: arrow guesses don't find new start burrows, and SBO reminds you when it's time.", "settings": [{ "label": "Chain End Title", "id": "showTitleWhenChainEnds" }] },
+        { "heading": "Total Chain retention", "text": "You can discover new chains from using your spade after an end chain. At that point the spade points to any nearest burrow, which includes undiscovered chains. By adjusting the chain end title distance down to 40 instead of 90, you'll more frequently use spade to find these new chains. You should also consider recoloring end chains to something discernable if you'd like to be more technical. When a cluster of nearby burrows has an end chain, SBO will naturally try to navigate you to the end chain last which clears the area out of burrows, giving you higher odds of the spade pointing to a new chain. If you'd like you can recolor end chains to better notice why SBO may navigate you to a further away burrow inside of a cluster.", "settings": [{ "label": "Chain End Distance", "id": "chainEndTitleDistance" }, { "label": "Highlight Chain Ends", "id": "highlightChainEnds" }, { "label": "Chain End Color", "id": "ChainEndColor" }] }
       ]
     },
     {

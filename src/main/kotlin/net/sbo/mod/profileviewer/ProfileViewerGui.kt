@@ -28,8 +28,8 @@ import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.tabs
 import net.sbo.guilib.core.dsl.tooltip
 import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
@@ -57,6 +57,7 @@ import net.sbo.mod.settings.categories.Themes
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.FavoritePlayer
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
@@ -64,7 +65,12 @@ import net.sbo.mod.utils.time.TimeUtil
 import java.util.Locale
 import kotlin.random.Random
 import net.sbo.mod.utils.math.NumberUtil
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.look.CloseButton
+import net.sbo.mod.guis.ScreenBack
 
+@SboModule
 object ProfileViewerGui {
     private val STYLES = listOf("sbo:ui/partyfinder/partyfinder.css", "sbo:ui/profileviewer/profileviewer.css", SboLook.STYLE)
     private const val KOFI_URL = "https://ko-fi.com/skyblock_overhaul"
@@ -130,7 +136,7 @@ object ProfileViewerGui {
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open(name: String? = null, party: Boolean = false) {
         if (!World.isInSkyblock()) {
-            SBOKotlin.toast(
+            SBO.toast(
                 Component.literal("SBO").withStyle(ChatFormatting.GOLD),
                 Component.literal("Join Skyblock before opening Profile Viewer!").withStyle(ChatFormatting.RED)
             )
@@ -139,10 +145,10 @@ object ProfileViewerGui {
         startName = name
         startParty = party
         if (name != null) lastSearch = name
-        GuiLib.open(App, STYLES, title = "SBO Profile Viewer")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Profile Viewer") }
     }
 
-    fun register() {
+    fun init() {
         Register.command("sbopv", "spv", "sboprofileviewer", "sbocheck", "sboc", argName = "player|party", completions = { previous ->
             if (previous.isEmpty()) listOf("party") + mc.level?.players().orEmpty().map { it.gameProfile.name } else emptyList()
         }) { args ->
@@ -326,9 +332,7 @@ object ProfileViewerGui {
                     )
                     button(className = "pv-search-button", onClick = { show(query) }) { +"Search" }
                 }
-                button(className = "pf-close", title = "Close", onClick = { GuiLib.close() }) {
-                    img(src = "${StatView.ICONS}/close.svg", className = "pf-close-icon")
-                }
+                closeButton("pf-close") { GuiLib.close() }
             }
 
             if (mode == "favorites") {
@@ -394,7 +398,7 @@ object ProfileViewerGui {
                         div(
                             className = "pf-side-item pf-support",
                             title = "Opens Ko-fi in your browser. Donations help keep SBO running.",
-                            onClick = { SBOKotlin.openInBrowser(KOFI_URL) }
+                            onClick = { SBO.openInBrowser(KOFI_URL) }
                         ) {
                             img(src = "${StatView.ICONS}/heart.svg", className = "pf-icon pf-heart")
                             span(className = "pf-side-label") { +"Support SBO" }
@@ -748,7 +752,7 @@ object ProfileViewerGui {
             pagerCell(">", "next", enabled = page in 0..<labels.lastIndex) { onPage(page + 1) }
             if (onClose != null) {
                 div(className = "pv-pager-cell pv-pager-close", key = "close", title = "Back to the storage", onClick = { onClose() }) {
-                    img(src = "${StatView.ICONS}/close.svg", className = "pf-icon")
+                    img(src = CloseButton.ICON, className = "pf-icon")
                 }
             }
         }

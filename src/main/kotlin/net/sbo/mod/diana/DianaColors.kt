@@ -7,6 +7,7 @@ import net.sbo.mod.utils.math.NumberUtil.formatNumber
 
 /** § colors for Diana levels, kills, griffin items and rarities. */
 object DianaColors {
+    /** The SkyBlock level in the color Hypixel shows it in, one color per 40 levels. */
     fun matchLvlToColor(lvl: Int): String {
         return when {
             lvl >= 480 -> "§4$lvl"
@@ -17,6 +18,10 @@ object DianaColors {
             lvl >= 280 -> "§9$lvl"
             lvl >= 240 -> "§3$lvl"
             lvl >= 200 -> "§b$lvl"
+            lvl >= 160 -> "§2$lvl"
+            lvl >= 120 -> "§a$lvl"
+            lvl >= 80 -> "§e$lvl"
+            lvl >= 40 -> "§f$lvl"
             else -> "§7$lvl"
         }
     }

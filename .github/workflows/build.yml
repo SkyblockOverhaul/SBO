@@ -7,7 +7,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ['26.1.2-fabric', '26.2-fabric', '26.3-fabric']
+        version: ['26.2-fabric', '26.3-fabric']
     permissions:
       contents: read
       security-events: write
@@ -144,19 +144,12 @@ jobs:
 
           for jar in jars/*.jar; do
             mc=$(sed -E 's/.*\+(.*)-fabric\.jar/\1/' <<< "$(basename "$jar")")
-            # Same split as the releases: the 26.1.2 jar runs on all of 26.1.x
-            if [[ "$mc" == 26.1.* ]]; then
-              label="26.1.X"
-              game_versions='["26.1","26.1.1","26.1.2"]'
-            else
-              label="$mc"
-              game_versions="[\"$mc\"]"
-            fi
+            game_versions="[\"$mc\"]"
 
             data=$(jq -n \
               --arg project "$PROJECT_ID" \
               --arg name "Skyblock Overhaul (SBO) $version" \
-              --arg number "$version-$label" \
+              --arg number "$version-$mc" \
               --arg changelog "$changelog" \
               --arg type "$type" \
               --argjson featured "$featured" \
@@ -177,7 +170,7 @@ jobs:
                 file_parts: ["file"]
               }')
 
-            echo "Uploading $(basename "$jar") as $version-$label ($type)"
+            echo "Uploading $(basename "$jar") as $version-$mc ($type)"
             curl -fsS -X POST https://api.modrinth.com/v2/version \
               -H "Authorization: $MODRINTH_TOKEN" \
               -H "User-Agent: SkyblockOverhaul/SBO (github actions)" \

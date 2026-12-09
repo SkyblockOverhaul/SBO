@@ -2,7 +2,7 @@ package net.sbo.mod.utils.chat
 
 import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue
 import net.minecraft.client.player.LocalPlayer
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.SentCommandEvent
@@ -10,12 +10,13 @@ import net.sbo.mod.utils.events.impl.game.SentMessageEvent
 
 object ChatMessageQueue {
     private const val DELAY_NANOS = 200_000_000L
-    private val queue = ObjectArrayFIFOQueue<String>(1)
+    private class Message(val text: String, val sendIf: () -> Boolean, val onSent: () -> Unit)
+    private val queue = ObjectArrayFIFOQueue<Message>(1)
 
     private var lastSentAt = 0L
 
     init {
-         Register.onTick(1) { flush() }
+        Register.onTick { flush() }
     }
 
     @SboEvent
@@ -34,15 +35,18 @@ object ChatMessageQueue {
 
     private fun canSend(): Boolean = 0L == lastSentAt || System.nanoTime() - lastSentAt > DELAY_NANOS
 
-    private fun send(player: LocalPlayer, message: String) {
-        if (message.startsWith("/")) {
-            player.connection.sendCommand(message.substring(1))
+    private fun send(player: LocalPlayer, message: Message) {
+        if (message.text.startsWith("/")) {
+            player.connection.sendCommand(message.text.substring(1))
         } else {
-            player.connection.sendChat(message)
+            player.connection.sendChat(message.text)
         }
+        message.onSent()
     }
 
-    fun queue(message: String) {
+    fun queue(text: String, sendIf: () -> Boolean = { true }, onSent: () -> Unit = {}) {
+        if (!sendIf()) return
+        val message = Message(text, sendIf, onSent)
         val player = mc.player
 
         if (null != player && canSend()) { // if player is null we queue so that no messages are lost
@@ -56,15 +60,13 @@ object ChatMessageQueue {
     private fun flush() {
         val player = mc.player ?: return
 
-        if (queue.isEmpty) {
+        if (!canSend()) return
+
+        while (!queue.isEmpty) {
+            val message = queue.dequeue()
+            if (!message.sendIf()) continue
+            send(player, message)
             return
         }
-
-        if (!canSend()) {
-            return
-        }
-
-        val message = queue.dequeue()
-        send(player, message)
     }
 }

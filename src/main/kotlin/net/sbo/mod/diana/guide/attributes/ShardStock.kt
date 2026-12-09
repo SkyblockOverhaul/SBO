@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.GuideAttribute
 import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.ProfileSaved
@@ -114,7 +114,7 @@ internal object ShardStock {
      */
     @SboEvent
     fun onTick(event: TickEvent) {
-        val screen = (mc.screen as? AbstractContainerScreen<*>)
+        val screen = (mc.gui.screen() as? AbstractContainerScreen<*>)
             ?.takeIf { it.title.string.removeFormatting().contains(MENU_TITLE) }
         if (screen !== openScreen) {
             openScreen?.takeIf { ticks >= READ_EVERY_TICKS }?.let(::read)

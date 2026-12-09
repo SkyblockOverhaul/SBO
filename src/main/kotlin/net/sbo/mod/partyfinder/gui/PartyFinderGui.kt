@@ -19,8 +19,8 @@ import net.sbo.guilib.core.dsl.useToast
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
@@ -34,10 +34,15 @@ import net.sbo.mod.partyfinder.api.CategoriesData
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.ScreenBack
 
+@SboModule
 object PartyFinderGui {
     private val STYLES = listOf("sbo:ui/partyfinder/partyfinder.css", SboLook.STYLE)
     private const val KOFI_URL = "https://ko-fi.com/skyblock_overhaul"
@@ -51,13 +56,13 @@ object PartyFinderGui {
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open() {
         if (!World.isInSkyblock()) {
-            SBOKotlin.toast(
+            SBO.toast(
                 Component.literal("SBO").withStyle(ChatFormatting.GOLD),
                 Component.literal("Join Skyblock before opening Party Finder!").withStyle(ChatFormatting.RED)
             )
             return
         }
-        GuiLib.open(App, STYLES, title = "SBO Party Finder")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Party Finder") }
     }
 
     /** Opens the create page of key, for example "kuudra/burning", with start filled in. Must run on the client thread. */
@@ -75,7 +80,7 @@ object PartyFinderGui {
         open()
     }
 
-    fun register() {
+    fun init() {
         Register.command("sbopf") { mc.schedule { open() } }
     }
 
@@ -228,9 +233,7 @@ object PartyFinderGui {
                             button(className = "pf-small danger", onClick = { PartyFinderManager.removePartyFromQueue() }) { +"Remove" }
                         }
                     }
-                    button(className = "pf-close", title = "Close", onClick = { GuiLib.close() }) {
-                        img(src = "${StatView.ICONS}/close.svg", className = "pf-close-icon")
-                    }
+                    closeButton("pf-close") { GuiLib.close() }
                 }
 
                 div(className = "pf-body") {
@@ -276,7 +279,7 @@ object PartyFinderGui {
                         div(
                             className = "pf-side-item pf-support",
                             title = "Opens Ko-fi in your browser. Donations help keep SBO running.",
-                            onClick = { SBOKotlin.openInBrowser(KOFI_URL) }
+                            onClick = { SBO.openInBrowser(KOFI_URL) }
                         ) {
                             img(src = "${StatView.ICONS}/heart.svg", className = "pf-icon pf-heart")
                             span(className = "pf-side-label") { +"Support SBO" }

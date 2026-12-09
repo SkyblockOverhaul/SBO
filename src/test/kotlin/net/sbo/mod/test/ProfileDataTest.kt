@@ -84,4 +84,26 @@ class ProfileDataTest {
         val old = mapOf(ProfileData.TOTAL to tracker(110, 2).toString())
         assertEquals(tracker(100, 2), json(CloudProfiles.view(old, main, pc).getValue(ProfileData.TOTAL)))
     }
+
+    @Test
+    fun `old data is added to a profile that tracked on its own`() {
+        val total = ProfileData.merge(ProfileData.TOTAL, tracker(10, 1, time = 300), tracker(100, 2, time = 1000))
+        assertEquals(110, total.getAsJsonObject("items").get("Total Burrows").asInt)
+        assertEquals(1300, total.getAsJsonObject("items").get("time").asLong)
+        assertEquals(3, total.getAsJsonObject("mobs").get("Minos Inquisitor").asInt)
+
+        // The mayor tracker of an older event does not count into this one
+        assertEquals(tracker(10, 1, year = 529), ProfileData.merge(ProfileData.MAYOR, tracker(10, 1, year = 529), tracker(100, 2)))
+        assertEquals(tracker(10, 1), ProfileData.merge(ProfileData.SESSION, tracker(10, 1), tracker(100, 2)))
+
+        val events = ProfileData.merge(ProfileData.PAST_EVENTS, json("""{"events":[{"year":529}]}"""), json("""{"events":[{"year":527},{"year":528}]}"""))
+        assertEquals(listOf(527, 528, 529), events.getAsJsonArray("events").map { it.asJsonObject.get("year").asInt })
+
+        val stats = ProfileData.merge(
+            ProfileData.STATS,
+            json("""{"mobsSinceInq":3,"highestChimMagicFind":200,"lastInqDate":50,"b2bInq":false,"currentCoaUuid":""}"""),
+            json("""{"mobsSinceInq":40,"highestChimMagicFind":350,"lastInqDate":20,"b2bInq":true,"currentCoaUuid":"coa"}"""),
+        )
+        assertEquals(json("""{"mobsSinceInq":3,"highestChimMagicFind":350,"lastInqDate":50,"b2bInq":true,"currentCoaUuid":"coa"}"""), stats)
+    }
 }

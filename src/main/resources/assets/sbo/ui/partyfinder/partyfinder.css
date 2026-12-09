@@ -170,18 +170,7 @@ body {
     white-space: nowrap;
 }
 .pf-queue-text { cursor: pointer; color: var(--ok); }
-.pf-close {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 3px 5px;
-    margin-bottom: 3px;
-    background-color: transparent;
-    border-color: transparent;
-}
-.pf-close-icon { width: 6px; height: 6px; color: var(--text-soft); }
-.pf-close:hover { background-color: var(--danger); }
-.pf-close:hover .pf-close-icon { color: var(--text-strong); }
+.pf-close { margin-bottom: 3px; }
 
 /* ---- layout ---- */
 .pf-body { display: flex; flex-grow: 1; min-height: 0; }

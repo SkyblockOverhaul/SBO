@@ -122,7 +122,7 @@ object ChainTracker {
         val now = System.nanoTime()
         val waypoints = WaypointManager.getAllGuessesAndBurrows()
         steps.removeAll { step ->
-            now - step.time > EXPIRE_NANOS || waypoints.none { step.distanceTo(it.pos) <= MATCH_DISTANCE }
+            now - step.time > EXPIRE_NANOS || waypoints.none { it.text != "Start" && step.distanceTo(it.pos) <= MATCH_DISTANCE }
         }
         val currentSpadeStep = spadeStep
         if (currentSpadeStep != null && currentSpadeStep !in steps) spadeStep = null
@@ -138,8 +138,9 @@ object ChainTracker {
         if (waypoint.type != "burrow") return true
         if (waypoint.text == "Start") return false
         val distance = step.distanceTo(waypoint.pos)
-        return WaypointManager.getWaypointsOfType("burrow").none { it.text != "Start" && step.distanceTo(it.pos) < distance } &&
-            WaypointManager.getWaypointsOfType("arrow").none { step.distanceTo(it.pos) < distance }
+        return WaypointManager.getWaypointsOfType("burrow").none {
+            it.text != "Start" && step.distanceTo(it.pos) < distance
+        } && WaypointManager.getWaypointsOfType("arrow").none { step.distanceTo(it.pos) < distance }
     }
 
     /** The step of the guess at [pos], if known. */

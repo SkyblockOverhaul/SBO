@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.sign
 import kotlin.time.Duration.Companion.seconds
+import net.sbo.mod.settings.categories.Spade
 
 /**
  * A utility object to guess the location of Griffin Burrows based on arrow particle effects.
@@ -214,7 +215,7 @@ object ArrowGuessBurrow {
 
     /** Adds the particle to the arrows it can be part of, an arrow starts exactly 2 blocks above a block the player hit. */
     private fun findArrow(particle: SboVec): RaycastUtils.Ray? {
-        arrowParticles.keys.retainAll { it in recentClickedBlocks }
+        arrowParticles.keys.removeIf { it !in recentClickedBlocks }
         for (block in recentClickedBlocks) {
             val start = block.add(0.5, 2.0, 0.5)
             if (particle.distanceTo(start) > SHAFT_STEP * (SHAFT_LENGTH - 1) + PARTICLE_TOLERANCE) continue
@@ -312,13 +313,13 @@ object ArrowGuessBurrow {
                 }
             }
 
-            if (Burrows.showTitleWhenFailure && Burrows.curveSpadeGuess && isTie(entry, ray.origin)) {
+            if (Spade.showTitleWhenFailure && isTie(entry, ray.origin)) {
                 tie = entry to ray.origin
                 BurrowDetector.requestSpade("tie")
             }
         }
 
-        if (Burrows.showTitleWhenFailure) {
+        if (Spade.showTitleWhenFailure) {
             if (!hasOne && failedArrow == null) BurrowDetector.requestSpade("failure")
             if (hasOne && failedArrow == ray) BurrowDetector.cancelSpade("failure")
         }

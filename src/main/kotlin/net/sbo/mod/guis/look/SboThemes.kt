@@ -102,7 +102,7 @@ object SboThemes {
     // The comment at the top of a .css theme
     private val CSS_HEADER = Regex("""^\s*/\*(.*?)\*/""", RegexOption.DOT_MATCHES_ALL)
 
-    // Own logger, SBOKotlin.logger would start mod code in tests
+    // Own logger, SBO.logger would start mod code in tests
     private val logger = LoggerFactory.getLogger("SBO")
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; allowTrailingComma = true; allowComments = true }

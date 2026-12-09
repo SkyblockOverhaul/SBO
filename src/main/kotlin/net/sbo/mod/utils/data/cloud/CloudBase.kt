@@ -1,7 +1,7 @@
 package net.sbo.mod.utils.data.cloud
 
 import com.google.gson.Gson
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.data.LocalStore
 
 // The files of the last upload or download on this PC, so Compare knows which side changed since then. Never uploaded.
@@ -14,7 +14,7 @@ object CloudBase {
 
     fun save(uuid: String, version: Int, files: Map<String, String>) {
         runCatching { store[uuid] = gson.toJson(Saved(version, files)) }
-            .onFailure { SBOKotlin.logger.warn("[CloudSync] could not remember the synced data: ${it.message}") }
+            .onFailure { SBO.logger.warn("[CloudSync] could not remember the synced data: ${it.message}") }
     }
 
     // Only valid if this PC still builds on the same cloud version
@@ -25,6 +25,6 @@ object CloudBase {
 
     fun clear(uuid: String) {
         runCatching { store[uuid] = null }
-            .onFailure { SBOKotlin.logger.warn("[CloudSync] could not forget the synced data: ${it.message}") }
+            .onFailure { SBO.logger.warn("[CloudSync] could not forget the synced data: ${it.message}") }
     }
 }

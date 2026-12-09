@@ -130,6 +130,37 @@ internal object ProfileData {
     }
 
     /**
+     * The data from before the profiles ([old]) added to a profile with Diana data of its own ([own]), see
+     * DataManager.askAboutOldData. The trackers are added up like for older SBO versions, the mayor tracker only within
+     * the same event, and the past events of both are kept. The session stays this profile's, it is the one of this game.
+     * Of the drop counters the highest Magic Find and the newest dates win; the counters since a drop are this
+     * profile's, as long as it has counted any.
+     */
+    internal fun merge(fileName: String, own: JsonObject, old: JsonObject): JsonObject {
+        val name = baseName(fileName)
+        if (name == SESSION || isEmpty(name, old)) return own.deepCopy()
+        if (isEmpty(name, own)) return old.deepCopy()
+        return when (name) {
+            PAST_EVENTS -> summary(name, listOf(old, own))
+            STATS -> JsonObject().apply {
+                (own.keySet() + old.keySet()).forEach { key ->
+                    val mine = own.get(key)
+                    val theirs = old.get(key)
+                    val picked = when {
+                        mine == null -> theirs
+                        theirs == null || isUnset(theirs) -> mine
+                        isUnset(mine) -> theirs
+                        key.startsWith("highest") || key.startsWith("last") -> if (numberOf(theirs) > numberOf(mine)) theirs else mine
+                        else -> mine
+                    }
+                    add(key, picked?.deepCopy())
+                }
+            }
+            else -> summary(name, listOf(own, old))
+        }
+    }
+
+    /**
      * Counters are added up. -1 means "not set" (the CoA time of old data), it only stays when no profile has a value.
      */
     private fun addUp(objects: List<JsonObject>): JsonObject {

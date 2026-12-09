@@ -10,7 +10,7 @@ import net.sbo.guilib.core.dsl.item
 import net.sbo.guilib.core.dsl.scroll
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.tooltip
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.DianaGuide
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideApi

@@ -1,6 +1,6 @@
 package net.sbo.mod.partyfinder
 
-import net.sbo.mod.SBOKotlin.logger
+import net.sbo.mod.SBO.logger
 import net.sbo.mod.partyfinder.api.BphReport
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.PfError
@@ -22,6 +22,7 @@ import net.sbo.mod.utils.time.TimeUtil
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Sends stats only the mod can measure to the backend: the event record of each SkyBlock profile (see EventRecord).
@@ -30,6 +31,7 @@ import kotlin.random.Random
  *
  * Modifying this code can get you banned from the SBO API.
  */
+@SboModule
 internal object StatReporter {
     private const val MINUTE_MS = 60_000L
     private const val INTERVAL_MS = 15 * MINUTE_MS

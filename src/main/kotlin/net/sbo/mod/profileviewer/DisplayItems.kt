@@ -29,8 +29,8 @@ import net.minecraft.util.datafix.fixes.References
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.CustomData
 import net.minecraft.world.item.component.TooltipDisplay
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import java.util.Base64
 import java.util.concurrent.Executors
@@ -134,7 +134,7 @@ data class PlayerItems(
         fun unpack(packed: String): PlayerItems? = runCatching {
             val text = GZIPInputStream(Base64.getDecoder().decode(packed).inputStream()).use { it.readBytes().decodeToString() }
             PartyFinderApi.json.decodeFromString<PlayerItems>(text)
-        }.onFailure { SBOKotlin.logger.warn("[SBO] Could not read the profile viewer items", it) }.getOrNull()
+        }.onFailure { SBO.logger.warn("[SBO] Could not read the profile viewer items", it) }.getOrNull()
     }
 }
 
@@ -181,7 +181,7 @@ object DisplayItemStacks {
                     if (calls.get() != call) return@execute
                     if (item.built != null) continue
                     item.built = runCatching { build(item) }
-                        .onFailure { SBOKotlin.logger.warn("[SBO] Could not build item ${item.name}: ${it.message}") }
+                        .onFailure { SBO.logger.warn("[SBO] Could not build item ${item.name}: ${it.message}") }
                         .getOrNull()
                     item.failed = item.built == null
                     val now = System.nanoTime()

@@ -9,7 +9,7 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.utils.MojangAuth
 import net.sbo.mod.utils.Player
@@ -26,8 +26,10 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Join requests over `/pf/ws` instead of `/msg`, only connected while the own party is listed or an answer is due. */
+@SboModule
 object PartyFinderSocket {
     private val PING_NANOS = TimeUnit.SECONDS.toNanos(30)
     private val KEEP_OPEN_NANOS = TimeUnit.MINUTES.toNanos(2)
@@ -95,7 +97,7 @@ object PartyFinderSocket {
     fun requestJoin(partyId: String, role: String?, onResult: (String, JsonObject) -> Unit) {
         keepOpenUntilNanos = System.nanoTime() + KEEP_OPEN_NANOS
         withSocket { ws ->
-            if (ws == null) return@withSocket SBOKotlin.mc.execute { onResult("leader_offline", JsonObject(emptyMap())) }
+            if (ws == null) return@withSocket SBO.mc.execute { onResult("leader_offline", JsonObject(emptyMap())) }
             val requestId = UUID.randomUUID().toString()
             pending[requestId] = Pending(onResult, System.nanoTime())
             send(buildJsonObject {
@@ -143,7 +145,7 @@ object PartyFinderSocket {
 
     private fun connect() {
         MojangAuth.ensureKey(onFail = { opened(null) }) { key ->
-            val uri = URI.create(SBOKotlin.API_URL.replaceFirst("http", "ws") + "/pf/ws")
+            val uri = URI.create(SBO.API_URL.replaceFirst("http", "ws") + "/pf/ws")
             client.useClient {
                 it.newWebSocketBuilder()
                     .connectTimeout(Duration.ofMillis(CONNECT_WAIT_MS))
@@ -155,7 +157,7 @@ object PartyFinderSocket {
                     if (error != null) {
                         // A refused key (unknown, replaced or of another account): the next try logs in again
                         if ((error.cause as? WebSocketHandshakeException)?.response?.statusCode() == 401) SboKey.clear()
-                        SBOKotlin.logger.warn("[SBO] Party finder socket could not connect: ${error.cause?.message ?: error.message}")
+                        SBO.logger.warn("[SBO] Party finder socket could not connect: ${error.cause?.message ?: error.message}")
                     }
                     opened(ws)
                 }
@@ -190,7 +192,7 @@ object PartyFinderSocket {
         if (type == "party_removed") {
             val error = (message["error"] as? JsonObject)?.let { runCatching { json.decodeFromJsonElement<PfError>(it) }.getOrNull() }
                 ?: PfError(PfError.PARTY_NOT_FOUND)
-            return SBOKotlin.mc.execute { PartyFinderManager.onPartyRemoved(error) }
+            return SBO.mc.execute { PartyFinderManager.onPartyRemoved(error) }
         }
         val requestId = message["requestId"]?.jsonPrimitive?.contentOrNull ?: return
         when (type) {
@@ -200,7 +202,7 @@ object PartyFinderSocket {
                 // The name ends up in /p invite
                 if (!TextUtil.isPlayerName(name)) return answer(requestId, invited = false)
                 val role = message["role"]?.takeIf { it !== JsonNull }?.jsonPrimitive?.contentOrNull
-                SBOKotlin.mc.execute { PartyFinderManager.onSocketJoinRequest(requestId, uuid, name, role) }
+                SBO.mc.execute { PartyFinderManager.onSocketJoinRequest(requestId, uuid, name, role) }
             }
             "join_result" -> {
                 val request = pending[requestId] ?: return
@@ -209,7 +211,7 @@ object PartyFinderSocket {
                 val deadline = System.nanoTime() + KEEP_OPEN_NANOS
                 val previous = keepOpenUntilNanos
                 if (previous == null || deadline - previous > 0) keepOpenUntilNanos = deadline
-                SBOKotlin.mc.execute { request.onResult(status, message) }
+                SBO.mc.execute { request.onResult(status, message) }
             }
         }
     }
@@ -227,7 +229,7 @@ object PartyFinderSocket {
                 text.append(data)
             }
             if (last) {
-                if (tooLong) SBOKotlin.logger.warn("[SBO] Party finder socket message too long, dropped")
+                if (tooLong) SBO.logger.warn("[SBO] Party finder socket message too long, dropped")
                 else handle(text.toString())
                 text.setLength(0)
                 tooLong = false
@@ -242,7 +244,7 @@ object PartyFinderSocket {
         }
 
         override fun onError(webSocket: WebSocket, error: Throwable) {
-            SBOKotlin.logger.warn("[SBO] Party finder socket error: ${error.message}")
+            SBO.logger.warn("[SBO] Party finder socket error: ${error.message}")
             closed(webSocket, 0)
         }
     }

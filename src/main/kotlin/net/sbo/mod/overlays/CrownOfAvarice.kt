@@ -6,7 +6,7 @@ import net.sbo.guilib.core.dsl.NodeBuilder
 import net.sbo.guilib.core.dsl.div
 import net.sbo.guilib.core.dsl.item
 import net.sbo.guilib.core.dsl.span
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.nextOption
 import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.settings.categories.Trackers
@@ -36,7 +36,9 @@ import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.game.ItemPrices
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object CrownOfAvarice {
     private const val MAX_COINS = 1_000_000_000L
     private const val RATE_REFRESH_MS = 5_000L
@@ -45,7 +47,7 @@ object CrownOfAvarice {
         "${GOLD}Profit is calculated by taking the difference between the price of a clean CoA and a maxed CoA\n" +
             "${GOLD}multiplied by the number of coins earned and divided by 1b (the amount of coins needed to max a CoA)."
 
-    private const val MAXED_MESSAGE = "§6[SBO] §aYour CoA just reached 1B coins! §7Put on your next CoA and SBO tracks it on its own."
+    private const val MAXED_MESSAGE = "§6[SBO] §aYour CoA just reached 1B coins! §7Put on your next CoA and SBO tracks it on its own. §b[Click]"
 
     private const val NOT_WORN = "No CoA worn. Put on a CoA to track it. Another CoA takes over the tracking on its own."
 
@@ -137,7 +139,7 @@ object CrownOfAvarice {
         // The helmet slot holds a new ItemStack whenever the server changes it (equipping, more coins in the lore,
         // world change), so comparing the reference each tick finds every change without reading the lore.
         // Rates (/h, maxed in) move with the playtime, they are refreshed every few seconds while it runs.
-        Register.onTick(1) {
+        Register.onTick {
             if (!World.isInHub() || !DianaState.hasSpade) {
                 wasDiana = false
                 return@onTick
@@ -463,10 +465,13 @@ object CrownOfAvarice {
 
     /** Total profit from leveling COAs with [tracker]. The loot overlay passes its own tracker here. */
     fun getProfit(tracker: DianaTracker?): Double {
+        val coins = tracker?.items?.COA_COINS ?: return 0.0
+        if (coins == 0L) return 0.0
         if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) updateCoaPrice()
+        if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) return 0.0
 
         val profitPerCOA = maxCOAPrice - cleanCOAPrice
-        return profitPerCOA * (tracker?.items?.COA_COINS ?: 0L) / MAX_COINS.toDouble()
+        return profitPerCOA.toDouble() * coins / MAX_COINS
     }
 
     /** Total coins made from leveling COAs with this tracker */
