@@ -3,7 +3,7 @@ package net.sbo.mod.utils.game
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.settings.categories.Debug
 import net.minecraft.world.entity.LivingEntity
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 
 object World {
     @Volatile

@@ -3,7 +3,7 @@ package net.sbo.mod.utils.version
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.Http
@@ -56,23 +56,23 @@ object UpdateChecker {
     }
 
     fun check() {
-        val mcVersion = SBOKotlin.mcVersion
+        val mcVersion = SBO.mcVersion
         val url = "https://api.modrinth.com/v2/project/$MODRINTH_ID/version?game_versions=%5B%22$mcVersion%22%5D"
 
-        SBOKotlin.logger.info("Update check started (MC: $mcVersion)")
+        SBO.logger.info("Update check started (MC: $mcVersion)")
 
         Http.sendGetRequest(url).toJson<List<ModrinthVersion>>(ignoreUnknownKeys = true) { versions ->
             val latestEntry = versions.firstOrNull() ?: return@toJson
             val rawLatest = latestEntry.versionNumber
 
-            if (isNewer(rawLatest, SBOKotlin.version)) {
+            if (isNewer(rawLatest, SBO.version)) {
                 latestVersion = rawLatest
                 latestId = latestEntry.id
                 isUpdateAvailable = true
-                SBOKotlin.logger.info("Update found for $mcVersion: $rawLatest")
+                SBO.logger.info("Update found for $mcVersion: $rawLatest")
             }
         }.error {
-            SBOKotlin.logger.error("Update check failed: ${it.message}")
+            SBO.logger.error("Update check failed: ${it.message}")
         }
     }
 
@@ -81,7 +81,7 @@ object UpdateChecker {
 
         val versionUrl = "https://modrinth.com/mod/skyblock-overhaul/version/$latestId"
 
-        SBOKotlin.toast(
+        SBO.toast(
                 Component.literal("SBO").setStyle(
                     Style.EMPTY.withColor(ChatFormatting.GOLD)
                 ),
@@ -94,7 +94,7 @@ object UpdateChecker {
         Chat.clickableChat(
             "§6[SBO] §eUpdate available: §a$latestVersion §b[Click]",
             "§eOpen Version on Modrinth"
-        ) { SBOKotlin.openInBrowser(versionUrl) }
+        ) { SBO.openInBrowser(versionUrl) }
         Chat.chat(breakLine)
     }
 }

@@ -3,7 +3,7 @@ package net.sbo.mod.diana.guide.menus
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.events.TickScheduler.sleep

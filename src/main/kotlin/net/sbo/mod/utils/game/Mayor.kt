@@ -1,6 +1,6 @@
 package net.sbo.mod.utils.game
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.data.MayorResponse
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.Http
@@ -92,7 +92,7 @@ object Mayor {
         refreshingMayor = false
         mayorApiError = true
         applyFallback()
-        SBOKotlin.logger.error("API Mayor error: $message")
+        SBO.logger.error("API Mayor error: $message")
     }
 
     private fun applyFallback() {

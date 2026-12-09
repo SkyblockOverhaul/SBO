@@ -1,6 +1,6 @@
 package net.sbo.mod.utils.medal
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
@@ -290,7 +290,7 @@ object MedalIntegration {
             }
         }
 
-        SBOKotlin.logger.info("Sending Medal test clip request${if (events.size > 1) "s" else ""}: ${events.joinToString { it.eventName }}")
+        SBO.logger.info("Sending Medal test clip request${if (events.size > 1) "s" else ""}: ${events.joinToString { it.eventName }}")
         events.forEach { triggerEvent(it, showSuccess = true) }
     }
 
@@ -319,11 +319,11 @@ object MedalIntegration {
                 if (response.statusCode() == 200) {
                     if (showSuccess) Chat.chat("§6[SBO] §aClipping ${event.displayName}.")
                 } else {
-                    SBOKotlin.logger.warn("Medal clip failed for ${event.eventName}: HTTP ${response.statusCode()}")
+                    SBO.logger.warn("Medal clip failed for ${event.eventName}: HTTP ${response.statusCode()}")
                     Chat.chat("§6[SBO] §cFailed to clip. Medal may not be running.", true)
                 }
             } catch (error: Exception) {
-                SBOKotlin.logger.warn("Medal clip failed for ${event.eventName}", error)
+                SBO.logger.warn("Medal clip failed for ${event.eventName}", error)
                 Chat.chat("§6[SBO] §cFailed to clip. Medal may not be running.", true)
             }
         }

@@ -1,9 +1,8 @@
 package net.sbo.mod.general
 
 import net.minecraft.network.chat.HoverEvent
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.tracker.Tracker
-import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.data.Item
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -18,6 +17,8 @@ import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.game.InventoryUtils
 import net.sbo.mod.utils.game.ScoreBoard
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.ChatSettings
+import net.sbo.mod.settings.categories.Tools
 
 @SboModule
 object Pickuplog {
@@ -45,7 +46,7 @@ object Pickuplog {
     fun init() {
         overlay.init()
         overlay.setLabel("Pickup Log", "PL")
-        overlay.setCondition { General.pickuplogOverlay }
+        overlay.setCondition { Tools.pickuplogOverlay }
 
         Register.onTick {
             if (!inventoryDirty) return@onTick
@@ -72,7 +73,7 @@ object Pickuplog {
                                 target.merge(item, amount, Int::plus)
                             }
                         }
-                        cancel = General.HiddenMessage.SACKS !in General.hideMessages
+                        cancel = ChatSettings.HiddenMessage.SACKS !in ChatSettings.hideMessages
                     }
                 }
                 Tracker.trackWithSacksMessage(added, removed)
@@ -87,7 +88,7 @@ object Pickuplog {
     }
 
     // Unsacked claws and enchanted gold still need inventory tracking while hunting.
-    private fun shouldTrackInventoryChanges(): Boolean = General.pickuplogOverlay || DianaState.hasSpade && World.isInHub()
+    private fun shouldTrackInventoryChanges(): Boolean = Tools.pickuplogOverlay || DianaState.hasSpade && World.isInHub()
 
     private fun updateInventorySnapshot() {
         if (mc.player == null || !World.isInSkyblock() || World.isNone() || !shouldTrackInventoryChanges()) {

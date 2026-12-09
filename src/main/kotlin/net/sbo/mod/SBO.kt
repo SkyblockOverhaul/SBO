@@ -41,7 +41,7 @@ fun openPath(path: Path) {
     //#endif
 }
 
-object SBOKotlin : ClientModInitializer {
+object SBO : ClientModInitializer {
 	@JvmField
 	val mc: Minecraft = Minecraft.getInstance()
 

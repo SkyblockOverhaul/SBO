@@ -7,11 +7,11 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
 import net.minecraft.world.inventory.ContainerInput
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.KeybindEntry
-import net.sbo.mod.settings.categories.Keybinds
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.Keybinds
 
 /**
  * Keys to equip a loadout or change the page in Hypixel's Loadouts menu, without moving the mouse.

@@ -4,7 +4,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import java.util.ArrayDeque
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 
 object TickScheduler {
     private val tasks = ArrayDeque<ScheduledTask>()

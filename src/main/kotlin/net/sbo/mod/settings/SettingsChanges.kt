@@ -1,12 +1,13 @@
 package net.sbo.mod.settings
 
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.ConfigEntry
 import net.sbo.mod.config.ModVersion
 import net.sbo.mod.config.WhatsNew
 import net.sbo.mod.config.isOn
 import net.sbo.mod.config.newSettings
+import net.sbo.mod.config.stripFormatting
 import net.sbo.mod.config.switchTo
 import net.sbo.mod.config.switchable
 import net.sbo.mod.guis.HubGui
@@ -19,7 +20,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 // A beta lists what that beta added, a release everything its betas added; versions the player skipped are included too.
 @SboModule
 object SettingsChanges {
-    private val current: ModVersion? by lazy { ModVersion.parse(SBOKotlin.version) }
+    private val current: ModVersion? by lazy { ModVersion.parse(SBO.version) }
 
     // Settings with a "since" after this one are listed, null when there is nothing to list (a new installation)
     private var after: ModVersion? = null
@@ -28,17 +29,17 @@ object SettingsChanges {
     fun init() {
         val current = current ?: return
         val data = DataManager.sboData
-        if (data.settingsVersion != SBOKotlin.version) {
+        if (data.settingsVersion != SBO.version) {
             val last = ModVersion.parse(data.settingsVersion)
             if (last == null && !Settings.existed) {
                 // A new install, every setting is new so none is
-                data.settingsPreviousVersion = SBOKotlin.version
+                data.settingsPreviousVersion = SBO.version
             } else {
                 data.settingsPreviousVersion = data.settingsVersion
                 // Only what arrived since the version the player ran, a setting turned back on isn't turned off again
                 if (General.disableNewSettings) turnOffNew(last ?: current.lineStart, current)
             }
-            data.settingsVersion = SBOKotlin.version
+            data.settingsVersion = SBO.version
             data.save()
         }
         val previous = ModVersion.parse(data.settingsPreviousVersion)
@@ -58,10 +59,13 @@ object SettingsChanges {
         if (turnedOff.isEmpty()) return
         turnedOff.forEach { switchTo(it, false) }
         Settings.save()
-        SBOKotlin.logger.info("Turned off {} new settings: {}", turnedOff.size, turnedOff.joinToString { it.id })
+        SBO.logger.info("Turned off {} new settings: {}", turnedOff.size, turnedOff.joinToString { it.id })
     }
 
     private fun hits() = after?.let { after -> current?.let { newSettings(Settings, after, it) } }.orEmpty()
+
+    /** The names of the settings new since the last update, newest first. Empty on a new install. */
+    fun newSettingNames(): List<String> = hits().mapNotNull { (it.element as? ConfigEntry<*>)?.name?.stripFormatting() }
 
     /** null while there is nothing new. [force] opens the settings on it even after it was seen once. */
     fun whatsNew(force: Boolean = false): WhatsNew? {
@@ -69,16 +73,16 @@ object SettingsChanges {
         if (hits.isEmpty()) return null
         val data = DataManager.sboData
         return WhatsNew(
-            title = "What's New in ${SBOKotlin.version}",
+            title = "What's New in ${SBO.version}",
             text = "The settings added since your last update. Each one says what it does and can be switched right here, " +
                 "Enable all and Disable all switch every new feature at once. Click where a setting is (under its name) to see it in its category.",
             hits = hits,
-            openFirst = force || data.whatsNewOpenedVersion != SBOKotlin.version,
-            seen = data.whatsNewOpenedVersion == SBOKotlin.version,
+            openFirst = force || data.whatsNewOpenedVersion != SBO.version,
+            seen = data.whatsNewOpenedVersion == SBO.version,
             extra = General.entries.firstOrNull { it.id == "disableNewSettings" },
             onOpened = {
-                if (data.whatsNewOpenedVersion != SBOKotlin.version) {
-                    data.whatsNewOpenedVersion = SBOKotlin.version
+                if (data.whatsNewOpenedVersion != SBO.version) {
+                    data.whatsNewOpenedVersion = SBO.version
                     data.save()
                 }
             },
@@ -88,15 +92,15 @@ object SettingsChanges {
     /** Once per version, after joining SkyBlock: a chat message that opens What's New. */
     fun announce() {
         val data = DataManager.sboData
-        if (data.whatsNewChatVersion == SBOKotlin.version) return
-        data.whatsNewChatVersion = SBOKotlin.version
+        if (data.whatsNewChatVersion == SBO.version) return
+        data.whatsNewChatVersion = SBO.version
         data.save()
         val count = hits().size
         // Not needed once the settings were opened, they showed What's New already
-        if (count == 0 || data.whatsNewOpenedVersion == SBOKotlin.version) return
+        if (count == 0 || data.whatsNewOpenedVersion == SBO.version) return
         val settings = if (count == 1) "1 new setting" else "$count new settings"
         Chat.clickableChat(
-            "§6[SBO] §e$settings in §a${SBOKotlin.version}§e, see what they do and switch them off if you like. §b[Click]",
+            "§6[SBO] §e$settings in §a${SBO.version}§e, see what they do and switch them off if you like. §b[Click]",
             "§eOpen What's New in the SBO settings"
         ) { mc.schedule { HubGui.openSettings(whatsNew = true) } }
     }

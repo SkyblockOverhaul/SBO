@@ -6,7 +6,7 @@ import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.player.Player
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.settings.categories.RareMobs
@@ -34,11 +34,11 @@ import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
-import net.sbo.mod.settings.categories.General
 import kotlin.math.roundToInt
 import net.sbo.mod.utils.Player as SboPlayer
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.ChatSettings
 
 @SboModule
 object DianaMobDetect {
@@ -191,7 +191,7 @@ object DianaMobDetect {
 
     private fun parseStarFromName(name: String): Boolean = name.contains("") || name.contains("✯") // mf rework update changed the shuriken icon to depend on resourcepack. still check for legacy to keep compatibility with RitualPractice
 
-    private fun shouldAlertForMob(name: String) = RareMob.fromName(name) != null && (RareMobs.hpAlert > 0.0 || RareMobs.soundHpAlert > 0.0)
+    private fun shouldAlertForMob(name: String) = RareMob.fromName(name) != null && RareMobs.lowHpAlert && (RareMobs.hpAlert > 0.0 || RareMobs.soundHpAlert > 0.0)
 
     fun Entity.toDebugString(): String {
         val livingEntity = this as? LivingEntity
@@ -269,7 +269,7 @@ object DianaMobDetect {
             }
 
             if (rare != null) announceCocoon(rare, wasShared)
-            General.HiddenMessage.COCOON !in General.hideMessages
+            ChatSettings.HiddenMessage.COCOON !in ChatSettings.hideMessages
         }
 
         Register.onTick {

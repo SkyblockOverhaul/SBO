@@ -3,7 +3,9 @@ package net.sbo.mod.settings.categories
 import net.sbo.mod.config.Category
 
 object Keybinds : Category("Keybinds") {
-    override val description = "Every SBO key. Click a key and press the new one (or a mouse button), Escape unbinds it. They used to be in Minecraft's Controls, your keys from there were taken over."
+    override val description = "Every SBO key. Click a key and press the new one (or a mouse button), Escape unbinds it."
+    override val section = "SBO"
+    override val sharedByDefault = false
 
     init {
         sub {
@@ -38,7 +40,7 @@ object Keybinds : Category("Keybinds") {
     }
 
     var clearRareMobWorldWaypointsKey by keybind {
-        this.name = literal("Clear Rare Mob and World Waypoints")
+        this.name = literal("Clear Waypoints")
         this.description = literal("Removes every rare mob and world waypoint.")
     }
 

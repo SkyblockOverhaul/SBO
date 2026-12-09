@@ -2,7 +2,7 @@ package net.sbo.mod.diana.burrows
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.collection.TimeLimitedSet
@@ -89,8 +89,8 @@ object BurrowMap {
     private fun askCollecting() {
         state = State.ASKING
         SboApi.burrowsCollecting()
-            .toJsonObject { body -> SBOKotlin.mc.execute { answered(body.getBoolean("collecting")) } }
-            .error { SBOKotlin.mc.execute { answered(false) } }
+            .toJsonObject { body -> SBO.mc.execute { answered(body.getBoolean("collecting")) } }
+            .error { SBO.mc.execute { answered(false) } }
     }
 
     private fun answered(collecting: Boolean) {
@@ -107,7 +107,7 @@ object BurrowMap {
         sending = true
         SboApi.burrowUpload(json.encodeToString(Upload(batch)))
             .toJsonObject { body ->
-                SBOKotlin.mc.execute {
+                SBO.mc.execute {
                     sending = false
                     failures = 0
                     // Collection ended, or the key was refused: stop until the next check
@@ -115,7 +115,7 @@ object BurrowMap {
                 }
             }
             .error {
-                SBOKotlin.mc.execute {
+                SBO.mc.execute {
                     sending = false
                     // Backend down or refusing the batch: stop until the next check instead of sending it every minute
                     if (++failures >= MAX_FAILURES) {

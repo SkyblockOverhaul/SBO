@@ -3,7 +3,7 @@ package net.sbo.mod.utils.game
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.data.HypixelBazaarResponse
@@ -60,7 +60,7 @@ object ItemPrices {
                 priceDataBazaar = it
                 DianaLoot.updateLines()
             }.error { error ->
-                SBOKotlin.logger.error("Unexpected error while fetching Bazaar item prices", error)
+                SBO.logger.error("Unexpected error while fetching Bazaar item prices", error)
             }
     }
 
@@ -71,7 +71,7 @@ object ItemPrices {
                 priceDataAh = json.asSequence().flatMap { it.entries }.associate { it.key to it.value["price"]!! }
                 DianaLoot.updateLines()
             }.error { error ->
-                SBOKotlin.logger.error("Unexpected error while fetching AH item prices", error)
+                SBO.logger.error("Unexpected error while fetching AH item prices", error)
             }
     }
 

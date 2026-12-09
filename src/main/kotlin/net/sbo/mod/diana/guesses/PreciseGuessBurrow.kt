@@ -1,7 +1,7 @@
 package net.sbo.mod.diana.guesses
 
 import net.minecraft.core.particles.ParticleTypes
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.diana.burrows.ChainTracker
@@ -23,6 +23,7 @@ import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 import kotlin.math.*
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.Spade
 
 /**
  * Guesses the burrow the spade points at from its dripping lava trail, see [SpadeCurve]. Measured in game this gives the
@@ -78,7 +79,7 @@ object PreciseGuessBurrow {
 
     fun init() {
         Register.onTick {
-            sentLook = SBOKotlin.mc.player?.let { lookOf(it.yRot, it.xRot) }
+            sentLook = SBO.mc.player?.let { lookOf(it.yRot, it.xRot) }
             removeGuessesWithoutParticles()
             restoreTitle()
         }
@@ -102,7 +103,7 @@ object PreciseGuessBurrow {
     private fun removeGuessesWithoutParticles() {
         val guesses = WaypointManager.getWaypointsOfType("guess")
         // Where the server saw you while the particles showed, not where you are: after a teleport they didn't yet
-        val shownFrom = if (guesses.isEmpty() || !Burrows.spadeGuess || !Burrows.closeBurrowDetection || !World.isInHub()) null
+        val shownFrom = if (guesses.isEmpty() || !Spade.spadeGuess || !Burrows.closeBurrowDetection || !World.isInHub()) null
             else BurrowParticleClock.shownFrom()
         if (shownFrom == null) {
             ticksInParticleRange.clear()
@@ -128,7 +129,7 @@ object PreciseGuessBurrow {
 
     @SboEvent
     fun onWorldChange(event: WorldChangeEvent) {
-        if (!Burrows.spadeGuess) return
+        if (!Spade.spadeGuess) return
         this.particleLocations.clear()
         throwGuess = null
         ownsThrowGuess = false
@@ -139,16 +140,12 @@ object PreciseGuessBurrow {
     @SboEvent
     fun onReceiveParticle(event: ParticleReceiveEvent) {
         val packet = event.packet
-        if (!Burrows.spadeGuess || !World.isInHub()) return
+        if (!Spade.spadeGuess || !World.isInHub()) return
         if (packet.particle.type != ParticleTypes.DRIPPING_LAVA || packet.count != 2 || packet.maxSpeed != -0.5f) return
         val currLoc = SboVec(packet.x, packet.y, packet.z)
         val now = System.nanoTime()
         this.lastLavaParticle = now
         if (now - lastGuessTime > SPADE_WINDOW) return
-        if (!Burrows.curveSpadeGuess) {
-            oldGuess(currLoc)
-            return
-        }
 
         if (this.particleLocations.isNotEmpty()) {
             val distToLast = this.particleLocations.last().distanceTo(currLoc)
@@ -170,10 +167,10 @@ object PreciseGuessBurrow {
 
     @SboEvent
     fun onUseSpade(event: PlayerInteractEvent) {
-        if (!Burrows.spadeGuess || !World.isInHub()) return
+        if (!Spade.spadeGuess || !World.isInHub()) return
         val action = event.action
         if (action != "useItem" && action != "useBlock") return
-        val player = SBOKotlin.mc.player
+        val player = SBO.mc.player
         val item = player?.mainHandItem
         if (item?.isEmpty == true) return
         if (item == null) return
@@ -184,7 +181,7 @@ object PreciseGuessBurrow {
             event.isCanceled = true
             return
         }
-        if (Burrows.curveSpadeGuess && this.particleLocations.isEmpty() && now - lastGuessTime < DOUBLE_CLICK) return
+        if (this.particleLocations.isEmpty() && now - lastGuessTime < DOUBLE_CLICK) return
         BurrowDetector.pendingUseSpadeTitle?.let { titleBeforeUse = it }
         BurrowDetector.pendingUseSpadeTitle = null
         SpadeGuessOptimizer.onUseSpade()
@@ -196,24 +193,6 @@ object PreciseGuessBurrow {
         throwGuessFits = false
         ownsThrowGuess = false
         curve = null
-    }
-
-    /** The spade guess from before the curve guess, a cubic fit of the particles, used with [Burrows.curveSpadeGuess] off. */
-    private fun oldGuess(currLoc: SboVec) {
-        if (this.particleLocations.isEmpty()) {
-            this.particleLocations.add(currLoc)
-            return
-        }
-
-        val distToLast = this.particleLocations.last().distanceTo(currLoc)
-        if (distToLast > 3 || distToLast == 0.0) return
-        this.particleLocations.add(currLoc)
-
-        val guessPosition = this.guessBurrowLocation() ?: return
-        val guess = guessPosition.down(0.5).roundLocationToBlock()
-        WaypointManager.addSpadeGuess(guess)
-        ChainTracker.onSpadeGuess(guess)
-        throwEye?.let { SpadeGuessOptimizer.onSpadeGuess(it, guess) }
     }
 
     /**

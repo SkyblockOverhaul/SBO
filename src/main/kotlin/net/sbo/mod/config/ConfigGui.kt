@@ -1,3 +1,9 @@
+/*
+ * Copyright 2026 Saotzuri and SkyblockOverhaul contributors
+ * Licensed under the Apache License, Version 2.0
+ * See LICENSE in the project root.
+ */
+
 package net.sbo.mod.config
 
 import com.mojang.blaze3d.platform.InputConstants
@@ -35,6 +41,9 @@ import java.math.RoundingMode
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
+import kotlin.math.roundToInt
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.ScreenBack
 
 object ConfigGui {
     private val STYLES = listOf("sbo:ui/config/config.css", SboLook.STYLE)
@@ -42,7 +51,7 @@ object ConfigGui {
     /**
      * @param onBack run by the back button, no back button when null
      * @param whatsNew the What's New page, opened first when it asks for that and there is no [page] or [query]
-     * @param page the category to open on, the home page when null
+     * @param page the category to open on, the first category when null
      * @param query typed into the search
      * @param focus the setting to scroll to and mark. Its category opens unless [page] is given
      * @param escapeBack Escape runs [onBack] instead of closing the screen
@@ -58,7 +67,7 @@ object ConfigGui {
         escapeBack: Boolean = false,
     ) {
         val start = page ?: focus?.let { categoryOf(config, it) }
-        GuiLib.open(app(config, title, onBack, whatsNew, start, query, focus, escapeBack), STYLES, title)
+        ScreenBack.open { GuiLib.open(app(config, title, onBack, whatsNew, start, query, focus, escapeBack), STYLES, title) }
     }
 
     /** The setting with the id [id] anywhere in [config]. Null when there is none. */
@@ -78,7 +87,18 @@ object ConfigGui {
         query: String = "",
         focus: ConfigElement? = null,
         escapeBack: Boolean = false,
-    ) = component(title) { App(AppProps(config, onBack, whatsNew?.takeIf { it.hits.isNotEmpty() }, page, query, focus, escapeBack)) }
+    ) = LeftAt().let { left ->
+        component(title) { App(AppProps(config, onBack, whatsNew?.takeIf { it.hits.isNotEmpty() }, page, query, focus, escapeBack, left)) }
+    }
+}
+
+/**
+ * Where the screen was left. Escape on a screen opened from the settings sets this screen again, see [ScreenBack],
+ * and it renders new. It then opens on the page it was left on instead of its start page.
+ */
+private class LeftAt {
+    var page: Category? = null
+    var showNew = false
 }
 
 private class Ui(
@@ -86,23 +106,35 @@ private class Ui(
     val show: (Category, ConfigElement) -> Unit,
     /** Shows [ConfigElement] wherever it is, used by the requirement links. */
     val jump: (ConfigElement) -> Unit,
-    val collapsed: Set<String>,
-    val toggle: (String) -> Unit,
     /** Opens [StringsEntry] in the big editor. */
     val edit: (StringsEntry) -> Unit,
     /** Runs the action right away, or after the player accepted the [ConfigEntry.warning] when there is one. */
     val confirm: (ConfigEntry<*>, () -> Unit) -> Unit,
+    /** Shows what [ConfigElement] does in the panel on the right while the mouse is on it. */
+    val hover: (ConfigElement) -> Unit,
+    /** The mouse left [ConfigElement]. The panel goes back to the picked one. */
+    val unhover: (ConfigElement) -> Unit,
+    /** Picks [ConfigElement] for the panel, or unpicks it when it is picked already. It stays until another one is picked. */
+    val select: (ConfigElement) -> Unit,
+    /** Empties the panel when nothing is hovered. */
+    val unselect: () -> Unit,
+    /** A switch was turned on. A feature with options then opens in the panel. */
+    val turnedOn: (ConfigEntry<*>) -> Unit,
 )
+
+/** The setting in the panel and the page it was picked on. It only shows while that page is open. */
+private class Pick(val view: Any?, val element: ConfigElement)
 
 private class PendingWarning(val entry: ConfigEntry<*>, val accept: () -> Unit)
 
 private val UiContext = createContext<Ui?>(null, "ConfigUi")
 
 /**
- * @property startPage the category shown first, the home page when null
+ * @property startPage the category shown first, the first category when null
  * @property startQuery typed into the search when the screen opens
  * @property focus the setting scrolled to and marked when the screen opens
  * @property escapeBack Escape runs onBack instead of closing the screen
+ * @property left the page it was left on, see [LeftAt]
  */
 private data class AppProps(
     val config: Config,
@@ -112,43 +144,60 @@ private data class AppProps(
     val startQuery: String,
     val focus: ConfigElement? = null,
     val escapeBack: Boolean = false,
+    val left: LeftAt = LeftAt(),
 )
 
-private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, startPage, startQuery, focus, escapeBack) ->
+private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, startPage, startQuery, focus, escapeBack, left) ->
     val hasGeneral = config.elements.isNotEmpty()
-    // null is the home page with every category below each other
-    var page by useState(startPage)
+    // No All Settings page, it opens on the first category
+    val returned by useState(left.page != null)
+    var page by useState(left.page ?: startPage ?: config.children.firstOrNull())
     // What's New is shown instead of the page while this is on
-    var showNew by useState(startPage == null && startQuery.isEmpty() && whatsNew?.openFirst == true)
+    var showNew by useState(if (returned) left.showNew else startPage == null && startQuery.isEmpty() && whatsNew?.openFirst == true)
+    left.page = page
+    left.showNew = showNew
     // The count only marks it as not looked at yet
     var newSeen by useState(whatsNew?.seen == true)
-    var query by useState(startQuery)
+    var query by useState(if (returned) "" else startQuery)
     var target by useState<ConfigElement?>(null)
     var editing by useState<StringsEntry?>(null)
     var warning by useState<PendingWarning?>(null)
-    var collapsed by useState<Set<String>>(DataManager.sboData.collapsedSettings.toSet())
+    var picked by useState<Pick?>(null)
+    var hovered by useState<Pick?>(null)
+    var savesOpen by useState(false)
+    var configName by useStateLazy {
+        val name = DataManager.sboData.configName
+        runCatching { config.ensureSaved(name) }.onFailure { Category.logger.error("Could not save the preset {}", name, it) }
+        name
+    }
+
+    fun applyConfigName(name: String) {
+        configName = name
+        DataManager.sboData.configName = name
+        DataManager.sboData.save()
+    }
     val revision = useState(0)
     val body = useElementRef()
     useSboScale()
     useSboTheme("settings")
 
-    fun setCollapsed(keys: Set<String>) {
-        collapsed = keys
-        DataManager.sboData.collapsedSettings = keys.toMutableSet()
-        DataManager.sboData.save()
+    val view: Any? = when {
+        query.isNotBlank() -> SEARCH_VIEW
+        showNew -> NEW_VIEW
+        else -> page
     }
+    val shown = (picked?.takeIf { it.view == view } ?: hovered?.takeIf { it.view == view })?.element
 
     fun show(category: Category, element: ConfigElement) {
-        // The home page has it too, so that stays
-        if (page != null) page = category
+        page = category
         showNew = false
         query = ""
-        target = element
-        // Jumping from the search into a collapsed sub opens it
-        collapseKeyOf(category, element)?.let { setCollapsed(collapsed - it) }
+        val root = (element as? ConfigEntry<*>)?.let { nesting(category).root(it) } ?: element
+        target = root
+        picked = Pick(category, root)
     }
 
-    val ui = useMemo(collapsed) {
+    val ui = useMemo(view) {
         Ui(
             changed = {
                 revision.update { it + 1 }
@@ -162,10 +211,16 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                     show(category, offSub ?: element)
                 }
             },
-            collapsed = collapsed,
-            toggle = { key -> setCollapsed(if (key in collapsed) collapsed - key else collapsed + key) },
             edit = { editing = it },
             confirm = { entry, action -> if (entry.warning == null) action() else warning = PendingWarning(entry, action) },
+            hover = { if (hovered?.element !== it || hovered?.view != view) hovered = Pick(view, it) },
+            unhover = { if (hovered?.element === it) hovered = null },
+            select = { picked = if (picked?.element === it && picked?.view == view) null else Pick(view, it) },
+            unselect = { picked = null },
+            turnedOn = { entry ->
+                val nesting = categoryOf(config, entry)?.let(::nesting)
+                if (nesting != null && entry !in nesting.parent && nesting.children.containsKey(entry)) picked = Pick(view, entry)
+            },
         )
     }
     val hits = useMemo(query, revision.value) { search(config, query) }
@@ -175,7 +230,7 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
     useEffect { onCleanup { config.save() } }
     useEscapeBack(searching) { query = "" }
     useEscapeBack(escapeBack && onBack != null && !searching) { onBack?.invoke() }
-    useEffect { focus?.let(ui.jump) }
+    useEffect { if (!returned) focus?.let(ui.jump) }
     useEffect(page, searching, showNew) { body.current?.scrollTop = 0f }
     useEffect(showNew) {
         if (!showNew) return@useEffect
@@ -212,7 +267,11 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                         button(className = "cfg-search-clear", title = "Clear the search", onClick = { query = "" }) { +"✕" }
                     }
                 }
-                button(className = "cfg-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
+                button(className = "cfg-saves-button", title = "Switch, make and share setting presets", onClick = { savesOpen = true }) {
+                    span(className = "cfg-saves-label") { +"Preset:" }
+                    span(className = "cfg-saves-name") { +configName }
+                }
+                closeButton("cfg-close") { GuiLib.close() }
             }
 
             div(className = "cfg-main") {
@@ -228,10 +287,18 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                                 if (!newSeen) span(className = "cfg-count") { +whatsNew.hits.size.toString() }
                             }
                         }
-                        categoryLink("home", "All Settings", page == null && !showNew && !searching, hits.size, searching, home = true) {
-                            page = null
-                            showNew = false
-                            query = ""
+                        // Recommended features that are off, the link goes away once they are all on
+                        val recommended = recommendedOff(config)
+                        if (recommended.isNotEmpty() || page === RecommendedPage) {
+                            val classes = listOfNotNull("cfg-category", "home", "active".takeIf { page === RecommendedPage && !showNew && !searching }).joinToString(" ")
+                            button(className = classes, key = "cat:recommended", onClick = {
+                                page = RecommendedPage
+                                showNew = false
+                                query = ""
+                            }) {
+                                span(className = "cfg-category-name") { +"Recommended" }
+                                if (recommended.isNotEmpty()) span(className = "cfg-count") { +recommended.size.toString() }
+                            }
                         }
                         if (hasGeneral) {
                             categoryLink(config.id, "General", page === config && !showNew && !searching, hits.count { it.path.size == 1 }, searching) {
@@ -240,7 +307,12 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                                 query = ""
                             }
                         }
+                        var section = ""
                         config.children.forEach { category ->
+                            if (category.section.isNotEmpty() && category.section != section) {
+                                div(className = "cfg-section", key = "section:${category.section}") { +category.section }
+                            }
+                            section = category.section
                             val count = hits.count { it.path.getOrNull(1) === category }
                             categoryLink(category.id, category.name, page === category && !showNew && !searching, count, searching) {
                                 page = category
@@ -251,17 +323,22 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                     }
                 }
 
-                scroll(className = "cfg-body guilib-autohide", ref = body) {
+                // A click on empty space unpins the panel, tiles and rows stop their clicks before they get here
+                scroll(className = "cfg-body guilib-autohide", ref = body, onClick = { ui.unselect() }) {
                     when {
                         searching -> results(query, hits, revision.value)
                         showNew && whatsNew != null -> whatsNewPage(whatsNew, revision.value, ui)
-                        page == null -> home(config, hasGeneral, revision.value, target, ui) { page = it }
+                        page === RecommendedPage -> recommendedPage(config, revision.value, ui)
                         page === config -> {
                             h1(className = "cfg-page-title") { +"General" }
-                            elements(config, revision.value, target, ui)
+                            featureGroups(config, revision.value, target, picked?.element, ui)
                         }
-                        else -> page?.let { categoryPage(it, revision.value, target, ui) }
+                        else -> page?.let { categoryPage(it, revision.value, target, picked?.element, ui) }
                     }
+                }
+
+                aside(className = "cfg-details") {
+                    scroll(className = "cfg-details-scroll guilib-autohide") { details(config, shown, revision.value, ui) }
                 }
             }
 
@@ -271,6 +348,11 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                     ui.changed()
                 })
             }
+
+            if (savesOpen) PresetsMenu(PresetsMenuProps(config, configName, onClose = { savesOpen = false }, onSwitched = { name ->
+                applyConfigName(name)
+                ui.changed()
+            }, onRenamed = { from, to -> if (from == configName) applyConfigName(to) }))
 
             val pending = warning
             modal(open = pending != null, onClose = { warning = null }, className = "cfg-warning") {
@@ -297,12 +379,10 @@ private fun NodeBuilder.categoryLink(
     active: Boolean,
     count: Int,
     searching: Boolean,
-    home: Boolean = false,
     onClick: () -> Unit,
 ) {
     val classes = listOfNotNull(
         "cfg-category",
-        "home".takeIf { home },
         "active".takeIf { active },
         "no-hits".takeIf { searching && count == 0 },
     ).joinToString(" ")
@@ -310,6 +390,32 @@ private fun NodeBuilder.categoryLink(
         span(className = "cfg-category-name") { +label }
         if (searching && count > 0) span(className = "cfg-count") { +count.toString() }
     }
+}
+
+// The Recommended page, only a marker for the page state, it has no settings of its own
+private object RecommendedPage : Category("sbo:recommended")
+
+private fun recommendedOff(config: Category): List<BooleanEntry> =
+    allCategories(config).asSequence().flatMap { it.entries }.filterIsInstance<BooleanEntry>().filter { it.recommended && !it.value }.toList()
+
+private fun allCategories(category: Category): List<Category> = listOf(category) + category.children.flatMap(::allCategories)
+
+private fun NodeBuilder.recommendedPage(config: Category, revision: Int, ui: Ui) {
+    h1(className = "cfg-page-title") { +"Recommended" }
+    val off = recommendedOff(config)
+    if (off.isEmpty()) {
+        description("You use every feature we recommend.", "cfg-page-description")
+        return
+    }
+    description("Features we think every Diana player should use. You have these turned off.", "cfg-page-description")
+    div(className = "cfg-new-actions") {
+        button(className = "cfg-button", title = "Turn every feature below on", onClick = {
+            // Settings with a warning are only turned on one at a time, after their popup
+            off.forEach { if (it.warning == null) it.set(true) }
+            ui.changed()
+        }) { +"Enable all" }
+    }
+    off.forEach { Row(RowProps(it, revision, false), key = "rec:${it.id}") }
 }
 
 // The settings added since the last version, with switches for all of them at once
@@ -341,75 +447,137 @@ private fun NodeBuilder.whatsNewPage(whatsNew: WhatsNew, revision: Int, ui: Ui) 
     }
 }
 
-// Every category below each other, so all settings can be scrolled through at once; a title opens the category alone
-private fun NodeBuilder.home(config: Config, hasGeneral: Boolean, revision: Int, target: ConfigElement?, ui: Ui, open: (Category) -> Unit) {
-    if (hasGeneral) {
-        div(className = "cfg-home-section", key = "home:${config.id}") {
-            h1(className = "cfg-page-title cfg-home-title", title = "Show only General", onClick = { _ -> open(config) }) { +"General" }
-            elements(config, revision, target, ui)
-        }
-    }
-    config.children.forEach { category ->
-        div(className = "cfg-home-section", key = "home:${category.id}") {
-            h1(className = "cfg-page-title cfg-home-title", title = "Show only ${category.name}", onClick = { _ -> open(category) }) { +category.name }
-            if (category.description.isNotEmpty()) description(category.description, "cfg-page-description")
-            elements(category, revision, target, ui)
-            category.children.forEach { child ->
-                h2(className = "cfg-child-category", key = "child:${child.id}") { +child.name }
-                elements(child, revision, target, ui)
-            }
-        }
-    }
-}
+private const val SEARCH_VIEW = "search"
+private const val NEW_VIEW = "new"
 
-private fun NodeBuilder.categoryPage(category: Category, revision: Int, target: ConfigElement?, ui: Ui) {
+private fun NodeBuilder.categoryPage(category: Category, revision: Int, target: ConfigElement?, picked: ConfigElement?, ui: Ui) {
     h1(className = "cfg-page-title") { +category.name }
     if (category.description.isNotEmpty()) description(category.description, "cfg-page-description")
-    elements(category, revision, target, ui)
+    featureGroups(category, revision, target, picked, ui)
     category.children.forEach { child ->
         h2(className = "cfg-child-category", key = "child:${child.id}") { +child.name }
-        elements(child, revision, target, ui)
+        featureGroups(child, revision, target, picked, ui)
     }
 }
 
-private fun NodeBuilder.elements(category: Category, revision: Int, target: ConfigElement?, ui: Ui) {
-    var hidden = false
-    category.elements.forEachIndexed { i, element ->
-        when (element) {
-            is Sub -> {
-                hidden = false
-                if (!element.condition()) return@forEachIndexed
-                val key = collapseKey(category, element)
-                SubHeader(SubHeaderProps(element, element.enabled, key, ui), key = "${category.id}:sub:$i")
-                hidden = element.toggleable && (!element.enabled || key in ui.collapsed)
+/** The settings of [category] split at every [Sub]. The first group holds what comes before the first sub. */
+private fun groups(category: Category): List<List<ConfigElement>> {
+    val groups = mutableListOf<MutableList<ConfigElement>>()
+    for (element in category.elements) {
+        if (element is Sub || groups.isEmpty()) groups.add(mutableListOf())
+        groups.last().add(element)
+    }
+    return groups
+}
+
+/**
+ * Which setting sits under which in a category. A setting sits under the nearest setting before it in its group
+ * that one of its requirements names. Those are its options. They only show in the panel of the setting they sit under.
+ */
+private class Nesting(category: Category) {
+    val parent: Map<ConfigEntry<*>, ConfigElement>
+    val children: Map<ConfigElement, List<ConfigEntry<*>>>
+
+    init {
+        val parents = LinkedHashMap<ConfigEntry<*>, ConfigElement>()
+        for (group in groups(category)) {
+            val panels = group.filterIsInstance<Button>().filter { it.panel }.associateBy { it.title }
+            val entries = group.filterIsInstance<ConfigEntry<*>>()
+            entries.forEachIndexed { i, entry ->
+                val parent = entry.under?.let(panels::get) ?: entries.subList(0, i).lastOrNull { needs(entry, it) }
+                parent?.let { parents[entry] = it }
             }
-            is Button -> if (!hidden && element.condition()) Row(RowProps(element, revision, element === target), key = "${category.id}:btn:$i")
-            is ConfigEntry<*> -> if (!hidden) Row(RowProps(element, revision, element === target), key = "${category.id}:${element.id}")
+        }
+        parent = parents
+        children = parents.entries.groupBy({ it.value }, { it.key })
+    }
+
+    /** The feature on the page that [entry] is an option of, [entry] itself when it is on the page. */
+    fun root(entry: ConfigEntry<*>): ConfigElement =
+        generateSequence<ConfigElement>(entry) { (it as? ConfigEntry<*>)?.let(parent::get) }.last()
+
+    /** Every option under [element] with how deep it sits, 1 for its own options. */
+    fun options(element: ConfigElement, depth: Int = 1): List<Pair<ConfigEntry<*>, Int>> =
+        children[element].orEmpty().flatMap { listOf(it to depth) + options(it, depth + 1) }
+
+    private fun needs(entry: ConfigEntry<*>, other: ConfigEntry<*>) =
+        entry.requirements.any { requirement -> requirement.conditions.any { it.entry === other } }
+}
+
+private val nestings = HashMap<Category, Nesting>()
+
+/** Built once per category. The settings never change while the game runs. */
+private fun nesting(category: Category) = nestings.getOrPut(category) { Nesting(category) }
+
+/** Every group as a title and a grid of its features. Their options are not in the grid, they are in the panel. */
+private fun NodeBuilder.featureGroups(category: Category, revision: Int, target: ConfigElement?, picked: ConfigElement?, ui: Ui) {
+    val nesting = nesting(category)
+    groups(category).forEachIndexed { g, group ->
+        val sub = group.first() as? Sub
+        if (sub != null && !sub.condition()) return@forEachIndexed
+        val features = group.filter {
+            when (it) {
+                is Sub -> false
+                is Button -> it.condition()
+                is ConfigEntry<*> -> it !in nesting.parent
+            }
+        }
+        if (features.isEmpty() && sub?.toggleable != true) return@forEachIndexed
+        div(className = "cfg-group", key = "${category.id}:group:$g") {
+            if (sub != null) SubHeader(SubHeaderProps(sub, sub.enabled, ui), key = "${category.id}:sub:$g")
+            if (sub?.toggleable == true && !sub.enabled) return@div
+            div(className = "cfg-grid") {
+                packed(features).forEach { feature ->
+                    val options = nesting.options(feature).map { it.first }
+                    val disabled = options.count { switchable(it) && !isOn(it) }
+                    Tile(TileProps(feature, revision, feature === target, feature === picked, options.size, disabled), key = "${category.id}:tile:${System.identityHashCode(feature)}")
+                }
+            }
         }
     }
+}
+
+/** Sliders, text and lists need the room of both grid columns. */
+private fun isWide(element: ConfigElement) = element is ConfigEntry<*> && element !is BooleanEntry && element !is ColorEntry
+
+/**
+ * [features] in their order, except that a wide one waits while a row holds only one narrow one.
+ * The next narrow one fills that row first, so the grid has no gaps.
+ */
+private fun packed(features: List<ConfigElement>): List<ConfigElement> {
+    val out = mutableListOf<ConfigElement>()
+    val waiting = mutableListOf<ConfigElement>()
+    var rowOpen = false
+    for (feature in features) {
+        when {
+            !isWide(feature) -> {
+                out.add(feature)
+                rowOpen = !rowOpen
+                if (!rowOpen) {
+                    out.addAll(waiting)
+                    waiting.clear()
+                }
+            }
+            rowOpen -> waiting.add(feature)
+            else -> out.add(feature)
+        }
+    }
+    out.addAll(waiting)
+    return out
 }
 
 // enabled is part of the props so the header redraws when the sub is switched
-private data class SubHeaderProps(val sub: Sub, val enabled: Boolean, val key: String, val ui: Ui)
+private data class SubHeaderProps(val sub: Sub, val enabled: Boolean, val ui: Ui)
 
 // A sub without a title only separates, there is nothing to click or switch
-private val SubHeader = component<SubHeaderProps>("ConfigSub") { (sub, enabled, key, ui) ->
-    val collapsed = sub.toggleable && key in ui.collapsed
-    val classes = listOfNotNull(
-        "cfg-sub",
-        "collapsible".takeIf { sub.toggleable && enabled },
-        "collapsed".takeIf { collapsed || !enabled },
-        "off".takeIf { !enabled },
-    ).joinToString(" ")
-    div(className = classes, id = rowId(sub)) {
+private val SubHeader = component<SubHeaderProps>("ConfigSub") { (sub, enabled, ui) ->
+    val classes = listOfNotNull("cfg-sub", "collapsed".takeIf { !enabled }, "off".takeIf { !enabled }).joinToString(" ")
+    div(className = classes, id = rowId(sub), onMouseEnter = { if (sub.description.isNotEmpty()) ui.hover(sub) }) {
         if (sub.toggleable) {
             div(className = "cfg-sub-head") {
-                h2(className = "cfg-sub-title", onClick = if (enabled) { _ -> ui.toggle(key) } else null) {
-                    span(className = "cfg-chevron")
-                    +sub.title
-                }
-                // A small pill, a switch here looked like one more setting
-                button(
+                // Always open for now, the pill only shows on a sub that was turned off so it can be turned back on
+                h2(className = "cfg-sub-title") { +sub.title }
+                if (!enabled) button(
                     className = "cfg-sub-toggle",
                     title = if (enabled) "Turn off everything in ${sub.title}" else "Turn ${sub.title} back on",
                     onClick = {
@@ -419,22 +587,75 @@ private val SubHeader = component<SubHeaderProps>("ConfigSub") { (sub, enabled, 
                 ) { +if (enabled) "ON" else "OFF" }
             }
         }
-        if (sub.description.isNotEmpty()) description(sub.description, "cfg-sub-description")
+        // A titled sub's description is in the bar on the right
+        if (!sub.toggleable && sub.description.isNotEmpty()) description(sub.description, "cfg-sub-description")
     }
 }
 
-// By title, so it stays collapsed when settings are added or moved
-private fun collapseKey(category: Category, sub: Sub) = "${category.id}/${sub.title.stripFormatting()}"
+/**
+ * @property options how many options sit under it, they open in the panel
+ * @property picked shown in the panel right now
+ */
+/** @property disabled how many of its options are switches that are off */
+private data class TileProps(
+    val element: ConfigElement,
+    val revision: Int,
+    val highlighted: Boolean,
+    val picked: Boolean,
+    val options: Int,
+    val disabled: Int,
+)
 
-private fun collapseKeyOf(category: Category, element: ConfigElement): String? {
-    for (owner in listOf(category) + category.children) {
-        var current: Sub? = null
-        for (e in owner.elements) {
-            if (e is Sub) current = e.takeIf { it.title.isNotEmpty() && it.condition() }
-            if (e === element) return current?.let { collapseKey(owner, it) }
+/** A feature on a category page: its name and its control. A click opens it in the panel with its options. */
+private val Tile = component<TileProps>("ConfigTile") { (element, _, highlighted, picked, options, disabled) ->
+    val refresh = useForceUpdate()
+    val ui = useContext(UiContext) ?: return@component
+    val locked = element is ConfigEntry<*> && !element.requirementsMet(ignoreMasterToggle = true)
+    val wide = isWide(element)
+    val off = element is ConfigEntry<*> && switchable(element) && !isOn(element)
+    val classes = listOfNotNull(
+        "cfg-tile",
+        "off".takeIf { off },
+        "picked".takeIf { picked },
+        "highlighted".takeIf { highlighted },
+        "locked".takeIf { locked },
+        "wide".takeIf { wide },
+    ).joinToString(" ")
+    div(
+        className = classes,
+        id = rowId(element),
+        onClick = { e ->
+            e.stopPropagation()
+            ui.select(element)
+        },
+        onMouseEnter = { ui.hover(element) },
+        onMouseLeave = { ui.unhover(element) },
+    ) {
+        val recommendedOff = off && element.recommended
+        div(className = "cfg-tile-text") {
+            div(className = "cfg-tile-name") { +rowName(element) }
+            if (options > 0 || recommendedOff) {
+                div(className = "cfg-tile-options") {
+                    if (recommendedOff) span(className = "cfg-tile-recommended", title = "We recommend turning this on") { +"Recommended" }
+                    if (recommendedOff && options > 0) +" · "
+                    if (options > 0) +if (options == 1) "1 option" else "$options options"
+                    if (disabled > 0 && !off) +" · $disabled disabled"
+                }
+            }
+        }
+        if (element !is Button || !element.panel) {
+            div(className = "cfg-row-control", onClick = { e -> e.stopPropagation() }) {
+                when (element) {
+                    is Button -> button(className = "cfg-button", onClick = {
+                        element.onClick()
+                        ui.changed()
+                    }) { +(element.text ?: "Open") }
+                    is ConfigEntry<*> -> control(element, ui, refresh, locked)
+                    is Sub -> {}
+                }
+            }
         }
     }
-    return null
 }
 
 private fun NodeBuilder.results(query: String, hits: List<SearchHit>, revision: Int) {
@@ -446,9 +667,15 @@ private fun NodeBuilder.results(query: String, hits: List<SearchHit>, revision: 
     hits.groupBy { it.category }.forEach { (category, group) ->
         div(className = "cfg-result-group", key = "group:${category.id}") {
             h2(className = "cfg-result-category") { +placeName(group.first().path) }
-            group.forEach { hit ->
-                Row(RowProps(hit.element, revision, false, hit), key = "hit:${category.id}:${System.identityHashCode(hit.element)}")
+            val nesting = nesting(category)
+            val found = group.mapTo(HashSet()) { it.element }
+            fun parentOf(hit: SearchHit) = (hit.element as? ConfigEntry<*>)?.let { nesting.parent[it] }
+            fun NodeBuilder.hitRow(hit: SearchHit, depth: Int) {
+                Row(RowProps(hit.element, revision, false, hit, depth = depth), key = "hit:${category.id}:${System.identityHashCode(hit.element)}")
+                group.filter { parentOf(it) === hit.element }.forEach { hitRow(it, depth + 1) }
             }
+            // An option sits under its feature when that was found too, otherwise on its own
+            group.filter { parentOf(it)?.let { parent -> parent !in found } ?: true }.forEach { hitRow(it, 0) }
         }
     }
 }
@@ -463,33 +690,72 @@ private fun NodeBuilder.description(text: String, className: String) {
 
 private fun rowId(element: ConfigElement) = "cfg-row-${System.identityHashCode(element)}"
 
+/**
+ * @property depth how deep it sits under the feature in the panel
+ * @property inPanel an option in the panel. Hovering or clicking it keeps the panel as it is. Text, text lists and
+ *   dropdowns are too wide there next to their name, so they go below it.
+ * @property showNeeds shows what it needs while it is locked
+ * @property lastBranch the last option under its setting in the panel, its tree line ends at it
+ */
 private data class RowProps(
     val element: ConfigElement,
     val revision: Int,
     val highlighted: Boolean,
     val hit: SearchHit? = null,
+    val depth: Int = 0,
+    val inPanel: Boolean = false,
+    val showNeeds: Boolean = true,
+    val lastBranch: Boolean = false,
 )
 
-private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, hit) ->
+private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, hit, depth, inPanel, showNeeds, lastBranch) ->
     val refresh = useForceUpdate()
     val ui = useContext(UiContext) ?: return@component
 
     // Locked while a setting from depends(...) is off
     val locked = element is ConfigEntry<*> && !element.requirementsMet(ignoreMasterToggle = true)
-    val classes = listOfNotNull("cfg-row", "highlighted".takeIf { highlighted }, "locked".takeIf { locked }).joinToString(" ")
-    div(className = classes, id = rowId(element)) {
-        div(className = "cfg-row-text") {
+    val off = element is ConfigEntry<*> && switchable(element) && !isOn(element)
+    val classes = listOfNotNull(
+        "cfg-row",
+        "highlighted".takeIf { highlighted },
+        "locked".takeIf { locked },
+        "option".takeIf { inPanel },
+        "nested".takeIf { inPanel && depth > 0 },
+        "last".takeIf { inPanel && depth > 0 && lastBranch },
+        "stacked".takeIf { inPanel && isWide(element) && element !is NumberEntry<*> },
+        "option-hit".takeIf { hit != null && element is ConfigEntry<*> && element in nesting(hit.category).parent },
+        "off".takeIf { off },
+        "switch".takeIf { element is BooleanEntry },
+    ).joinToString(" ")
+    div(
+        className = classes,
+        id = if (inPanel) null else rowId(element),
+        style = if (depth > 0) "margin-left: ${depth * OPTION_INDENT}px" else null,
+        onClick = if (inPanel) null else { e ->
+            e.stopPropagation()
+            ui.select(element)
+        },
+        onMouseEnter = if (inPanel) null else { _ -> ui.hover(element) },
+        onMouseLeave = if (inPanel) null else { _ -> ui.unhover(element) },
+    ) {
+        val tip = rowDescription(element).takeIf { inPanel && it.isNotEmpty() }
+        div(className = "cfg-row-text", title = tip) {
             div(className = "cfg-row-name") { +rowName(element) }
+            if (off && element.recommended) {
+                div(className = "cfg-row-recommended", title = "We recommend turning this on") { +"Recommended" }
+            }
             if (hit != null) {
                 val place = listOfNotNull(placeName(hit.path), hit.sub?.title?.takeIf { it.isNotEmpty() }).joinToString(" › ")
                 // The setting is hidden on the page while its sub is off, so that jumps to the sub instead
                 val offSub = hit.sub?.takeIf { !it.enabled }
-                span(className = "cfg-row-place", title = "Show it in its category", onClick = { ui.show(hit.category, offSub ?: element) }) {
+                // An option is only on its feature's panel, the link opens that
+                val optionOf = (element as? ConfigEntry<*>)?.let { nesting(hit.category).parent[it] }
+                val title = if (optionOf != null) "Show it in the options of ${rowName(optionOf)}" else "Show it in its category"
+                span(className = "cfg-row-place", title = title, onClick = { ui.show(hit.category, offSub ?: element) }) {
+                    if (optionOf != null) span(className = "cfg-row-option-of") { +"Option of ${rowName(optionOf)} · " }
                     +if (offSub != null) "$place · off ↗" else "$place ↗"
                 }
             }
-            val text = rowDescription(element)
-            if (text.isNotEmpty()) description(text, "cfg-row-description")
             (element as? ConfigEntry<*>)?.caution?.let { caution ->
                 div(className = "cfg-row-caution") {
                     img(src = "sbo:ui/config/caution.svg", className = "cfg-row-caution-icon")
@@ -497,20 +763,95 @@ private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, h
                 }
             }
             // Only while it can't be used, otherwise it's just noise
-            if (locked) needs(element, ui)
+            if (locked && showNeeds) needs(element, ui)
         }
-        div(className = "cfg-row-control") {
+        div(className = "cfg-row-control", onClick = { e -> e.stopPropagation() }) {
             when (element) {
-                is Button -> button(className = "cfg-button", onClick = {
-                    element.onClick()
-                    ui.changed()
-                }) { +(element.text ?: "Open") }
+                is Button -> if (!element.panel) {
+                    button(className = "cfg-button", onClick = {
+                        element.onClick()
+                        ui.changed()
+                    }) { +(element.text ?: "Open") }
+                }
                 is ConfigEntry<*> -> control(element, ui, refresh, locked)
                 is Sub -> {}
             }
         }
     }
 }
+
+private const val OPTION_INDENT = 8
+
+/**
+ * The panel on the right: where the setting is, its switch, what it does and what it needs.
+ * Below that its options and a reset for it and its options.
+ */
+private fun NodeBuilder.details(config: Config, element: ConfigElement?, revision: Int, ui: Ui) {
+    if (element == null) {
+        div(className = "cfg-details-empty") { +"Click a setting to see what it does and change its options." }
+        return
+    }
+    val category = categoryOf(config, element)
+    val entry = element as? ConfigEntry<*>
+    val nesting = category?.let(::nesting)
+    val options = nesting?.options(element).orEmpty()
+    div(className = "cfg-details-card") {
+        val place = listOfNotNull(
+            category?.let { if (it === config) "General" else it.name },
+            entry?.sub?.title?.takeIf { it.isNotEmpty() },
+        ).joinToString(" › ")
+        if (place.isNotEmpty()) div(className = "cfg-details-path") { +place }
+        div(className = "cfg-details-head") {
+            div(className = "cfg-details-name") { +rowName(element) }
+            if (element is BooleanEntry) {
+                div(className = "cfg-row-control") { control(element, ui, {}, !element.requirementsMet(ignoreMasterToggle = true)) }
+            }
+        }
+        if (entry?.recommended == true || entry?.warning != null) {
+            div(className = "cfg-details-tags") {
+                if (entry.recommended) span(className = "cfg-tag recommended") { +"Recommended" }
+                if (entry.warning != null) span(className = "cfg-tag risk") { +"Use at your own risk" }
+            }
+        }
+        val text = rowDescription(element)
+        if (text.isNotEmpty()) description(text, "cfg-details-text")
+        entry?.caution?.let { caution ->
+            div(className = "cfg-row-caution") {
+                img(src = "sbo:ui/config/caution.svg", className = "cfg-row-caution-icon")
+                span { +caution }
+            }
+        }
+        if (entry != null && entry.requirements.isNotEmpty()) needs(entry, ui)
+        if (options.isNotEmpty()) {
+            div(className = "cfg-details-divider")
+            val waiting = entry != null && switchable(entry) && !isOn(entry) && options.any { !it.first.requirementsMet(ignoreMasterToggle = true) }
+            if (waiting) div(className = "cfg-details-note") { +"Turn it on to change these." }
+            div(className = "cfg-options") {
+                options.forEachIndexed { i, (option, depth) ->
+                    val showNeeds = needsMoreThan(option, nesting?.parent?.get(option))
+                    val last = options.drop(i + 1).takeWhile { it.second >= depth }.none { it.second == depth }
+                    Row(RowProps(option, revision, false, depth = depth - 1, inPanel = true, showNeeds = showNeeds, lastBranch = last), key = "option:${option.id}")
+                }
+            }
+        }
+        div(className = "cfg-details-footer") {
+            entry?.since?.let { span(className = "cfg-details-since") { +"Added in $it" } }
+            if (entry != null || options.isNotEmpty()) {
+                button(className = "cfg-button cfg-details-reset", title = "Set it and its options back to their defaults", onClick = {
+                    (listOfNotNull(entry) + options.map { it.first }).forEach { it.reset() }
+                    ui.changed()
+                }) { +"Reset" }
+            }
+        }
+    }
+}
+
+/**
+ * Whether [option] needs something else than [parent] it sits under in the panel. Its tree line already shows that
+ * it needs [parent], so only other requirements are worth a Needs line.
+ */
+private fun needsMoreThan(option: ConfigEntry<*>, parent: ConfigElement?): Boolean =
+    option.requirements.any { requirement -> !requirement.isMet(ignoreMasterToggle = true) && requirement.conditions.none { it.entry === parent } }
 
 // Every required setting links to itself, green when it is as needed and red when not
 private fun NodeBuilder.needs(entry: ConfigEntry<*>, ui: Ui) {
@@ -558,6 +899,7 @@ private fun NodeBuilder.control(entry: ConfigEntry<*>, ui: Ui, refresh: () -> Un
             fun apply() {
                 entry.set(on)
                 ui.changed()
+                if (on) ui.turnedOn(entry)
             }
             if (on) ui.confirm(entry, ::apply) else apply()
         })
@@ -601,35 +943,83 @@ private fun NodeBuilder.control(entry: ConfigEntry<*>, ui: Ui, refresh: () -> Un
 }
 
 @Suppress("UNCHECKED_CAST")
+/**
+ * @property text the value as the slider shows it
+ * @property set gets a typed value. It still has to be kept in the range.
+ */
+private data class SliderValueProps(val text: String, val set: (Double) -> Unit)
+
+/**
+ * The value next to a slider. A click turns it into a field to type an exact value.
+ * Enter or clicking elsewhere sets it. Escape keeps the old value. Text that is no number is ignored.
+ */
+private val SliderValue = component<SliderValueProps>("ConfigSliderValue") { (text, set) ->
+    var editing by useState(false)
+    var draft by useState(text)
+    if (!editing) {
+        span(className = "cfg-slider-value", title = "Click to type a value", onClick = { e ->
+            e.stopPropagation()
+            draft = text
+            editing = true
+        }) { +text }
+        return@component
+    }
+    fun commit() {
+        draft.trim().replace(',', '.').toDoubleOrNull()?.let(set)
+        editing = false
+    }
+    input(
+        className = "cfg-slider-input",
+        value = draft,
+        autoFocus = true,
+        onInput = { draft = it.value },
+        onKeyDown = { e ->
+            when (e.key) {
+                "Enter" -> commit()
+                "Escape" -> editing = false
+            }
+        },
+        onBlur = { if (editing) commit() },
+    )
+}
+
+/** Number fields ignore the mouse wheel. Scrolling the page over one would change its value. */
 private fun NodeBuilder.number(entry: NumberEntry<*>, ui: Ui, refresh: () -> Unit) {
-    val range = entry.range
+    val min = entry.range?.start?.toDouble()
+    val max = entry.range?.endInclusive?.toDouble()
     when (val value = entry.value) {
         is Int -> {
-            val e = entry as NumberEntry<Int>
-            val r = range as ClosedRange<Int>?
-            if (r != null && e.slider) {
-                slider(value = value, min = r.start, max = r.endInclusive, showValue = true, className = "cfg-slider",
-                    onChange = { e.set(it); refresh() }, onChangeEnd = { ui.changed() })
+            val low = min?.toInt()
+            val high = max?.toInt()
+            if (low != null && high != null && entry.slider) {
+                div(className = "cfg-slider-field") {
+                    slider(value = value, min = low, max = high, className = "cfg-slider",
+                        onChange = { entry.setNumber(it); refresh() }, onChangeEnd = { ui.changed() })
+                    SliderValue(SliderValueProps(value.toString()) { typed ->
+                        entry.setNumber(typed.roundToInt().coerceIn(low, high))
+                        ui.changed()
+                    })
+                }
             } else {
-                numberInput(value = value, min = r?.start ?: Int.MIN_VALUE, max = r?.endInclusive ?: Int.MAX_VALUE,
-                    className = "cfg-number", onChange = { e.set(it); ui.changed() })
+                numberInput(value = value, min = low ?: Int.MIN_VALUE, max = high ?: Int.MAX_VALUE,
+                    className = "cfg-number", wheel = false, onChange = { entry.setNumber(it); ui.changed() })
             }
         }
         is Float, is Double -> {
-            val min = range?.start?.toDouble()
-            val max = range?.endInclusive?.toDouble()
             val step = if (min != null && max != null) niceStep(max - min) else 0.1
-            fun set(v: Double) = when (value) {
-                is Float -> (entry as NumberEntry<Float>).set(v.toFloat())
-                else -> (entry as NumberEntry<Double>).set(v)
-            }
+            fun set(v: Double) = entry.setNumber(v)
             if (min != null && max != null && entry.slider) {
-                slider(value = value.toFloat(), min = min.toFloat(), max = max.toFloat(), step = step.toFloat(), showValue = true,
-                    format = { format(it.toDouble(), step) }, className = "cfg-slider",
-                    onChange = { set(it.toDouble()); refresh() }, onChangeEnd = { ui.changed() })
+                div(className = "cfg-slider-field") {
+                    slider(value = value.toFloat(), min = min.toFloat(), max = max.toFloat(), step = step.toFloat(), className = "cfg-slider",
+                        onChange = { set(it.toDouble()); refresh() }, onChangeEnd = { ui.changed() })
+                    SliderValue(SliderValueProps(format(value.toDouble(), step)) { typed ->
+                        set(typed.coerceIn(min, max))
+                        ui.changed()
+                    })
+                }
             } else {
                 numberInput(value = value.toDouble(), min = min ?: -Double.MAX_VALUE, max = max ?: Double.MAX_VALUE, step = step,
-                    className = "cfg-number", onChange = { set(it); ui.changed() })
+                    className = "cfg-number", wheel = false, onChange = { set(it); ui.changed() })
             }
         }
         else -> span(className = "cfg-unsupported") { +value.toString() }

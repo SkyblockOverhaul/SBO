@@ -3,13 +3,13 @@ package net.sbo.mod.utils.game
 import net.minecraft.client.Minecraft
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.item.ItemStack
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.events.Register
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.Item
 import net.sbo.mod.utils.events.annotations.SboModule
@@ -27,7 +27,7 @@ object InventoryUtils {
 
     fun init() {
         Register.onTick {
-            val client = SBOKotlin.mc
+            val client = SBO.mc
             if (client.player == null) return@onTick
             if (!World.isInSkyblock()) return@onTick
             trackHeldItemDuration(client)

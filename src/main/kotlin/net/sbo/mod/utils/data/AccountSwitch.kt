@@ -1,6 +1,6 @@
 package net.sbo.mod.utils.data
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.cloud.CloudSync
 import net.sbo.mod.utils.events.Register
@@ -22,7 +22,7 @@ object AccountSwitch {
 
     fun init() {
         Register.onTick(20) {
-            if (SBOKotlin.mc.level != null || SboFolder.sameAccount()) return@onTick
+            if (SBO.mc.level != null || SboFolder.sameAccount()) return@onTick
             val to = runCatching { Player.accountUuid() }.getOrNull() ?: return@onTick
             if (to == failedFor) return@onTick
             try {
@@ -30,17 +30,17 @@ object AccountSwitch {
                 failedFor = null
             } catch (e: Exception) {
                 failedFor = to
-                SBOKotlin.logger.error("[sbo] Could not switch the SBO settings and data to account $to", e)
+                SBO.logger.error("[sbo] Could not switch the SBO settings and data to account $to", e)
             }
         }
     }
 
     private fun switch() {
         val from = SboFolder.uuid
-        SBOKotlin.settings.save()
+        SBO.settings.save()
         DataManager.switchAccount { SboFolder.switchAccount() }
         CloudSync.onAccountSwitch()
         OverlayManager.reloadPositions()
-        SBOKotlin.logger.info("[sbo] Switched the SBO settings and data from account $from to ${SboFolder.uuid}")
+        SBO.logger.info("[sbo] Switched the SBO settings and data from account $from to ${SboFolder.uuid}")
     }
 }

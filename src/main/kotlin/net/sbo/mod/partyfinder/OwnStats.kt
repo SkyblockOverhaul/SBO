@@ -1,6 +1,6 @@
 package net.sbo.mod.partyfinder
 
-import net.sbo.mod.SBOKotlin.logger
+import net.sbo.mod.SBO.logger
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.PfError

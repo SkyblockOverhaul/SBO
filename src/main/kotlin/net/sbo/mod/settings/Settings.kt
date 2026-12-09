@@ -1,26 +1,31 @@
 package net.sbo.mod.settings
 
 import com.google.gson.JsonObject
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.config.Config
 import net.sbo.mod.settings.categories.*
+import net.sbo.mod.utils.data.DataManager
 
 object Settings : Config("config") {
     override val name: String
-        get() = "SBO ${SBOKotlin.version} for MC ${SBOKotlin.mcVersion}"
+        get() = "SBO ${SBO.version} for MC ${SBO.mcVersion}"
     override val description = "Diana and the SBO Party Finder for Hypixel Skyblock, plus trackers and QOL features."
     override val version: Int get() = SettingsMigration.VERSION
 
     init {
+        // Changes also go into the saved config that was saved or loaded last in the settings
+        autosaveTo = { DataManager.sboData.configName }
         category(Burrows)
-        category(Waypoints)
+        category(Spade)
         category(Warps)
         category(RareMobs)
         category(Trackers)
         category(Drops)
+        category(ChatSettings)
+        category(Tools)
+        category(Performance)
         category(General)
         category(Keybinds)
-        category(PartyCommands)
         category(Themes)
         category(Debug)
         useMasterToggle(General::toggleEverythingOff)
@@ -28,6 +33,8 @@ object Settings : Config("config") {
 
     // The Party Finder category moved into the party finder window, PartyFinderManager takes its old values over once
     var legacyPartyFinder: JsonObject? = null
+
+    override fun upgrade(json: JsonObject) = SettingsMigration.migrate(json)
 
     override fun load(json: JsonObject) {
         SettingsMigration.migrate(json)

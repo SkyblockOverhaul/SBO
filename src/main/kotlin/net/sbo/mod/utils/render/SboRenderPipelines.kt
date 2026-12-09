@@ -15,13 +15,13 @@ import com.mojang.blaze3d.platform.CompareOp
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import net.minecraft.client.renderer.BindGroupLayouts
 import net.minecraft.client.renderer.RenderPipelines
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 
 /** Add new pipelines to [net.sbo.mod.compat.IrisCompatibility] */
 object SboRenderPipelines {
     val LINES_THROUGH_WALLS: RenderPipeline = RenderPipelines.register(
         RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
-            .withLocation(SBOKotlin.id("pipeline/line_through_walls"))
+            .withLocation(SBO.id("pipeline/line_through_walls"))
             .withDepthStencilState(DepthStencilState(CompareOp.ALWAYS_PASS, false, 0.0f, 0.0f))
             //#if MC > 26.2
             //$$ .withColorTargetState(ColorTargetState.DEFAULT)
@@ -31,7 +31,7 @@ object SboRenderPipelines {
 
     val QUADS_THROUGH_WALLS: RenderPipeline = RenderPipelines.register(
         RenderPipeline.builder()
-            .withLocation(SBOKotlin.id("pipeline/quads_through_walls"))
+            .withLocation(SBO.id("pipeline/quads_through_walls"))
             .withVertexShader("core/position_color")
             .withFragmentShader("core/position_color")
             //#if MC > 26.2

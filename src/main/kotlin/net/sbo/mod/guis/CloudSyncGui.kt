@@ -1,6 +1,6 @@
 package net.sbo.mod.guis
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
@@ -39,6 +39,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import net.sbo.mod.guis.look.closeButton
 
 object CloudSyncGui {
     private const val PATREON_URL = "https://www.patreon.com/Skyblock_Overhaul"
@@ -49,7 +50,7 @@ object CloudSyncGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        GuiLib.open(App, STYLES, title = "SBO Cloud Sync")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Cloud Sync") }
     }
 
     private val App = component("CloudSync") {
@@ -143,7 +144,7 @@ object CloudSyncGui {
                     div(className = "cs-question") {
                         div(className = "cs-question-top") {
                             div(className = "cs-question-text") { +question.text }
-                            button(className = "cs-icon", title = "Hide this question, decide later", onClick = { CloudSync.dismissQuestion() }) { +"x" }
+                            closeButton(title = "Hide this question, decide later") { CloudSync.dismissQuestion() }
                         }
                         div(className = "cs-buttons") {
                             question.actions.forEach { action ->
@@ -524,7 +525,7 @@ object CloudSyncGui {
                     option(UiScale.id(scale), UiScale.label(scale), title = title)
                 }
             }
-            button(className = "cs-icon cs-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
+            closeButton("cs-close") { GuiLib.close() }
         }
         // A row of its own, so long profile names never push the header buttons out
         if (profile != null) div(className = "cs-profile", title = "Your Diana trackers are synced for this SkyBlock profile") {
@@ -574,8 +575,8 @@ object CloudSyncGui {
                 "and help us make it better, so Cloud Sync is only for supporters.")
             infoLine("To become a supporter, support SBO on Patreon or Ko-fi, or boost the SBO Discord.")
             div(className = "cs-buttons cs-support") {
-                button(className = "cs-primary", title = "Opens Patreon in your browser", onClick = { SBOKotlin.openInBrowser(PATREON_URL) }) { +"Patreon" }
-                button(title = "Opens Ko-fi in your browser", onClick = { SBOKotlin.openInBrowser(KOFI_URL) }) { +"Ko-fi" }
+                button(className = "cs-primary", title = "Opens Patreon in your browser", onClick = { SBO.openInBrowser(PATREON_URL) }) { +"Patreon" }
+                button(title = "Opens Ko-fi in your browser", onClick = { SBO.openInBrowser(KOFI_URL) }) { +"Ko-fi" }
             }
         }
     }
