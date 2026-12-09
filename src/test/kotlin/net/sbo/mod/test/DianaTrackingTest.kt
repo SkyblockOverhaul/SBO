@@ -23,14 +23,13 @@ import java.util.concurrent.TimeUnit
 
 class DianaTrackingTest {
     @Test
-    fun rareMobCountersOnlyCountSpawnsWithAnEligibleGriffin() {
+    fun rareMobCountersFilterSpawnsWithAKnownPet() {
         val stats = DianaStatsData(
             mobsSinceInq = 1, mobsSinceSphinx = 1, mobsSinceManti = 1, mobsSinceKing = 1,
             b2bInq = true, b2bSphinx = true, b2bManti = true, b2bKing = true,
             champsSinceRelic = 5, kingSinceWool = 3,
         )
         val before = stats.copy()
-        RareMobs.countMob(stats, null)
         RareMobs.countMob(stats, KnownPet("TIGER", "MYTHIC"))
         for (tier in listOf("COMMON", "UNCOMMON", "RARE", "EPIC")) {
             RareMobs.countMob(stats, KnownPet("GRIFFIN", tier))
@@ -46,6 +45,32 @@ class DianaTrackingTest {
             afterLegendary.copy(mobsSinceInq = 3, mobsSinceSphinx = 3, mobsSinceManti = 2, mobsSinceKing = 2, b2bManti = false, b2bKing = false),
             stats,
         )
+    }
+
+    @Test
+    fun rareMobCountersCountEverySpawnWhenPetIsUnknown() {
+        val stats = DianaStatsData(
+            mobsSinceInq = 1, mobsSinceSphinx = 1, mobsSinceManti = 1, mobsSinceKing = 1,
+            b2bInq = true, b2bSphinx = true, b2bManti = true, b2bKing = true,
+            champsSinceRelic = 5, kingSinceWool = 3,
+        )
+        val before = stats.copy()
+        RareMobs.countMob(stats, null)
+        assertEquals(
+            before.copy(
+                mobsSinceInq = 2, mobsSinceSphinx = 2, mobsSinceManti = 2, mobsSinceKing = 2,
+                b2bInq = false, b2bSphinx = false, b2bManti = false, b2bKing = false,
+            ),
+            stats,
+        )
+    }
+
+    @Test
+    fun confirmedRareSpawnCountsTowardItsStreakEvenWithAStalePet() {
+        val stats = DianaStatsData(b2bKing = true)
+        val before = stats.copy()
+        RareMobs.countMob(stats, KnownPet("TIGER", "MYTHIC"), spawnedMob = "King Minos")
+        assertEquals(before.copy(mobsSinceKing = 1), stats)
     }
 
     @Test

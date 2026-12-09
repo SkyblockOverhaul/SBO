@@ -26,7 +26,7 @@ internal object RareMobs {
         /** Counts the spawn for the mob's drops. */
         val countForDrops: DianaStatsData.() -> Unit,
     ) {
-        fun canSpawnWith(pet: KnownPet?): Boolean = pet?.type == "GRIFFIN" &&
+        fun canSpawnWith(pet: KnownPet): Boolean = pet.type == "GRIFFIN" &&
             (pet.tier == "MYTHIC" || (!requiresMythicGriffin && pet.tier == "LEGENDARY"))
     }
 
@@ -84,10 +84,10 @@ internal object RareMobs {
         }
     }
 
-    /** The second eligible mob since the last rare spawn ends its b2b streak. */
-    fun countMob(stats: DianaStatsData, pet: KnownPet?) {
-        for (rare in rareMobs.values) {
-            if (!rare.canSpawnWith(pet)) continue
+    /** Count every mob when the pet is unknown. An observed rare spawn always counts toward its own streak. */
+    fun countMob(stats: DianaStatsData, pet: KnownPet?, spawnedMob: String? = null) {
+        for ((name, rare) in rareMobs) {
+            if (pet != null && name != spawnedMob && !rare.canSpawnWith(pet)) continue
             val mobsSince = rare.mobsSince.get(stats) + 1
             rare.mobsSince.set(stats, mobsSince)
             if (mobsSince >= 2) rare.b2b.set(stats, false)
@@ -108,11 +108,7 @@ internal object RareMobs {
         }
         rare.lastDate.value = dianaTrackerTotalData.items.TIME
 
-        if (rare.canSpawnWith(pet)) {
-            announceB2b(rare.b2bName, mobsSince, previousCount, rare.b2b, rare.b2bAch, rare.b2b2bAch)
-        } else {
-            rare.b2b.value = false
-        }
+        announceB2b(rare.b2bName, mobsSince, previousCount, rare.b2b, rare.b2bAch, rare.b2b2bAch)
         rare.mobsSince.value = 0
     }
 

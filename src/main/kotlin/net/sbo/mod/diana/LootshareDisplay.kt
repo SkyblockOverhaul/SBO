@@ -71,8 +71,19 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     // Adapted from https://github.com/Akinsoft/Skysoft/blob/main/src/main/kotlin/com/skysoft/features/combat/DamageSplashText.kt
     private val damageSplashRegex = """^[✧✯]?([0-9.]+[KMBkmb]?)[⚔+✧❤♞☄✷ﬗ✯]*$""".toRegex()
 
-    private val notLootshared: Component = Component.literal("Lootshared").withStyle { it.withColor(0xAAAAAA).withStrikethrough(true) }
-    private val lootshared: Component = Component.literal("Lootshared").withStyle { it.withColor(0x55FFFF) }
+    internal enum class LootshareStatus(text: String, format: String, color: Int, strikethrough: Boolean = false) {
+        UNSECURED("Lootshared", "§7§m", 0xAAAAAA, strikethrough = true),
+        SECURED("Lootshared", "§b", 0x55FFFF),
+        ;
+
+        val overlayText = format + text
+        val label: Component = Component.literal(text).withStyle { it.withColor(color).withStrikethrough(strikethrough) }
+    }
+
+    internal fun statusFor(ownership: RareMobOwnership?, damageMet: Boolean, debug: Boolean): LootshareStatus? = when {
+        ownership == RareMobOwnership.OTHER || debug -> if (damageMet) LootshareStatus.SECURED else LootshareStatus.UNSECURED
+        else -> null
+    }
 
     /** Your melee hits on one mob and the damage of the splashes matched to them. */
     internal class MeleeDamage {
@@ -147,15 +158,14 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         val isEnabled: Boolean
             get() = if (own) type in RareMobs.ShareMobs else type in RareMobs.ReceiveMobs
 
-        // Debug test mode also labels your own mobs
-        val isLabeled: Boolean
-            get() = isEnabled && (ownership == RareMobOwnership.OTHER || Debug.lootshareDisplayTest)
+        val lootshareStatus: LootshareStatus?
+            get() = if (isEnabled) statusFor(ownership, damageMet, Debug.lootshareDisplayTest) else null
 
         // The first hit can arrive before the ownership lookup can classify the nametag.
         val shouldRecordDamage: Boolean
             get() = RareMobs.lootshareDamageMessage || isEnabled && (!own || Debug.lootshareDisplayTest)
 
-        val isLootshared: Boolean
+        val damageMet: Boolean
             get() = maxHealth?.let { damage.total >= it * LOOTSHARE_DAMAGE_FRACTION } == true
 
         fun updateOwnership(now: Long) {
@@ -255,7 +265,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     /** Whether you spawned one of the rare mobs around you, the debug test mode treats them as someone else's. */
     val ownMobAround: Boolean get() = targets.values.any { it.own && it.isEnabled && !Debug.lootshareDisplayTest }
 
-    val lootsharedAny: Boolean get() = targets.values.any { it.isLabeled && it.isLootshared }
+    val lootsharedAny: Boolean get() = targets.values.any { it.lootshareStatus == LootshareStatus.SECURED }
 
     /** Queue the damage report for this fight and return whether it earned a new lootshare. */
     internal fun onMobDeath(name: String, deathStand: ArmorStand): Boolean {
@@ -271,7 +281,8 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         target.nameStand = deathStand
         target.updateOwnership(now)
         target.damage.confirmDeath()
-        if (!target.isLabeled || !target.isLootshared || target.lootshareConsumed) return false
+        if (target.lootshareStatus != LootshareStatus.SECURED || target.lootshareConsumed) return false
+        target.announceLootshare()
         target.lootshareConsumed = true
         return true
     }
@@ -284,8 +295,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     /** Lootshare status line shown under the mythos mob overlay line of [nameStand], null when that mob has no label. */
     fun overlayStatus(nameStand: ArmorStand): String? {
         if (!isShown()) return null
-        val target = targets.values.firstOrNull { it.nameStand == nameStand && it.isLabeled } ?: return null
-        return if (target.isLootshared) "§bLootshared" else "§7§mLootshared"
+        return targets.values.firstOrNull { it.nameStand === nameStand }?.lootshareStatus?.overlayText
     }
 
     @SboEvent
@@ -392,7 +402,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
     private fun Target.debugStatus(): String? {
         val stats = diagnostics ?: return null
-        return "${type.display} body=${mob.debugHitName()}, own=$own, ownership=$ownership, stand=${nameStand?.id}, damage=${damage.total}, maxHealth=$maxHealth, " +
+        return "${type.display} body=${mob.debugHitName()}, own=$own, ownership=$ownership, stand=${nameStand?.id}, damage=${damage.total}, maxHealth=$maxHealth, damageMet=$damageMet, " +
             "meleeHits=${stats.meleeHits}, matchedSplashes=${stats.matchedSplashes}, pendingHits=${damage.pendingHitCount}, " +
             "previousBody=${stats.previousBodyId}, nearbyClicks=${stats.clicksNearby}(last=${stats.lastClick}), " +
             "nearbyCallbacks=${stats.callbacksNearby}(last=${stats.lastCallback}), lastSplashCandidate=${stats.lastSplashCandidate}, " +
@@ -455,7 +465,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
     private fun Target.announceLootshare() {
         // Wait until labels are shown, so a lootshare while the party state is still unknown is sent once it is known
-        if (announced || !isLabeled || !isLootshared || !isShown()) return
+        if (announced || lootshareStatus != LootshareStatus.SECURED || !isShown()) return
         announced = true
         if (!RareMobs.lootshareMessage) return
         val text = TextUtil.joinLines(RareMobs.lootshareText).ifEmpty { DEFAULT_TEXT }.replace("{mob}", type.display).replace('&', '§')
@@ -561,12 +571,13 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         val partialTick = mc.deltaTracker.getGameTimeDeltaPartialTick(true)
 
         targets.values.forEach { target ->
-            if (!target.isLabeled || target.mob.isInvisible) return@forEach
+            if (target.mob.isInvisible) return@forEach
+            val status = target.lootshareStatus ?: return@forEach
             val pos = target.mob.getPosition(partialTick)
             RenderUtils3D.drawLabel(
                 context,
                 Vec3(pos.x, pos.y + target.labelHeight + LABEL_GAP, pos.z),
-                if (target.isLootshared) lootshared else notLootshared,
+                status.label,
                 displayMode = Font.DisplayMode.NORMAL,
             )
         }

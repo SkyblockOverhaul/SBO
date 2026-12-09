@@ -254,7 +254,7 @@ object Tracker {
 
         trackItem(item, 1)
         trackItem("TOTAL_MOBS", 1)
-        RareMobs.countMob(dianaStatsData, pet)
+        RareMobs.countMob(dianaStatsData, pet, spawnedMob = item)
         DataManager.save(DataManager::dianaStatsData)
 
         sleep(500) {
