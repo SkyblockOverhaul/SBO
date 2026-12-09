@@ -25,6 +25,7 @@ object Settings : Config("config") {
         category(Tools)
         category(Performance)
         category(General)
+        category(Privacy)
         category(Keybinds)
         category(Themes)
         category(Debug)

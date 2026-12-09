@@ -172,6 +172,9 @@ body {
 .ach-rarity { color: var(--rarity); font-size: 6px; font-weight: bold; margin-right: 2px; }
 .ach-tag { padding: 0 3px; border-radius: 2px; background-color: var(--panel-2); color: var(--text-soft); font-size: 6px; white-space: nowrap; }
 .ach-tag.ok { background-color: var(--ok-soft); color: var(--ok); }
+.ach-global { margin-left: auto; color: var(--text-soft); font-size: 6px; white-space: nowrap; }
+/* Keeps the line breaks of the global numbers tooltip */
+.guilib-tooltip { white-space: pre-wrap; }
 
 /* Hypixel rarity colors, the dark ones a bit lighter so they stay readable on the dark cards */
 .ach-r-common { --rarity: var(--text-strong); }

@@ -1,7 +1,9 @@
 package net.sbo.mod.utils.http
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -115,6 +117,14 @@ object SboApi {
 
     fun achievementStats(player: String, readCache: Boolean = true): HttpRequestHandle =
         get("/achievements/stats?player=${encode(player)}" + if (readCache) "" else "&readcache=false")
+
+    /** How many players have each SBO achievement. */
+    fun globalAchievements(): HttpRequestHandle = get("/achievements/global")
+
+    fun shareAchievements(unlocked: Collection<Int>): HttpRequestHandle =
+        authedPost("/achievements/global", buildJsonObject { put("unlocked", JsonArray(unlocked.map { JsonPrimitive(it) })) }.toString())
+
+    fun unshareAchievements(): HttpRequestHandle = authedPost("/achievements/global/delete")
 
     fun activeUsers(): HttpRequestHandle = get("/activeUsers")
 

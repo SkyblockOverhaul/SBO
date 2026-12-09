@@ -11,7 +11,7 @@ import kotlinx.serialization.json.doubleOrNull
 import net.sbo.mod.partyfinder.api.ItemChoice
 import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.Problem
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.settings.categories.Privacy
 import net.sbo.mod.utils.MojangAuth
 import java.util.Locale
 import kotlin.math.floor
@@ -154,7 +154,7 @@ object ProblemText {
     /** [own] is the player's own value, which has none while they don't share their burrows per hour. */
     fun value(statId: String, value: JsonElement?, own: Boolean = false): String {
         if (value == null || value === JsonNull) {
-            return if (own && statId == BPH && General.bphSharing != General.BphSharing.SHARE) "not shared" else "no data"
+            return if (own && statId == BPH && Privacy.bphSharing != Privacy.BphSharing.SHARE) "not shared" else "no data"
         }
         val stat = PartyCategories.stat(statId)
         return when (value) {

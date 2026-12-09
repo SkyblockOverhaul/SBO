@@ -6,7 +6,7 @@ import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.StatsReportAnswer
 import net.sbo.mod.partyfinder.api.StatsReportBody
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.settings.categories.Privacy
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.SboKey
 import net.sbo.mod.utils.chat.Chat
@@ -77,7 +77,7 @@ internal object StatReporter {
     internal val partyFinderText: String?
         get() = if (!sharing()) "off" else partyFinderBph?.let { "$it/h" }
 
-    private fun sharing(): Boolean = General.bphSharing == General.BphSharing.SHARE
+    private fun sharing(): Boolean = Privacy.bphSharing == Privacy.BphSharing.SHARE
 
     internal fun init() {
         Register.onTick(20) { tick() }

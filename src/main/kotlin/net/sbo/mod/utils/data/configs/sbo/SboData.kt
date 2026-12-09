@@ -23,6 +23,8 @@ data class SboData(
     var achievementFilter: String = "Locked",
     // null until the achievements window saves it, then achievementFilter is no longer used
     var achievementsView: AchievementsView? = null,
+    /** Set after an achievements upload, cleared once the server took the account out of the global numbers. */
+    var achievementsShared: Boolean = false,
     var sboKey: String = "", // legacy, moved to ~/.sbo
     var cloudSync: MutableMap<String, CloudSyncState> = mutableMapOf(), // account uuid -> state
     var cloudSyncUiScale: Float? = null, // null = the global size, see UiScale
