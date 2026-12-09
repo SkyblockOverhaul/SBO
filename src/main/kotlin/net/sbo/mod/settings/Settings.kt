@@ -34,6 +34,8 @@ object Settings : Config("config") {
     // The Party Finder category moved into the party finder window, PartyFinderManager takes its old values over once
     var legacyPartyFinder: JsonObject? = null
 
+    override fun upgrade(json: JsonObject) = SettingsMigration.migrate(json)
+
     override fun load(json: JsonObject) {
         SettingsMigration.migrate(json)
         super.load(json)

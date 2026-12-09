@@ -193,6 +193,15 @@ sealed class ConfigEntry<T>(
 
     internal open fun same(a: T, b: T): Boolean = a == b
 
+    /** The value [json] loads after a reset, boxed so it can be null. Null when it is the same as now. */
+    internal fun differentValue(json: JsonElement?): Changed<T>? {
+        val target = json?.let(::parse) ?: default
+        return if (same(value, target)) null else Changed(target)
+    }
+
+    /** A value that differs from the current one. */
+    internal class Changed<T>(val value: T)
+
     internal abstract fun toJson(): JsonElement
 
     internal abstract fun parse(json: JsonElement): T?

@@ -61,7 +61,7 @@ data class SboData(
     @SerializedName("customizerNameSize", alternate = ["badgeNameSize"]) var customizerNameSize: Float = 1f,
     /** Account uuid to whether it may use the customizer. */
     @SerializedName("customizerAccess", alternate = ["badgeAccess"]) var customizerAccess: MutableMap<String, Boolean> = mutableMapOf(),
-    var configName: String = "Default", // the saved settings in use, Load/Save Settings saves every change into it too
+    var configName: String = "Default", // the preset in use, the Presets menu saves every change into it too
     // Cloud Sync combines both sides on its own when they both changed. It is uploaded, so it is the same on every PC
     var cloudAutoMerge: Boolean = true,
     var chainTargets: List<ChainTarget> = emptyList(),

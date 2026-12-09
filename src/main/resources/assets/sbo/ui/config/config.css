@@ -270,10 +270,10 @@ body {
 .cfg-row.option-hit .cfg-row-name { color: var(--text-soft); }
 .cfg-row-option-of { color: var(--subtle); }
 .cfg-row-control { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex-shrink: 0; max-width: 55%; }
-/* A clicked switch keeps its normal border, the white one shows on the switch of the hovered setting instead */
+/* A clicked switch keeps its normal border. The white one shows only while the mouse is on the switch itself. */
 .cfg-row .guilib-switch { --guilib-focus: var(--guilib-track-border); }
 .cfg-row .guilib-switch.checked { --guilib-focus: var(--guilib-control-accent, var(--guilib-accent)); }
-.cfg-row:hover .guilib-switch-track { border-color: var(--text-strong); }
+.cfg-row .guilib-switch:hover .guilib-switch-track { border-color: var(--text-strong); }
 /* A category page: every group is a title and a grid of its features. Their options are in the panel. */
 .cfg-group { margin-top: 8px; }
 .cfg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
@@ -323,7 +323,7 @@ body {
 .cfg-row-recommended { font-size: 7px; color: var(--star); }
 .cfg-tile .guilib-switch { --guilib-focus: var(--guilib-track-border); }
 .cfg-tile .guilib-switch.checked { --guilib-focus: var(--guilib-control-accent, var(--guilib-accent)); }
-.cfg-tile:hover .guilib-switch-track { border-color: var(--text-strong); }
+.cfg-tile .guilib-switch:hover .guilib-switch-track { border-color: var(--text-strong); }
 
 /* The panel on the right: the picked or hovered setting with its options */
 .cfg-details {
@@ -394,58 +394,83 @@ body {
 .cfg-details-since { flex-grow: 1; font-size: 6px; color: var(--dim); }
 .cfg-details-reset { margin-left: auto; padding: 0 6px; font-size: 7px; }
 
-/* Load/Save in the top bar, its menu opens as a popup */
+/* The preset in use, in the top bar. Same padding and font as the search field, so both are equally high. */
 .cfg-saves-button {
     display: flex;
     align-items: center;
     gap: 3px;
     flex-shrink: 0;
-    max-width: 110px;
-    padding: 1px 6px;
-    font-size: 7px;
-    background-color: var(--tint);
-    border-color: var(--border);
-    border-radius: 4px;
+    max-width: 130px;
+    padding: 3px 8px;
+    background-color: var(--input-bg);
+    border-color: var(--input-border);
+    border-radius: 3px;
 }
 .cfg-saves-button:hover { border-color: var(--accent); background-color: var(--accent-faint); }
 .cfg-saves-label { color: var(--dim); }
 .cfg-saves-name { min-width: 0; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cfg-saves .cfg-settings-panel { width: min(90vw, 200px); background-color: var(--bg); border-color: var(--accent-soft); }
-/* Load/Save Settings below the details, a card like it */
-.cfg-settings-panel {
+
+/* The presets menu: one card, no frame inside the frame */
+.cfg-presets {
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    flex-shrink: 0;
-    padding: 6px;
-    background-color: var(--card);
+    gap: 4px;
+    width: min(90vw, 250px);
+    padding: 8px;
+    background-color: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: 6px;
 }
-.cfg-panel-list { max-height: 80px; }
-.cfg-panel-item { display: flex; align-items: center; gap: 4px; padding: 1px 0; }
-.cfg-panel-load { flex-shrink: 0; padding: 0 4px; min-height: 0; font-size: 7px; }
-/* .cfg-text sets 160px further down, wider than the bar */
-.cfg-settings-panel .cfg-panel-name { width: 100%; min-width: 0; box-sizing: border-box; }
-.cfg-panel-wide { width: 100%; padding: 4px 0; }
-.cfg-panel-buttons { display: flex; gap: 4px; }
-.cfg-panel-buttons .cfg-button { flex: 1 1 0; min-width: 0; padding: 1px 0; font-size: 7px; }
-.cfg-panel-manage { align-self: flex-end; padding: 0; color: var(--muted); font-size: 7px; background-color: transparent; border-width: 0; }
-.cfg-panel-manage:hover { color: var(--text-strong); }
-.cfg-panel-notice { color: var(--good, var(--muted)); font-size: 7px; text-align: center; }
-.cfg-config-box-title { color: var(--title); text-align: center; }
-.cfg-config-box-name { margin-bottom: 2px; color: var(--muted); font-size: 7px; text-align: center; }
-.cfg-config-saver { width: min(90vw, 240px); padding: 8px; background-color: var(--bg); border: 1px solid var(--accent); border-radius: 6px; }
-.cfg-config-saver-title { font-weight: bold; color: var(--title); margin-bottom: 4px; text-align: center; }
-.cfg-config-saver-name { width: 100%; margin-bottom: 4px; }
-.cfg-config-saver-error { color: var(--bad); font-size: 7px; margin-bottom: 4px; }
-.cfg-config-saver-current { margin-bottom: 4px; text-align: center; color: var(--muted); font-size: 7px; }
-.cfg-config-saver-subtitle { margin: 8px 0 2px 0; color: var(--title); text-align: center; }
-.cfg-config-saver-list { max-height: 90px; margin-bottom: 6px; }
-.cfg-config-saver-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; border-bottom: 1px solid var(--border); }
-.cfg-config-saver-item-name { flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-strong); }
-.cfg-config-saver-active { color: var(--accent-text); background-color: var(--guilib-control-accent, var(--accent)); border-color: var(--guilib-control-accent, var(--accent)); }
-.cfg-config-saver-save { color: var(--accent-text); background-color: var(--accent); border-color: var(--accent); }
+.cfg-preset-title { font-weight: bold; color: var(--title); }
+.cfg-preset-text { color: var(--muted); font-size: 7px; margin-bottom: 2px; }
+.cfg-preset-label { color: var(--subtle); font-size: 7px; margin-top: 2px; }
+.cfg-preset-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.cfg-preset-list { max-height: 110px; border: 1px solid var(--border); border-radius: 4px; }
+.cfg-preset-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 4px;
+    border-bottom: 1px solid var(--border);
+}
+.cfg-preset-row:hover { background-color: var(--tint); }
+.cfg-preset-row.in-use { background-color: var(--accent-faint); }
+.cfg-preset-row .cfg-preset-input { flex-grow: 1; width: auto; }
+.cfg-preset-name { flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-strong); }
+.cfg-preset-badge {
+    flex-shrink: 0;
+    padding: 0 4px;
+    font-size: 6px;
+    color: var(--accent-text);
+    background-color: var(--accent);
+    border-radius: 3px;
+}
+/* Rename and Delete are quiet text buttons, Load is the real button */
+.cfg-preset-icon { flex-shrink: 0; padding: 0 2px; font-size: 7px; color: var(--dim); background-color: transparent; border-color: transparent; }
+.cfg-preset-icon:hover { color: var(--text-strong); background-color: transparent; }
+.cfg-preset-icon.danger { color: var(--bad); }
+.cfg-preset-load { flex-shrink: 0; padding: 0 6px; font-size: 7px; }
+.cfg-preset-primary { color: var(--accent-text); background-color: var(--accent); border-color: var(--accent); }
+.cfg-preset-primary:hover { background-color: var(--accent-hover); border-color: var(--accent-hover); }
+.cfg-preset-actions { display: flex; gap: 4px; margin-top: 2px; }
+.cfg-preset-actions .cfg-button { flex: 1 1 0; min-width: 0; padding: 3px 0; }
+.cfg-preset-footer { display: flex; gap: 4px; justify-content: flex-end; margin-top: 4px; }
+.cfg-preset-code { display: flex; gap: 4px; }
+.cfg-preset-code .cfg-preset-input { flex-grow: 1; width: auto; }
+.cfg-preset-error { color: var(--bad); font-size: 7px; }
+.cfg-preset-valid { color: var(--ok); font-size: 7px; }
+.cfg-preset-notice { color: var(--ok); font-size: 7px; }
+/* What loading a preset changes, like a git diff */
+.cfg-diff { max-height: 150px; padding: 2px 4px; background-color: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
+.cfg-diff-category { margin-top: 4px; color: var(--title); font-size: 7px; }
+.cfg-diff-item { padding: 2px 0; border-bottom: 1px solid var(--border); }
+.cfg-diff-name { color: var(--text-soft); font-size: 7px; }
+.cfg-diff-line { display: flex; align-items: center; gap: 3px; padding: 0 3px; font-size: 7px; border-radius: 2px; }
+.cfg-diff-line.removed { color: #ff9a9a; background-color: rgba(238, 92, 92, 0.14); }
+.cfg-diff-line.added { color: #8ee39c; background-color: rgba(87, 201, 107, 0.14); }
+.cfg-diff-sign { width: 5px; flex-shrink: 0; }
+.cfg-diff-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cfg-diff-swatch { width: 6px; height: 6px; flex-shrink: 0; border: 1px solid var(--border); border-radius: 1px; }
 .cfg-details-since { margin-top: 4px; color: var(--dim); font-size: 7px; }
 .cfg-row.subsetting { margin-left: 10px; border-left-color: var(--border); border-radius: 0 3px 3px 0; }
 

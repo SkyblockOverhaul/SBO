@@ -28,7 +28,6 @@ import net.sbo.guilib.core.dsl.slider
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.switch
 import net.sbo.guilib.core.dsl.textarea
-import net.sbo.guilib.core.dsl.useClipboard
 import net.sbo.guilib.core.dsl.useEscapeBack
 import net.sbo.guilib.fabric.GuiLib
 import net.sbo.guilib.fabric.GuiLibScreen
@@ -39,7 +38,6 @@ import net.sbo.mod.guis.look.useSboTheme
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
-import java.nio.file.FileAlreadyExistsException
 import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
@@ -167,8 +165,11 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
     var picked by useState<Pick?>(null)
     var hovered by useState<Pick?>(null)
     var savesOpen by useState(false)
-    var configOpen by useState(false)
-    var configName by useState(DataManager.sboData.configName)
+    var configName by useStateLazy {
+        val name = DataManager.sboData.configName
+        runCatching { config.ensureSaved(name) }
+        name
+    }
 
     fun applyConfigName(name: String) {
         configName = name
@@ -266,8 +267,8 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                         button(className = "cfg-search-clear", title = "Clear the search", onClick = { query = "" }) { +"✕" }
                     }
                 }
-                button(className = "cfg-saves-button", title = "Load, save and share your settings", onClick = { savesOpen = true }) {
-                    span(className = "cfg-saves-label") { +"Save:" }
+                button(className = "cfg-saves-button", title = "Switch, make and share setting presets", onClick = { savesOpen = true }) {
+                    span(className = "cfg-saves-label") { +"Preset:" }
                     span(className = "cfg-saves-name") { +configName }
                 }
                 closeButton("cfg-close") { GuiLib.close() }
@@ -348,22 +349,9 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                 })
             }
 
-            modal(open = savesOpen, onClose = { savesOpen = false }, className = "cfg-saves") {
-                SettingsPanel(SettingsPanelProps(config, configName, revision.value, onSwitched = { name ->
-                    applyConfigName(name)
-                    ui.changed()
-                }, onManage = {
-                    savesOpen = false
-                    configOpen = true
-                }))
-            }
-
-            if (configOpen) ConfigSaver(ConfigSaverProps(config, configName, onClose = { name ->
-                configOpen = false
-                if (name != null) {
-                    applyConfigName(name)
-                    ui.changed()
-                }
+            if (savesOpen) PresetsMenu(PresetsMenuProps(config, configName, onClose = { savesOpen = false }, onSwitched = { name ->
+                applyConfigName(name)
+                ui.changed()
             }, onRenamed = { from, to -> if (from == configName) applyConfigName(to) }))
 
             val pending = warning
@@ -428,237 +416,6 @@ private fun NodeBuilder.recommendedPage(config: Category, revision: Int, ui: Ui)
         }) { +"Enable all" }
     }
     off.forEach { Row(RowProps(it, revision, false), key = "rec:${it.id}") }
-}
-
-private data class ConfigSaverProps(val config: Config, val current: String, val onClose: (String?) -> Unit, val onRenamed: (String, String) -> Unit)
-
-// Saves the settings under a name and loads, renames and deletes saved ones; onClose gets the config's name after a save or load
-private val ConfigSaver = component<ConfigSaverProps>("ConfigSaver") { (config, current, onClose, onRenamed) ->
-    var name by useState("")
-    // The menu opens on the saved settings, the name field only shows after Save as New
-    var saving by useState(false)
-    var error by useState<String?>(null)
-    // Deleting takes a second click, the armed button says what it does
-    var armed by useState<Pair<String, String>?>(null)
-    var renaming by useState<String?>(null)
-    var newName by useState("")
-    var listVersion by useState(0)
-    val saved = useMemo(listVersion) { runCatching { config.savedConfigs() }.getOrDefault(emptyList()) }
-
-    fun validName(text: String): String? {
-        val clean = text.trim()
-        if (clean.isNotEmpty() && clean.length <= MAX_CONFIG_NAME) return clean
-        error = "The name needs 1 to $MAX_CONFIG_NAME characters"
-        return null
-    }
-
-    fun NodeBuilder.armedButton(savedName: String, action: String, label: String, confirm: String, run: () -> Unit) {
-        val sure = armed == savedName to action
-        button(className = if (sure) "cfg-button cfg-warning-accept" else "cfg-button", onClick = {
-            if (sure) {
-                armed = null
-                run()
-            } else {
-                armed = savedName to action
-            }
-        }) { +if (sure) confirm else label }
-    }
-
-    fun save() {
-        val clean = validName(name) ?: return
-        error = saveConfig(config, current, saved, clean)
-        if (error == null) onClose(clean)
-    }
-
-    fun rename(savedName: String) {
-        val clean = validName(newName) ?: return
-        if (clean != savedName) {
-            val failure = runCatching { config.renameSaved(savedName, clean) }.exceptionOrNull()
-            if (failure != null) {
-                error = if (failure is FileAlreadyExistsException) "$clean is already there" else "Could not rename: ${failure.message}"
-                return
-            }
-            onRenamed(savedName, clean)
-        }
-        renaming = null
-        listVersion++
-    }
-
-    modal(open = true, onClose = { onClose(null) }, className = "cfg-config-saver") {
-        div(className = "cfg-config-saver-title") { +"Load/Save Settings" }
-        div(className = "cfg-config-saver-current") { +"Current Settings: $current" }
-        if (saved.isEmpty()) {
-            div(className = "cfg-warning-text") { +"No saved settings yet. Save as New keeps every setting in here under a name, not your trackers or anything else." }
-        } else {
-            div(className = "cfg-warning-text") { +"The blue one is in use, your changes save into it by themselves." }
-            scroll(className = "cfg-config-saver-list guilib-autohide") {
-                saved.forEach { savedName ->
-                    div(className = "cfg-config-saver-item", key = savedName) {
-                        if (renaming == savedName) {
-                            input(className = "cfg-text cfg-config-saver-item-name", value = newName, onInput = {
-                                newName = it.value
-                                error = null
-                            }, onKeyDown = { if (it.key == "Enter") rename(savedName) })
-                            button(className = "cfg-button cfg-config-saver-save", onClick = { rename(savedName) }) { +"OK" }
-                            button(className = "cfg-button", onClick = { renaming = null }) { +"Cancel" }
-                        } else {
-                            span(className = "cfg-config-saver-item-name") { +savedName }
-                            // Blue like a switch that is on while it is the config in use
-                            button(className = if (savedName == current) "cfg-button cfg-config-saver-active" else "cfg-button", onClick = {
-                                armed = null
-                                error = loadConfig(config, savedName)
-                                if (error == null) onClose(savedName)
-                            }) { +if (savedName == current) "Loaded" else "Load" }
-                            button(className = "cfg-button", onClick = {
-                                renaming = savedName
-                                newName = savedName
-                                armed = null
-                            }) { +"Rename" }
-                            armedButton(savedName, "delete", "Delete", "Delete?") {
-                                runCatching { config.deleteSaved(savedName) }
-                                    .onFailure { error = "Could not delete $savedName: ${it.message}" }
-                                listVersion++
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if (saving) {
-            input(className = "cfg-text cfg-config-saver-name", value = name, placeholder = "Name for these settings", onInput = {
-                name = it.value
-                error = null
-            }, onKeyDown = { if (it.key == "Enter") save() })
-        }
-        error?.let { div(className = "cfg-config-saver-error") { +it } }
-        div(className = "cfg-warning-buttons") {
-            if (saving) {
-                button(className = "cfg-button", onClick = {
-                    saving = false
-                    error = null
-                }) { +"Cancel" }
-                button(className = "cfg-button cfg-config-saver-save", onClick = { save() }) { +"Save" }
-            } else {
-                button(className = "cfg-button", onClick = { onClose(null) }) { +"Close" }
-                button(className = "cfg-button cfg-config-saver-save", onClick = {
-                    saving = true
-                    renaming = null
-                    armed = null
-                }) { +"Save as New" }
-            }
-        }
-    }
-}
-
-private const val MAX_CONFIG_NAME = 48
-
-private fun configNameError(clean: String) = if (clean.length in 1..MAX_CONFIG_NAME) null else "The name needs 1 to $MAX_CONFIG_NAME characters"
-
-// What went wrong, null when it worked
-private fun saveConfig(config: Config, current: String, saved: List<String>, clean: String): String? {
-    // No copies of another config; the one in use follows every change, so saving it as a new one is fine once
-    val twin = saved.firstOrNull { it != current && it != clean && runCatching { config.sameAsSaved(it) }.getOrDefault(false) }
-    if (twin != null) return "$twin already has these settings"
-    return runCatching { config.saveAs(clean) }.exceptionOrNull()?.let { "Could not save: ${it.message}" }
-}
-
-private fun loadConfig(config: Config, name: String): String? =
-    runCatching { config.loadSaved(name) }.exceptionOrNull()?.let { "Could not load $name: ${it.message}" }
-
-private data class SettingsPanelProps(
-    val config: Config,
-    val current: String,
-    val revision: Int,
-    val onSwitched: (String) -> Unit,
-    val onManage: () -> Unit,
-)
-
-// Load/Save Settings at the bottom of the bar on the right: the saved settings to load and saving these as new ones.
-// Renaming and deleting are in the window behind Manage
-private val SettingsPanel = component<SettingsPanelProps>("SettingsPanel") { (config, current, revision, onSwitched, onManage) ->
-    val clipboard = useClipboard()
-    var name by useState("")
-    var error by useState<String?>(null)
-    var notice by useState<String?>(null)
-    var making by useState(false)
-    // The settings Import Save took from the clipboard, saved under the name typed next
-    var imported by useState<String?>(null)
-    val saved = useMemo(revision, current) { runCatching { config.savedConfigs() }.getOrDefault(emptyList()) }
-
-    fun stop() {
-        making = false
-        imported = null
-        name = ""
-        error = null
-    }
-
-    fun save() {
-        val clean = name.trim()
-        val text = imported
-        error = configNameError(clean) ?: if (text == null) saveConfig(config, current, saved, clean) else runCatching { config.importAs(clean, text) }.exceptionOrNull()?.let {
-            if (it is FileAlreadyExistsException) "There already are settings named $clean" else "Could not import: ${it.message}"
-        }
-        if (error != null) return
-        stop()
-        if (text == null) onSwitched(clean) else {
-            notice = "Imported as $clean"
-            onSwitched(current)
-        }
-    }
-
-    div(className = "cfg-settings-panel") {
-        div(className = "cfg-config-box-title") { +"Load/Save Settings" }
-        div(className = "cfg-config-box-name") { +"Current Settings: $current" }
-        if (saved.isNotEmpty()) {
-            scroll(className = "cfg-panel-list guilib-autohide") {
-                saved.forEach { savedName ->
-                    div(className = "cfg-panel-item", key = savedName) {
-                        span(className = "cfg-config-saver-item-name") { +savedName }
-                        // Blue like a switch that is on while it is the one in use
-                        val loaded = savedName == current
-                        button(className = if (loaded) "cfg-button cfg-panel-load cfg-config-saver-active" else "cfg-button cfg-panel-load", onClick = {
-                            error = loadConfig(config, savedName)
-                            notice = null
-                            if (error == null) onSwitched(savedName)
-                        }) { +if (loaded) "Loaded" else "Load" }
-                    }
-                }
-            }
-            button(className = "cfg-panel-manage", title = "Rename or delete saved settings", onClick = { onManage() }) { +"Manage" }
-        }
-        if (making) {
-            input(className = "cfg-text cfg-panel-name", value = name, placeholder = if (imported == null) "Name for these settings" else "Name for the imported settings", onInput = {
-                name = it.value
-                error = null
-            }, onKeyDown = { if (it.key == "Enter") save() })
-        }
-        error?.let { div(className = "cfg-config-saver-error") { +it } }
-        notice?.let { div(className = "cfg-panel-notice") { +it } }
-        if (making) {
-            button(className = "cfg-button cfg-config-saver-save cfg-panel-wide", onClick = { save() }) { +"Save" }
-            button(className = "cfg-button cfg-panel-wide", onClick = { stop() }) { +"Cancel" }
-        } else {
-            button(className = "cfg-button cfg-config-saver-save cfg-panel-wide", onClick = {
-                making = true
-                notice = null
-            }) { +"Make New Save" }
-            div(className = "cfg-panel-buttons") {
-                button(className = "cfg-button", title = "Save the settings of a code from Export Save", onClick = {
-                    val text = runCatching { clipboard.get() }.getOrNull().orEmpty()
-                    notice = null
-                    if (Config.decodeCode(text) != null) {
-                        imported = text
-                        making = true
-                        error = null
-                    } else error = "Copy a settings code from Export Save first"
-                }) { +"Import Save" }
-                button(className = "cfg-button", title = "Copy a code of these settings to share them", onClick = {
-                    error = runCatching { clipboard.set(config.exportCode()) }.exceptionOrNull()?.let { "Could not copy: ${it.message}" }
-                    notice = if (error == null) "Copied a code of $current" else null
-                }) { +"Export Save" }
-            }
-        }
-    }
 }
 
 // The settings added since the last version, with switches for all of them at once

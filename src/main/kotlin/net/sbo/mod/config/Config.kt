@@ -83,6 +83,23 @@ open class Category(val id: String) : EntriesBuilder() {
         categories.forEach { (id, category) -> category.changed().takeIf { it.size() > 0 }?.let { out.add(id, it) } }
     }
 
+    /**
+     * What loading [json] would change. Loading resets every setting first. So a setting or sub missing in [json]
+     * compares with its default.
+     */
+    internal fun diff(json: JsonObject?): List<SettingChange> {
+        val disabled = (json?.get(DISABLED_SUBS_KEY) as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.asString }?.toSet().orEmpty()
+        val subChanges = subs.filter { it.toggleable }.mapNotNull { sub ->
+            val target = sub.title !in disabled
+            SettingChange(this, sub, sub.enabled, target).takeIf { target != sub.enabled }
+        }
+        val entryChanges = entries.mapNotNull { entry ->
+            entry.differentValue(json?.get(entry.id))?.let { SettingChange(this, entry, entry.value, it.value) }
+        }
+        return subChanges + entryChanges + categories.flatMap { (id, category) -> category.diff(json?.get(id) as? JsonObject) }
+    }
+
     private fun ConfigEntry<*>.isDefault(): Boolean = value.let { if (it is Array<*>) it.contentEquals(default as Array<*>) else it == default }
 
     internal fun resetAll() {
@@ -108,6 +125,16 @@ open class Category(val id: String) : EntriesBuilder() {
         private const val DISABLED_SUBS_COMMENT = "Subs switched off in the settings, their on/off settings count as off."
     }
 }
+
+/**
+ * One setting or sub that loading a saved config changes.
+ *
+ * @property category the category the setting is in
+ * @property element the [ConfigEntry] or [Sub]
+ * @property from the value now. For a sub this is whether it is on.
+ * @property to the value after loading
+ */
+class SettingChange(val category: Category, val element: ConfigElement, val from: Any?, val to: Any?)
 
 open class Config(val file: String) : Category(file) {
 
@@ -212,8 +239,23 @@ open class Config(val file: String) : Category(file) {
             .map { savedName(it.removeSuffix(SAVED_EXTENSION)) }.sortedBy { it.lowercase() }.toList()
     }
 
-    /** Whether every setting is the same as in the config saved as [name], false when there is none. */
-    fun sameAsSaved(name: String): Boolean = read(savedDir.resolve(savedFileName(name))) == parse(toJsonc())
+    /** Whether a config is saved as [name]. */
+    fun hasSaved(name: String): Boolean = Files.exists(savedDir.resolve(savedFileName(name)))
+
+    /** Saves the current settings as [name] when nothing is saved under that name yet. */
+    fun ensureSaved(name: String) {
+        if (!hasSaved(name)) saveAs(name)
+    }
+
+    /** Brings settings JSON of an older [version] up to date. Configs with old file layouts override this. */
+    protected open fun upgrade(json: JsonObject) {}
+
+    /** What [loadSaved] with [name] would change, in the order of the settings screen. Fails like [loadSaved]. */
+    fun diffWithSaved(name: String): List<SettingChange> {
+        val json = checkNotNull(read(savedDir.resolve(savedFileName(name)))) { "the file is missing or broken" }
+        upgrade(json)
+        return diff(json)
+    }
 
     fun deleteSaved(name: String) {
         Files.deleteIfExists(savedDir.resolve(savedFileName(name)))
