@@ -1,3 +1,9 @@
+/*
+ * Copyright 2026 Saotzuri and SkyblockOverhaul contributors
+ * Licensed under the Apache License, Version 2.0
+ * See LICENSE in the project root.
+ */
+
 package net.sbo.mod.config
 
 import kotlin.reflect.KProperty
@@ -79,9 +85,17 @@ open class EntriesBuilder {
         add(Button(button.title, button.description, button.text, button.condition, button.callback))
     }
 
+    /**
+     * A feature that only opens a panel: a tile with [title] and no control, its panel shows [description] and the
+     * settings with `under` set to [title].
+     */
+    fun panel(title: String, description: String) {
+        add(Button(title, description, null, { true }, {}, panel = true))
+    }
+
     fun sub(builder: SubBuilder.() -> Unit) {
         val sub = SubBuilder().apply(builder)
-        add(Sub(sub.title, sub.description, sub.condition))
+        add(Sub(sub.title, sub.description, sub.condition, sub.sharedByDefault))
     }
 
     fun <T, E : ConfigEntry<T>> observable(entry: ConfigDelegateProvider<T, E>, onChange: (T, T) -> Unit) =
@@ -111,6 +125,8 @@ class EntryProvider<T, B : TypeBuilder, E : ConfigEntry<T>> @PublishedApi intern
         entry.requirements = built.requirements
         entry.warning = built.warning
         entry.caution = built.caution
+        entry.recommended = built.recommended
+        entry.under = built.under
         if (entry is BooleanEntry) entry.inverted = built.inverted
         entry.since = built.since?.let { requireNotNull(ModVersion.parse(it)) { "Setting $id has an invalid since version: $it" } }
         entries.add(entry)
@@ -140,6 +156,12 @@ open class TypeBuilder(val id: String) {
 
     /** Shown in orange with a warning icon below the description. For a setting that can do harm while it is on. */
     var caution: String? = null
+
+    /** An on/off setting everyone should use, listed on the Recommended page of the settings while it is off. */
+    var recommended: Boolean = false
+
+    /** The title of a [panel] in the same group. The setting is then an option in that panel. */
+    var under: String? = null
 
     /**
      * For an on/off setting whose on state stops something, like Disable Achievements. Toggle Everything Off then reads
@@ -221,4 +243,7 @@ class SubBuilder {
     var title: String = ""
     var description: String = ""
     var condition: () -> Boolean = { true }
+
+    /** Whether Copy Code ticks this sub at first. Off for settings that are personal rather than a play style. */
+    var sharedByDefault: Boolean = true
 }

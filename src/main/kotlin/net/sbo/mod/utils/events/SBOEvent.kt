@@ -22,21 +22,48 @@ import net.sbo.mod.utils.events.impl.guis.GuiPostRenderEvent
 import kotlin.reflect.KClass
 
 object SBOEvent {
-    private val listeners = object : ClassValue<MutableList<Listener>>() {
-        override fun computeValue(type: Class<*>): MutableList<Listener> =
-            mutableListOf()
+    private val listeners = object : ClassValue<EventListeners>() {
+        override fun computeValue(type: Class<*>) = EventListeners(SboEventGeneratedRegistry.eventId(type))
     }
 
-    private data class Listener(
+    @Volatile
+    private var annotatedListenersReady = false
+
+    private class Listener(
         val callback: (Any) -> Unit,
-        val priority: Int = SboEvent.Priority.NORMAL
+        val priority: Int,
+        val manual: Boolean
     )
+
+    private class ListenerSnapshot(val callbacks: List<Listener>) {
+        val hasManualListeners = callbacks.any { it.manual }
+    }
+
+    private class EventListeners(val eventId: Int) {
+        @Volatile
+        var snapshot = ListenerSnapshot(emptyList())
+            private set
+
+        @Synchronized
+        fun add(listener: Listener) {
+            snapshot = ListenerSnapshot((snapshot.callbacks + listener).sortedByDescending { it.priority })
+        }
+
+        @Synchronized
+        fun remove(listener: Listener) {
+            snapshot = ListenerSnapshot(snapshot.callbacks - listener)
+        }
+    }
 
     /**
      * Initialize the event system by registering Fabric events to emit custom events.
      * This should be called once during mod initialization.
      */
-    fun init () {
+    fun init() {
+        // Keep annotated callbacks in the ordered list for event types with manual listeners.
+        SboEventGeneratedRegistry.registerAll()
+        annotatedListenersReady = true
+
         /**
          * World Change Event
          * Fired after the client world changes (e.g., when joining a new world or server).
@@ -140,20 +167,31 @@ object SBOEvent {
 
     /** Register a listener for a specific event type. Returns an unregister function. */
     fun <T : Any> on(eventType: KClass<T>, priority: Int = SboEvent.Priority.NORMAL, callback: (T) -> Unit): () -> Unit {
-        val callbacks = listeners[eventType.java]
+        val eventListeners = listeners[eventType.java]
         @Suppress("UNCHECKED_CAST")
-        val listener = Listener(callback as (Any) -> Unit, priority)
-        callbacks.add(listener)
-        callbacks.sortByDescending { it.priority }
-        return {
-            callbacks.remove(listener)
-        }
+        val listener = Listener(callback as (Any) -> Unit, priority, manual = true)
+        eventListeners.add(listener)
+        return { eventListeners.remove(listener) }
+    }
+
+    internal fun <T : Any> onAnnotated(eventType: KClass<T>, priority: Int, callback: (T) -> Unit) {
+        @Suppress("UNCHECKED_CAST")
+        val listener = Listener(callback as (Any) -> Unit, priority, manual = false)
+        listeners[eventType.java].add(listener)
     }
 
     /** Emit an event to all registered listeners. */
     fun emit(event: Any) {
-        // Avoids Iterator allocation and forEach lambda wrapping, small performance optimization.
-        val callbacks = listeners[event.javaClass]
+        val eventListeners = listeners[event.javaClass]
+        val useDirectDispatch = annotatedListenersReady
+        val snapshot = eventListeners.snapshot
+        if (useDirectDispatch && !snapshot.hasManualListeners && eventListeners.eventId >= 0) {
+            SboEventGeneratedRegistry.emit(eventListeners.eventId, event)
+            return
+        }
+
+        // The snapshot keeps the current emission stable if a handler registers or unregisters a listener.
+        val callbacks = snapshot.callbacks
         for (i in 0..<callbacks.size) {
             callbacks[i].callback(event)
         }

@@ -198,8 +198,8 @@ object ProblemText {
     /** "Legendary or better", just "Mythic" when nothing is better. */
     fun orBetter(label: String, top: Boolean): String = if (top) label else "$label or better"
 
-    fun rarityNeed(rarity: String?): String =
-        orBetter(title(rarity.orEmpty()), ReqMatcher.rarityRank(rarity) == ReqMatcher.RARITIES.lastIndex)
+    /** "Legendary only": a rarity requirement asks for exactly that rarity, higher ones don't fit either. */
+    fun rarityNeed(rarity: String?): String = "${title(rarity.orEmpty())} only"
 
     /** "Terror Armor (Fiery or better)", "Infernal Terror Armor" at the top tier, any tier for Basic. */
     private fun tierPick(label: String, minTier: String?): String {

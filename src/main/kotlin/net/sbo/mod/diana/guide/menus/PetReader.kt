@@ -8,7 +8,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.GuideApi
 import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.utils.TextUtil.removeFormatting
@@ -162,7 +162,7 @@ internal object PetReader {
 
     @SboEvent
     fun onTick(event: TickEvent) {
-        val screen = mc.screen as? AbstractContainerScreen<*>
+        val screen = mc.gui.screen() as? AbstractContainerScreen<*>
         val title = screen?.title?.string?.removeFormatting()?.trim()
         if (screen == null || title == null || !TITLE.matches(title)) {
             ticks = 0

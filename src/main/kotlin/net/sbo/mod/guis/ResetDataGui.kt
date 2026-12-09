@@ -21,6 +21,7 @@ import net.sbo.mod.utils.data.DataReset
 import net.sbo.mod.utils.data.DataReset.Part
 import net.sbo.mod.utils.data.DataReset.Where
 import net.sbo.mod.utils.data.cloud.CloudSync
+import net.sbo.mod.guis.look.closeButton
 
 /**
  * The Reset Data window: pick what goes back to the start, for which SkyBlock profiles and where (local, the cloud
@@ -32,7 +33,7 @@ object ResetDataGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        GuiLib.open(App, STYLES, title = "SBO Reset Data")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Reset Data") }
     }
 
     private val App = component("ResetData") {
@@ -61,7 +62,7 @@ object ResetDataGui {
                 span(className = "cs-title") { +"Reset Data" }
                 div(className = "cs-spacer")
                 button(className = "cs-header-button", title = "Opens Cloud Sync", onClick = { CloudSyncGui.open() }) { +"Cloud Sync" }
-                button(className = "cs-icon cs-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
+                closeButton("cs-close") { GuiLib.close() }
             }
             scroll(className = "cs-body guilib-autohide") {
                 section("Where") {

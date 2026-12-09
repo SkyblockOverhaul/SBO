@@ -1,6 +1,6 @@
 package net.sbo.mod.diana.burrows
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.settings.categories.Warps
 import net.sbo.mod.utils.Player
@@ -9,6 +9,7 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.DianaEvents
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
+import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.events.impl.diana.BurrowDugEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.World
@@ -38,6 +39,7 @@ import kotlin.math.sign
  * trip moves them a small step towards what it took. They end up at the player's usual trip, a slow trip now and then
  * doesn't pull them away, and they follow when the player gets faster or slower. /sbotravel shows them.
  */
+@SboModule
 object TravelTime {
     /** Ints min x, min z, size x, size z, then per block (x first) the top y (0 unknown), then a tree top bit each. */
     private const val SURFACE_RESOURCE = "/assets/sbo/diana/hub_surface.bin.gz"
@@ -220,7 +222,7 @@ object TravelTime {
     private fun loadSurface(): Surface? = try {
         val stream = TravelTime::class.java.getResourceAsStream(SURFACE_RESOURCE)
         if (stream == null) {
-            SBOKotlin.logger.warn("Travel Time: $SURFACE_RESOURCE is missing")
+            SBO.logger.warn("Travel Time: $SURFACE_RESOURCE is missing")
             null
         } else {
             DataInputStream(GZIPInputStream(stream).buffered()).use { input ->
@@ -234,7 +236,7 @@ object TravelTime {
             }
         }
     } catch (e: IOException) {
-        SBOKotlin.logger.warn("Travel Time: couldn't read $SURFACE_RESOURCE", e)
+        SBO.logger.warn("Travel Time: couldn't read $SURFACE_RESOURCE", e)
         null
     }
 }

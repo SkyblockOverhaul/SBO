@@ -4,13 +4,13 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.collection.fastForEach
 import net.sbo.mod.utils.game.World
 import java.awt.Color
 import java.util.function.BooleanSupplier
 
-fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.screen)
+fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.gui.screen())
 
 val CHAT_SCREEN_FILTER = fun(screen: Screen?): Boolean = screen is ChatScreen
 
@@ -83,7 +83,7 @@ class Overlay(
 
     override fun overlayClicked(mouseX: Double, mouseY: Double) {
         if (!World.isInSkyblock()) return
-        if (!allowedScreens.any { it(mc.screen) }) return
+        if (!allowedScreens.any { it(mc.gui.screen()) }) return
         if (!isOverOverlay(mouseX, mouseY)) return
 
         var currentY = renderY / scale
@@ -144,8 +144,11 @@ class Overlay(
 
         val textRenderer = mc.font
 
-        drawContext.pose().pushMatrix()
-        drawContext.pose().scale(scale, scale)
+        val scaled = scale != 1.0f
+        if (scaled) {
+            drawContext.pose().pushMatrix()
+            drawContext.pose().scale(scale, scale)
+        }
 
         val totalWidth = contentWidth()
         val totalHeight = contentHeight()
@@ -187,7 +190,7 @@ class Overlay(
         }
 
         if (lineStates.isNotEmpty()) {
-            val shouldRender = allowedScreens.any { it(mc.screen) }
+            val shouldRender = allowedScreens.any { it(mc.gui.screen()) }
 
             if (shouldRender) {
                 lineStates.fastForEach { state ->
@@ -197,7 +200,7 @@ class Overlay(
             }
         }
 
-        drawContext.pose().popMatrix()
+        if (scaled) drawContext.pose().popMatrix()
     }
 
     private fun drawDebugBox(drawContext: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int) {

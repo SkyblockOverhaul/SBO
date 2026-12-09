@@ -1,5 +1,5 @@
 def repositoryDir = buildscript.sourceFile.parentFile.parentFile
-def analysisLanguage = '2.5'
+def analysisLanguage = providers.gradleProperty('detekt.language.version').get()
 
 // Detekt also resolves compiled classes from common and the generated event registry.
 // Build their metadata at the same language level when this Detekt-only script is applied.

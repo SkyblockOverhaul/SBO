@@ -9,9 +9,8 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.status.ChunkStatus
 import net.minecraft.world.level.levelgen.Heightmap
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -30,6 +29,8 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.Performance
 
 /**
  * Dev only (registered in development environments): measures the Hub island to update [ArrowGuessBurrow.HUB_BOUNDS]
@@ -45,6 +46,7 @@ import kotlin.math.sqrt
  * Needs the Chunk Cache with "Cache Hub Island Only" off, otherwise chunks outside [HubIsland] are never stored.
  * Grass counts like in [ArrowGuessBurrow]: a grass block with air directly above it.
  */
+@SboModule
 object HubBoundsScan {
     /** Loaded chunks are read within this many chunks around 0 0. */
     private const val CHUNK_RANGE = 50
@@ -97,7 +99,7 @@ object HubBoundsScan {
             }
         }
         Register.onTick(UPDATE_TICKS) { if (active) updateCoverage() }
-        Register.onTick(1) { if (active) updateHudLines() }
+        Register.onTick { if (active) updateHudLines() }
     }
 
     /** The Chunk Cache empties on disconnect, so the HUD starts over too. */
@@ -218,8 +220,8 @@ object HubBoundsScan {
         lines += "§6Hub scan §7$islandChunkCount island chunks, ${if (gaps.isEmpty()) "§a" else "§c"}${gaps.size} missed" +
             if (pending > 0) " §7(reading $pending cached)" else ""
         if (!World.isInHub()) lines += "§cNot in the Hub, paused"
-        if (!General.hubChunkCache || HubChunkCache.cachedChunks("hub").isEmpty()) lines += "§cChunk Cache is not storing chunks!"
-        if (General.chunkCacheHubIslandOnly) lines += "§cTurn off \"Cache Hub Island Only\", it clips the cache"
+        if (!Performance.hubChunkCache || HubChunkCache.cachedChunks("hub").isEmpty()) lines += "§cChunk Cache is not storing chunks!"
+        if (Performance.chunkCacheHubIslandOnly) lines += "§cTurn off \"Hub Island Only\" in Chunk Cache, it clips the cache"
 
         val px = player.x
         val pz = player.z
@@ -440,7 +442,7 @@ object HubBoundsScan {
         val txt = File(mc.gameDirectory, "sbo_hubscan.txt")
         txt.writeText(details.joinToString("\n"))
         Chat.chat("§6[SBO] §eHeight histogram: ${txt.absolutePath}")
-        SBOKotlin.logger.info("[HubBoundsScan]\n" + report.joinToString("\n"))
+        SBO.logger.info("[HubBoundsScan]\n" + report.joinToString("\n"))
     }
 
     /** All non-void columns connected to x 0 z 0. The islands around the Hub are separated from it by void. */

@@ -63,7 +63,7 @@ internal object StatView {
 
     fun estimated(statId: String): Boolean = PartyCategories.stat(statId)?.accuracy.let { it != null && it != "exact" }
 
-    /** What a requirement asks for, e.g. "50+", "Legendary or better", "Terror Armor (Fiery or better)". */
+    /** What a requirement asks for, e.g. "50+", "Legendary only", "Terror Armor (Fiery or better)". */
     fun need(def: ReqDef, need: JsonElement): String = needPieces(def, need).joinToString("") { it.text }
 
     /** [need] in pieces, colored by themes with Hypixel colors. */

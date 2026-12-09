@@ -1,4 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils
+
+import net.sbo.mod.utils.events.annotations.CommonCode
 
 /**
  * Sends a request at most once per spacingMs, for a server that refuses requests which follow too fast.

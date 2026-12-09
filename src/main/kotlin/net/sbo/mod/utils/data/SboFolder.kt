@@ -25,7 +25,9 @@ import java.util.zip.ZipOutputStream
  * config/sbo/
  *   sounds/              custom sound files, shared by all accounts on this PC
  *   config.jsonc         settings (/sbo config), the same for every account on this game, see Settings
+ *   sbocustomizer.json   the five shared SBO Customizer presets and the selected slot
  *   themes/              own themes, the same for every account, see SboThemes
+ *   chunk-cache/         saved chunks of the Chunk Cache, one folder per server, see ChunkCacheDisk
  *   migration-backups/   files SBO moved out of config/sbo, one folder per move, see tidy
  *     account-folders/   the files from before the account folders
  *       files.zip        those files as an older SBO left them, the accounts get their copy from here
@@ -59,6 +61,9 @@ object SboFolder {
 
     /** Set by migrate(), it is config/sbo itself for this session when the account folder could not be made. */
     private var accountDir: Path? = null
+
+    /** Saved chunks of the Chunk Cache, the same for every account on this game: `config/sbo/chunk-cache`. */
+    val chunkCache: Path get() = root.resolve(CHUNK_CACHE)
 
     /** Settings and own themes, the same for every account on this game: `config/sbo`. */
     val shared: Path get() = root
@@ -101,7 +106,11 @@ object SboFolder {
     /** Stays in config/sbo for all accounts. */
     private const val SOUNDS = "sounds"
     private const val CONFIG = "config.jsonc"
+    /** The setting presets, see Config.saveAs. */
+    private const val PRESETS = "configs"
+    const val CUSTOMIZER_PRESETS = "sbocustomizer.json"
     private const val THEMES = "themes"
+    private const val CHUNK_CACHE = "chunk-cache"
     /** One folder per move of files out of config/sbo, each with the files as a zip and a README on getting them back. */
     private const val MIGRATIONS = "migration-backups"
     /** The move into the account folders, its zip is where the accounts get their copy of the old files from. */
@@ -344,7 +353,8 @@ object SboFolder {
      */
     private fun isShared(name: String) =
         name == SOUNDS || name == MIGRATIONS || name == OLD_COPIED || name == OLD_ACCOUNTS || name.startsWith(".") ||
-            name == THEMES || name.startsWith(CONFIG) || ACCOUNT_FOLDER.matches(name.substringBefore('.'))
+            name == THEMES || name == CHUNK_CACHE || name.startsWith(CONFIG) || name == PRESETS || name == CUSTOMIZER_PRESETS ||
+            ACCOUNT_FOLDER.matches(name.substringBefore('.'))
 
     /**
      * Settings and own themes were kept per account for a while. The newest settings of an account folder become the

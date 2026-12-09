@@ -3,7 +3,7 @@ package net.sbo.mod.overlays
 import net.minecraft.ChatFormatting.*
 import net.minecraft.world.item.ItemStack
 import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.nextOption
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.guis.ConfirmGui
@@ -35,7 +35,9 @@ import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.game.ItemPrices
 import net.sbo.mod.utils.math.NumberUtil
 import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLook.LOOT, { Trackers.lootTracker != Trackers.TrackerMode.OFF }) {
     private var isSellTypeHovered = false
     private val timerLine: OverlayTextLine = OverlayTextLine("")
@@ -107,6 +109,9 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         DianaMobs.updateLines()
     }
 
+    /** The id of the CoA Coins line, the tracker field with the coins leveled into any CoA. */
+    private const val COA_ID = "COA_COINS"
+
     private val LOOT_ITEMS = listOf(
         LootItemData("MYTHOLOGICAL_DYE", "Mythological Dye", RED, short = "Dye"),
         LootItemData("MYTH_THE_FISH", "Myth the Fish", RED),
@@ -146,7 +151,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         updateLines()
         shurikenTracker()
 
-        Register.onTick(1) { updateTimerText() }
+        Register.onTick { updateTimerText() }
         Register.onTick(20) {
             updateLines()
         }
@@ -176,7 +181,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     private var shurikenCount = -1
 
     private fun shurikenTracker() {
-        Register.onTick(1) {
+        Register.onTick {
             if (shurikenCount < 0) return@onTick
             val now = System.nanoTime()
             if (shurikenClickAtNanos.let { it == null || now - it > SHURIKEN_USE_WINDOW_NANOS } || !isDiana()) {
@@ -186,7 +191,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             val count = countShurikens()
             val used = shurikenCount - count
             val droppedRecently = shurikenDropAtNanos?.let { now - it <= SHURIKEN_USE_WINDOW_NANOS } == true
-            val moved = mc.screen != null || droppedRecently
+            val moved = mc.gui.screen() != null || droppedRecently
             if (used > 0 && !moved) Tracker.trackItem("FAKE_SHURIKEN", used, enforceCooldown = false)
             shurikenCount = count
         }
@@ -365,6 +370,9 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     private const val ORDER = "loot"
     private val ITEM_IDS = LOOT_ITEMS.map { it.id }
 
+    /** The stat lines that only have a hover and can't be hidden. */
+    private val TOOLTIP_ROWS = setOf("burrows", "coins", "profit")
+
     private fun itemOf(row: Row): String? = row.id?.removeSuffix("_LS")
 
     data class View(
@@ -438,14 +446,12 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val burrowsPerHr = DianaRates.getBurrowsPerHr(tracker, timer)
         val profitPerHr = profitPerHour(tracker, totalProfit)
         val rows = mutableListOf(
-            Row(null, "Burrows", null, NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS, withCommas = true), if (burrowsPerHr.isNaN()) null else "$burrowsPerHr/h"),
-            Row("coins", "Coins", null, NumberUtil.formatNumber(tracker.items.COINS), null, valueClass = "coins"),
+            Row("burrows", "Burrows", null, NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS, withCommas = true), if (burrowsPerHr.isNaN()) null else "$burrowsPerHr/h"),
+            Row("coins", "Raw Coins", null, NumberUtil.formatNumber(tracker.items.COINS), null, valueClass = "coins"),
             Row("profit", "Profit", null, NumberUtil.formatNumber(totalProfit), if (profitPerHr > 0.0) "${NumberUtil.formatNumber(profitPerHr)}/h" else null, valueClass = "profit"),
             Row(null, "Playtime", null, formatPlaytime(tracker.items.TIME), if (timer.isRunning()) null else "Paused")
         )
         if (type == Trackers.TrackerMode.TOTAL) rows += Row(null, "Events", null, DataManager.pastDianaEventsData.events.size.toString())
-        // What other players see in the party finder, counted by the SBO server from the reports of this event
-        if (type == Trackers.TrackerMode.EVENT) StatReporter.partyFinderText?.let { rows += Row(null, "Party Finder", null, it) }
         return rows
     }
 
@@ -517,14 +523,15 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
                 updateLines()
             }
             "reset" -> askResetSession()
-            // Coins and profit only have a tooltip
-            else -> rowId(id)?.takeIf { it != "coins" && it != "profit" }?.let(::toggleHidden)
+            // Burrows, coins and profit only have a tooltip
+            else -> rowId(id)?.takeIf { it !in TOOLTIP_ROWS }?.let(::toggleHidden)
         }
     }
 
     override fun tooltip(id: String): String? {
         val tracker = getDianaTracker(Trackers.lootTracker) ?: return null
         return when (val row = rowId(id)) {
+            "burrows" -> verifiedBph()
             "coins" -> coinBreakdown(tracker)
             "profit" -> {
                 val totalProfit = shownProfit(tracker)
@@ -544,18 +551,31 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     }
 
     /** Profit per hour of Diana playtime. [totalProfit] already holds the CoA profit, see [shownProfit]. */
-    private fun profitPerHour(tracker: DianaTracker, totalProfit: Long): Double {
+    internal fun profitPerHour(tracker: DianaTracker, totalProfit: Long): Double {
         val playTimeHrs = tracker.items.TIME.toDouble() / TimeUnit.HOURS.toMillis(1)
         return if (playTimeHrs > 0) totalProfit / playTimeHrs else 0.0
     }
 
     /** The profit the overlay shows. It is the item profit plus the CoA profit of the same tracker, without it with [Trackers.excludeCoaFromProfit]. */
-    private fun shownProfit(tracker: DianaTracker): Long =
-        totalProfit(tracker) + if (Trackers.excludeCoaFromProfit) 0L else CrownOfAvarice.getProfit(tracker).toLong()
+    internal fun shownProfit(tracker: DianaTracker): Long = totalProfit(tracker) + coaProfit(tracker)
+
+    /** The CoA profit of [tracker] as the profit counts it. It is 0 with [Trackers.excludeCoaFromProfit]. */
+    fun coaProfit(tracker: DianaTracker): Long =
+        if (Trackers.excludeCoaFromProfit) 0L else CrownOfAvarice.getProfit(tracker).toLong()
 
     private fun profitPerBurrow(tracker: DianaTracker, totalProfit: Long): Any {
         val totalBurrows = tracker.items.TOTAL_BURROWS
         return if (totalBurrows > 0) NumberUtil.formatNumber(totalProfit / totalBurrows) else 0.0
+    }
+
+    /**
+     * The hover of the Burrows line in the Event tracker: what other players see in the party finder, counted by the SBO
+     * server from the reports of this event. Null in the other trackers and before the server sent a value.
+     */
+    private fun verifiedBph(): String? {
+        if (Trackers.lootTracker != Trackers.TrackerMode.EVENT) return null
+        val text = StatReporter.partyFinderText ?: return null
+        return "$YELLOW${BOLD}Burrows/h\n${GOLD}Verified: $AQUA$text"
     }
 
     private fun coinBreakdown(tracker: DianaTracker): String =
@@ -569,19 +589,23 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     /** The profit tooltip. The CoA lines show the CoA profit and its profit per hour of CoA playtime. */
     private fun profitBreakdown(profitPerHr: Any, profitPerBurrow: Any, tracker: DianaTracker): String {
         val excluded = if (Trackers.excludeCoaFromProfit) " $GRAY(excluded)" else ""
-        return "$GOLD$profitPerHr coins/hr\n" +
-            "$GOLD$profitPerBurrow coins/burrow\n" +
-            "$GOLD${NumberUtil.formatNumber(CrownOfAvarice.getProfit(tracker))} from CoA$excluded\n" +
-            "$GOLD${NumberUtil.formatNumber(CrownOfAvarice.getProfitPerHour(tracker))} coins/hr from CoA"
+        return """
+            $GOLD$profitPerHr coins/hr
+            $GOLD$profitPerBurrow coins/burrow
+            $GOLD${NumberUtil.formatNumber(CrownOfAvarice.getProfit(tracker))} from CoA$excluded
+            $GOLD${NumberUtil.formatNumber(CrownOfAvarice.getProfitPerHour(tracker))} coins/hr from CoA
+        """.trimIndent()
     }
 
     /** The hover of the CoA Coins line: the coins leveled into any CoA while doing Diana and their profit. */
     private fun coaDetails(tracker: DianaTracker): String {
         val excluded = if (Trackers.excludeCoaFromProfit) " $GRAY(excluded)" else ""
-        return "$YELLOW${BOLD}CoA Coins\n" +
-            "${GOLD}Coins leveled into your CoAs: $AQUA${NumberUtil.formatNumber(tracker.items.COA_COINS)}\n" +
-            "${GOLD}Profit: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfit(tracker))}$excluded\n" +
-            "${GOLD}Profit/h: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfitPerHour(tracker))}"
+        return """
+            $YELLOW${BOLD}CoA Coins
+            ${GOLD}Coins leveled into your CoAs: $AQUA${NumberUtil.formatNumber(tracker.items.COA_COINS)}
+            ${GOLD}Profit: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfit(tracker))}$excluded
+            ${GOLD}Profit/h: $AQUA${NumberUtil.formatNumber(CrownOfAvarice.getProfitPerHour(tracker))}
+        """.trimIndent()
     }
 
     private fun lsDetails(data: LootItemData, tracker: DianaTracker): String {
@@ -601,7 +625,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
             return@generateLines emptyList()
         }
 
-        val isCraftingOpen = CRAFTING_PLAYER_INVENTORY_FILTER(mc.screen)
+        val isCraftingOpen = CRAFTING_PLAYER_INVENTORY_FILTER(mc.gui.screen())
         val lines = mutableListOf<OverlayTextLine>()
 
         updateControlLines(lines, isCraftingOpen)
@@ -672,7 +696,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val profitPerBurrow = if (totalBurrows > 0) NumberUtil.formatNumber(totalProfitValue / totalBurrows) else 0.0
 
         val stats = mutableListOf(
-            OverlayTextLine("${GRAY}Total Burrows: $AQUA${NumberUtil.formatNumber(totalBurrows, withCommas = true)}$bphText"),
+            OverlayTextLine("${GRAY}Burrows: $AQUA${NumberUtil.formatNumber(totalBurrows, withCommas = true)}$bphText"),
             createCoinLine(tracker),
             createProfitLine(totalProfitValue, profitPerHr, profitPerBurrow, tracker)
         )
@@ -684,7 +708,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     }
 
     private fun createCoinLine(tracker: DianaTracker): OverlayTextLine {
-        return OverlayTextLine("${GOLD}Total Coins: $AQUA${NumberUtil.formatNumber(tracker.items.COINS)}")
+        return OverlayTextLine("${GOLD}Raw Coins: $AQUA${NumberUtil.formatNumber(tracker.items.COINS)}")
             .onHover { drawContext, textRenderer ->
                 val scaleFactor = mc.window.guiScale
                 val mouseX = mc.mouseHandler.xpos() / scaleFactor
@@ -699,7 +723,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
     private fun createProfitLine(totalProfitValue: Long, profitPerHr: Any, profitPerBurrow: Any, tracker: DianaTracker): OverlayTextLine {
         val pphText = if (profitPerHr == "NaN" || profitPerHr == "0.0") "" else "$GRAY[$AQUA$profitPerHr$GRAY/${AQUA}hr$GRAY]"
-        return OverlayTextLine("${YELLOW}Total Profit: $AQUA${NumberUtil.formatNumber(totalProfitValue)} $pphText")
+        return OverlayTextLine("${YELLOW}Profit: $AQUA${NumberUtil.formatNumber(totalProfitValue)} $pphText")
             .onHover { drawContext, textRenderer ->
                 val scaleFactor = mc.window.guiScale
                 val mouseX = mc.mouseHandler.xpos() / scaleFactor
@@ -710,9 +734,6 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
     /** The item profit plus the coins. Coins a CoA consumed are never tracked, see [CrownOfAvarice.consumesCoins]. The CoA profit is not in here, see [shownProfit]. */
     fun totalProfit(tracker: DianaTracker): Long = profitByItem(tracker).values.sum() + tracker.items.COINS
-
-    /** The id of the CoA Coins line, the tracker field with the coins leveled into any CoA. */
-    private const val COA_ID = "COA_COINS"
 
     private val excludedProfitFields = setOf(
         "TIME",

@@ -1,11 +1,13 @@
 package net.sbo.mod.utils.events
 
 import java.util.*
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Manages click actions by mapping a unique ID to a lambda function.
  * This allows us to execute arbitrary Kotlin code from a chat message click.
  */
+@SboModule
 object ClickActionManager {
     private val actions = mutableMapOf<UUID, () -> Unit>()
     private val repeatableActions = mutableSetOf<UUID>()
