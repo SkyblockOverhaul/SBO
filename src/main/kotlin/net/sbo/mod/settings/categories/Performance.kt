@@ -33,12 +33,14 @@ object Performance : Category("Performance") {
 
     var chunkCacheHubIslandOnly by boolean(true) {
         this.name = literal("Hub Island Only")
+        this.recommended = true
         depends(::hubChunkCache)
         this.description = literal("In the Hub, only caches the Hub island, not the islands you see from it. Saves memory, but those islands stop rendering past the server view distance.")
     }
 
     var chunkCacheRenderHubIslandOnly by boolean(false) {
         this.name = literal("Render Hub Island Only")
+        this.recommended = true
         this.description = literal("In the Hub, only renders the Hub island and hides most of the islands around it. Better performance, works without Chunk Cache.")
     }
 

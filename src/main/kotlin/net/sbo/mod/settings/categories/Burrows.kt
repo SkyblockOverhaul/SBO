@@ -167,8 +167,9 @@ object Burrows : Category("Burrows") {
         this.description = literal("Draws line to rare mob waypoints, Disable View Bobbing in controls if its buggy.")
     }
 
-    var drawOptimalOrderLines by boolean(false) {
+    var drawOptimalOrderLines by boolean(true) {
         this.name = literal("Optimal Order")
+        this.recommended = true
         this.description = literal("Draws lines between your burrows in the best order to dig them, from the closest to the farthest.")
     }
 

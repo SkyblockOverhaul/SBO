@@ -63,8 +63,9 @@ object Warps : Category("Warps") {
         }
     }
 
-    var showTitleWhenWarpAvailable by boolean(false) {
+    var showTitleWhenWarpAvailable by boolean(true) {
         this.name = literal("Warp Title")
+        this.recommended = true
         this.description = literal("Shows a title when warping is faster than flying. Wait a moment before you warp: it updates when closer burrows show up.")
     }
 
