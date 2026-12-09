@@ -1,6 +1,6 @@
 package net.sbo.mod.general
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.DianaStats
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.partyfinder.PartyFinderManager
@@ -280,7 +280,7 @@ object PartyCommands {
                 "!sessionstats", "!sessionstat" -> if (settings.dianaPartyCommands && secondArg.equals(user, ignoreCase = true)) {
                     DianaStats.sendPlayerStats(null)
                 }
-                "!version" -> sendResponse("SBO version: ${SBOKotlin.version} | Minecraft version: ${SBOKotlin.mcVersion}")
+                "!version" -> sendResponse("SBO version: ${SBO.version} | Minecraft version: ${SBO.mcVersion}")
                 "!help" -> if (settings.dianaPartyCommands) {
                     help()
                     sendResponse("Available diana party commands: ${helpCommands.joinToString(",")}")

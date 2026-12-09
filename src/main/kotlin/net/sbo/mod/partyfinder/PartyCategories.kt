@@ -1,6 +1,6 @@
 package net.sbo.mod.partyfinder
 
-import net.sbo.mod.SBOKotlin.logger
+import net.sbo.mod.SBO.logger
 import net.sbo.mod.partyfinder.api.CategoriesData
 import net.sbo.mod.partyfinder.api.CategoryDef
 import net.sbo.mod.partyfinder.api.ItemChoice

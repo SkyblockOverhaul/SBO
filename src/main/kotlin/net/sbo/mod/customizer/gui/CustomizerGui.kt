@@ -13,7 +13,7 @@ import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.useEscapeBack
 import net.sbo.guilib.core.dsl.useToast
 import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.useFitScale

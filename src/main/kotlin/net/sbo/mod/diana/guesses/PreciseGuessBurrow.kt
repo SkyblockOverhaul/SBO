@@ -1,7 +1,7 @@
 package net.sbo.mod.diana.guesses
 
 import net.minecraft.core.particles.ParticleTypes
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.diana.burrows.ChainTracker
@@ -79,7 +79,7 @@ object PreciseGuessBurrow {
 
     fun init() {
         Register.onTick {
-            sentLook = SBOKotlin.mc.player?.let { lookOf(it.yRot, it.xRot) }
+            sentLook = SBO.mc.player?.let { lookOf(it.yRot, it.xRot) }
             removeGuessesWithoutParticles()
             restoreTitle()
         }
@@ -170,7 +170,7 @@ object PreciseGuessBurrow {
         if (!Spade.spadeGuess || !World.isInHub()) return
         val action = event.action
         if (action != "useItem" && action != "useBlock") return
-        val player = SBOKotlin.mc.player
+        val player = SBO.mc.player
         val item = player?.mainHandItem
         if (item?.isEmpty == true) return
         if (item == null) return

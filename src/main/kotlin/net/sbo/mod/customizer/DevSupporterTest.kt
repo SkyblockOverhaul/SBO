@@ -4,7 +4,7 @@ import com.mojang.authlib.GameProfile
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.player.RemotePlayer
 import net.minecraft.world.entity.Entity
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register

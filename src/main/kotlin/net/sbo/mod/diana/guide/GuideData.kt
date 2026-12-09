@@ -8,8 +8,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.world.item.ItemStack
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.profileviewer.BuiltItem
 import net.sbo.mod.profileviewer.DisplayItemStacks
@@ -420,12 +420,12 @@ internal object GuideData {
                 loaded = next
                 mc.execute { built.clear() }
                 runCatching { store[STORE_KEY] = body.toString() }
-                    .onFailure { SBOKotlin.logger.warn("[SBO] Could not save the Diana guide data", it) }
-                SBOKotlin.logger.info("[SBO] Diana guide data ${next.version} loaded from the backend")
+                    .onFailure { SBO.logger.warn("[SBO] Could not save the Diana guide data", it) }
+                SBO.logger.info("[SBO] Diana guide data ${next.version} loaded from the backend")
             }
             .error {
                 fetching = false
-                SBOKotlin.logger.debug("[SBO] Diana guide data not loaded: ${it.message}")
+                SBO.logger.debug("[SBO] Diana guide data not loaded: ${it.message}")
             }
     }
 
@@ -442,7 +442,7 @@ internal object GuideData {
 
     private fun bundled(): Loaded {
         val looks = runCatching { read<Map<String, GuideItemLook>>("/assets/sbo/guide/items.json") }
-            .onFailure { SBOKotlin.logger.warn("[SBO] Could not read the Diana guide icons", it) }
+            .onFailure { SBO.logger.warn("[SBO] Could not read the Diana guide icons", it) }
             .getOrDefault(emptyMap())
         return Loaded(read("/assets/sbo/guide/diana.json"), looks, null)
     }
@@ -452,7 +452,7 @@ internal object GuideData {
         val guide = PartyFinderApi.json.decodeFromJsonElement<DianaGuide>(body["diana"]!!)
         val looks = PartyFinderApi.json.decodeFromJsonElement<Map<String, GuideItemLook>>(body["items"]!!)
         Loaded(guide, looks, body["version"]?.jsonPrimitive?.content)
-    }.onFailure { SBOKotlin.logger.warn("[SBO] Could not read the Diana guide data from the backend", it) }.getOrNull()
+    }.onFailure { SBO.logger.warn("[SBO] Could not read the Diana guide data from the backend", it) }.getOrNull()
 
     private inline fun <reified T> read(path: String): T {
         val text = GuideData::class.java.getResourceAsStream(path)!!.use { it.readBytes().decodeToString() }

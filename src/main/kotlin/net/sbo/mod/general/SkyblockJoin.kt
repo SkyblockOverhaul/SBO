@@ -1,6 +1,6 @@
 package net.sbo.mod.general
 
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
 import net.sbo.mod.diana.tracker.MayorReset
 import net.sbo.mod.partyfinder.PartyPlayer

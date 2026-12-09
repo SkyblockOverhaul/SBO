@@ -8,8 +8,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.API_URL
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.API_URL
 import net.sbo.mod.customizer.CustomizerSettings
 import net.sbo.mod.utils.data.CloudUploadRequest
 import net.sbo.mod.utils.MojangAuth
@@ -33,7 +33,7 @@ object SboApi {
 
     private fun modVersion(): String? {
         cachedVersion?.let { return it }
-        val version = runCatching { SBOKotlin.version }.getOrNull()
+        val version = runCatching { SBO.version }.getOrNull()
             ?.takeIf { VERSION_PATTERN.matches(it) } ?: return null
         cachedVersion = version
         return version

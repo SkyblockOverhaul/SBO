@@ -28,7 +28,7 @@ This document covers the technical details of SBO's internal systems.
 
 ## Modules
 
-A feature is an `object` with `@SboModule` and a function `init()`. SBO calls `init()` of every module once at startup. A new feature needs no line in `SBOKotlin.kt`.
+A feature is an `object` with `@SboModule` and a function `init()`. SBO calls `init()` of every module once at startup. A new feature needs no line in `SBO.kt`.
 
 ```kotlin
 import net.sbo.mod.utils.events.annotations.SboModule
@@ -42,7 +42,7 @@ object MyFeature {
 }
 ```
 
-- Startup order in `SBOKotlin.onInitializeClient()`: `TimeUtil`, `DataManager`, the event bus, then all modules.
+- Startup order in `SBO.onInitializeClient()`: `TimeUtil`, `DataManager`, the event bus, then all modules.
 - Modules run in the order of their full class names. A module must not depend on another module having run.
 - Use `init()` for commands, tick tasks and callbacks. Do not do this in a Kotlin `init {}` block, which runs whenever the object is first touched.
 - The KSP processor that handles `@SboEvent` also collects `@SboModule`. It fails the build if the class is no `object` or has no `init()` that is not private.
@@ -277,7 +277,7 @@ Located: `net.sbo.mod.utils.Player`
 
 ```kotlin
 import net.sbo.mod.utils.Player
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 
 // Last known position as SboVec (SboVec.ZERO without a player)
 val pos = Player.getLastPosition()

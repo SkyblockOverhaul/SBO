@@ -1,6 +1,6 @@
 package net.sbo.mod.guis
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
@@ -575,8 +575,8 @@ object CloudSyncGui {
                 "and help us make it better, so Cloud Sync is only for supporters.")
             infoLine("To become a supporter, support SBO on Patreon or Ko-fi, or boost the SBO Discord.")
             div(className = "cs-buttons cs-support") {
-                button(className = "cs-primary", title = "Opens Patreon in your browser", onClick = { SBOKotlin.openInBrowser(PATREON_URL) }) { +"Patreon" }
-                button(title = "Opens Ko-fi in your browser", onClick = { SBOKotlin.openInBrowser(KOFI_URL) }) { +"Ko-fi" }
+                button(className = "cs-primary", title = "Opens Patreon in your browser", onClick = { SBO.openInBrowser(PATREON_URL) }) { +"Patreon" }
+                button(title = "Opens Ko-fi in your browser", onClick = { SBO.openInBrowser(KOFI_URL) }) { +"Ko-fi" }
             }
         }
     }

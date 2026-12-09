@@ -7,7 +7,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.http.SboApi
@@ -65,7 +65,7 @@ object MojangAuth {
     }
 
     private fun fail(failure: Failure) {
-        SBOKotlin.logger.warn("[SBO] Mojang login failed: ${failure.code} ${failure.message}")
+        SBO.logger.warn("[SBO] Mojang login failed: ${failure.code} ${failure.message}")
         done(null, failure)
     }
 
@@ -83,7 +83,7 @@ object MojangAuth {
 
     private fun finish(account: String, serverId: String) {
         val body = buildJsonObject {
-            put("name", SBOKotlin.mc.user.name)
+            put("name", SBO.mc.user.name)
             put("serverId", serverId)
         }
         SboApi.post("/auth/mojang/finish", body.toString())
@@ -97,7 +97,7 @@ object MojangAuth {
                 }
                 if (SboKey.get() == key) return@result done(key, null)
                 // The key is written before anyone waiting sends a request with it
-                SBOKotlin.mc.execute {
+                SBO.mc.execute {
                     SboKey.set(key)
                     tell(SET_UP_TEXT)
                     done(key, null)
@@ -121,11 +121,11 @@ object MojangAuth {
     }
 
     private fun joinMojang(serverId: String): Boolean = try {
-        val user = SBOKotlin.mc.user
-        SBOKotlin.mc.services().sessionService().joinServer(user.profileId, user.accessToken, serverId)
+        val user = SBO.mc.user
+        SBO.mc.services().sessionService().joinServer(user.profileId, user.accessToken, serverId)
         true
     } catch (e: Exception) {
-        SBOKotlin.logger.warn("[SBO] Mojang join failed: ${e.message}")
+        SBO.logger.warn("[SBO] Mojang join failed: ${e.message}")
         false
     }
 

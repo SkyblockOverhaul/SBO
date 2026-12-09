@@ -5,7 +5,7 @@ import net.minecraft.ChatFormatting.AQUA
 import net.minecraft.ChatFormatting.LIGHT_PURPLE
 import net.minecraft.ChatFormatting.RED
 import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.overlays.DianaOverlay
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.settings.categories.RareMobs

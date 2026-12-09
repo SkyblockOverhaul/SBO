@@ -7,7 +7,7 @@ import com.google.gson.JsonParser
 import kotlinx.serialization.json.Json
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.guis.CloudSyncGui
 import net.sbo.mod.guis.ResetDataGui
 import net.sbo.mod.guis.look.SboThemes
@@ -226,10 +226,10 @@ object CloudSync {
         Register.onTick(20) { _ ->
             if (nextAutoUploadAt == 0L || TimeUtil.currentTimeMillis() < nextAutoUploadAt) return@onTick
             nextAutoUploadAt = TimeUtil.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
-            if (SBOKotlin.mc.level == null || !autoActive() || !checkedThisSession) return@onTick
+            if (SBO.mc.level == null || !autoActive() || !checkedThisSession) return@onTick
             val uploadsRemaining = uploadInFlight?.count ?: 0L
             if (uploadsRemaining > 0L) return@onTick
-            SBOKotlin.logger.info("[CloudSync] periodic auto upload")
+            SBO.logger.info("[CloudSync] periodic auto upload")
             upload(auto = true)
         }
 
@@ -240,10 +240,10 @@ object CloudSync {
         }
 
         Register.command(COMMAND) {
-            SBOKotlin.mc.schedule { CloudSyncGui.open() }
+            SBO.mc.schedule { CloudSyncGui.open() }
         }
         Register.command("sboresetdata") {
-            SBOKotlin.mc.schedule { ResetDataGui.open() }
+            SBO.mc.schedule { ResetDataGui.open() }
         }
     }
 
@@ -266,8 +266,8 @@ object CloudSync {
             "success" -> ChatFormatting.GREEN
             else -> ChatFormatting.WHITE
         }
-        SBOKotlin.mc.schedule {
-            SBOKotlin.toast(
+        SBO.mc.schedule {
+            SBO.toast(
                 Component.literal("SBO $TITLE").withStyle(ChatFormatting.GOLD),
                 Component.literal(message).withStyle(color)
             )
@@ -329,7 +329,7 @@ object CloudSync {
                     nextStepAfterSignKey()
                 }
             } catch (e: Exception) {
-                SBOKotlin.logger.error("Failed to save the sign key", e)
+                SBO.logger.error("Failed to save the sign key", e)
                 notify("error", "Could not save the sign key: ${e.message}")
             } finally {
                 busy = null
@@ -357,12 +357,12 @@ object CloudSync {
         cloudInfo?.takeIf { System.nanoTime() - it.atNanos < STATUS_MAX_AGE_NANOS }?.let { return block(it.slot) }
         SboApi.cloudStatus()
             .toJson<CloudStatusResponse>(ignoreUnknownKeys = true) { response ->
-                if (!response.success) return@toJson SBOKotlin.logger.warn("[CloudSync] status response is not successfull: ${response.error}")
+                if (!response.success) return@toJson SBO.logger.warn("[CloudSync] status response is not successfull: ${response.error}")
                 val slot = pickSlot(response.slots)
                 remember(slot)
                 block(slot)
             }
-            .error { SBOKotlin.logger.warn("[CloudSync] status request failed: ${it.message}") }
+            .error { SBO.logger.warn("[CloudSync] status request failed: ${it.message}") }
     }
 
     /** After a reset on this PC only (see DataReset): no automatic upload replaces the cloud save until the next Upload or Download. */
@@ -382,11 +382,11 @@ object CloudSync {
                 if (old.success && old.data.isNotEmpty()) runCatching {
                     File(DataManager.backupDir(), "CloudSaveOld_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.json")
                         .apply { parentFile.mkdirs() }.writeText(old.data)
-                }.onFailure { SBOKotlin.logger.warn("[CloudSync] copy of the old save failed: ${it.message}") }
+                }.onFailure { SBO.logger.warn("[CloudSync] copy of the old save failed: ${it.message}") }
             }
         SboApi.cloudDownload(readSlot)
             .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { response ->
-                SBOKotlin.mc.schedule {
+                SBO.mc.schedule {
                     busy = null
                     if (!response.success || response.data.isEmpty()) {
                         changed()
@@ -401,12 +401,12 @@ object CloudSync {
                         changed()
                         return@schedule notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${it.message}")
                     }
-                    SBOKotlin.logger.info("[CloudSync] copy of the cloud save in ${copy.path}")
+                    SBO.logger.info("[CloudSync] copy of the cloud save in ${copy.path}")
                     delete()
                 }
             }
             .error {
-                SBOKotlin.mc.schedule {
+                SBO.mc.schedule {
                     busy = null
                     changed()
                     notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${friendly(it.message)}")
@@ -443,27 +443,27 @@ object CloudSync {
                 if (!response.success) return@toJson
                 val slot = pickSlot(response.slots) ?: return@toJson
                 remember(slot)
-                SBOKotlin.mc.schedule {
+                SBO.mc.schedule {
                     notify("info", "You have a cloud save. Click Load in chat to use it on this PC.")
                     Chat.chat("§6[SBO] §eYou have a cloud save. Load your settings and data on this PC?")
                     Chat.clickableChat("§6[SBO] §b[Load cloud save]", "Loads your settings and data from the cloud. A backup is made first.") { download() }
-                    Chat.clickableChat("§6[SBO] §7[Open Cloud Sync]", "Opens the Cloud Sync window") { SBOKotlin.mc.schedule { CloudSyncGui.open() } }
+                    Chat.clickableChat("§6[SBO] §7[Open Cloud Sync]", "Opens the Cloud Sync window") { SBO.mc.schedule { CloudSyncGui.open() } }
                 }
             }
-            .error { SBOKotlin.logger.warn("[CloudSync] status after /sbokey failed: ${it.message}") }
+            .error { SBO.logger.warn("[CloudSync] status after /sbokey failed: ${it.message}") }
     }
 
     private fun autoActive(): Boolean = autoSync && !autoPaused && SboKey.get().isNotBlank() && SboFolder.sameAccount()
 
     // Players without supporter status only hear about it in the window
     private fun pauseQuietly() {
-        SBOKotlin.logger.info("[CloudSync] auto sync paused quietly: not a supporter")
+        SBO.logger.info("[CloudSync] auto sync paused quietly: not a supporter")
         autoPaused = true
         changed()
     }
 
     private fun pauseAuto(reason: String) {
-        SBOKotlin.logger.warn("[CloudSync] auto sync paused: $reason")
+        SBO.logger.warn("[CloudSync] auto sync paused: $reason")
         if (autoPaused) return
         autoPaused = true
         notify("error", "Auto Sync stopped for now: $reason. It starts again after an Upload or Download in /$COMMAND.")
@@ -497,7 +497,7 @@ object CloudSync {
     private fun autoDecide(slot: CloudSlotMeta?) {
         val dirty = runCatching { hashOf(collectFiles()) != state().hash }.getOrDefault(true)
         val local = syncedVersion(slot)
-        SBOKotlin.logger.info("[CloudSync] join check: cloud=${slot?.slot}/${slot?.version} local=${syncedSlot()}/${state().version} dirty=$dirty")
+        SBO.logger.info("[CloudSync] join check: cloud=${slot?.slot}/${slot?.version} local=${syncedSlot()}/${state().version} dirty=$dirty")
         when {
             slot == null -> upload(auto = true)
             slot.version == local -> if (dirty) upload(auto = true)
@@ -521,12 +521,12 @@ object CloudSync {
     // Both sides changed: merges on its own if SBO can decide everything, otherwise asks like before
     private fun autoMergeOrAsk(auto: Boolean) {
         // Loading data while the game shuts down could get lost half way
-        if (closing) return SBOKotlin.logger.info("[CloudSync] no auto merge while the game closes")
+        if (closing) return SBO.logger.info("[CloudSync] no auto merge while the game closes")
         compare(decide = true) { result ->
             val ready = result as? CompareResult.Ready
             // A cloud save without the sign key is never merged on its own
             if (ready != null && !ready.unsigned && ready.comparison.areas.isEmpty()) return@compare merge(ready, emptyMap(), byAutoMerge = true, auto = auto)
-            SBOKotlin.logger.info("[CloudSync] auto merge needs a choice: ${(result as? CompareResult.Failed)?.message ?: "${ready?.comparison?.areas?.size} areas"}")
+            SBO.logger.info("[CloudSync] auto merge needs a choice: ${(result as? CompareResult.Failed)?.message ?: "${ready?.comparison?.areas?.size} areas"}")
             if (auto) autoPaused = true
             askWhichToKeep(if (ready != null) "Your cloud save and your local data both changed and Auto Merge needs your choice for some of it. Compare them or pick one." else BOTH_CHANGED_TEXT)
         }
@@ -534,8 +534,8 @@ object CloudSync {
 
     @SboEvent
     fun onDisconnect(event: DisconnectEvent) {
-        SBOKotlin.logger.info("[CloudSync] disconnect, auto=${autoActive()}")
-        if (autoActive() && checkedThisSession) SBOKotlin.mc.schedule { upload(auto = true) }
+        SBO.logger.info("[CloudSync] disconnect, auto=${autoActive()}")
+        if (autoActive() && checkedThisSession) SBO.mc.schedule { upload(auto = true) }
     }
 
     @Volatile private var closing = false
@@ -543,14 +543,14 @@ object CloudSync {
     @SboEvent
     fun onGameClose(event: GameCloseEvent) {
         closing = true
-        SBOKotlin.logger.info("[CloudSync] game close, auto=${autoActive()} paused=$autoPaused")
+        SBO.logger.info("[CloudSync] game close, auto=${autoActive()} paused=$autoPaused")
         if (!autoActive() || !checkedThisSession) return
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(CLOSE_WAIT_MS)
         fun left() = maxOf(0L, deadline - System.nanoTime())
         // Wait for a running upload
         uploadInFlight?.await(left(), TimeUnit.NANOSECONDS)
         val finished = upload(auto = true).await(left(), TimeUnit.NANOSECONDS)
-        SBOKotlin.logger.info("[CloudSync] game close upload: ${if (finished) "done" else "timed out"}")
+        SBO.logger.info("[CloudSync] game close upload: ${if (finished) "done" else "timed out"}")
     }
 
     /**
@@ -568,7 +568,7 @@ object CloudSync {
      */
     private fun uploadOldFormat(uuid: String, counter: Long, sent: Map<String, String>, syncedOld: Int?) {
         val files = runCatching { oldFormat(sent) }.getOrElse {
-            return SBOKotlin.logger.warn("[CloudSync] save for older versions not made: ${it.message}")
+            return SBO.logger.warn("[CloudSync] save for older versions not made: ${it.message}")
         }
         val signature = CloudSyncKeys.key(uuid)?.let { CloudSyncKeys.sign(it, signedBytes(uuid, counter, files, OLD_SLOT)) }
         val envelope = json.encodeToString(CloudEnvelope(counter = counter, files = files, sig = signature))
@@ -584,13 +584,13 @@ object CloudSync {
                 when {
                     response.success -> {
                         oldSlotVersion = response.version
-                        SBOKotlin.logger.info("[CloudSync] save for older versions updated, version ${response.version}")
+                        SBO.logger.info("[CloudSync] save for older versions updated, version ${response.version}")
                     }
                     response.conflict && retry -> replaceIfOwn(envelope, response.version)
-                    else -> SBOKotlin.logger.warn("[CloudSync] save for older versions not updated: ${response.error}")
+                    else -> SBO.logger.warn("[CloudSync] save for older versions not updated: ${response.error}")
                 }
             }
-            .error { SBOKotlin.logger.warn("[CloudSync] save for older versions not updated: ${it.message}") }
+            .error { SBO.logger.warn("[CloudSync] save for older versions not updated: ${it.message}") }
     }
 
     /**
@@ -604,9 +604,9 @@ object CloudSync {
                 val sbo = runCatching { json.decodeFromString<CloudEnvelope>(response.data).files[SBO_DATA_FILE] }.getOrNull()
                 val own = sbo != null && runCatching { JsonParser.parseString(sbo).asJsonObject.has(ACCOUNT_FOLDER_KEY) }.getOrDefault(false)
                 if (own) sendOldFormat(envelope, version, retry = false)
-                else SBOKotlin.logger.info("[CloudSync] save for older versions kept, SBO 0.8 or older uploaded it")
+                else SBO.logger.info("[CloudSync] save for older versions kept, SBO 0.8 or older uploaded it")
             }
-            .error { SBOKotlin.logger.warn("[CloudSync] save for older versions not checked: ${it.message}") }
+            .error { SBO.logger.warn("[CloudSync] save for older versions not checked: ${it.message}") }
     }
 
     /** The files of an sbov2 save the way SBO 0.8 and older read them. */
@@ -645,7 +645,7 @@ object CloudSync {
         )
 
     private fun configFile(): File {
-        val base = SboFolder.shared.resolve(SBOKotlin.settings.file)
+        val base = SboFolder.shared.resolve(SBO.settings.file)
         val json = File("$base.json")
         return if (json.exists()) json else File("$base.jsonc")
     }
@@ -669,7 +669,7 @@ object CloudSync {
         }
         // Compact json, the data files are pretty printed on disk
         val files = trees.mapValues { (_, tree) -> tree.toString() }.toMutableMap()
-        files[CloudDiff.CONFIG] = SBOKotlin.settings.toJsonc()
+        files[CloudDiff.CONFIG] = SBO.settings.toJsonc()
         // Sent even when empty, so a theme deleted on one PC is deleted on the others too
         val themes = SboThemes.syncFiles()
         files[CloudDiff.THEMES] = gson.toJson(themes.files)
@@ -684,12 +684,12 @@ object CloudSync {
     // For the change times only, a failure just skips one check
     private fun collectOrNull(): Map<String, String>? =
         runCatching { collectFiles() }
-            .onFailure { SBOKotlin.logger.warn("[CloudSync] could not read the data to check for changes: ${it.message}") }
+            .onFailure { SBO.logger.warn("[CloudSync] could not read the data to check for changes: ${it.message}") }
             .getOrNull()
 
     private fun trackChanges(uuid: String, files: Map<String, String>) {
         runCatching { CloudChanges.track(uuid, files) }
-            .onFailure { SBOKotlin.logger.warn("[CloudSync] could not check for changes: ${it.message}") }
+            .onFailure { SBO.logger.warn("[CloudSync] could not check for changes: ${it.message}") }
     }
 
     // The uploaded SBO Data also says when each value last changed, older SBO versions ignore it
@@ -741,7 +741,7 @@ object CloudSync {
         if (marked || SboFolder.ownsLegacyFiles()) return cloud
         val local = collectFiles()
         keptOwnTrackers = SHARED_TRACKER_FILES.any { cloud[it] != null && cloud[it] != local[it] }
-        if (keptOwnTrackers) SBOKotlin.logger.info("[CloudSync] cloud save from before the account folders, kept the trackers of this account")
+        if (keptOwnTrackers) SBO.logger.info("[CloudSync] cloud save from before the account folders, kept the trackers of this account")
         return cloud + SHARED_TRACKER_FILES.mapNotNull { file -> local[file]?.let { file to it } }
     }
 
@@ -782,7 +782,7 @@ object CloudSync {
                 if (!response.success) {
                     val notSupporter = notSupporter(response.code, response.error)
                     if (notSupporter) rememberPremium(false)
-                    return@toJson SBOKotlin.mc.schedule {
+                    return@toJson SBO.mc.schedule {
                         callback(Status(SyncState.ERROR, error = friendly(response.error), notSupporter = notSupporter))
                     }
                 }
@@ -791,7 +791,7 @@ object CloudSync {
                 remember(slot)
                 deliverStatus(slot, callback)
             }
-            .error { SBOKotlin.mc.schedule { callback(Status(SyncState.ERROR, error = friendly(it.message ?: "server not reachable"))) } }
+            .error { SBO.mc.schedule { callback(Status(SyncState.ERROR, error = friendly(it.message ?: "server not reachable"))) } }
     }
 
     fun premium(): Boolean? = state().premium
@@ -806,7 +806,7 @@ object CloudSync {
     private fun deliverStatus(slot: CloudSlotMeta?, callback: (Status) -> Unit) {
         worker.execute {
             val status = if (slot == null) Status(SyncState.NO_SAVE) else Status(syncState(slot), slot.updatedAt, slot.size)
-            SBOKotlin.mc.schedule { callback(status) }
+            SBO.mc.schedule { callback(status) }
         }
     }
 
@@ -861,7 +861,7 @@ object CloudSync {
             // The alpha copies may have been loaded since the check above
             if (pausedReason() != null) return@execute finish()
             val files = runCatching { collectFiles() }.getOrElse {
-                SBOKotlin.logger.error("Failed to collect data for the cloud upload", it)
+                SBO.logger.error("Failed to collect data for the cloud upload", it)
                 notify("error", "Could not read your SBO settings and data: ${it.message}")
                 return@execute finish()
             }
@@ -870,7 +870,7 @@ object CloudSync {
             val hash = hashOf(files)
             val state = state()
             if (auto && hash == state.hash) {
-                SBOKotlin.logger.info("[CloudSync] auto upload skipped, nothing changed")
+                SBO.logger.info("[CloudSync] auto upload skipped, nothing changed")
                 done.countDown()
                 return@execute
             }
@@ -898,7 +898,7 @@ object CloudSync {
                                 CloudBase.save(uuid, response.version, files)
                                 remember(CloudSlotMeta(SLOT, response.version, envelope.toByteArray(Charsets.UTF_8).size, TimeUtil.currentTimeMillis()))
                                 question = null
-                                SBOKotlin.logger.info("[CloudSync] uploaded version ${response.version} (auto=$auto)")
+                                SBO.logger.info("[CloudSync] uploaded version ${response.version} (auto=$auto)")
                                 // The next periodic upload counts from this one
                                 nextAutoUploadAt = TimeUtil.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
                                 if (!auto) {
@@ -965,7 +965,7 @@ object CloudSync {
                         ask(check.question.text, check.question.actions)
                         finish()
                     }
-                    is Check.Ok -> SBOKotlin.mc.schedule {
+                    is Check.Ok -> SBO.mc.schedule {
                         remember(CloudSlotMeta(from, response.version, response.data.toByteArray(Charsets.UTF_8).size, response.updatedAt))
                         apply(check.envelope, response.version, auto, from)
                         finish()
@@ -1025,7 +1025,7 @@ object CloudSync {
         try {
             DataManager.importAll(withLocalFields(files - CloudDiff.CONFIG - CloudDiff.THEMES))
         } catch (e: Exception) {
-            SBOKotlin.logger.error("Failed to apply the cloud data", e)
+            SBO.logger.error("Failed to apply the cloud data", e)
             notify("error", "Your cloud save could not be loaded, nothing on this PC was changed.")
             return false
         }
@@ -1037,19 +1037,19 @@ object CloudSync {
                     .associate { (name, value) -> name to value.asString }
                 SboThemes.applySync(themes)
             } catch (e: Exception) {
-                SBOKotlin.logger.error("Failed to apply the cloud themes", e)
+                SBO.logger.error("Failed to apply the cloud themes", e)
                 notify("warning", "Your own themes could not be loaded from the cloud, the ones on this PC were kept.")
             }
         }
         try {
             if (config.exists()) config.copyTo(backup, overwrite = true)
             config.writeText(files.getValue(CloudDiff.CONFIG))
-            SBOKotlin.settings.reload()
+            SBO.settings.reload()
         } catch (e: Exception) {
-            SBOKotlin.logger.error("Failed to apply the cloud config", e)
+            SBO.logger.error("Failed to apply the cloud config", e)
             if (backup.exists()) {
                 backup.copyTo(config, overwrite = true)
-                SBOKotlin.settings.reload()
+                SBO.settings.reload()
             }
             notify("error", "Your settings could not be loaded from the cloud, your old settings were kept. Everything else was loaded.")
         }
@@ -1089,15 +1089,15 @@ object CloudSync {
 
     // Callback on the client thread
     fun compare(decide: Boolean = autoMerge, callback: (CompareResult) -> Unit) {
-        pausedReason()?.let { reason -> return SBOKotlin.mc.schedule { callback(CompareResult.Failed(reason)) } }
+        pausedReason()?.let { reason -> return SBO.mc.schedule { callback(CompareResult.Failed(reason)) } }
         val from = readSlot
         SboApi.cloudDownload(from)
             .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { response ->
                 if (!response.success) {
-                    return@toJson SBOKotlin.mc.schedule { callback(CompareResult.Failed(friendly(response.error))) }
+                    return@toJson SBO.mc.schedule { callback(CompareResult.Failed(friendly(response.error))) }
                 }
                 val check = verified(response.data, allowOlder = true, allowUnsigned = true, slot = from)
-                if (check is Check.Problem) return@toJson SBOKotlin.mc.schedule { callback(CompareResult.Failed(check.question.text)) }
+                if (check is Check.Problem) return@toJson SBO.mc.schedule { callback(CompareResult.Failed(check.question.text)) }
                 check as Check.Ok
                 worker.execute {
                     val uuid = Player.accountUuid()
@@ -1117,10 +1117,10 @@ object CloudSync {
                         },
                         onFailure = { CompareResult.Failed("Could not read your SBO settings and data: ${it.message}") }
                     )
-                    SBOKotlin.mc.schedule { callback(result) }
+                    SBO.mc.schedule { callback(result) }
                 }
             }
-            .error { SBOKotlin.mc.schedule { callback(CompareResult.Failed(friendly(it.message ?: "server not reachable"))) } }
+            .error { SBO.mc.schedule { callback(CompareResult.Failed(friendly(it.message ?: "server not reachable"))) } }
     }
 
     // Applies the picked values on this PC, then uploads the result. Reads on the worker, applies on the client thread.
@@ -1170,7 +1170,7 @@ object CloudSync {
                 CloudDiff.merge(CloudProfiles.view(ready.pc, profile), CloudProfiles.view(ready.cloud, profile, ready.pc), ready.comparison, choices),
                 ready.pc, ready.cloud, profile,
             )
-            SBOKotlin.mc.schedule {
+            SBO.mc.schedule {
                 if (closing) return@schedule
                 if (merged != ready.pc && !applyFiles(merged)) return@schedule
                 question = null
@@ -1198,8 +1198,8 @@ object CloudSync {
         pausedReason()?.let { reason -> return notify("error", reason) }
         // The save of older versions goes too, otherwise this version would load it again as long as there is no sbov2
         SboApi.cloudDelete(OLD_SLOT)
-            .toJsonObject { response -> if (!response.getBoolean("Success")) SBOKotlin.logger.warn("[CloudSync] old save not deleted: ${response.getString("Error")}") }
-            .error { SBOKotlin.logger.warn("[CloudSync] old save not deleted: ${it.message}") }
+            .toJsonObject { response -> if (!response.getBoolean("Success")) SBO.logger.warn("[CloudSync] old save not deleted: ${response.getString("Error")}") }
+            .error { SBO.logger.warn("[CloudSync] old save not deleted: ${it.message}") }
         SboApi.cloudDelete(SLOT)
             .toJsonObject { response ->
                 if (response.getBoolean("Success")) {

@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents
 import net.minecraft.client.gui.screens.Screen
 import net.sbo.guilib.fabric.GuiLibScreen
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.events.annotations.SboModule
 import java.util.WeakHashMap
 

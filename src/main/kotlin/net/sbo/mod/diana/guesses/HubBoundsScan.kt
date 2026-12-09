@@ -9,8 +9,8 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.status.ChunkStatus
 import net.minecraft.world.level.levelgen.Heightmap
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -442,7 +442,7 @@ object HubBoundsScan {
         val txt = File(mc.gameDirectory, "sbo_hubscan.txt")
         txt.writeText(details.joinToString("\n"))
         Chat.chat("§6[SBO] §eHeight histogram: ${txt.absolutePath}")
-        SBOKotlin.logger.info("[HubBoundsScan]\n" + report.joinToString("\n"))
+        SBO.logger.info("[HubBoundsScan]\n" + report.joinToString("\n"))
     }
 
     /** All non-void columns connected to x 0 z 0. The islands around the Hub are separated from it by void. */

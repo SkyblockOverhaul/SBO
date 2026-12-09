@@ -1,7 +1,7 @@
 package net.sbo.mod.general
 
 import net.minecraft.network.chat.HoverEvent
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.utils.data.Item
 import net.sbo.mod.utils.events.Register

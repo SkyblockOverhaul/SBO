@@ -58,7 +58,7 @@ SBO-Kotlin/
 │       ├── java/net/sbo/mod/mixin/        # Mixins (Java)
 │       └── kotlin/
 │           └── net/sbo/mod/
-│               ├── SBOKotlin.kt          # Main mod entry point
+│               ├── SBO.kt                # Main mod entry point
 │               ├── config/                # Config framework and settings GUI
 │               ├── customizer/            # SBO Customizer
 │               ├── diana/                 # Diana event logic

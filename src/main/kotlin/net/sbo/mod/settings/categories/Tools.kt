@@ -1,6 +1,6 @@
 package net.sbo.mod.settings.categories
 
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
 import net.sbo.mod.guis.ScreenBack
 import net.sbo.mod.utils.overlay.OverlayEditScreen

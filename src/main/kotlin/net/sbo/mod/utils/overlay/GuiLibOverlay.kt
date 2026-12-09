@@ -5,7 +5,7 @@ import net.minecraft.client.gui.screens.Screen
 import net.sbo.guilib.core.dom.Element
 import net.sbo.guilib.core.dsl.NodeBuilder
 import net.sbo.guilib.fabric.GuiLibHud
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.render.RenderUtils2D
 import java.awt.Color

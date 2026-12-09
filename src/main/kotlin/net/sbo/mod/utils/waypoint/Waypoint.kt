@@ -5,7 +5,7 @@ import net.minecraft.locale.Language
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.network.chat.Component
 import net.minecraft.world.phys.Vec3
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.burrows.OpenBurrowFaces

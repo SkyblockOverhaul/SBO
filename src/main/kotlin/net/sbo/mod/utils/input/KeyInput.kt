@@ -1,7 +1,7 @@
 package net.sbo.mod.utils.input
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.KeybindEntry
 
 /**

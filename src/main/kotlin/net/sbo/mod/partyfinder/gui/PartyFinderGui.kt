@@ -19,8 +19,8 @@ import net.sbo.guilib.core.dsl.useToast
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
@@ -56,7 +56,7 @@ object PartyFinderGui {
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open() {
         if (!World.isInSkyblock()) {
-            SBOKotlin.toast(
+            SBO.toast(
                 Component.literal("SBO").withStyle(ChatFormatting.GOLD),
                 Component.literal("Join Skyblock before opening Party Finder!").withStyle(ChatFormatting.RED)
             )
@@ -279,7 +279,7 @@ object PartyFinderGui {
                         div(
                             className = "pf-side-item pf-support",
                             title = "Opens Ko-fi in your browser. Donations help keep SBO running.",
-                            onClick = { SBOKotlin.openInBrowser(KOFI_URL) }
+                            onClick = { SBO.openInBrowser(KOFI_URL) }
                         ) {
                             img(src = "${StatView.ICONS}/heart.svg", className = "pf-icon pf-heart")
                             span(className = "pf-side-label") { +"Support SBO" }

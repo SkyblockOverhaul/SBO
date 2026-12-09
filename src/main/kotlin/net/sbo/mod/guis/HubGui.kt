@@ -17,8 +17,8 @@ import net.sbo.guilib.core.dsl.scroll
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.fabric.GuiLib
 import net.sbo.guilib.fabric.GuiLibScreen
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
 import net.sbo.mod.config.ConfigGui
 import net.sbo.mod.customizer.SboCustomizer
@@ -193,7 +193,7 @@ object HubGui {
                     }
                     div(className = "hub-hero-text") {
                         h1(className = "hub-title") { +"Skyblock Overhaul" }
-                        div(className = "hub-tagline") { +"Version ${SBOKotlin.version}" }
+                        div(className = "hub-tagline") { +"Version ${SBO.version}" }
                     }
                 }
                 closeButton { GuiLib.close() }
@@ -249,7 +249,7 @@ object HubGui {
                 }
                 scroll(className = "hub-commands-list guilib-autohide") {
                     CREDITS.forEach { credit ->
-                        button(className = "hub-credit", key = credit.title, title = "Open ${credit.url}", onClick = { SBOKotlin.openInBrowser(credit.url) }) {
+                        button(className = "hub-credit", key = credit.title, title = "Open ${credit.url}", onClick = { SBO.openInBrowser(credit.url) }) {
                             div(className = "hub-command-name") { +credit.title }
                             div(className = "hub-command-description") { +credit.description }
                         }
@@ -289,14 +289,14 @@ object HubGui {
     private fun NodeBuilder.whatsNew(news: List<String>) {
         div(className = "hub-news") {
             div(className = "hub-news-title") { +"What's new" }
-            div(className = "hub-news-version") { +SBOKotlin.version }
+            div(className = "hub-news-version") { +SBO.version }
             div(className = "hub-news-list") {
                 if (news.isEmpty()) div(className = "hub-news-empty") { +"No new settings since your last update." }
                 news.take(NEWS_SHOWN).forEach { div(className = "hub-news-item", key = it) { +it } }
                 if (news.size > NEWS_SHOWN) div(className = "hub-news-more") { +"and ${news.size - NEWS_SHOWN} more" }
             }
             if (news.isEmpty()) {
-                button(className = "hub-news-button", onClick = { SBOKotlin.openInBrowser(RELEASES) }) { +"Release notes" }
+                button(className = "hub-news-button", onClick = { SBO.openInBrowser(RELEASES) }) { +"Release notes" }
             } else {
                 button(className = "hub-news-button", onClick = { mc.schedule { openSettings(whatsNew = true) } }) { +"See all in Settings" }
             }
@@ -348,7 +348,7 @@ object HubGui {
     }
 
     private fun NodeBuilder.linkButton(link: Link, className: String) {
-        button(className = className, key = link.title, title = link.description, onClick = { SBOKotlin.openInBrowser(link.url) }) {
+        button(className = className, key = link.title, title = link.description, onClick = { SBO.openInBrowser(link.url) }) {
             +link.title
         }
     }

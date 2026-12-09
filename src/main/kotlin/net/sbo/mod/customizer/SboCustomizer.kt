@@ -8,8 +8,8 @@ import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
 import net.minecraft.resources.Identifier
 import net.minecraft.util.FormattedCharSequence
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.customizer.CustomizerEffects.changesAt
 import net.sbo.mod.customizer.CustomizerEffects.movesAt
 import net.sbo.mod.customizer.CustomizerRecolor.colored
@@ -154,7 +154,7 @@ object SboCustomizer {
             }
             .error {
                 fetching = false
-                SBOKotlin.logger.debug("[SboCustomizer] list failed: ${it.message}")
+                SBO.logger.debug("[SboCustomizer] list failed: ${it.message}")
             }
     }
 
@@ -269,14 +269,14 @@ object SboCustomizer {
                     if (owner != SboFolder.uuid || !SboFolder.sameAccount() || !response.success) return@execute
                     response.settings?.let { live ->
                         runCatching { CustomizerPresets.load(CustomizerPresets.file, live) }
-                            .onFailure { SBOKotlin.logger.warn("[SboCustomizer] Could not load local presets", it) }
+                            .onFailure { SBO.logger.warn("[SboCustomizer] Could not load local presets", it) }
                     }
                     fetch()
                 }
             }
             .error {
                 if (refreshedAccount == owner) refreshedAccount = null
-                SBOKotlin.logger.debug("[SboCustomizer] own customizer failed: ${it.message}")
+                SBO.logger.debug("[SboCustomizer] own customizer failed: ${it.message}")
             }
     }
 
@@ -441,7 +441,7 @@ object SboCustomizer {
     } catch (e: Exception) {
         if (!loggedError) {
             loggedError = true
-            SBOKotlin.logger.error("[SboCustomizer] decorating failed, showing the line without customizer", e)
+            SBO.logger.error("[SboCustomizer] decorating failed, showing the line without customizer", e)
         }
         fallback
     }

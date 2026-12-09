@@ -10,7 +10,7 @@ import kotlinx.serialization.json.jsonObject
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.loader.api.FabricLoader
 import net.fabricmc.loader.api.ModContainer
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.mixinbase.MixinHealth
 import net.sbo.mod.settings.Settings
@@ -80,7 +80,7 @@ object ModConflicts {
         Register.command(COMMAND) { show(byHand = true) }
         ClientLifecycleEvents.CLIENT_STARTED.register {
             val built = runCatching(::build)
-                .onFailure { SBOKotlin.logger.warn("[ModConflicts] could not check for mod conflicts", it) }
+                .onFailure { SBO.logger.warn("[ModConflicts] could not check for mod conflicts", it) }
                 .getOrNull() ?: return@register
             report = built
             save(built)
@@ -185,7 +185,7 @@ object ModConflicts {
     /** The report with the settings as they are right now; without them when reading them fails. */
     private fun withSettings(report: Report): Report {
         val settings = runCatching { Json.parseToJsonElement(settings().toString()).jsonObject }
-            .onFailure { SBOKotlin.logger.warn("[ModConflicts] could not read the settings for the report", it) }
+            .onFailure { SBO.logger.warn("[ModConflicts] could not read the settings for the report", it) }
             .getOrNull()
         return report.copy(settings = settings)
     }
@@ -207,7 +207,7 @@ object ModConflicts {
 
     private fun save(report: Report) {
         runCatching { file().apply { parentFile.mkdirs() }.writeText(json.encodeToString(report)) }
-            .onFailure { SBOKotlin.logger.warn("[ModConflicts] could not save $FILE_NAME", it) }
+            .onFailure { SBO.logger.warn("[ModConflicts] could not save $FILE_NAME", it) }
     }
 
     private fun show(byHand: Boolean) {

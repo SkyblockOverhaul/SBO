@@ -4,8 +4,8 @@ import net.minecraft.SharedConstants
 import net.minecraft.nbt.NbtAccounter
 import net.minecraft.nbt.NbtIo
 import net.minecraft.world.level.chunk.PalettedContainerFactory
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.data.SboFolder
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -88,7 +88,7 @@ object ChunkCacheDisk {
         current.shutdown()
         try {
             if (!current.awaitTermination(CLOSE_WAIT_SECONDS, TimeUnit.SECONDS)) {
-                SBOKotlin.logger.warn("[HubChunkCache] Saving the chunk cache took too long, it was not finished")
+                SBO.logger.warn("[HubChunkCache] Saving the chunk cache took too long, it was not finished")
             }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
@@ -107,11 +107,11 @@ object ChunkCacheDisk {
                 try {
                     task()
                 } catch (e: Exception) {
-                    SBOKotlin.logger.warn("[HubChunkCache] Chunk cache file task failed", e)
+                    SBO.logger.warn("[HubChunkCache] Chunk cache file task failed", e)
                 }
             }
         } catch (_: RejectedExecutionException) {
-            SBOKotlin.logger.debug("[HubChunkCache] Chunk cache file task skipped, the game is closing")
+            SBO.logger.debug("[HubChunkCache] Chunk cache file task skipped, the game is closing")
         }
     }
 
@@ -133,11 +133,11 @@ object ChunkCacheDisk {
                 }
             }
         } catch (_: EOFException) {
-            SBOKotlin.logger.warn("[HubChunkCache] {} ends early, kept the {} chunks before", file, chunks.size)
+            SBO.logger.warn("[HubChunkCache] {} ends early, kept the {} chunks before", file, chunks.size)
         } catch (e: Exception) {
-            SBOKotlin.logger.warn("[HubChunkCache] Could not read {}, kept the {} chunks before", file, chunks.size, e)
+            SBO.logger.warn("[HubChunkCache] Could not read {}, kept the {} chunks before", file, chunks.size, e)
         }
-        SBOKotlin.logger.info("[HubChunkCache] Loaded {} chunks from {}, skipped {}", chunks.size, file.fileName, skipped)
+        SBO.logger.info("[HubChunkCache] Loaded {} chunks from {}, skipped {}", chunks.size, file.fileName, skipped)
         return chunks
     }
 
@@ -156,7 +156,7 @@ object ChunkCacheDisk {
                         val tag = try {
                             snapshot.toTag(factory)
                         } catch (e: RuntimeException) {
-                            SBOKotlin.logger.debug("[HubChunkCache] Skipped a chunk that could not be saved", e)
+                            SBO.logger.debug("[HubChunkCache] Skipped a chunk that could not be saved", e)
                             continue
                         }
                         out.writeBoolean(true)
@@ -173,7 +173,7 @@ object ChunkCacheDisk {
             } catch (_: AtomicMoveNotSupportedException) {
                 Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING)
             }
-            SBOKotlin.logger.info("[HubChunkCache] Saved {} chunks to {}", written, file.fileName)
+            SBO.logger.info("[HubChunkCache] Saved {} chunks to {}", written, file.fileName)
         } catch (e: Exception) {
             Files.deleteIfExists(temp)
             throw e

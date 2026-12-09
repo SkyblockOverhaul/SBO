@@ -6,7 +6,7 @@ import net.minecraft.client.KeyMapping
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.KeybindEntry
 import net.sbo.mod.settings.Settings
 import net.sbo.mod.utils.events.annotations.SboModule

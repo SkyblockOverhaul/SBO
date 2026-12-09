@@ -8,7 +8,7 @@ import com.google.gson.JsonParser
 import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
 import net.fabricmc.loader.api.FabricLoader
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.tracker.Counters
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
@@ -162,7 +162,7 @@ object DataManager {
         val dataFile = File(modConfigDir, fileName)
 
         if (!dataFile.exists()) {
-            SBOKotlin.logger.info("[$modName] $fileName not found. Creating with default data.")
+            SBO.logger.info("[$modName] $fileName not found. Creating with default data.")
             val data = defaultSupplier()
             writeJsonAtomically(dataFile, data)
             return data
@@ -173,11 +173,11 @@ object DataManager {
                 gson.fromJson(reader, clazz)
             }
         } catch (_: JsonSyntaxException) {
-            SBOKotlin.logger.error("[$modName] Error parsing JSON in $fileName, resetting to default data.")
+            SBO.logger.error("[$modName] Error parsing JSON in $fileName, resetting to default data.")
             writeJsonAtomically(dataFile, defaultSupplier())
             defaultSupplier()
         } catch (e: Exception) {
-            SBOKotlin.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
+            SBO.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
             writeJsonAtomically(dataFile, defaultSupplier())
             defaultSupplier()
         }
@@ -206,7 +206,7 @@ object DataManager {
         if (DataRegistry.contains(entryName)) {
             dirtyConfigs.add(entryName)
         } else {
-            SBOKotlin.logger.warn("[$entryName] is not a valid config name.")
+            SBO.logger.warn("[$entryName] is not a valid config name.")
         }
     }
 
@@ -224,7 +224,7 @@ object DataManager {
                 field.set(this, data)
                 if (data is SboData) ProfileData.current = data.lastProfileId.ifEmpty { ProfileData.UNASSIGNED }
             }
-        SBOKotlin.logger.info("All data loaded successfully.")
+        SBO.logger.info("All data loaded successfully.")
     }
 
     /**
@@ -259,8 +259,8 @@ object DataManager {
             val sbo = BufferedReader(FileReader(sboFile)).use { JsonParser.parseReader(it).asJsonObject }
             val stats = ProfileData.statsFromSboData(sbo) ?: return
             writeJsonAtomically(statsFile, stats)
-            SBOKotlin.logger.info("[$modName] Moved the Diana drop counters from SboData.json to ${ProfileData.STATS}")
-        }.onFailure { SBOKotlin.logger.error("[$modName] Could not move the Diana drop counters to ${ProfileData.STATS}", it) }
+            SBO.logger.info("[$modName] Moved the Diana drop counters from SboData.json to ${ProfileData.STATS}")
+        }.onFailure { SBO.logger.error("[$modName] Could not move the Diana drop counters to ${ProfileData.STATS}", it) }
     }
 
     /** The past events and drop counters: like any other file, but with one tree per SkyBlock profile. */
@@ -274,7 +274,7 @@ object DataManager {
             val tree = BufferedReader(FileReader(dataFile)).use { JsonParser.parseReader(it).asJsonObject }
             gson.fromJson(ProfileData.split(fileName, tree), clazz)
         } catch (e: Exception) {
-            SBOKotlin.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
+            SBO.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
             ProfileData.clearOthers(fileName)
             defaultSupplier().also { writeJsonAtomically(dataFile, fileTree(it, fileName)) }
         }
@@ -305,20 +305,20 @@ object DataManager {
                 val oldTime = maxOf(totalTime, sessionTime, mayorTime)
                 if (oldTime > 0 && !ProfileData.hasProfiles(tree)) {
                     tree = tree.deepCopy().apply { remove("seal"); getAsJsonObject("items").addProperty("time", oldTime) }
-                    SBOKotlin.logger.info("[$modName] Old DianaTracker time format detected and migrated.")
+                    SBO.logger.info("[$modName] Old DianaTracker time format detected and migrated.")
                     writeJsonAtomically(dataFile, tree)
                 }
             }
 
             gson.fromJson(ProfileData.split(fileName, tree), clazz)
         } catch (_: JsonSyntaxException) {
-            SBOKotlin.logger.error("[$modName] Error parsing JSON in $fileName, resetting to default tracker data.")
+            SBO.logger.error("[$modName] Error parsing JSON in $fileName, resetting to default tracker data.")
             ProfileData.clearOthers(fileName)
             val data = defaultSupplier()
             writeJsonAtomically(dataFile, fileTree(data, fileName))
             data
         } catch (e: Exception) {
-            SBOKotlin.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
+            SBO.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
             ProfileData.clearOthers(fileName)
             val data = defaultSupplier()
             writeJsonAtomically(dataFile, fileTree(data, fileName))
@@ -415,7 +415,7 @@ object DataManager {
         }.get()
 
         fields.zip(loaded).forEach { (field, data) -> field.set(this, data) }
-        SBOKotlin.logger.info("[sbo] Switched to the ${if (alpha) "alpha" else "main"} data")
+        SBO.logger.info("[sbo] Switched to the ${if (alpha) "alpha" else "main"} data")
     }
 
     // === ACCOUNT SWITCH ===
@@ -460,8 +460,8 @@ object DataManager {
         SboTimerManager.beforeTrackerSwap()
         for (part in parts) when (part) {
             DataReset.Part.SETTINGS -> {
-                SBOKotlin.settings.resetAll()
-                SBOKotlin.settings.save()
+                SBO.settings.resetAll()
+                SBO.settings.save()
             }
             DataReset.Part.TRACKERS -> {
                 dianaTrackerMayorData.reset()
@@ -499,7 +499,7 @@ object DataManager {
         DianaStats.updateLines()
         MagicFind.updateLines()
         CrownOfAvarice.updateLines()
-        SBOKotlin.logger.info("[sbo] Reset ${parts.joinToString()} on this PC${if (allProfiles) " for all profiles" else ""}")
+        SBO.logger.info("[sbo] Reset ${parts.joinToString()} on this PC${if (allProfiles) " for all profiles" else ""}")
     }
 
     /**
@@ -558,7 +558,7 @@ object DataManager {
             return
         }
         val tookOver = moveProfiles(keepOwn = takeOver) { _, _ -> Triple(old, id, if (takeOver) ProfileData.UNASSIGNED else id) }
-        SBOKotlin.logger.info("[sbo] Diana data of SkyBlock profile $id loaded${if (tookOver) ", it took over the data from before the profiles" else ""}")
+        SBO.logger.info("[sbo] Diana data of SkyBlock profile $id loaded${if (tookOver) ", it took over the data from before the profiles" else ""}")
         if (tookOver && !Counters.isEmpty(dianaTrackerTotalData)) {
             sboData.oldDataQuestionProfile = id
             sboData.save()
@@ -589,7 +589,7 @@ object DataManager {
         val question = ++oldDataQuestion
         TickScheduler.sleep(delayMs) {
             // Only while the player is still on that profile, the buttons act on the current one
-            if (question != oldDataQuestion || ProfileData.current != id || sboData.oldDataQuestionProfile != owner || SBOKotlin.mc.player == null) return@sleep
+            if (question != oldDataQuestion || ProfileData.current != id || sboData.oldDataQuestionProfile != owner || SBO.mc.player == null) return@sleep
             if (owner.isEmpty() && !waitsForThisProfile()) return@sleep
             if (owner.isNotEmpty() && id != owner && (id in sboData.notOldDataProfiles || hasOwnData() || !hasOtherData(owner))) return@sleep
             // Only the first click counts, and only on that profile
@@ -954,18 +954,18 @@ object DataManager {
                         }
                     }
                 } else {
-                    SBOKotlin.logger.error("[$modName] Backup zip was invalid, deleting temp file.")
+                    SBO.logger.error("[$modName] Backup zip was invalid, deleting temp file.")
                     tempZipFile.delete()
                     return
                 }
             } catch (e: Exception) {
-                SBOKotlin.logger.error("[$modName] Zip creation failed, cleaning up temp zip.", e)
+                SBO.logger.error("[$modName] Zip creation failed, cleaning up temp zip.", e)
                 tempZipFile.delete()
                 return
             }
 
             tempBackupDir.deleteRecursively()
-            SBOKotlin.logger.info("[$modName] Created new backup: ${zipFile.name}")
+            SBO.logger.info("[$modName] Created new backup: ${zipFile.name}")
 
             val existingBackups = backupDir.listFiles { file ->
                 file.isFile &&
@@ -976,11 +976,11 @@ object DataManager {
                 val oldestBackup = existingBackups.minByOrNull { it.lastModified() }
                 oldestBackup?.let {
                     it.delete()
-                    SBOKotlin.logger.info("[$modName] Deleted old backup: ${it.name}")
+                    SBO.logger.info("[$modName] Deleted old backup: ${it.name}")
                 }
             }
         } catch (e: Exception) {
-            SBOKotlin.logger.error("[$modName] Error creating backup:", e)
+            SBO.logger.error("[$modName] Error creating backup:", e)
         }
     }
 
@@ -1048,15 +1048,15 @@ object DataManager {
         }
 
         // Give up after retries: try direct write as last resort (not atomic, but better than nothing)
-        SBOKotlin.logger.warn("[sbo] Atomic move failed, attempting direct write for ${file.name}")
+        SBO.logger.warn("[sbo] Atomic move failed, attempting direct write for ${file.name}")
         try {
             BufferedWriter(FileWriter(file)).use { writer ->
                 gson.toJson(data, writer)
             }
-            SBOKotlin.logger.info("[sbo] Direct write succeeded for ${file.name}")
+            SBO.logger.info("[sbo] Direct write succeeded for ${file.name}")
             return true
         } catch (e: IOException) {
-            SBOKotlin.logger.error("[sbo] Direct write also failed for ${file.name}", e)
+            SBO.logger.error("[sbo] Direct write also failed for ${file.name}", e)
             return false
         } finally {
             // Clean up temp file regardless of direct write outcome
@@ -1075,7 +1075,7 @@ object DataManager {
         val defaultData = AchievementsData()
 
         if (!dataFile.exists()) {
-            SBOKotlin.logger.info("[$modName] sbo_achievements.json not found. Creating with default data.")
+            SBO.logger.info("[$modName] sbo_achievements.json not found. Creating with default data.")
             writeJsonAtomically(dataFile, defaultData)
             return defaultData
         }
@@ -1121,7 +1121,7 @@ object DataManager {
             if (rawData.containsKey("totalAchievements")) {
                 load(modName, fileName, AchievementsData::class.java) { AchievementsData() }
             } else if (needsMigration) {
-                SBOKotlin.logger.info("[$modName] Legacy achievement format detected. Migrating...")
+                SBO.logger.info("[$modName] Legacy achievement format detected. Migrating...")
 
                 val newAchievementsData = AchievementsData()
                 foundUnlockedIds.forEach { id ->
@@ -1129,17 +1129,17 @@ object DataManager {
                 }
 
                 writeJsonAtomically(dataFile, newAchievementsData)
-                SBOKotlin.logger.info("[$modName] Successfully migrated ${foundUnlockedIds.size} achievements.")
+                SBO.logger.info("[$modName] Successfully migrated ${foundUnlockedIds.size} achievements.")
                 newAchievementsData
             } else {
                 load(modName, fileName, AchievementsData::class.java) { AchievementsData() }
             }
         } catch (e: Exception) {
-            SBOKotlin.logger.error("[$modName] Error reading sbo_achievements.json, resetting to default data.", e)
+            SBO.logger.error("[$modName] Error reading sbo_achievements.json, resetting to default data.", e)
             try {
                 writeJsonAtomically(dataFile, defaultData)
             } catch (saveError: Exception) {
-                SBOKotlin.logger.error("[$modName] Also failed to save default achievements data", saveError)
+                SBO.logger.error("[$modName] Also failed to save default achievements data", saveError)
             }
             defaultData
         }
@@ -1189,23 +1189,23 @@ object DataManager {
             try {
                 when {
                     part != null -> {
-                        SBOKotlin.logger.warn("[$modName] Removing leftover .part for $base")
+                        SBO.logger.warn("[$modName] Removing leftover .part for $base")
                         part.delete()
                     }
 
                     zipInvalid -> {
-                        SBOKotlin.logger.warn("[$modName] Removing empty/corrupt zip for $base")
+                        SBO.logger.warn("[$modName] Removing empty/corrupt zip for $base")
                         zip.delete()
                         if (folderExists) folder.deleteRecursively()
                     }
 
                     zipMissing && folderExists -> {
-                        SBOKotlin.logger.warn("[$modName] Removing orphan folder for $base (no zip)")
+                        SBO.logger.warn("[$modName] Removing orphan folder for $base (no zip)")
                         folder.deleteRecursively()
                     }
                 }
             } catch (e: Exception) {
-                SBOKotlin.logger.error("[$modName] Failed cleanup for backup $base", e)
+                SBO.logger.error("[$modName] Failed cleanup for backup $base", e)
             }
         }
     }

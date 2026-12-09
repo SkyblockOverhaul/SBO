@@ -1,7 +1,7 @@
 package net.sbo.mod.utils.data.cloud
 
 import com.google.gson.Gson
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.data.LocalStore
 import net.sbo.mod.utils.time.TimeUtil
 
@@ -26,7 +26,7 @@ object CloudChanges {
 
     private fun write(uuid: String, saved: Saved) {
         runCatching { store[uuid] = gson.toJson(saved) }
-            .onFailure { SBOKotlin.logger.warn("[CloudSync] could not remember the change times: ${it.message}") }
+            .onFailure { SBO.logger.warn("[CloudSync] could not remember the change times: ${it.message}") }
     }
 
     fun times(uuid: String): Map<String, Long> = load(uuid).times

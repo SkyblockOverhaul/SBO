@@ -5,8 +5,8 @@ import net.minecraft.client.multiplayer.ClientChunkCache
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.chunk.PalettedContainerFactory
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -117,7 +117,7 @@ object HubChunkCache {
             it.captureLoaded()
             it.close(unloadFakes = false)
             (mc.connection as? FakeLightQueueExt)?.sbo_flushFakeLightRemoval()
-            SBOKotlin.logger.debug("[HubChunkCache] Left ${it.world}, ${it.storedChunkCount} chunks stored")
+            SBO.logger.debug("[HubChunkCache] Left ${it.world}, ${it.storedChunkCount} chunks stored")
         }
         manager = null
         skippedLevel = null
@@ -136,7 +136,7 @@ object HubChunkCache {
             stores.clear()
             resetDisk()
             connection++
-            SBOKotlin.logger.debug("[HubChunkCache] Disconnected, stores cleared")
+            SBO.logger.debug("[HubChunkCache] Disconnected, stores cleared")
         }
     }
 
@@ -284,7 +284,7 @@ object HubChunkCache {
         skippedLevel = null
         manager = FakeChunkManager(level, key, store, key == "hub" && Performance.chunkCacheHubIslandOnly)
         loadFromDisk(key, level)
-        SBOKotlin.logger.info("[HubChunkCache] Showing fake chunks in $world, ${store.size} chunks stored")
+        SBO.logger.info("[HubChunkCache] Showing fake chunks in $world, ${store.size} chunks stored")
     }
 
     /**
@@ -299,7 +299,7 @@ object HubChunkCache {
     private fun logStats(current: FakeChunkManager) {
         val runtime = Runtime.getRuntime()
         val usedMb = runtime.totalMemory() - runtime.freeMemory() shr 20
-        SBOKotlin.logger.debug(
+        SBO.logger.debug(
             "[HubChunkCache] {}: fake={} stored={} areas={} heap={}MB/{}MB",
             current.world,
             current.fakeChunkCount,
@@ -326,7 +326,7 @@ object HubChunkCache {
             val instance = bobby.getMethod("getInstance").invoke(null)
             bobby.getMethod("isEnabled").invoke(instance) as Boolean
         } catch (e: ReflectiveOperationException) {
-            SBOKotlin.logger.warn("[HubChunkCache] Could not check if Bobby is enabled", e)
+            SBO.logger.warn("[HubChunkCache] Could not check if Bobby is enabled", e)
             true // play safe, never run both
         }
 

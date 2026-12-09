@@ -1,8 +1,8 @@
 package net.sbo.mod.diana.guesses
 
 import net.minecraft.world.level.ChunkPos
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.settings.categories.Burrows
@@ -661,7 +661,7 @@ object SpadeGuessOptimizer {
         try {
             val stream = SpadeGuessOptimizer::class.java.getResourceAsStream(SPOTS_RESOURCE)
             if (stream == null) {
-                SBOKotlin.logger.warn("Look For Max Chains: $SPOTS_RESOURCE is missing")
+                SBO.logger.warn("Look For Max Chains: $SPOTS_RESOURCE is missing")
                 return
             }
             DataInputStream(GZIPInputStream(stream).buffered()).use { input ->
@@ -676,7 +676,7 @@ object SpadeGuessOptimizer {
                 }
             }
         } catch (e: Exception) {
-            SBOKotlin.logger.warn("Look For Max Chains: couldn't read $SPOTS_RESOURCE", e)
+            SBO.logger.warn("Look For Max Chains: couldn't read $SPOTS_RESOURCE", e)
             spotX = IntArray(0)
             return
         }

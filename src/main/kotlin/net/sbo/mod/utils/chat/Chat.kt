@@ -6,7 +6,7 @@ import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.ClickActionManager

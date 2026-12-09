@@ -1,7 +1,7 @@
 package net.sbo.mod.overlays
 
 import net.minecraft.world.entity.projectile.FishingHook
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.overlay.Overlay

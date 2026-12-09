@@ -1,14 +1,14 @@
 package net.sbo.mod.settings
 
 import com.google.gson.JsonObject
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.config.Config
 import net.sbo.mod.settings.categories.*
 import net.sbo.mod.utils.data.DataManager
 
 object Settings : Config("config") {
     override val name: String
-        get() = "SBO ${SBOKotlin.version} for MC ${SBOKotlin.mcVersion}"
+        get() = "SBO ${SBO.version} for MC ${SBO.mcVersion}"
     override val description = "Diana and the SBO Party Finder for Hypixel Skyblock, plus trackers and QOL features."
     override val version: Int get() = SettingsMigration.VERSION
 

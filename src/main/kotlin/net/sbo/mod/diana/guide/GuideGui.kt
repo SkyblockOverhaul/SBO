@@ -17,8 +17,8 @@ import net.sbo.guilib.core.dsl.scroll
 import net.sbo.guilib.core.dsl.span
 import net.sbo.guilib.core.dsl.tabs
 import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.attributes.AttributeMenuReader
 import net.sbo.mod.diana.guide.attributes.AttributeShopping
 import net.sbo.mod.diana.guide.attributes.ShardStock
@@ -299,5 +299,5 @@ internal fun ago(ms: Long): String {
  */
 internal fun NodeBuilder.link(label: String, url: String) {
     val site = url.substringAfter("://").substringBefore('/')
-    a(className = "dg-link", title = "Opens $site in your browser", onClick = { SBOKotlin.openInBrowser(url) }) { +"$label ↗" }
+    a(className = "dg-link", title = "Opens $site in your browser", onClick = { SBO.openInBrowser(url) }) { +"$label ↗" }
 }
