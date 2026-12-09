@@ -518,3 +518,21 @@ body.pf-marks .pf-mark { display: inline; font-weight: bold; color: var(--bad); 
 .sbo-css-problems-buttons { display: flex; justify-content: flex-end; gap: 4px; }
 .sbo-css-problems-close { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .sbo-css-problems-close:hover { background-color: var(--accent-hover); border-color: var(--accent-hover); }
+
+/* The close button of every SBO window, panel and popup (CloseButton.kt). Each window only places it. */
+.sbo-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    color: var(--subtle);
+    background-color: transparent;
+    border-color: transparent;
+    border-radius: 4px;
+}
+.sbo-close:hover { color: var(--text-strong); background-color: var(--danger); }
+/* Even sizes so the icon sits on whole pixels, a half pixel blurs the X */
+.sbo-close-icon { width: 10px; height: 10px; }

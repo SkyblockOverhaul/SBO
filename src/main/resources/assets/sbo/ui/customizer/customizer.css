@@ -117,7 +117,6 @@ body { display: flex; align-items: center; justify-content: center; }
 .cz-rank { padding: 1px 5px; border-radius: 3px; font-size: 7px; font-weight: bold; color: #1e1f22; }
 .cz-spacer { flex-grow: 1; }
 .cz-icon { padding: 1px 5px; background-color: transparent; border-color: transparent; }
-.cz-close:hover { background-color: var(--danger); }
 .cz-primary { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .cz-primary:hover { background-color: var(--accent-hover); }
 .cz-danger { background-color: var(--danger); border-color: var(--danger); color: #ffffff; }

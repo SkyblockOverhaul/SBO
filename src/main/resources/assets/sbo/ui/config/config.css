@@ -1,3 +1,9 @@
+/*
+ * Copyright 2026 Saotzuri and SkyblockOverhaul contributors
+ * Licensed under the Apache License, Version 2.0
+ * See LICENSE in the project root.
+ */
+
 /* Colors of the SBO Dark theme, same variables as the party finder (partyfinder.css), so both look alike. */
 body {
     --bg: #1e1f22;
@@ -143,8 +149,6 @@ body {
 .cfg-search-clear:hover { color: var(--text-strong); background-color: transparent; }
 .cfg-back { padding: 0 5px; font-size: 12px; background-color: transparent; border-color: transparent; color: var(--subtle); }
 .cfg-back:hover { color: var(--text-strong); background-color: var(--tint); }
-.cfg-close { padding: 1px 5px; background-color: transparent; border-color: transparent; }
-.cfg-close:hover { background-color: var(--danger); }
 
 .cfg-main { display: flex; flex-grow: 1; min-height: 0; }
 
@@ -174,10 +178,12 @@ body {
 .cfg-category:hover { color: var(--text-strong); background-color: var(--tint); }
 .cfg-category.active { color: var(--text-strong); background-color: var(--accent-faint); border-color: var(--accent-soft); }
 .cfg-category.no-hits { color: var(--dim); }
-/* All Settings, apart from the categories below it */
+/* What's New, apart from the categories below it */
 .cfg-category.home { margin-bottom: 4px; font-weight: bold; }
 /* What's New, above All Settings while there are new settings */
 .cfg-category.whats-new { color: var(--title); }
+/* Diana, Quality of Life and SBO above their categories */
+.cfg-section { margin: 8px 0 2px 0; padding: 0 6px; font-size: 7px; color: var(--dim); }
 .cfg-category-name { flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cfg-count {
     padding: 0 3px;
@@ -190,37 +196,32 @@ body {
 .cfg-body { flex-grow: 1; min-width: 0; min-height: 0; padding: 4px 10px 10px 10px; }
 .cfg-page-title { margin: 4px 0 2px 0; font-size: 12px; color: var(--text-strong); }
 .cfg-page-description { margin-bottom: 4px; color: var(--muted); }
-/* The home page, every category below each other */
-.cfg-home-section { margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-.cfg-home-section:last-child { border-bottom: none; }
-.cfg-home-title { cursor: pointer; color: var(--title); }
-.cfg-home-title:hover { color: var(--text-strong); text-decoration: underline; }
 .cfg-child-category { margin: 12px 0 2px 0; font-size: 10px; color: var(--text-strong); }
 
 .cfg-sub { margin: 10px 0 2px 0; padding: 0 4px 2px 4px; border-bottom: 1px solid var(--border); }
-.cfg-sub-title { margin: 0; font-size: 8px; color: var(--title); }
+.cfg-sub-title { margin: 0; font-size: 10px; color: var(--title); }
 .cfg-sub-description { margin-top: 1px; color: var(--muted); font-size: 7px; }
-.cfg-sub-head { display: flex; align-items: center; gap: 6px; }
-.cfg-sub-head .cfg-sub-title { flex: 1; display: flex; align-items: center; }
+.cfg-sub-head { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.cfg-sub-head .cfg-sub-title { display: flex; align-items: center; }
 .cfg-sub.collapsible .cfg-sub-title { cursor: pointer; }
 .cfg-sub.collapsible .cfg-sub-title:hover { color: var(--text-strong); }
 .cfg-sub.off .cfg-sub-title, .cfg-sub.off .cfg-sub-description { color: var(--muted); }
+/* The category's own line is right below it */
+.cfg-sub:last-child { border-bottom: none; }
 
-/* Faint while on, only there when you look for it; always visible while off so it can be found again */
+/* Right after the title so it's seen at a glance */
 .cfg-sub-toggle {
     padding: 0 3px;
     min-height: 0;
     font-size: 6px;
-    color: var(--muted);
-    background: transparent;
-    border: 1px solid var(--border);
+    color: var(--accent-text);
+    background: var(--accent);
+    border: 1px solid var(--accent);
     border-radius: 3px;
-    opacity: 0.35;
-    transition: opacity 120ms ease, color 120ms ease, border-color 120ms ease;
 }
-.cfg-sub-head:hover .cfg-sub-toggle { opacity: 1; }
-.cfg-sub-toggle:hover { color: var(--text-strong); border-color: var(--muted); }
-.cfg-sub.off .cfg-sub-toggle { opacity: 1; color: var(--title); border-color: var(--title); }
+.cfg-sub-toggle:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.cfg-sub.off .cfg-sub-toggle { background: var(--danger); border-color: var(--danger); }
+.cfg-sub.off .cfg-sub-toggle:hover { background: var(--bad); border-color: var(--bad); }
 /* Drawn as a rotated corner, the font's arrow glyphs are too pixelated */
 .cfg-chevron {
     width: 3px;
@@ -250,7 +251,7 @@ body {
     100% { background-color: transparent; border-color: transparent; }
 }
 .cfg-row-text { flex-grow: 1; min-width: 0; }
-.cfg-row-name { color: var(--text-strong); }
+.cfg-row-name { color: var(--text-strong); font-size: 9px; }
 .cfg-row-description { margin-top: 1px; color: var(--muted); font-size: 7px; }
 .cfg-row-caution { display: flex; align-items: center; gap: 3px; margin-top: 2px; color: var(--toast-warning); font-size: 7px; }
 .cfg-row-caution-icon { width: 7px; height: 7px; flex-shrink: 0; color: var(--toast-warning); }
@@ -264,13 +265,199 @@ body {
 .cfg-row.locked .cfg-row-name, .cfg-row.locked .cfg-row-description { color: var(--muted); }
 .cfg-row.locked .cfg-row-control { opacity: 0.5; }
 .cfg-row-place:hover { text-decoration: underline; color: var(--banner-text); }
-.cfg-row-control { display: flex; justify-content: flex-end; flex-shrink: 0; max-width: 55%; }
+/* A search result that is an option of a feature: a line on its left and whose option it is */
+.cfg-row.option-hit { border-left: 2px solid var(--accent-soft); border-radius: 0 3px 3px 0; }
+.cfg-row.option-hit .cfg-row-name { color: var(--text-soft); }
+.cfg-row-option-of { color: var(--subtle); }
+.cfg-row-control { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex-shrink: 0; max-width: 55%; }
+/* A clicked switch keeps its normal border, the white one shows on the switch of the hovered setting instead */
+.cfg-row .guilib-switch { --guilib-focus: var(--guilib-track-border); }
+.cfg-row .guilib-switch.checked { --guilib-focus: var(--guilib-control-accent, var(--guilib-accent)); }
+.cfg-row:hover .guilib-switch-track { border-color: var(--text-strong); }
+/* A category page: every group is a title and a grid of its features. Their options are in the panel. */
+.cfg-group { margin-top: 8px; }
+.cfg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.cfg-group .cfg-sub { margin: 0 0 3px 0; padding: 0 1px; border-bottom: none; }
+.cfg-group .cfg-sub-head { justify-content: flex-start; }
+.cfg-group .cfg-sub-title { font-size: 8px; color: var(--subtle); }
+
+.cfg-tile {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 5px 6px;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    cursor: pointer;
+}
+.cfg-tile:hover { background-color: var(--card-hover); border-color: var(--border-hover); }
+.cfg-tile.picked { border-color: var(--accent); background-color: var(--accent-faint); }
+.cfg-tile.highlighted { animation: cfg-flash 1800ms ease-out; }
+/* Sliders, text and lists need the room of both columns */
+.cfg-tile.wide { grid-column: span 2; }
+.cfg-tile-text { flex-grow: 1; min-width: 0; }
+.cfg-tile-name { color: var(--text-strong); font-size: 8px; }
+.cfg-tile-options { margin-top: 1px; font-size: 6px; color: var(--dim); }
+.cfg-tile.picked .cfg-tile-options { color: var(--title); }
+.cfg-tile.locked .cfg-tile-name { color: var(--muted); }
+.cfg-tile.locked .cfg-row-control { opacity: 0.5; }
+.cfg-tile .cfg-row-control { max-width: 60%; }
+/* The field holds the slider and its value. The slider takes what the value leaves. */
+.cfg-tile .cfg-slider-field { width: 140px; }
+/* A recommended feature says so in gold while it is off */
+.cfg-tile-recommended { color: var(--star); }
+/* A feature that is switched off: no card fill, only its outline, and a grey name. On ones stand out as cards. */
+.cfg-tile.off { background-color: transparent; }
+.cfg-tile.off .cfg-tile-name { color: var(--muted); }
+.cfg-tile.off .cfg-tile-options { color: var(--dim); }
+.cfg-tile.off:hover { background-color: var(--tint); }
+.cfg-tile.off:hover .cfg-tile-name { color: var(--text-soft); }
+.cfg-tile.off.picked { background-color: var(--accent-faint); }
+/* A switched off setting fades, name and switch, so on and off read apart at a glance */
+.cfg-row.off .cfg-row-name { color: var(--dim); }
+.cfg-row.off .cfg-row-control { opacity: 0.6; }
+.cfg-tile.off .cfg-row-control { opacity: 0.6; }
+.cfg-row-recommended { font-size: 7px; color: var(--star); }
+.cfg-tile .guilib-switch { --guilib-focus: var(--guilib-track-border); }
+.cfg-tile .guilib-switch.checked { --guilib-focus: var(--guilib-control-accent, var(--guilib-accent)); }
+.cfg-tile:hover .guilib-switch-track { border-color: var(--text-strong); }
+
+/* The panel on the right: the picked or hovered setting with its options */
+.cfg-details {
+    display: flex;
+    flex-direction: column;
+    width: 170px;
+    flex-shrink: 0;
+    padding: 4px;
+    background-color: var(--panel);
+    border-left: 1px solid var(--border);
+}
+.cfg-details-scroll {
+    flex-grow: 1;
+    min-height: 0;
+    padding: 7px;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+.cfg-details-empty { margin-top: 8px; color: var(--muted); text-align: center; }
+.cfg-details-path { font-size: 6px; color: var(--dim); }
+.cfg-details-head { display: flex; align-items: center; gap: 6px; margin: 1px 0 4px 0; }
+.cfg-details-name { flex-grow: 1; min-width: 0; color: var(--text-strong); font-size: 10px; font-weight: bold; }
+.cfg-details-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 4px; }
+.cfg-tag { padding: 0 4px; font-size: 6px; border-radius: 3px; }
+.cfg-tag.recommended { color: var(--star); background-color: rgba(240, 178, 50, 0.15); }
+.cfg-tag.risk { color: var(--toast-warning); background-color: rgba(250, 166, 26, 0.15); }
+.cfg-details-text { color: var(--text-soft); font-size: 7px; }
+.cfg-details-card .cfg-row-needs { margin-top: 4px; }
+.cfg-details-divider { margin: 8px 0 4px 0; border-top: 1px solid var(--border); }
+.cfg-details-note { margin-bottom: 2px; font-size: 7px; color: var(--muted); }
+.cfg-options .cfg-row { padding: 3px 0; }
+.cfg-options .cfg-row-name { font-size: 7px; color: var(--text-soft); }
+.cfg-options .cfg-row.locked .cfg-row-name { color: var(--dim); }
+.cfg-options .cfg-slider-field { width: 80px; }
+.cfg-options .cfg-number { width: 60px; }
+/* An option of an option: one straight line down the rows and a branch to each, like a file tree.
+   Drawn with ::after instead of border-left, the transparent row border broke the line at each row edge */
+.cfg-options .cfg-row.nested { position: relative; padding-left: 8px; border-width: 0; border-radius: 0; }
+.cfg-options .cfg-row.nested::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background-color: var(--accent-soft);
+}
+.cfg-options .cfg-row.nested::before {
+    content: "";
+    position: absolute;
+    left: 1px;
+    top: 50%;
+    width: 4px;
+    height: 1px;
+    background-color: var(--accent-soft);
+}
+/* The last option under a setting: the line comes down to its branch and stops there */
+.cfg-options .cfg-row.nested.last::after { bottom: auto; height: 50%; }
+.cfg-options .cfg-row.nested.last::before { left: 0; width: 5px; }
+/* Text, text lists and dropdowns in the panel: the name above, the field the full width below it */
+.cfg-options .cfg-row.stacked { flex-direction: column; align-items: stretch; gap: 2px; }
+.cfg-options .cfg-row.stacked .cfg-row-control { max-width: none; justify-content: flex-start; }
+.cfg-options .cfg-row.stacked .cfg-row-control > * { flex-grow: 1; min-width: 0; }
+.cfg-options .cfg-row.stacked .cfg-textarea, .cfg-options .cfg-row.stacked .cfg-text { width: auto; flex-grow: 1; min-width: 0; }
+.cfg-options .cfg-row.stacked .cfg-select { max-width: none; }
+.cfg-details-footer { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 5px; border-top: 1px solid var(--border); }
+.cfg-details-since { flex-grow: 1; font-size: 6px; color: var(--dim); }
+.cfg-details-reset { margin-left: auto; padding: 0 6px; font-size: 7px; }
+
+/* Load/Save in the top bar, its menu opens as a popup */
+.cfg-saves-button {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+    max-width: 110px;
+    padding: 1px 6px;
+    font-size: 7px;
+    background-color: var(--tint);
+    border-color: var(--border);
+    border-radius: 4px;
+}
+.cfg-saves-button:hover { border-color: var(--accent); background-color: var(--accent-faint); }
+.cfg-saves-label { color: var(--dim); }
+.cfg-saves-name { min-width: 0; color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cfg-saves .cfg-settings-panel { width: min(90vw, 200px); background-color: var(--bg); border-color: var(--accent-soft); }
+/* Load/Save Settings below the details, a card like it */
+.cfg-settings-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex-shrink: 0;
+    padding: 6px;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+.cfg-panel-list { max-height: 80px; }
+.cfg-panel-item { display: flex; align-items: center; gap: 4px; padding: 1px 0; }
+.cfg-panel-load { flex-shrink: 0; padding: 0 4px; min-height: 0; font-size: 7px; }
+/* .cfg-text sets 160px further down, wider than the bar */
+.cfg-settings-panel .cfg-panel-name { width: 100%; min-width: 0; box-sizing: border-box; }
+.cfg-panel-wide { width: 100%; padding: 4px 0; }
+.cfg-panel-buttons { display: flex; gap: 4px; }
+.cfg-panel-buttons .cfg-button { flex: 1 1 0; min-width: 0; padding: 1px 0; font-size: 7px; }
+.cfg-panel-manage { align-self: flex-end; padding: 0; color: var(--muted); font-size: 7px; background-color: transparent; border-width: 0; }
+.cfg-panel-manage:hover { color: var(--text-strong); }
+.cfg-panel-notice { color: var(--good, var(--muted)); font-size: 7px; text-align: center; }
+.cfg-config-box-title { color: var(--title); text-align: center; }
+.cfg-config-box-name { margin-bottom: 2px; color: var(--muted); font-size: 7px; text-align: center; }
+.cfg-config-saver { width: min(90vw, 240px); padding: 8px; background-color: var(--bg); border: 1px solid var(--accent); border-radius: 6px; }
+.cfg-config-saver-title { font-weight: bold; color: var(--title); margin-bottom: 4px; text-align: center; }
+.cfg-config-saver-name { width: 100%; margin-bottom: 4px; }
+.cfg-config-saver-error { color: var(--bad); font-size: 7px; margin-bottom: 4px; }
+.cfg-config-saver-current { margin-bottom: 4px; text-align: center; color: var(--muted); font-size: 7px; }
+.cfg-config-saver-subtitle { margin: 8px 0 2px 0; color: var(--title); text-align: center; }
+.cfg-config-saver-list { max-height: 90px; margin-bottom: 6px; }
+.cfg-config-saver-item { display: flex; align-items: center; gap: 6px; padding: 2px 0; border-bottom: 1px solid var(--border); }
+.cfg-config-saver-item-name { flex-grow: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-strong); }
+.cfg-config-saver-active { color: var(--accent-text); background-color: var(--guilib-control-accent, var(--accent)); border-color: var(--guilib-control-accent, var(--accent)); }
+.cfg-config-saver-save { color: var(--accent-text); background-color: var(--accent); border-color: var(--accent); }
+.cfg-details-since { margin-top: 4px; color: var(--dim); font-size: 7px; }
+.cfg-row.subsetting { margin-left: 10px; border-left-color: var(--border); border-radius: 0 3px 3px 0; }
 
 .cfg-select { min-width: 90px; max-width: 160px; }
 .cfg-select .guilib-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cfg-slider { width: 120px; }
-.cfg-row .guilib-slider-field { display: flex; width: 150px; }
-.cfg-row .cfg-slider { flex-grow: 1; width: auto; min-width: 0; }
+/* A slider and its value, the value turns into a field on click. The slider takes what the value leaves. */
+.cfg-slider-field { display: flex; align-items: center; gap: 4px; width: 150px; }
+.cfg-slider-field .cfg-slider { flex-grow: 1; width: auto; min-width: 0; }
+.cfg-slider-value { min-width: 22px; text-align: right; color: var(--guilib-text-muted); white-space: nowrap; cursor: text; border-bottom: 1px dashed transparent; }
+.cfg-slider-value:hover { color: var(--text-strong); border-bottom-color: var(--dim); }
+.cfg-slider-input { width: 32px; min-width: 0; padding: 0 2px; text-align: right; }
 .guilib-slider-value { min-width: 22px; text-align: right; }
 .cfg-number { width: 90px; }
 .cfg-text { width: 160px; }
@@ -336,6 +523,7 @@ body {
 
 @media (max-width: 460px) {
     .cfg-sidebar { width: 84px; }
+    .cfg-details { width: 96px; }
     .cfg-row { flex-wrap: wrap; gap: 4px; }
     .cfg-row-control { max-width: none; }
 }

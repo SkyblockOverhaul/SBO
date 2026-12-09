@@ -4,6 +4,7 @@ import com.google.gson.JsonObject
 import net.sbo.mod.SBOKotlin
 import net.sbo.mod.config.Config
 import net.sbo.mod.settings.categories.*
+import net.sbo.mod.utils.data.DataManager
 
 object Settings : Config("config") {
     override val name: String
@@ -12,15 +13,19 @@ object Settings : Config("config") {
     override val version: Int get() = SettingsMigration.VERSION
 
     init {
+        // Changes also go into the saved config that was saved or loaded last in the settings
+        autosaveTo = { DataManager.sboData.configName }
         category(Burrows)
-        category(Waypoints)
+        category(Spade)
         category(Warps)
         category(RareMobs)
         category(Trackers)
         category(Drops)
+        category(ChatSettings)
+        category(Tools)
+        category(Performance)
         category(General)
         category(Keybinds)
-        category(PartyCommands)
         category(Themes)
         category(Debug)
         useMasterToggle(General::toggleEverythingOff)

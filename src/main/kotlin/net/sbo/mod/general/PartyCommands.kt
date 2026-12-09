@@ -6,7 +6,7 @@ import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.partyfinder.StatReporter
 import net.sbo.mod.settings.categories.Trackers
-import net.sbo.mod.settings.categories.PartyCommands
+import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
@@ -40,7 +40,7 @@ object PartyCommands {
     private val commandRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
     private val commandSeparator = Regex("\\s+")
 
-    val settings = PartyCommands
+    val settings = ChatSettings
 
     private val carrot = listOf(
         "As I see it, Carrot",

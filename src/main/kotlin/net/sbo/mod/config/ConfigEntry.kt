@@ -1,3 +1,9 @@
+/*
+ * Copyright 2026 Saotzuri and SkyblockOverhaul contributors
+ * Licensed under the Apache License, Version 2.0
+ * See LICENSE in the project root.
+ */
+
 package net.sbo.mod.config
 
 import com.google.gson.JsonArray
@@ -84,12 +90,14 @@ class Requirement internal constructor(val conditions: List<Condition>, val any:
     }
 }
 
+/** @property panel only opens its panel with the settings under it, there is nothing to click on its tile */
 class Button(
     val title: String,
     val description: String,
     val text: String?,
     val condition: () -> Boolean,
     val onClick: () -> Unit,
+    val panel: Boolean = false,
 ) : ConfigElement
 
 // The JSON keeps the layout ResourcefulConfig wrote (comments, version key), older files are converted by the config's migration
@@ -119,6 +127,14 @@ sealed class ConfigEntry<T>(
 
     /** From `caution` in its builder, shown in orange below the description. */
     var caution: String? = null
+        internal set
+
+    /** From `recommended` in its builder, on the Recommended page while it is off. */
+    var recommended: Boolean = false
+        internal set
+
+    /** From `under` in its builder: the title of the panel in its group it is an option of. */
+    var under: String? = null
         internal set
 
     /** From `depends(...)`, `dependsOff(...)` and `dependsAny(...)` in the entry's builder. */
@@ -252,6 +268,9 @@ class NumberEntry<T> internal constructor(
 ) : ConfigEntry<T>(id, default, name, description) where T : Number, T : Comparable<T> {
 
     override fun toJson() = JsonPrimitive(value)
+
+    /** Sets [number] as this entry's own number type, so a caller does not need to know it. */
+    fun setNumber(number: Number) = set(convert(number))
 
     // Out-of-range values are rejected (the old value stays), like ResourcefulConfig did.
     override fun parse(json: JsonElement): T? {

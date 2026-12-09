@@ -39,6 +39,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import net.sbo.mod.guis.look.closeButton
 
 object CloudSyncGui {
     private const val PATREON_URL = "https://www.patreon.com/Skyblock_Overhaul"
@@ -49,7 +50,7 @@ object CloudSyncGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        GuiLib.open(App, STYLES, title = "SBO Cloud Sync")
+        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Cloud Sync") }
     }
 
     private val App = component("CloudSync") {
@@ -143,7 +144,7 @@ object CloudSyncGui {
                     div(className = "cs-question") {
                         div(className = "cs-question-top") {
                             div(className = "cs-question-text") { +question.text }
-                            button(className = "cs-icon", title = "Hide this question, decide later", onClick = { CloudSync.dismissQuestion() }) { +"x" }
+                            closeButton(title = "Hide this question, decide later") { CloudSync.dismissQuestion() }
                         }
                         div(className = "cs-buttons") {
                             question.actions.forEach { action ->
@@ -524,7 +525,7 @@ object CloudSyncGui {
                     option(UiScale.id(scale), UiScale.label(scale), title = title)
                 }
             }
-            button(className = "cs-icon cs-close", title = "Close", onClick = { GuiLib.close() }) { +"x" }
+            closeButton("cs-close") { GuiLib.close() }
         }
         // A row of its own, so long profile names never push the header buttons out
         if (profile != null) div(className = "cs-profile", title = "Your Diana trackers are synced for this SkyBlock profile") {

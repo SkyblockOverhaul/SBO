@@ -8,6 +8,8 @@ import net.sbo.mod.guis.look.SboThemes
 import net.sbo.mod.guis.look.UiScale
 
 object Themes : Category("Themes") {
+    override val name = "Look"
+    override val section = "SBO"
     override val description = "The look of every SBO window. Windows with their own Theme, Font or Size setting can still pick something else there."
 
     // False until a config file with this category was loaded, SboLook takes the party finder theme over then

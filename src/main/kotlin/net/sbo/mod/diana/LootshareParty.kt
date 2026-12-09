@@ -21,10 +21,10 @@ import net.sbo.mod.utils.overlay.OverlayExamples
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import java.util.UUID
 import java.util.regex.Pattern
-import net.sbo.mod.settings.categories.General
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.ChatSettings
 
 /**
  * While a rare mob is around, lists the party with who lootshared it: red until they sent the
@@ -75,7 +75,7 @@ object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trac
             when {
                 lootsharedRegex.matches(text) -> {
                     lootshared[sender] = now
-                    return@onChatMessageCancelable General.HiddenMessage.LOOTSHARE !in General.hideMessages
+                    return@onChatMessageCancelable ChatSettings.HiddenMessage.LOOTSHARE !in ChatSettings.hideMessages
                 }
                 RareMob.fromName(spawnShareRegex.find(text)?.groupValues?.get(1).orEmpty()) != null -> spawners[sender] = now
             }

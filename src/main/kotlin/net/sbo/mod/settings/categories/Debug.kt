@@ -5,6 +5,8 @@ import net.sbo.mod.config.ObservableEntry
 import net.sbo.mod.utils.data.AlphaData
 
 object Debug : Category("Debug") {
+    override val section = "SBO"
+
     var alwaysInSkyblock by boolean(false) {
         this.name = literal("Always on Skyblock")
         this.description = literal("Always assumes you are on Hypixel and in Skyblock. §cDo not enable unless the detection does not work. §rDefault disabled.")

@@ -7,7 +7,6 @@ import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaMobs
 import net.sbo.mod.overlays.DianaStats
 import net.sbo.mod.overlays.MagicFind
-import net.sbo.mod.settings.categories.General
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.diana.DianaState.allowSackTracking
 import net.sbo.mod.diana.DianaState.dianaMobDiedRecently
@@ -35,6 +34,7 @@ import java.util.regex.Pattern
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.ChatSettings
 
 /** The Diana tracker: reads the chat, pickup log and sacks and counts into the mayor, session and total tracker. */
 @SboModule
@@ -87,13 +87,13 @@ object Tracker {
             }
             val coins = matchResult.group(1).replace(",", "").toIntOrNull() ?: 0
             if (coins > 0 && !CrownOfAvarice.consumesCoins()) trackItem("COINS", coins)
-            General.HiddenMessage.DIANA !in General.hideMessages
+            ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
         }
 
         Register.onChatMessageCancelable(Pattern.compile("(.*?) §efound a §cPhoenix §epet!(.*?)$")) { _, matchResult ->
             val player = matchResult.group(1).removeFormatting().lowercase()
             if (!player.contains(Player.getName().orEmpty().lowercase())) return@onChatMessageCancelable true
-            if (General.phoenixAnnouncer) {
+            if (ChatSettings.phoenixAnnouncer) {
                 Chat.chat("§6[SBO] §cGG §eFound a §cPhoenix §epet!")
                 Chat.showTitle("§c§lPhoenix Pet!", "", 0, 25, 35)
             }
@@ -111,7 +111,7 @@ object Tracker {
                 trackItem("FISH_COINS", fishCoins)
                 trackItem("COINS", fishCoins)
             }
-            General.HiddenMessage.DIANA !in General.hideMessages
+            ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
         }
 
         Register.onChatMessageCancelable(Pattern.compile("(.*?) §eYou dug (.*?)§2(.*?)§e!(.*?)$")) { _, matchResult ->
@@ -121,7 +121,7 @@ object Tracker {
                 EventRecord.onMobBurrow()
                 trackMobOnSpawnAndSave(mob)
             }
-            General.HiddenMessage.DIANA !in General.hideMessages
+            ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
         }
 
         Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! §eYou dug out a (.*?)§e!$")) { _, matchResult ->
@@ -129,7 +129,7 @@ object Tracker {
             when (val drop = matchResult.group(1).drop(2)) {
                 "Griffin Feather", "Mythos Fragment" -> {
                     trackItem(drop, 1)
-                    return@onChatMessageCancelable General.HiddenMessage.DIANA !in General.hideMessages
+                    return@onChatMessageCancelable ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
                 }
                 "Braided Griffin Feather" -> RareDrops.onBraidedFeather()
             }
@@ -156,7 +156,7 @@ object Tracker {
             )
         ) { _, matchResult ->
             trackShard(matchResult.group(3), matchResult.group(2))
-            General.HiddenMessage.CHARM !in General.hideMessages
+            ChatSettings.HiddenMessage.CHARM !in ChatSettings.hideMessages
         }
 
         Register.onChatMessageCancelable(
