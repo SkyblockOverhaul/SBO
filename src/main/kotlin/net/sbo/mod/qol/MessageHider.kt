@@ -4,6 +4,8 @@ import net.sbo.mod.utils.events.Register
 import java.util.regex.Pattern
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.settings.categories.ChatSettings
+import net.sbo.mod.settings.categories.ChatSettings.BurrowMessage
+import net.sbo.mod.settings.categories.ChatSettings.SpadeMessage
 
 @SboModule
 object MessageHider {
@@ -16,12 +18,12 @@ object MessageHider {
     )
 
     private val dianaRules = listOf(
-        HideRule(Pattern.compile("^Follow the arrows!$"), noFormatting = true) { ChatSettings.HiddenMessage.DIANA in ChatSettings.hideMessages },
-        HideRule(Pattern.compile("^§cThis ability is on cooldown for (.*?)$")) { ChatSettings.HiddenMessage.DIANA in ChatSettings.hideMessages },
-        HideRule(Pattern.compile("""^§7Warping\.\.\.$""")) { ChatSettings.HiddenMessage.DIANA in ChatSettings.hideMessages },
-        HideRule(Pattern.compile("^§cThere are blocks in the way!$")) { ChatSettings.HiddenMessage.DIANA in ChatSettings.hideMessages },
-        HideRule(Pattern.compile("^Couldn't find an appropriate burrow, try again!$"), noFormatting = true) { ChatSettings.HiddenMessage.DIANA in ChatSettings.hideMessages },
-        HideRule(Pattern.compile("^Defeat all the burrow defenders in order to dig it!$"), noFormatting = true) { ChatSettings.HiddenMessage.DIANA in ChatSettings.hideMessages },
+        HideRule(Pattern.compile("^Follow the arrows!$"), noFormatting = true) { ChatSettings.hides(SpadeMessage.ARROW_HINT) },
+        HideRule(Pattern.compile("^§cThis ability is on cooldown for (.*?)$")) { ChatSettings.hides(SpadeMessage.COOLDOWN) },
+        HideRule(Pattern.compile("""^§7Warping\.\.\.$""")) { ChatSettings.HiddenMessage.WARPING in ChatSettings.hideMessages },
+        HideRule(Pattern.compile("^§cThere are blocks in the way!$")) { ChatSettings.hides(SpadeMessage.BLOCKS_IN_WAY) },
+        HideRule(Pattern.compile("^Couldn't find an appropriate burrow, try again!$"), noFormatting = true) { ChatSettings.hides(SpadeMessage.NO_BURROW) },
+        HideRule(Pattern.compile("^Defeat all the burrow defenders in order to dig it!$"), noFormatting = true) { ChatSettings.hides(BurrowMessage.DEFENDERS) },
     )
 
     private val killComboRules = listOf(

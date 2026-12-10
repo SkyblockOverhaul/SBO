@@ -10,7 +10,11 @@ object ChatSettings : Category("Chat") {
     override val sharedByDefault = false
 
     enum class HiddenMessage(override val label: String, override val description: String) : Option {
-        DIANA("Diana spam", "The treasure arrow hint, ability cooldown, Warping..., blocks in the way, no burrow found, burrow defenders, burrow dug, Griffin Feather, Mythos Fragment and dug out coins messages."),
+        SPADE("Spade", "The treasure arrow hint, no burrow found, blocks in the way and ability cooldown messages. Pick which in Spade Messages."),
+        WARPING("Warping", "The Warping... message."),
+        BURROWS("Burrows", "The burrow dug, mob dug and burrow defender messages. Pick which in Burrow Messages."),
+        BURROW_LOOT("Burrow loot", "The Griffin Feather, Mythos Fragment and dug out coins messages. Pick which in Burrow Loot Messages."),
+        SPHINX("Sphinx question (WIP)", "WIP, not tested in game yet. The Sphinx question with its answers, taken out of chat once you answered it, and the Right answer! message."),
         AUTOPET("Autopet", "All autopet messages."),
         IMPLOSION("Implosion", "All implosion messages."),
         SACKS("Sacks", "All sack messages."),
@@ -18,6 +22,28 @@ object ChatSettings : Category("Chat") {
         LOOTSHARE("Lootshare", "Only hides the lootshare party messages of SBO users in chat. The lootshare party overlay still sees them and keeps working."),
         CHARM("Charm", "The CHARM shard messages of Diana mobs."),
         COCOON("Cocoon", "The CAUGHT cocoon messages."),
+    }
+
+    /** The single messages of [HiddenMessage.SPADE]. */
+    enum class SpadeMessage(override val label: String, override val description: String) : Option {
+        ARROW_HINT("Arrow hint", "Follow the arrows!"),
+        NO_BURROW("No burrow found", "Couldn't find an appropriate burrow, try again!"),
+        BLOCKS_IN_WAY("Blocks in the way", "There are blocks in the way!"),
+        COOLDOWN("Ability cooldown", "This ability is on cooldown for ..."),
+    }
+
+    /** The single messages of [HiddenMessage.BURROWS]. */
+    enum class BurrowMessage(override val label: String, override val description: String) : Option {
+        BURROW_DUG("Burrow dug", "You dug out a Griffin Burrow! and You finished the Griffin burrow chain!"),
+        MOB_DUG("Mob dug", "You dug out a mob, like a Minos Hunter or a Siamese Lynx."),
+        DEFENDERS("Burrow defenders", "Defeat all the burrow defenders in order to dig it!"),
+    }
+
+    /** The single messages of [HiddenMessage.BURROW_LOOT]. */
+    enum class BurrowLootMessage(override val label: String, override val description: String) : Option {
+        GRIFFIN_FEATHER("Griffin Feather", "RARE DROP! You dug out a Griffin Feather!"),
+        MYTHOS_FRAGMENT("Mythos Fragment", "RARE DROP! You dug out a Mythos Fragment!"),
+        COINS("Coins", "Wow! You dug out ... coins!"),
     }
 
     init {
@@ -32,6 +58,36 @@ object ChatSettings : Category("Chat") {
         this.since = "0.8.1-beta.4"
         this.description = literal("Chat messages to hide, hover an option for which ones.")
     }
+
+    var hideSpadeMessages by options(SpadeMessage.entries) {
+        this.name = literal("Spade Messages")
+        this.since = "0.8.1-beta.5"
+        this.description = literal("Which spade messages Spade in Hide Messages hides.")
+        depends(state(::hideMessages, "hides Spade") { HiddenMessage.SPADE in it })
+    }
+
+    var hideBurrowMessages by options(BurrowMessage.entries) {
+        this.name = literal("Burrow Messages")
+        this.since = "0.8.1-beta.5"
+        this.description = literal("Which burrow messages Burrows in Hide Messages hides.")
+        depends(state(::hideMessages, "hides Burrows") { HiddenMessage.BURROWS in it })
+    }
+
+    var hideBurrowLootMessages by options(BurrowLootMessage.entries) {
+        this.name = literal("Burrow Loot Messages")
+        this.since = "0.8.1-beta.5"
+        this.description = literal("Which loot messages Burrow loot in Hide Messages hides.")
+        depends(state(::hideMessages, "hides Burrow loot") { HiddenMessage.BURROW_LOOT in it })
+    }
+
+    /** True when [message] is hidden. Its group in Hide Messages and the message itself both have to be picked. */
+    fun hides(message: SpadeMessage) = HiddenMessage.SPADE in hideMessages && message in hideSpadeMessages
+
+    /** True when [message] is hidden. Its group in Hide Messages and the message itself both have to be picked. */
+    fun hides(message: BurrowMessage) = HiddenMessage.BURROWS in hideMessages && message in hideBurrowMessages
+
+    /** True when [message] is hidden. Its group in Hide Messages and the message itself both have to be picked. */
+    fun hides(message: BurrowLootMessage) = HiddenMessage.BURROW_LOOT in hideMessages && message in hideBurrowLootMessages
 
     var assumeMuted by boolean(false) {
         this.name = literal("Assume Muted")
