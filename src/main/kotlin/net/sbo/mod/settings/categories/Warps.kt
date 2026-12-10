@@ -34,6 +34,12 @@ object Warps : Category("Warps") {
         this.description = literal("Leaves the last burrow of a chain for after the burrows near it, if that adds at most 30 blocks. With no burrow close by, the spade then finds a new chain easier.")
     }
 
+    var warpByTravelTime by boolean(false) {
+        this.name = literal("Warp By Travel Time")
+        this.since = "0.8.1-beta.5"
+        this.description = literal("The warp key warps when that gets you to the burrow faster than flying. SBO learns from your trips how fast you fly, also over hills and trees, and how long each warp takes you, /sbotravel shows it. Group Nearby Burrows then uses the same times. Off compares the distances with the settings below.")
+    }
+
     var dontWarpIfBurrowClose by boolean(true) {
         this.name = literal("Don't Warp If Close")
         this.description = literal("The warp key does nothing while you are within 60 blocks of the burrow, guess or rare mob it would warp to.")
@@ -43,6 +49,7 @@ object Warps : Category("Warps") {
         this.range = 0..60
         this.slider = true
         this.name = literal("Warp Block Difference")
+        dependsOff(::warpByTravelTime)
         this.description = literal("The additional block difference to consider when warping to a waypoint. (0 to disable)")
     }
 
@@ -54,6 +61,7 @@ object Warps : Category("Warps") {
     var badWarpDistance by int(0) {
         this.range = 0..150
         this.name = literal("Bad Warp Distance")
+        dependsOff(::warpByTravelTime)
         this.description = literal("Picks a good warp over a bad one when the bad one is less than this many blocks closer. Example: Castle over Crypt, getting out of the Crypt is slow. 0 turns it off.")
     }
 

@@ -14,6 +14,7 @@ import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.DianaMobDetect.RareMobScanStatus
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowRoute
+import net.sbo.mod.diana.burrows.TravelTime
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
 import net.sbo.mod.settings.categories.Burrows
@@ -1039,6 +1040,10 @@ object WaypointManager {
 
         val ignoreYLevel = Warps.ignoreYLevel
         val playerDistance = if (ignoreYLevel) pos.distanceToIgnoringY(playerPos) else pos.distanceTo(playerPos)
+
+        if (Warps.warpByTravelTime) {
+            return if (Warps.dontWarpIfBurrowClose && playerDistance <= 60) null else TravelTime.fasterWarp(playerPos, pos)
+        }
 
         var closestWarp: String? = null
         var closestWarpPoint: WarpPoint? = null
