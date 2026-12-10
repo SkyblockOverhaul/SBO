@@ -7,6 +7,8 @@ data class AchievementsView(
     var status: String = "all",
     var sort: String = "id",
     var type: String = "all",
+    /** Order of the global sort: "least" or "most" players first. */
+    var globalOrder: String = "least",
     var hiddenRarities: MutableList<String> = mutableListOf(),
     var uiScale: Float? = null
 ) {

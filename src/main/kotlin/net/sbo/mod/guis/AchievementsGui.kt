@@ -20,6 +20,7 @@ import net.sbo.guilib.fabric.GuiLib
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.achievements.Achievement
 import net.sbo.mod.diana.achievements.AchievementManager
+import net.sbo.mod.diana.achievements.GlobalAchievements
 import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
@@ -44,10 +45,10 @@ object AchievementsGui {
 
     private data class Entry(val achievement: Achievement, val unlocked: Boolean, val times: Int, val thisEvent: Boolean)
 
-    private fun loadView(): AchievementsView {
-        val data = DataManager.sboData
-        return data.achievementsView ?: AchievementsView.fromLegacyFilter(data.achievementFilter)
-    }
+    private const val SORT_GLOBAL = "global"
+
+    private fun loadView(): AchievementsView =
+        DataManager.sboData.achievementsView ?: AchievementsView.fromLegacyFilter(DataManager.sboData.achievementFilter)
 
     private fun entries(): List<Entry> {
         val totals = DataManager.achievementsData.totalAchievements
@@ -60,8 +61,23 @@ object AchievementsGui {
         var view by useState(loadView())
         var query by useState("")
         val grouped = view.sort == "grouped"
+        val forceUpdate = useForceUpdate()
         useSboScale(UiScale.own(view.uiScale))
         useSboTheme("achievements")
+
+        useEffect {
+            val remove = GlobalAchievements.addListener { forceUpdate() }
+            GlobalAchievements.refresh()
+            onCleanup { remove() }
+        }
+        val global = GlobalAchievements.stats?.takeIf { GlobalAchievements.enabled }
+        val globalOrder: Comparator<Entry>? = global?.let { g ->
+            if (view.globalOrder == "most") compareBy({ -g.count(it.achievement.id) }, { it.achievement.id })
+            else compareBy({ g.count(it.achievement.id) }, { it.achievement.id })
+        }
+        val sort = if (view.sort == SORT_GLOBAL && globalOrder == null) "id" else view.sort
+        // The global sort shows its order toggle in place of the type toggle and lists every type
+        val type = if (sort == SORT_GLOBAL) "all" else view.type
 
         fun update(next: AchievementsView) {
             view = next
@@ -69,9 +85,9 @@ object AchievementsGui {
             DataManager.save(DataManager::sboData)
         }
 
-        val ofType = entries().filter { view.type != "repeatable" || it.achievement.repeatable }
-        val unlocked = ofType.count { it.unlocked }
-        val percent = if (ofType.isEmpty()) 0.0 else unlocked * 100.0 / ofType.size
+        val ofType = entries().filter { type != "repeatable" || it.achievement.repeatable }
+        val unlockedCount = ofType.count { it.unlocked }
+        val percent = if (ofType.isEmpty()) 0.0 else unlockedCount * 100.0 / ofType.size
         val shown = ofType
             .asSequence()
             .filter { e ->
@@ -82,23 +98,25 @@ object AchievementsGui {
                 }
             }
             .filter { it.achievement.rarity !in view.hiddenRarities }
-            .filter { e ->
-                val a = e.achievement
+            .filter { (achievement, unlocked) ->
                 // The description of a locked secret achievement stays hidden, also from the search
-                val description = if (a.hidden && !e.unlocked) "" else a.description
-                query.isBlank() || listOf(a.name, description, a.rarity).any { it.contains(query.trim(), ignoreCase = true) }
+                val description = if (achievement.hidden && !unlocked) "" else achievement.description
+                query.isBlank() || listOf(achievement.name, description, achievement.rarity).any { it.contains(query.trim(), ignoreCase = true) }
             }
             .sortedWith(
-                if (view.sort == "rarity") compareBy({ RARITIES.indexOf(it.achievement.rarity) }, { it.achievement.id })
-                else compareBy { it.achievement.id }
+                when (sort) {
+                    "rarity" -> compareBy({ RARITIES.indexOf(it.achievement.rarity) }, { it.achievement.id })
+                    SORT_GLOBAL -> globalOrder
+                    else -> null
+                } ?: compareBy { it.achievement.id }
             )
             .toList()
 
         div(className = "ach-window") {
             header(className = "ach-header") {
                 span(className = "ach-title") { +"Achievements" }
-                div(className = "ach-progress", title = if (view.type == "repeatable") "Repeatable achievements you have unlocked" else "Achievements you have unlocked") {
-                    span(className = "ach-progress-text") { +"$unlocked/${ofType.size} · ${String.format(Locale.ROOT, "%.1f", percent)}%" }
+                div(className = "ach-progress", title = if (type == "repeatable") "Repeatable achievements you have unlocked" else "Achievements you have unlocked") {
+                    span(className = "ach-progress-text") { +"$unlockedCount/${ofType.size} · ${String.format(Locale.ROOT, "%.1f", percent)}%" }
                     div(className = "ach-bar") { div(className = "ach-bar-fill", style = "width: ${String.format(Locale.ROOT, "%.2f", percent)}%") }
                 }
                 div(className = "ach-spacer")
@@ -115,14 +133,22 @@ object AchievementsGui {
                     option("locked", "Locked")
                     option("unlocked", "Unlocked")
                 }
-                segmented(value = view.sort, onChange = { update(view.copy(sort = it)) }) {
+                segmented(value = sort, onChange = { update(view.copy(sort = it)) }) {
                     option("id", "Default")
                     option("rarity", "Rarity")
                     option("grouped", "Grouped", title = "A section per rarity with its own progress")
+                    if (global != null) option(SORT_GLOBAL, "Global", title = "Sorted by how many players have each achievement")
                 }
-                segmented(value = view.type, onChange = { update(view.copy(type = it)) }) {
-                    option("all", "All")
-                    option("repeatable", "Repeatable", title = "Achievements you can unlock again every Diana event")
+                if (sort == SORT_GLOBAL) {
+                    segmented(value = view.globalOrder, onChange = { update(view.copy(globalOrder = it)) }) {
+                        option("least", "Rarest", title = "The achievements the fewest players have first")
+                        option("most", "Most common", title = "The achievements the most players have first")
+                    }
+                } else {
+                    segmented(value = view.type, onChange = { update(view.copy(type = it)) }) {
+                        option("all", "All")
+                        option("repeatable", "Repeatable", title = "Achievements you can unlock again every Diana event")
+                    }
                 }
             }
             chips(
@@ -145,15 +171,15 @@ object AchievementsGui {
                             span(className = "ach-group-name") { +rarity }
                             span(className = "ach-group-count") { +"${all.count { it.unlocked }}/${all.size}" }
                         }
-                        div(className = "ach-grid", key = "grid:$rarity") { group.forEach { card(it) } }
+                        div(className = "ach-grid", key = "grid:$rarity") { group.forEach { card(it, global) } }
                     }
-                    else -> div(className = "ach-grid") { shown.forEach { card(it) } }
+                    else -> div(className = "ach-grid") { shown.forEach { card(it, global) } }
                 }
             }
         }
     }
 
-    private fun NodeBuilder.card(entry: Entry) {
+    private fun NodeBuilder.card(entry: Entry, global: GlobalAchievements.Stats?) {
         val a = entry.achievement
         div(className = classNames("ach-card", rarityClass(a.rarity), "unlocked" to entry.unlocked), key = a.id) {
             div(className = "ach-card-head") {
@@ -167,10 +193,26 @@ object AchievementsGui {
                 if (a.repeatable) span(className = "ach-tag", title = "Can be unlocked again every Diana event") { +"Repeatable" }
                 if (entry.times > 1) span(className = "ach-tag", title = "Unlocked ${entry.times} times") { +"×${entry.times}" }
                 if (entry.thisEvent) span(className = "ach-tag ok", title = "Unlocked in the current Diana event") { +"This event" }
+                if (global != null) span(className = "ach-global", title = globalTitle(global, a.id)) { +percentText(global.percent(a.id), global.count(a.id)) }
             }
         }
     }
 
     private fun rarityClass(rarity: String) = "ach-r-${rarity.lowercase()}"
+
+    /** An achievement only very few players have shows as <0.1% instead of 0%. */
+    private fun percentText(percent: Double, count: Int): String =
+        if (count > 0 && percent < 0.1) "<0.1%" else "${String.format(Locale.ROOT, "%.1f", percent)}%"
+
+    private fun globalTitle(global: GlobalAchievements.Stats, id: Int): String {
+        val count = global.count(id)
+        val players = global.players
+        return """
+            ${percentText(global.percent(id), count)} of players have this achievement
+            ${String.format(Locale.ROOT, "%,d", count)} of ${String.format(Locale.ROOT, "%,d", players)} players
+
+            Only counts players with Global Achievements on.
+        """.trimIndent()
+    }
 
 }

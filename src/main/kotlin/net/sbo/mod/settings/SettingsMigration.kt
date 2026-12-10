@@ -13,6 +13,7 @@ import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.settings.categories.Performance
+import net.sbo.mod.settings.categories.Privacy
 import net.sbo.mod.settings.categories.RareMobs
 import net.sbo.mod.settings.categories.Spade
 import net.sbo.mod.settings.categories.Tools
@@ -20,7 +21,7 @@ import java.nio.file.Files
 
 // Moves the values of an older config.jsonc to where the settings are now, before the categories load it
 internal object SettingsMigration {
-    const val VERSION = 4
+    const val VERSION = 5
 
     fun migrate(json: JsonObject) {
         val version = (json.get(Config.VERSION_KEY) as? JsonPrimitive)?.takeIf { it.isNumber }?.asInt ?: 0
@@ -28,6 +29,12 @@ internal object SettingsMigration {
         if (version < 2) toV2(json)
         if (version < 3) toV3(json)
         if (version < 4) toV4(json)
+        if (version < 5) toV5(json)
+    }
+
+    /** Burrows per Hour moved from General to Privacy. */
+    private fun toV5(json: JsonObject) {
+        move(json, General.id, Privacy.id, listOf("bphSharing"))
     }
 
     /**
