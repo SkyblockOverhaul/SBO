@@ -852,7 +852,7 @@ object ProfileViewerGui {
 
     /** Like Hypixel's storage menu, the ender chest pages and the backpacks open with a click. */
     private fun NodeBuilder.storage(items: PlayerItems, open: String?, onOpen: (String) -> Unit) {
-        val [kind, index] = open?.split(":")?.let { it[0] to it[1].toInt() } ?: ("" to 0)
+        val [kind, index] = open?.split(":")?.let { it[0] to it[1].toInt() } ?: Pair("", 0)
         if (open != null) div(className = "pv-storage-label") { +openedName(open) }
         if (kind == "ec") return grid(items.enderChest, index)
         if (kind == "bp") return grid(items.backpacks.firstOrNull { it.slot == index }?.items.orEmpty(), 0)
