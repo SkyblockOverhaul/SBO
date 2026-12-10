@@ -26,7 +26,8 @@ internal object RareMobs {
         /** Counts the spawn for the mob's drops. */
         val countForDrops: DianaStatsData.() -> Unit,
     ) {
-        fun canSpawnWith(pet: KnownPet): Boolean = pet.type == "GRIFFIN" &&
+        /** An unknown pet counts as able to spawn the mob. */
+        fun canSpawnWith(pet: KnownPet?): Boolean = pet == null || pet.type == "GRIFFIN" &&
             (pet.tier == "MYTHIC" || !requiresMythicGriffin && pet.tier == "LEGENDARY")
     }
 
@@ -87,7 +88,7 @@ internal object RareMobs {
     /** Count every mob when the pet is unknown. An observed rare spawn always counts toward its own streak. */
     fun countMob(stats: DianaStatsData, pet: KnownPet?, spawnedMob: String? = null) {
         for ((name, rare) in rareMobs) {
-            if (pet != null && name != spawnedMob && !rare.canSpawnWith(pet)) continue
+            if (name != spawnedMob && !rare.canSpawnWith(pet)) continue
             val mobsSince = rare.mobsSince.get(stats) + 1
             rare.mobsSince.set(stats, mobsSince)
             if (mobsSince >= 2) rare.b2b.set(stats, false)
