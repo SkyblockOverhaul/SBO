@@ -190,7 +190,6 @@ object WaypointManager {
         val knownBurrows = waypoints["burrow"] ?: mutableListOf()
         val shovelGuesses = waypoints["guess"] ?: mutableListOf()
         val arrowGuesses = waypoints["arrow"] ?: mutableListOf()
-        val subGuesses = waypoints["subGuess"] ?: mutableListOf()
 
         // These do not change location when using the shovel
         val allStaticBurrowWaypoints = if (!knownBurrows.isEmpty() || !arrowGuesses.isEmpty()) knownBurrows.asSequence() + arrowGuesses.asSequence() else emptySequence()
@@ -280,24 +279,6 @@ object WaypointManager {
             invalidBlockArrowPositions.forEach(ArrowGuessBurrow::removeOrMoveFromInternalState)
         }
 
-        // Remove all invalid sub guesses as they can be under many grass blocks and unreachable often
-        if (inHub) {
-            val invalidSubGuessPositions = mutableListOf<SboVec>()
-            val invalidSubGuessIterator = subGuesses.iterator()
-
-            while (invalidSubGuessIterator.hasNext()) {
-                val subGuess = invalidSubGuessIterator.next()
-
-                if (!ArrowGuessBurrow.isBlockValid(subGuess.pos)) {
-                    invalidSubGuessIterator.remove()
-                    invalidSubGuessPositions.add(subGuess.pos)
-                }
-            }
-
-            // Perform internal-state cleanup after the iterator finishes.
-            invalidSubGuessPositions.forEach(ArrowGuessBurrow::removeSubGuessFromInternalState)
-        }
-
         // Remove the shovel guess if a known burrow, or an arrow guess exists at the same block, or 2 blocks near it (a shovel guess is exact or next to the burrow, so a farther one is a different burrow).
         // A spade used closer than 15 blocks to the burrow guesses up to ~3 blocks off, 4 blocks for those.
         if (inHub) {
@@ -373,10 +354,13 @@ object WaypointManager {
         val bestGuessWp = guessWarp?.let(::getWarpPoint)?.let { getBestGuessAt(it.pos) } ?: nearestGuess
 
         val rareWp = getWaypointsOfType("rareMob")
+        val showSubGuesses = Burrows.showArrowSubGuesses
 
         this.forEachWaypoint { waypoint ->
-            waypoint.isClosest = waypoint == bestGuessWp
-            waypoint.format(rareWp)
+            if (showSubGuesses || waypoint.type != "subGuess") {
+                waypoint.isClosest = waypoint == bestGuessWp
+                waypoint.format(rareWp)
+            }
             false
         }
 
@@ -713,12 +697,13 @@ object WaypointManager {
 
         if (waypointsChanged) updateWaypoints()
 
+        val showSubGuesses = Burrows.showArrowSubGuesses
         this.forEachWaypoint { waypoint ->
-            waypoint.render(context)
+            if (showSubGuesses || waypoint.type != "subGuess") waypoint.render(context)
             false
         }
 
-        renderSubGuessLines(context)
+        if (showSubGuesses) renderSubGuessLines(context)
         renderGuessChainLines(context)
     }
 
@@ -736,15 +721,30 @@ object WaypointManager {
 
         preparedSubGuessLines = if (!Burrows.showArrowSubGuesses) emptyList() else {
             val rgb = Burrows.SubGuessColor
-            ArrowGuessBurrow.allGuesses.flatMap { guess ->
-                guess.getVisibleChain().zipWithNext { a, b ->
-                    val opacity = (if (dynamicOpacity) calculateDynamicOpacity(playerPos.distanceTo(b.center())) else waypointOpacity)
-                        .coerceIn(0.4f, 1f)
-                    PreparedLine(
-                        a.center().toVec3d().add(0.0, 0.5, 0.0),
-                        b.center().toVec3d().add(0.0, 0.5, 0.0),
-                        ARGB.color(opacity, rgb), lineWidth
-                    )
+            val hiddenPositions = getWaypointsOfType("arrow").asSequence()
+                .filter { it.hidden }
+                .map { it.pos.roundLocationToBlock() }
+                .toHashSet()
+            buildList {
+                for (guess in ArrowGuessBurrow.allGuesses) {
+                    val chain = guess.getVisibleChain()
+                    for (index in 1 until chain.size) {
+                        val a = chain[index - 1]
+                        val b = chain[index]
+                        if (hiddenPositions.isNotEmpty() &&
+                            (a.roundLocationToBlock() in hiddenPositions || b.roundLocationToBlock() in hiddenPositions)
+                        ) continue
+
+                        val opacity = (if (dynamicOpacity) calculateDynamicOpacity(playerPos.distanceTo(b.center())) else waypointOpacity)
+                            .coerceIn(0.4f, 1f)
+                        add(
+                            PreparedLine(
+                                a.center().toVec3d().add(0.0, 0.5, 0.0),
+                                b.center().toVec3d().add(0.0, 0.5, 0.0),
+                                ARGB.color(opacity, rgb), lineWidth
+                            )
+                        )
+                    }
                 }
             }
         }

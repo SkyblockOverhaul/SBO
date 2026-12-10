@@ -1,0 +1,470 @@
+import buildlogic.GenerateSboEventRegistry
+import buildlogic.ReplaceMinecraftSources
+import com.replaymod.gradle.preprocess.PreprocessTask
+import net.ltgt.gradle.errorprone.ErrorProneOptionsKt
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+
+import java.lang.module.ModuleDescriptor.Version
+
+plugins {
+    id("net.sbo.build-logic")
+    id("java")
+    id("idea")
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.serialization")
+    alias(libs.plugins.loom)
+    alias(libs.plugins.ksp)
+    id("com.replaymod.preprocess")
+    id("dev.detekt") apply false
+    id("net.ltgt.errorprone") version "5.2.0" apply false
+}
+
+def repositoryDirectory = layout.settingsDirectory
+def kotlinLanguageVersion = KotlinVersion.fromVersion(providers.gradleProperty("kotlin.language.version").get())
+
+apply from: repositoryDirectory.file("build-logic/kotlin-compiler.gradle")
+
+// Disable remapping during preprocessing to skip Kotlin analysis. All supported Minecraft versions are unobfuscated.
+afterEvaluate {
+    tasks.withType(PreprocessTask).configureEach {
+        sourceMappings = null
+        destinationMappings = null
+
+        // Each version runs KSP on its own sources. Skipping the previous version's KSP output lets KSP run in parallel.
+        entries = entries.collect { entry ->
+            def sources = entry.source.files.findAll { !it.path.replace(File.separator, "/").contains("/build/generated/ksp/") }
+            entry.copy(project.files(sources), entry.generated, entry.overwrites)
+        }
+    }
+}
+
+// The preprocessor adds explicit dependencies on these tasks. Its mapping inputs are disabled above.
+tasks.matching { it.name == "generateIdentityMappingsFromSourceMinecraftJars" || it.name == "generateIdentityMappingsFromDestinationMinecraftJars" }.configureEach {
+    enabled = false
+}
+
+// Loom disables caching for this task normally. Enable it so a cache hit can skip access widener validation.
+tasks.configureEach { task ->
+    if (task.class.name == "net.fabricmc.loom.task.ValidateAccessWidenerTask") {
+        def validationMarker = layout.buildDirectory.file("loom-cache/validate-access-widener/${task.name}.success")
+        outputs.file(validationMarker)
+        outputs.cacheIf("Access widener validation is deterministic") { true }
+
+        // Only create the marker after successful validation.
+        doLast {
+            def marker = validationMarker.get().asFile
+            marker.parentFile.mkdirs()
+            marker.setText("OK", "UTF-8")
+        }
+    }
+}
+
+def projectVersion = property("mod.version").toString()
+version = projectVersion
+
+def mcProject = project.name
+def mcVersion = mcProject.replace("-fabric", "")
+
+String versionedProperty(String name, String fallbackName = null) {
+    def version = project.name.replace("-fabric", "")
+    def value = project.findProperty("${name}.${version}")
+    if (value == null) value = project.findProperty(name)
+    if (value != null) return value.toString()
+    if (fallbackName != null) return versionedProperty(fallbackName)
+    throw new AssertionError("build.gradle needs updating for ${project.name}".toString())
+}
+
+loom {
+    def sourceProject = repositoryDirectory.file("versions/mainProject").asFile.getText("UTF-8").trim()
+    accessWidenerPath = mcProject == sourceProject
+            ? repositoryDirectory.file("src/main/resources/sbo.classtweaker").asFile
+            : file("src/main/resources/sbo.classtweaker")
+
+    runConfigs.named("client") {
+        generateRunConfig.set(true)
+    }
+
+    runConfigs.named("server") {
+        generateRunConfig.set(false)
+    }
+
+    runs.configureEach {
+        preferGradleTask = true
+    }
+
+    uncompressNestedJars = true
+}
+
+def versionedReplacements = Version.parse(mcVersion) >= Version.parse("26.3") ? [
+        "com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline",
+        "com.mojang.blaze3d.pipeline.DepthStencilState", "com.mojang.renderpearl.api.pipeline.DepthStencilState",
+        "com.mojang.blaze3d.platform.CompareOp", "com.mojang.renderpearl.api.pipeline.CompareOp",
+        // The legacy packet constructor copies particle speed to all three axes in 26.3.
+        ".maxSpeed", ".xMaxSpeed()",
+        "InputConstants.Type.KEYSYM", "InputConstants.Type.KEYBOARD",
+        "import org.lwjgl.glfw.GLFW;", "",
+        "import org.lwjgl.glfw.GLFW", "",
+        "InputConstants.grabOrReleaseMouse(this.minecraft.getWindow(), GLFW.GLFW_CURSOR_NORMAL,", "InputConstants.releaseMouse(this.minecraft.getWindow(),",
+        "GLFW.GLFW_KEY_UNKNOWN", "com.mojang.blaze3d.platform.InputConstants.UNKNOWN.value",
+        "GLFW.GLFW_KEY_ESCAPE", "com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE",
+        "GLFW.GLFW_KEY_UP", "com.mojang.blaze3d.platform.InputConstants.KEY_UP",
+        "GLFW.GLFW_KEY_DOWN", "com.mojang.blaze3d.platform.InputConstants.KEY_DOWN",
+        "GLFW.GLFW_KEY_LEFT", "com.mojang.blaze3d.platform.InputConstants.KEY_LEFT",
+        "GLFW.GLFW_KEY_RIGHT", "com.mojang.blaze3d.platform.InputConstants.KEY_RIGHT",
+        "GLFW.GLFW_KEY_EQUAL", "com.mojang.blaze3d.platform.InputConstants.KEY_EQUALS",
+        "GLFW.GLFW_KEY_KP_ADD", "com.mojang.blaze3d.platform.InputConstants.KEY_ADD",
+        "GLFW.GLFW_KEY_MINUS", "com.mojang.blaze3d.platform.InputConstants.KEY_MINUS",
+        "GLFW.GLFW_KEY_KP_SUBTRACT", "org.lwjgl.sdl.SDLScancode.SDL_SCANCODE_KP_MINUS",
+        "click.buttonInfo().button", "net.sbo.mod.utils.InputCompatibility.mouseButton(click.buttonInfo().button)",
+        "mulPose(Axis.YP.rotationDegrees(-cameraYaw))", "rotateDegrees(Axis.YP, -cameraYaw)",
+        "mulPose(Axis.XP.rotationDegrees(cameraPitch))", "rotateDegrees(Axis.XP, cameraPitch)",
+        "DefaultTooltipPositioner.INSTANCE, null)", "DefaultTooltipPositioner.INSTANCE, null, false)"
+] : []
+
+def mainSourceSet = sourceSets.named("main").get()
+def registerSourceReplacement = { String name, SourceDirectorySet sourceDirectory, String outputPath ->
+    tasks.register(name, ReplaceMinecraftSources) {
+        sources.from(sourceDirectory)
+        replacements.set(versionedReplacements)
+        outputDirectory.set(layout.buildDirectory.dir(outputPath))
+    }
+}
+
+def replaceJavaSources = registerSourceReplacement("replaceMinecraftJavaSources", mainSourceSet.java, "generated/bloom/main/java")
+def replaceKotlinSources = registerSourceReplacement("replaceMinecraftKotlinSources", mainSourceSet.extensions.getByName("kotlin"), "generated/bloom/main/kotlin")
+
+def generateEventRegistry = tasks.register("generateSboEventRegistry", GenerateSboEventRegistry) {
+    dependsOn("kspKotlin")
+    listenerMetadata.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources/sbo-event-listeners")) {
+        include("**/*.tsv")
+    })
+    moduleMetadata.from(fileTree(layout.buildDirectory.dir("generated/ksp/main/resources/sbo-modules")) {
+        include("**/*.txt")
+    })
+    registryFile.set(layout.buildDirectory.file("generated/sbo-event-registry/net/sbo/mod/utils/events/SboEventGeneratedRegistry.kt"))
+}
+
+// compileKotlin receives the registry directly. Mark its folder so IntelliJ can resolve both generated objects.
+idea {
+    module {
+        def registryDirectory = layout.buildDirectory.dir("generated/sbo-event-registry").get().asFile
+        sourceDirs.add(registryDirectory)
+        generatedSourceDirs.add(registryDirectory)
+    }
+}
+
+tasks.named("compileJava", JavaCompile) {
+    dependsOn(replaceJavaSources)
+    setSource(replaceJavaSources.flatMap { it.outputDirectory })
+}
+
+def commonCodeFiles = rootProject.ext.commonCodeFiles
+
+tasks.named("compileKotlin", KotlinJvmCompile) {
+    dependsOn(replaceKotlinSources)
+    setSource(replaceKotlinSources.flatMap { it.outputDirectory })
+    source(generateEventRegistry.flatMap { it.registryFile })
+    // Files marked with @file:CommonCode come from the common JAR.
+    exclude(commonCodeFiles)
+    // Keep access to internal declarations in the common JAR.
+    def common = project(":sbo-common")
+    friendPaths.from(common.tasks.named("jar"), common.layout.buildDirectory.dir("classes/kotlin/main"))
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // Enable all lints and retain parameter metadata for reflection.
+    options.compilerArgs.addAll(["-Xlint:all", "-parameters"])
+    // Retain debug information such as local variable names in bytecode.
+    options.debug = true
+}
+
+tasks.withType(KotlinJvmCompile).configureEach {
+    compilerOptions {
+        apiVersion.set(kotlinLanguageVersion)
+        languageVersion.set(kotlinLanguageVersion)
+
+        // Kotlin uses the module name to mangle internal declarations and name the .kotlin_module file in META-INF.
+        moduleName.set("sbo-${projectVersion}-${mcVersion}")
+    }
+}
+
+def enableErrorprone = providers.gradleProperty("enableErrorprone").map { "true".equalsIgnoreCase(it) }.getOrElse(false)
+if (enableErrorprone) {
+    apply plugin: "net.ltgt.errorprone"
+
+    tasks.withType(JavaCompile).configureEach {
+        def errorprone = ErrorProneOptionsKt.getErrorprone(options)
+        errorprone.enabled.set(true)
+
+        // Mixins usually result in unused methods (injections) and variables (forced parameter list).
+        errorprone.disable("UnusedMethod", "UnusedVariable")
+    }
+}
+
+if (providers.gradleProperty("enableDetekt").map { "true".equalsIgnoreCase(it) }.getOrElse(false)) {
+    apply plugin: "dev.detekt"
+    apply from: repositoryDirectory.file("build-logic/detekt.gradle")
+}
+
+if (providers.gradleProperty("disableTests").map { "true".equalsIgnoreCase(it) }.getOrElse(false)) {
+    tasks.matching { it.name.contains("Test") || it.name.contains("test") }.configureEach {
+        enabled = false
+    }
+}
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            maven { url = uri("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1") }
+        }
+
+        filter {
+            includeGroup("me.djtheredstoner")
+        }
+    }
+
+    exclusiveContent {
+        forRepository {
+            maven { url = uri("https://repo.polyfrost.org/releases") }
+        }
+
+        filter {
+            includeModule("org.polyfrost.oneconfig", "mod-toggles")
+        }
+    }
+
+    exclusiveContent {
+        forRepository {
+            maven { url = uri("https://skyblockoverhaul.github.io/maven") }
+        }
+
+        filter {
+            includeGroup("net.sbo")
+        }
+    }
+
+    exclusiveContent {
+        forRepository {
+            maven { url = uri("https://maven.terraformersmc.com/releases") }
+            maven { url = uri("https://maven.operationpotato.com/mirror") }
+        }
+
+        filter {
+            includeModule("com.terraformersmc", "modmenu")
+        }
+    }
+
+    exclusiveContent {
+        forRepository {
+            maven { url = uri("https://maven.azureaaron.net/releases") }
+        }
+
+        filter {
+            includeModule("net.azureaaron", "hm-api")
+            includeModule("net.azureaaron", "render-chest")
+        }
+    }
+
+    exclusiveContent {
+        forRepository {
+            maven { url = uri("https://api.modrinth.com/maven") }
+        }
+
+        filter {
+            includeModule("maven.modrinth", "iris")
+            includeModule("maven.modrinth", "sodium")
+            includeModule("maven.modrinth", "spark")
+        }
+    }
+
+    exclusiveContent {
+        forRepository {
+            maven { url = uri("https://jitpack.io") }
+        }
+
+        filter {
+            includeGroup("com.github.replaymod")
+        }
+    }
+}
+
+def jarName = "${property('mod.name')}-${projectVersion}+${mcProject}"
+
+afterEvaluate {
+    tasks.named("jar", Jar) {
+        destinationDirectory.set(repositoryDirectory.dir("build/versions"))
+        archiveBaseName.set(jarName)
+        archiveVersion.set("")
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release.set(Integer.parseInt(versionedProperty("java.version")))
+}
+
+tasks.withType(KotlinJvmCompile).configureEach {
+    compilerOptions.jvmTarget.set(JvmTarget.fromTarget(versionedProperty("java.version")))
+}
+
+def runDirectory = repositoryDirectory.dir("run").asFile
+runDirectory.mkdirs()
+def testLauncher = javaToolchains.launcherFor(java.toolchain)
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+    // JUnit already runs tests concurrently within the worker JVM.
+    maxParallelForks = 1
+    failFast = true
+    testLogging {
+        showStackTraces = true
+        // showStandardStreams = true // Enable for troubleshooting.
+        exceptionFormat = TestExceptionFormat.FULL
+    }
+    javaLauncher.set(testLauncher)
+    workingDir(runDirectory)
+    systemProperty("junit.jupiter.extensions.autodetection.enabled", "true")
+    def gradleJvmProperties = new Properties()
+    repositoryDirectory.file("gradle.properties").asFile.withInputStream { gradleJvmProperties.load(it) }
+    def inheritedJvmArgs = gradleJvmProperties.getProperty("org.gradle.jvmargs", "")
+            .trim().split(/\s+/).findAll { !it.isBlank() }
+    // Keep this first so older test toolchains can ignore options intended for the daemon JDK.
+    jvmArgs("-XX:+IgnoreUnrecognizedVMOptions")
+    jvmArgs(inheritedJvmArgs.findAll { it != "-XX:+IgnoreUnrecognizedVMOptions" })
+    jvmArgs(
+            "--add-opens", "java.base/java.lang=ALL-UNNAMED",
+            "--add-opens", "java.base/java.util=ALL-UNNAMED",
+            "-XX:+EnableDynamicAgentLoading",
+            // Tests start NPE-ing without this on Java 25.
+            "-Dnet.bytebuddy.experimental=true"
+    )
+    if (JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_26)) {
+        // Mixin's Gson mutates the final mappings field in ReferenceMapper.
+        jvmArgs("--enable-final-field-mutation=ALL-UNNAMED")
+    }
+}
+
+def mixinTestRuntime = configurations.create("mixinTestRuntime") {
+    canBeConsumed = false
+    extendsFrom(configurations.getByName("testRuntimeClasspath"))
+}
+
+def mixinTest = tasks.register("mixinTest", Test) {
+    description = "Audits mixin application under Fabric Loader."
+    group = "verification"
+    def testOutput = sourceSets.named("test").get().output
+    testClassesDirs = testOutput.classesDirs
+    classpath = testOutput + mainSourceSet.output + mixinTestRuntime
+    filter {
+        includeTestsMatching("net.sbo.mod.test.MixinTest")
+    }
+}
+
+tasks.named("test", Test) {
+    dependsOn(mixinTest)
+    exclude("net/sbo/mod/test/MixinTest.class")
+}
+
+tasks.named("jar", Jar) {
+    manifest {
+        attributes([
+                "Sealed": "true",
+                "Automatic-Module-Name": "sbo",
+                "Specification-Title": "SBO",
+                "Specification-Version": projectVersion,
+                "Specification-Vendor": "SBO",
+                "Implementation-Title": "SBO",
+                "Implementation-Version": projectVersion,
+                "Implementation-Vendor": "SBO"
+        ])
+    }
+
+    from(repositoryDirectory.file("LICENSE")) {
+        rename { "LICENSE_sbo" }
+    }
+}
+
+tasks.named("processResources", ProcessResources) {
+    exclude("sbo-event-listeners/**", "sbo-modules/**")
+    def expandedFiles = ["fabric.mod.json", "sbo.mixins.json"]
+    def mcVersionConstraint = project.findProperty("mc${mcVersion}.constraint")
+    if (mcVersionConstraint == null) mcVersionConstraint = "~$mcVersion"
+    inputs.properties([
+            expanded_files: expandedFiles,
+            mod_name: project.property("mod.name"),
+            mod_description: project.property("mod.description"),
+            mod_id: project.property("mod.id"),
+            mod_version: project.property("mod.version"),
+            mod_group: project.property("mod.group"),
+            mc_version_constraint: mcVersionConstraint.toString(),
+            fabric_loader_version: project.property("fabricloader.version"),
+            fabric_loader_constraint: project.property("fabricloader.constraint"),
+            fabric_api_version: versionedProperty("fabricapi.version"),
+            fabric_api_constraint: versionedProperty("fabricapi.version.constraint", "fabricapi.version"),
+            fabric_language_kotlin_constraint: project.property("fabriclanguagekotlin.constraint"),
+            java_version_major: Integer.parseInt(versionedProperty("java.version")),
+            hm_api_version: versionedProperty("hmapi.version"),
+            render_chest_version: versionedProperty("renderchest.version"),
+            guilib_version: project.property("guilib.version"),
+            modmenu_version: versionedProperty("modmenu.version")
+    ])
+
+    def expandProperties = [mc_version: mcVersion] + inputs.properties
+    filesMatching(expandedFiles) {
+        expand(expandProperties)
+    }
+}
+
+dependencies {
+    minecraft("com.mojang:minecraft:${mcVersion}")
+
+    implementation("net.fabricmc:fabric-loader:${project.property('fabricloader.version')}")
+
+    add("mixinTestRuntime", "net.fabricmc:fabric-loader-junit:${project.property('fabricloader.version')}")
+    testImplementation(libs.junit)
+    testRuntimeOnly(libs.junit.launcher)
+
+    implementation("net.fabricmc.fabric-api:fabric-api:${versionedProperty('fabricapi.version')}")
+    implementation("net.fabricmc:fabric-language-kotlin:${project.property('fabriclanguagekotlin.version')}")
+
+    implementation(project(":sbo-common"))
+    include(project(":sbo-common"))
+
+    ksp(project(":event-processor"))
+
+    // GuiLib (see settings.gradle for building it from a local checkout).
+    implementation(include("net.sbo:guilib-$mcProject:${project.property('guilib.version')}"))
+
+    implementation(include("net.azureaaron:hm-api:${versionedProperty('hmapi.version')}"))
+    implementation(include("net.azureaaron:render-chest:${versionedProperty('renderchest.version')}"))
+    compileOnly("org.polyfrost.oneconfig:mod-toggles:1.0.0")
+    implementation("com.terraformersmc:modmenu:${versionedProperty('modmenu.version')}")
+
+    implementation(include("com.github.trilarion:java-vorbis-support:${project.property('vorbis.version')}"))
+    implementation(include("com.googlecode.soundlibs:jlayer:${project.property('jlayer.version')}"))
+
+    switch (mcProject) {
+        case "26.3-fabric":
+            compileOnly("maven.modrinth:iris:${versionedProperty('iris.version')}+26.3-fabric")
+            compileOnly("maven.modrinth:sodium:mc26.3-${versionedProperty('sodium.version')}-fabric")
+            break
+        case "26.2-fabric":
+            compileOnly("maven.modrinth:iris:${versionedProperty('iris.version')}+26.2-fabric")
+            compileOnly("maven.modrinth:sodium:mc26.2-${versionedProperty('sodium.version')}-fabric")
+            break
+        default:
+            throw new AssertionError("build.gradle needs updating for $mcProject".toString())
+    }
+
+    runtimeOnly("me.djtheredstoner:DevAuth-fabric:${project.property('devauth.version')}")
+    // Enable the spark dev profiler with sbo.spark=true in ~/.gradle/gradle.properties or -Psbo.spark=true.
+    if (providers.gradleProperty("sbo.spark").map { "true".equalsIgnoreCase(it) }.getOrElse(false)) {
+        runtimeOnly("maven.modrinth:spark:${project.property('spark.version')}")
+    }
+
+    if (enableErrorprone) {
+        add("errorprone", "com.google.errorprone:error_prone_core:${project.property('errorprone.version')}")
+    }
+}

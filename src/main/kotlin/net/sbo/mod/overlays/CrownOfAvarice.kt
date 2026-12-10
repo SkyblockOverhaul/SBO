@@ -35,6 +35,7 @@ import net.sbo.mod.utils.render.RenderUtils2D
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.game.ItemPrices
+import net.sbo.mod.utils.game.hasSameItemAndComponents
 import net.sbo.mod.utils.time.TimeUtil
 import net.sbo.mod.utils.events.annotations.SboModule
 
@@ -198,7 +199,7 @@ object CrownOfAvarice {
         val worn = if (helmet.isCrownOfAvarice()) ItemLookup(helmet!!) else null
         // A new copy only when the item changed, the overlay re-renders when the icon is a different stack
         // The icon is only relevant for the new GuiLib overlay, avoid comparing all components of the ItemStack every call if legacy text-based overlay is used instead.
-        if (overlay.checkCondition() && worn != null && icon.let { it == null || !isSameItemSameComponents(it, helmet!!) }) {
+        if (overlay.checkCondition() && worn != null && icon.let { it == null || !it.hasSameItemAndComponents(helmet!!) }) {
             icon = helmet!!.copy()
         }
 
@@ -280,14 +281,6 @@ object CrownOfAvarice {
             DataManager.dianaTrackerMayorData,
             DataManager.dianaTrackerSessionData
         ).forEach { it.items.CURRENT_COA_START_COINS = -1L }
-    }
-
-    private fun isSameItemSameComponents(previous: ItemStack, current: ItemStack): Boolean {
-        // A few early returns based on reference equality, faster path without having to compare each entry in the ItemStack#components map if they are equal.
-        if (previous === current) return true
-        if (previous.components === current.components) return true
-
-        return ItemStack.isSameItemSameComponents(previous, current)
     }
 
     // The coins consumed baseline stays, coins gained from here on still count

@@ -1,11 +1,11 @@
 package net.sbo.mod.general
 
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.DianaDropChances
 import net.sbo.mod.guis.HubGui
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import java.util.Locale
-import net.sbo.mod.diana.DianaRates
 import net.sbo.mod.utils.events.annotations.SboModule
 
 @SboModule
@@ -106,12 +106,12 @@ object HelpCommand {
                 else -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food", "Looting 7" to "looting", "Wool" to "wool", "Core" to "core", "Stinger" to "stinger")
             }
 
-            val label = DianaRates.formatMagicFind(mf)
+            val label = DianaDropChances.formatMagicFind(mf)
             listOf(false, true).forEach { lootshare ->
-                val chances = DianaRates.getChance(mf, rarity, lootshare)
+                val chances = DianaDropChances.getChance(mf, rarity, lootshare)
                 val lsPrefix = if (lootshare) "§7[§bLS§7] " else ""
                 items.forEach { (name, key) ->
-                    Chat.chat("§6[SBO] $lsPrefix§e$name ${DianaRates.formatChances(chances[key] ?: 0.0, label)}")
+                    Chat.chat("§6[SBO] $lsPrefix§e$name ${DianaDropChances.formatChances(chances[key] ?: 0.0, label)}")
                 }
             }
         }

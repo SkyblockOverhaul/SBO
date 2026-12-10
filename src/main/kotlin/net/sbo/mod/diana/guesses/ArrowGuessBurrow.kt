@@ -1,10 +1,15 @@
 package net.sbo.mod.diana.guesses
 
+import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.core.BlockPos
 import net.minecraft.core.particles.DustParticleOptions
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.chunk.LevelChunk
+import net.minecraft.world.level.chunk.status.ChunkStatus
 import net.minecraft.world.phys.AABB
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.diana.burrows.ChainTracker
@@ -146,6 +151,7 @@ object ArrowGuessBurrow {
         val containList = guessesAt(pos)
         val toRemove = mutableSetOf<GuessEntry>()
         containList.forEach {
+            it.pruneSubGuesses(::isBlockValid)
             if (!it.moveToNext()) {
                 toRemove.add(it)
                 it.removeAllWaypoints()
@@ -168,9 +174,8 @@ object ArrowGuessBurrow {
 
     @SboEvent
     fun onTick(event: TickEvent) {
+        if (allGuesses.isNotEmpty() && World.isInHub()) updateGuesses()
         tie?.let { (guess, origin) -> if (guess !in allGuesses || !isTie(guess, origin)) endTie() }
-        if (!Burrows.arrowGuess || !World.isInHub() || allGuesses.isEmpty()) return
-        checkMoveGuess()
     }
 
     @SboEvent
@@ -307,11 +312,8 @@ object ArrowGuessBurrow {
 
             WaypointManager.addArrowGuess(entry.getCurrent())
 
-            if (Burrows.showArrowSubGuesses) {
-                entry.getRemaining().forEach {
-                    WaypointManager.addArrowSubGuess(it)
-                }
-            }
+            // Dig tracking also uses these waypoints when their display is disabled.
+            entry.getRemaining().forEach(WaypointManager::addArrowSubGuess)
 
             if (Spade.showTitleWhenFailure && isTie(entry, ray.origin)) {
                 tie = entry to ray.origin
@@ -330,17 +332,24 @@ object ArrowGuessBurrow {
         return first
     }
 
-    private fun checkMoveGuess() {
-        if (allGuesses.isEmpty()) return
+    private fun updateGuesses() {
+        val advance = Burrows.arrowGuess
         // Where the spade's burrow particles have shown around by now, see BurrowParticleClock
-        val shownFrom = BurrowParticleClock.shownFrom()
+        val shownFrom = if (advance) BurrowParticleClock.shownFrom() else null
         val burrowLocations = if (shownFrom == null) emptySet() else BurrowDetector.burrows.values.asSequence().map { it.waypoint?.pos ?: SboVec.ZERO }.toHashSet()
         val shownRangeSq = BurrowParticleClock.SHOWN_RANGE * BurrowParticleClock.SHOWN_RANGE
         val toRemove = mutableSetOf<GuessEntry>()
 
+        // Entries can overlap. Reuse block checks across them for this tick.
+        val validity = if (allGuesses.size > 1) HashMap<SboVec, Boolean>() else null
+        fun isValid(pos: SboVec): Boolean = validity?.getOrPut(pos) { isBlockValid(pos) } ?: isBlockValid(pos)
+
         for (guess in allGuesses) {
+            guess.pruneSubGuesses(::isValid)
+            if (!advance) continue
+
             val current = guess.getCurrent()
-            if (!isBlockValid(current)) {
+            if (!isValid(current)) {
                 if (!guess.moveToNext()) {
                     toRemove.add(guess)
                 }
@@ -364,33 +373,24 @@ object ArrowGuessBurrow {
         return null
     }
 
-    internal fun isBlockValid(pos: SboVec): Boolean {
-        if (!HUB_BOUNDS.isInside(pos) || !isOnHubIsland(pos)) return false
-        if (pos in invalidCache) return false
-
-        if (!pos.isInLoadedChunk()) return true
-        return isBlockTrulyValid(pos)
-    }
+    internal fun isBlockValid(pos: SboVec): Boolean = isBlockValid(pos, cacheInvalid = true)
 
     /** [isBlockValid] without adding to the invalid block cache, the spade guess checks many blocks per particle. */
-    internal fun isBlockValidNoCache(pos: SboVec): Boolean {
-        if (!HUB_BOUNDS.isInside(pos) || !isOnHubIsland(pos)) return false
-        if (pos in invalidCache) return false
-        if (!pos.isInLoadedChunk()) return true
-        return isGroundBlock(pos)
-    }
+    internal fun isBlockValidNoCache(pos: SboVec): Boolean = isBlockValid(pos, cacheInvalid = false)
 
-    /** "Render Hub Island Only" keeps the chunks around the island from ever loading, a guess there would stay in the air. */
-    private fun isOnHubIsland(pos: SboVec): Boolean = pos.toBlockPos().let { HubIsland.contains(it.x shr 4, it.z shr 4) }
+    private fun isBlockValid(pos: SboVec, cacheInvalid: Boolean): Boolean {
+        if (!HUB_BOUNDS.isInside(pos)) return false
+        val blockPos = pos.toBlockPos()
+        val chunkX = blockPos.x shr 4
+        val chunkZ = blockPos.z shr 4
+        // With "Render Hub Island Only", guesses outside the island would never load and would float in the air.
+        if (!HubIsland.contains(chunkX, chunkZ) || pos in invalidCache) return false
 
-    private fun isGroundBlock(pos: SboVec): Boolean {
-        val block = pos.getBlockAt()
-        val isGround = block == Blocks.GRASS_BLOCK || block == Blocks.AIR && pos in recentClickedBlocks
-        return isGround && pos.up().getBlockAt() == Blocks.AIR
-    }
-
-    private fun isBlockTrulyValid(pos: SboVec): Boolean {
-        val valid = isGroundBlock(pos)
+        val level = mc.level ?: return true
+        if (!level.isInValidBounds(blockPos)) return true
+        val chunk = level.chunkSource.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false) ?: return true
+        val valid = isGroundBlock(pos, blockPos, chunk, level)
+        if (!cacheInvalid) return valid
 
         // Second condition is for an edge case where you would mine an arrow guess block and your network goes off - recentClickedBlocks would stop having the block after 4 seconds, and since network went off the server will not be able to put grass block back in again. So we check that server connection is healthy before proceeding to cache it as invalid.
         if (!valid && System.nanoTime() - ServerStats.lastPacket < TimeUnit.SECONDS.toNanos(4L) && invalidCache.size < MAX_INVALID_CACHE_SIZE) {
@@ -404,6 +404,15 @@ object ArrowGuessBurrow {
         }
 
         return valid
+    }
+
+    private fun isGroundBlock(pos: SboVec, blockPos: BlockPos, chunk: LevelChunk, level: ClientLevel): Boolean {
+        val block = chunk.getBlockState(blockPos).block
+        val isGround = block == Blocks.GRASS_BLOCK || block == Blocks.AIR && pos in recentClickedBlocks
+        if (!isGround) return false
+
+        val above = blockPos.above()
+        return level.isInValidBounds(above) && chunk.getBlockState(above).block == Blocks.AIR
     }
 
     /** True if [pos] is inside [HUB_BOUNDS]. */
