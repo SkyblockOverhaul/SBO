@@ -634,6 +634,7 @@ private val Tile = component<TileProps>("ConfigTile") { (element, _, highlighted
         val recommendedOff = off && element.recommended
         div(className = "cfg-tile-text") {
             div(className = "cfg-tile-name") { +rowName(element) }
+            if (isWip(element)) div(className = "cfg-wip", title = WIP_NOTE) { +"WIP" }
             if (options > 0 || recommendedOff) {
                 div(className = "cfg-tile-options") {
                     if (recommendedOff) span(className = "cfg-tile-recommended", title = "We recommend turning this on") { +"Recommended" }
@@ -741,6 +742,7 @@ private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, h
         val tip = rowDescription(element).takeIf { inPanel && it.isNotEmpty() }
         div(className = "cfg-row-text", title = tip) {
             div(className = "cfg-row-name") { +rowName(element) }
+            if (isWip(element)) div(className = "cfg-wip", title = WIP_NOTE) { +"WIP" }
             if (off && element.recommended) {
                 div(className = "cfg-row-recommended", title = "We recommend turning this on") { +"Recommended" }
             }
@@ -807,8 +809,9 @@ private fun NodeBuilder.details(config: Config, element: ConfigElement?, revisio
                 div(className = "cfg-row-control") { control(element, ui, {}, !element.requirementsMet(ignoreMasterToggle = true)) }
             }
         }
-        if (entry?.recommended == true || entry?.warning != null) {
+        if (entry?.recommended == true || entry?.warning != null || entry?.wip == true) {
             div(className = "cfg-details-tags") {
+                if (entry.wip) span(className = "cfg-tag wip", title = WIP_NOTE) { +"Work in progress" }
                 if (entry.recommended) span(className = "cfg-tag recommended") { +"Recommended" }
                 if (entry.warning != null) span(className = "cfg-tag risk") { +"Use at your own risk" }
             }
@@ -879,6 +882,8 @@ private fun NodeBuilder.needs(entry: ConfigEntry<*>, ui: Ui) {
 
 private fun categoryOf(category: Category, element: ConfigElement): Category? =
     if (element in category.elements) category else category.children.firstNotNullOfOrNull { categoryOf(it, element) }
+
+private fun isWip(element: ConfigElement) = (element as? ConfigEntry<*>)?.wip == true
 
 private fun rowName(element: ConfigElement) = when (element) {
     is Button -> element.title

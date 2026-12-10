@@ -351,6 +351,9 @@ body {
 .cfg-tag { padding: 0 4px; font-size: 6px; border-radius: 3px; }
 .cfg-tag.recommended { color: var(--star); background-color: rgba(240, 178, 50, 0.15); }
 .cfg-tag.risk { color: var(--toast-warning); background-color: rgba(250, 166, 26, 0.15); }
+/* A setting that is still work in progress */
+.cfg-tag.wip { color: var(--toast-warning); background-color: rgba(250, 166, 26, 0.15); }
+.cfg-wip { align-self: flex-start; padding: 0 3px; font-size: 6px; border-radius: 3px; color: var(--toast-warning); background-color: rgba(250, 166, 26, 0.15); }
 .cfg-details-text { color: var(--text-soft); font-size: 7px; }
 .cfg-details-card .cfg-row-needs { margin-top: 4px; }
 .cfg-details-divider { margin: 8px 0 4px 0; border-top: 1px solid var(--border); }

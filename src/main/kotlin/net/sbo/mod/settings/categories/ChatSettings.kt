@@ -9,12 +9,12 @@ object ChatSettings : Category("Chat") {
     override val section = "Quality of Life"
     override val sharedByDefault = false
 
-    enum class HiddenMessage(override val label: String, override val description: String) : Option {
+    enum class HiddenMessage(override val label: String, override val description: String, override val wip: Boolean = false) : Option {
         SPADE("Spade", "The treasure arrow hint, no burrow found, blocks in the way and ability cooldown messages. Pick which in Spade Messages."),
         WARPING("Warping", "The Warping... message."),
         BURROWS("Burrows", "The burrow dug, mob dug and burrow defender messages. Pick which in Burrow Messages."),
         BURROW_LOOT("Burrow loot", "The Griffin Feather, Mythos Fragment and dug out coins messages. Pick which in Burrow Loot Messages."),
-        SPHINX("Sphinx question (WIP)", "WIP, not tested in game yet. The Sphinx question with its answers, taken out of chat once you answered it, and the Right answer! message."),
+        SPHINX("Sphinx question", "The Sphinx question with its answers, taken out of chat once you answered it, and the Right answer! message.", wip = true),
         AUTOPET("Autopet", "All autopet messages."),
         IMPLOSION("Implosion", "All implosion messages."),
         SACKS("Sacks", "All sack messages."),
