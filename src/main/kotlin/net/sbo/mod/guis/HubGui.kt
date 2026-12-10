@@ -173,17 +173,32 @@ object HubGui {
 
     private var openCommandsOnNextOpen = false
 
+    /**
+     * The open parties from the last time the hub loaded them. The hub starts with it, so the Party Finder tile has its
+     * final text in the first frame. Its description takes two lines and the count one, so the window would shrink.
+     */
+    private var lastOpenParties: Int? = null
+
     private val App = component("Hub") {
         val settingsCount = useMemo { countEntries(Settings) }
         var showCommands by useState(openCommandsOnNextOpen)
         var showCredits by useState(false)
-        var openParties by useState<Int?>(null)
-        useEffect { PartyFinderApi.counts(onError = { openParties = null }) { openParties = totalParties(it) } }
+        var openParties by useState(lastOpenParties)
+        useEffect {
+            val failed = {
+                lastOpenParties = null
+                openParties = null
+            }
+            PartyFinderApi.counts(onError = { failed() }) {
+                lastOpenParties = totalParties(it)
+                openParties = lastOpenParties
+            }
+        }
         val news = useMemo { SettingsChanges.newSettings() }
         openCommandsOnNextOpen = false
         useSboScale()
         useSboTheme("hub")
-        val fit = useFitScale()
+        val fit = useFitScale("hub")
 
         div(className = "hub-window", ref = fit.ref, style = fit.style) {
             div(className = "hub-hero") {
