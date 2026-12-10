@@ -26,6 +26,7 @@ import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SoundHandler.playCustomSound
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.chat.RetryTag
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
@@ -53,7 +54,17 @@ object WaypointManager {
         sharedCoordinatesRegex.pattern.replace("[§&][f7]: (?:[§&]r)?", ": ")
     )
 
-    private fun sharedRareMob(trailing: String): RareMob? = when (trailing.replace("|", "").trim()) {
+    /**
+     * The player position in the Patcher coordinates format with [SBO] in front, the [args] of the command after it.
+     * SBO reads the prefix since 0.7.2.
+     */
+    private fun coordsText(args: Array<String>): String {
+        val playerPos = Player.getLastPosition()
+        val coords = "[SBO] x: ${playerPos.x.roundToInt()}, y: ${playerPos.y.roundToInt() - 1}, z: ${playerPos.z.roundToInt()}"
+        return if (args.isNotEmpty()) "$coords | ${args.joinToString(" ")}" else coords
+    }
+
+    private fun sharedRareMob(trailing: String): RareMob? = when (RetryTag.strip(trailing).replace("|", "").trim()) {
         "Minos Inquisitor" -> RareMob.INQ
         "King Minos" -> RareMob.KING
         "Manticore" -> RareMob.MANTICORE
@@ -89,21 +100,14 @@ object WaypointManager {
     private var preparedGuessChainLines: List<PreparedLine> = emptyList()
 
     fun init() {
-        // TODO Once majority of people are on 0.7.2 or above, change these commands both to send with [SBO] prefix in front.
         Register.command("sbosendping", argName = "message") { args ->
-            val playerPos = Player.getLastPosition()
-            if (args.isNotEmpty()) {
-                Chat.pc("x: ${playerPos.x.roundToInt()}, y: ${playerPos.y.roundToInt() - 1}, z: ${playerPos.z.roundToInt()} | ${args.joinToString(" ")}")
-            } else
-                Chat.pc("x: ${playerPos.x.roundToInt()}, y: ${playerPos.y.roundToInt() - 1}, z: ${playerPos.z.roundToInt()}")
+            val text = coordsText(args)
+            Chat.pc(text, retry = RetryTag.retries(text))
         }
 
         Register.command("sbosendcoords", argName = "message") { args ->
-            val playerPos = Player.getLastPosition()
-            if (args.isNotEmpty()) {
-                Chat.allChat("x: ${playerPos.x.roundToInt()}, y: ${playerPos.y.roundToInt() - 1}, z: ${playerPos.z.roundToInt()} | ${args.joinToString(" ")}")
-            } else
-                Chat.allChat("x: ${playerPos.x.roundToInt()}, y: ${playerPos.y.roundToInt() - 1}, z: ${playerPos.z.roundToInt()}")
+            val text = coordsText(args)
+            Chat.allChat(text, retry = RetryTag.retries(text))
         }
 
         Register.onChatMessage(

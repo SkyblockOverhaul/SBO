@@ -179,7 +179,7 @@ object HubGui {
         var showCredits by useState(false)
         var openParties by useState<Int?>(null)
         useEffect { PartyFinderApi.counts(onError = { openParties = null }) { openParties = totalParties(it) } }
-        val news = useMemo { SettingsChanges.newSettingNames() }
+        val news = useMemo { SettingsChanges.newSettings() }
         openCommandsOnNextOpen = false
         useSboScale()
         useSboTheme("hub")
@@ -283,17 +283,19 @@ object HubGui {
     private fun totalParties(counts: Map<String, Int>): Int = counts.filterKeys { '/' !in it }.values.sum()
 
     /**
-     * The card next to the tools with the new settings of this update. Its button opens What's New in the settings.
+     * The card next to the tools with the new settings of this update, as name and description. The list fills the
+     * card and scrolls, the description of a setting is its tooltip. Its button opens What's New in the settings.
      * Without new settings it links the release notes instead.
      */
-    private fun NodeBuilder.whatsNew(news: List<String>) {
+    private fun NodeBuilder.whatsNew(news: List<Pair<String, String>>) {
         div(className = "hub-news") {
             div(className = "hub-news-title") { +"What's new" }
             div(className = "hub-news-version") { +SBO.version }
-            div(className = "hub-news-list") {
+            scroll(className = "hub-news-list guilib-autohide") {
                 if (news.isEmpty()) div(className = "hub-news-empty") { +"No new settings since your last update." }
-                news.take(NEWS_SHOWN).forEach { div(className = "hub-news-item", key = it) { +it } }
-                if (news.size > NEWS_SHOWN) div(className = "hub-news-more") { +"and ${news.size - NEWS_SHOWN} more" }
+                news.forEach { (name, description) ->
+                    div(className = "hub-news-item", key = name, title = description.ifEmpty { null }) { +name }
+                }
             }
             if (news.isEmpty()) {
                 button(className = "hub-news-button", onClick = { SBO.openInBrowser(RELEASES) }) { +"Release notes" }
@@ -302,8 +304,6 @@ object HubGui {
             }
         }
     }
-
-    private const val NEWS_SHOWN = 6
 
     private const val RELEASES = "https://github.com/SkyblockOverhaul/SBO/releases"
 

@@ -64,8 +64,10 @@ object SettingsChanges {
 
     private fun hits() = after?.let { after -> current?.let { newSettings(Settings, after, it) } }.orEmpty()
 
-    /** The names of the settings new since the last update, newest first. Empty on a new install. */
-    fun newSettingNames(): List<String> = hits().mapNotNull { (it.element as? ConfigEntry<*>)?.name?.stripFormatting() }
+    /** The settings new since the last update as name and description, newest first. Empty on a new install. */
+    fun newSettings(): List<Pair<String, String>> = hits().mapNotNull { hit ->
+        (hit.element as? ConfigEntry<*>)?.let { it.name.stripFormatting() to it.description.stripFormatting() }
+    }
 
     /** null while there is nothing new. [force] opens the settings on it even after it was seen once. */
     fun whatsNew(force: Boolean = false): WhatsNew? {

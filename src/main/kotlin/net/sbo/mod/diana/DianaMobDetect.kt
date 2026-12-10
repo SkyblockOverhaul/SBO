@@ -19,6 +19,7 @@ import net.sbo.mod.utils.SoundHandler.playCustomSound
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.chat.ChatUtils.formattedString
+import net.sbo.mod.utils.chat.RetryTag
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.DianaEvents
 import net.sbo.mod.utils.events.Register
@@ -689,19 +690,19 @@ object DianaMobDetect {
         if (RareMobs.shareRareMob) {
             if (mobType !in RareMobs.ShareMobs) return
 
-            // TODO Once majority of people are on 0.7.2 or above, change it to send with [SBO] prefix in front.
             val x = groundedPos.x.roundToInt()
             val y = groundedPos.y.roundToInt()
             val z = groundedPos.z.roundToInt()
             val sentPos = SboVec(x.toDouble(), y.toDouble(), z.toDouble())
-            val message = "x: $x, y: $y, z: $z | $mob"
+            val message = "[SBO] x: $x, y: $y, z: $z | $mob"
             val level = mc.level
             val sendIf = { latestRareSpawn === spawn && mc.level === level }
+            val retry = RetryTag.retries(message)
             if (RareMobs.shareRareMobInPublicChat) {
-                Chat.allChat(message, sendIf) { spawn.share = RareMobShare(sentPos, partySession = null) }
+                Chat.allChat(message, sendIf, retry) { spawn.share = RareMobShare(sentPos, partySession = null) }
             } else {
                 val partySession = PartyFinderManager.partyChatSession
-                Chat.pc(message, sendIf) { spawn.share = RareMobShare(sentPos, partySession) }
+                Chat.pc(message, sendIf, retry) { spawn.share = RareMobShare(sentPos, partySession) }
             }
         }
 

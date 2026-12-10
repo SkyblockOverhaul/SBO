@@ -13,6 +13,7 @@ import net.sbo.mod.diana.sphinx.SphinxSolver
 import net.sbo.mod.guis.HubGui
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.chat.RetryTag
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.waypoint.WaypointManager
@@ -40,7 +41,8 @@ object SboKeyBinds {
         Action({ Keybinds.generalWarpKey }) { WaypointManager.warpBoth() },
         Action({ Keybinds.sendCoordsKey }, cooldownMs = 500L) {
             val playerPos = Player.getLastPosition()
-            Chat.say("x: ${playerPos.x.toInt()}, y: ${playerPos.y.toInt() - 1}, z: ${playerPos.z.toInt()} ") // patcher sendcoords format
+            val text = "x: ${playerPos.x.toInt()}, y: ${playerPos.y.toInt() - 1}, z: ${playerPos.z.toInt()} " // patcher sendcoords format
+            Chat.say(text, RetryTag.retries(text))
         },
         Action({ Keybinds.sphinxSolverKey }) { SphinxSolver.solve() },
         Action({ Keybinds.clearRareMobWorldWaypointsKey }) { WaypointManager.removeRareMobAndWorldWaypoints() },

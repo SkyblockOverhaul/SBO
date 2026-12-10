@@ -94,6 +94,13 @@ object ChatSettings : Category("Chat") {
         this.description = literal("Assumes you are muted and instead of running /pc to send mod messages always prefers to send them client-side to yourself only.")
     }
 
+    var resendRefusedMessages by boolean(false) {
+        this.name = literal("Resend Refused Messages")
+        this.description = literal("Hypixel refuses a message that is close to your last one with \"You cannot say the same message twice!\". Coordinates a few blocks apart count as the same. SBO then hides that error and sends its coordinates, rare mob and kill messages again with a short random tag at the end.")
+        this.since = "0.8.1-beta.5"
+        this.wip = true
+    }
+
     var phoenixAnnouncer by boolean(true) {
         this.name = literal("Phoenix Announcer")
         this.description = literal("Announces on screen when you drop a phoenix pet.")

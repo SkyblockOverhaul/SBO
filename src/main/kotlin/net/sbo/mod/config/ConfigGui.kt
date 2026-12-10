@@ -7,6 +7,7 @@
 package net.sbo.mod.config
 
 import com.mojang.blaze3d.platform.InputConstants
+import net.sbo.guilib.core.dom.ComponentType
 import net.sbo.guilib.core.dom.component
 import net.sbo.guilib.core.dom.createContext
 import net.sbo.guilib.core.dsl.NodeBuilder
@@ -87,8 +88,9 @@ object ConfigGui {
         query: String = "",
         focus: ConfigElement? = null,
         escapeBack: Boolean = false,
-    ) = LeftAt().let { left ->
-        component(title) { App(AppProps(config, onBack, whatsNew?.takeIf { it.hits.isNotEmpty() }, page, query, focus, escapeBack, left)) }
+    ): ComponentType<Unit> {
+        val left = LeftAt()
+        return component(title) { App(AppProps(config, onBack, whatsNew?.takeIf { it.hits.isNotEmpty() }, page, query, focus, escapeBack, left)) }
     }
 }
 
@@ -620,6 +622,7 @@ private val Tile = component<TileProps>("ConfigTile") { (element, _, highlighted
         "highlighted".takeIf { highlighted },
         "locked".takeIf { locked },
         "wide".takeIf { wide },
+        "color".takeIf { element is ColorEntry },
     ).joinToString(" ")
     div(
         className = classes,
@@ -633,8 +636,7 @@ private val Tile = component<TileProps>("ConfigTile") { (element, _, highlighted
     ) {
         val recommendedOff = off && element.recommended
         div(className = "cfg-tile-text") {
-            div(className = "cfg-tile-name") { +rowName(element) }
-            if (isWip(element)) div(className = "cfg-wip", title = WIP_NOTE) { +"WIP" }
+            nameLine("cfg-tile-name", element)
             if (options > 0 || recommendedOff) {
                 div(className = "cfg-tile-options") {
                     if (recommendedOff) span(className = "cfg-tile-recommended", title = "We recommend turning this on") { +"Recommended" }
@@ -741,8 +743,7 @@ private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, h
     ) {
         val tip = rowDescription(element).takeIf { inPanel && it.isNotEmpty() }
         div(className = "cfg-row-text", title = tip) {
-            div(className = "cfg-row-name") { +rowName(element) }
-            if (isWip(element)) div(className = "cfg-wip", title = WIP_NOTE) { +"WIP" }
+            nameLine("cfg-row-name", element)
             if (off && element.recommended) {
                 div(className = "cfg-row-recommended", title = "We recommend turning this on") { +"Recommended" }
             }
@@ -884,6 +885,18 @@ private fun categoryOf(category: Category, element: ConfigElement): Category? =
     if (element in category.elements) category else category.children.firstNotNullOfOrNull { categoryOf(it, element) }
 
 private fun isWip(element: ConfigElement) = (element as? ConfigEntry<*>)?.wip == true
+
+/** The name of a tile or row in [className]. A work in progress setting gets a small WIP tag right after its name. */
+private fun NodeBuilder.nameLine(className: String, element: ConfigElement) {
+    if (!isWip(element)) {
+        div(className = className) { +rowName(element) }
+        return
+    }
+    div(className = "$className cfg-name-line") {
+        span { +rowName(element) }
+        span(className = "cfg-wip", title = WIP_NOTE) { +"WIP" }
+    }
+}
 
 private fun rowName(element: ConfigElement) = when (element) {
     is Button -> element.title

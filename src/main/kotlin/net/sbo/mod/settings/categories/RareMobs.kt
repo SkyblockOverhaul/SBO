@@ -191,6 +191,21 @@ object RareMobs : Category("Rare Mobs") {
         this.description = literal("Plays the low HP sound when a rare mob is below this HP in million. 0 for no sound.")
     }
 
+    var fireFreezeTimer by boolean(false) {
+        this.name = literal("Fire Freeze Timer")
+        this.description = literal("When you use your Fire Freeze Staff in the Hub, counts down above every Inquisitor, King Minos and Sphinx in its circle: 5s until they freeze, then the 10s they stay frozen. They do not have to be your own mobs. Nothing shows when no rare mob is in the circle, and normal Diana mobs get no timer. Manticore can not be frozen. Fire Freezes of other players do not count.")
+        this.since = "0.8.1-beta.5"
+        this.wip = true
+    }
+
+    var fireFreezeAlert by boolean(true) {
+        this.name = literal("Freeze Again Alert")
+        depends(::fireFreezeTimer)
+        this.description = literal("Title and sound when a frozen rare mob has 5s left. A Fire Freeze used then freezes it right when the old one ends.")
+        this.since = "0.8.1-beta.5"
+        this.wip = true
+    }
+
     var noShurikenOverlay by boolean(true) {
         this.name = literal("Shuriken Overlay")
         this.description = literal("Shows an overlay when the RareMob has no shuriken applied, /sboguis to move it.")
@@ -282,9 +297,21 @@ object RareMobs : Category("Rare Mobs") {
         }
     }
 
-    var sendKillTimeMessage by boolean(true) {
+    var showKillTimeMessage by boolean(true) {
         this.name = literal("Kill Time Message")
-        this.description = literal("Sends a chat message with how long it took to kill a rare Diana mob you spawned.")
+        this.description = literal("Tells you in chat how long it took to kill a rare mob you spawned, with your personal best.")
+        this.since = "0.8.1-beta.5"
+    }
+
+    var sendKillTimeMessage by boolean(true) {
+        this.name = literal("Kill Time Party Message")
+        this.description = literal("Sends the kill time of a rare mob you spawned to your party, for the mobs picked in Share Mobs. When off, SBO sends a short message instead that SBO users do not see. Their waypoint of the mob goes away either way.")
+    }
+
+    var killTimerOverlay by boolean(false) {
+        this.name = literal("Kill Timer Overlay")
+        this.description = literal("Shows a timer from the spawn of a rare mob you spawned until it dies. The kill time stays for a few seconds after. /sboguis to move it.")
+        this.since = "0.8.1-beta.5"
     }
 
     var cocoonAlert by boolean(true) {

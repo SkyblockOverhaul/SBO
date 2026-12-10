@@ -27,7 +27,7 @@ internal object RareMobs {
         val countForDrops: DianaStatsData.() -> Unit,
     ) {
         fun canSpawnWith(pet: KnownPet): Boolean = pet.type == "GRIFFIN" &&
-            (pet.tier == "MYTHIC" || (!requiresMythicGriffin && pet.tier == "LEGENDARY"))
+            (pet.tier == "MYTHIC" || !requiresMythicGriffin && pet.tier == "LEGENDARY")
     }
 
     private val rareMobs = mapOf(
