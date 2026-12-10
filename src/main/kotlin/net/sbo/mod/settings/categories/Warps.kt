@@ -36,8 +36,8 @@ object Warps : Category("Warps") {
 
     var warpByTravelTime by boolean(false) {
         this.name = literal("Warp By Travel Time")
-        this.since = "0.8.1-beta.4"
-        this.description = literal("The warp key warps when that gets you to the burrow faster than flying. SBO learns from your trips how fast you fly, also over hills and trees, and how long each warp takes you, /sbotravel shows it. Off compares the distances with the settings below.")
+        this.since = "0.8.1-beta.5"
+        this.description = literal("The warp key warps when that gets you to the burrow faster than flying. SBO learns from your trips how fast you fly, also over hills and trees, and how long each warp takes you, /sbotravel shows it. Group Nearby Burrows then uses the same times. Off compares the distances with the settings below.")
     }
 
     var dontWarpIfBurrowClose by boolean(true) {
