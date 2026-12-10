@@ -92,6 +92,26 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
+    /*
+     * Opening: the window warps out of the hotbar in one piece. It starts as a bright spot at the bottom middle.
+     * Height grows first and fast, width follows a moment later with a small overshoot, the glow fades out.
+     * The frames are samples of one smooth curve per axis, so the timing is linear: an easing per frame would stop
+     * at every frame. Body animates so the window keeps its transform for the fit scale.
+     */
+    transform-origin: center bottom;
+    animation: hub-window-open 420ms linear;
+}
+@keyframes hub-window-open {
+    0% { opacity: 0; transform: scale(0.040, 0.020); filter: brightness(3.00); }
+    10% { opacity: 0.5; transform: scale(0.040, 0.421); filter: brightness(2.62); }
+    20% { opacity: 1; transform: scale(0.410, 0.679); filter: brightness(2.28); }
+    30% { transform: scale(0.677, 0.835); filter: brightness(1.98); }
+    40% { transform: scale(0.858, 0.924); filter: brightness(1.72); }
+    50% { transform: scale(0.967, 0.969); filter: brightness(1.50); }
+    60% { transform: scale(1.021, 0.990); filter: brightness(1.32); }
+    70% { transform: scale(1.036, 0.998); filter: brightness(1.18); }
+    80% { transform: scale(1.026, 1.000); filter: brightness(1.08); }
+    90% { transform: scale(1.009, 1.000); filter: brightness(1.02); }
 }
 
 .hub-window {
@@ -322,6 +342,5 @@ body {
 }
 .hub-news-button:hover { color: var(--text-strong); border-color: var(--accent); background-color: var(--accent-faint); }
 
-/* Opening: the parts fade in and rise a little. The window itself keeps its transform free for the fit scale. */
-.hub-hero, .hub-body, .hub-footer { animation: hub-open 160ms ease-out; }
+/* The commands and credits popups fade in and rise a little */
 @keyframes hub-open { from { opacity: 0; transform: translateY(4px); } }
