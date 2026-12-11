@@ -140,7 +140,9 @@ object Tracker {
         }
 
         Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
-            RareDrops.onChatDrop(matchResult.group(1))
+            val drop = matchResult.group(1)
+            // The helmet only changes mob drops, not what comes out of a burrow
+            if ("You dug out" in drop) RareDrops.onChatDrop(drop) else ArchfiendHelmet.resolve(drop) { amount -> RareDrops.onChatDrop(drop, amount) }
             true
         }
 
@@ -149,7 +151,9 @@ object Tracker {
             noFormatting = true
         ) { _, matchResult ->
             val player = matchResult.group(1).removeFormatting().lowercase().trim()
-            if (player.contains(Player.getName()?.lowercase()?.trim().orEmpty())) RareDrops.onMythologicalDye()
+            if (player.contains(Player.getName()?.lowercase()?.trim().orEmpty())) {
+                ArchfiendHelmet.resolve(ArchfiendHelmet.DYE) { amount -> RareDrops.onMythologicalDye(amount) }
+            }
             true
         }
 

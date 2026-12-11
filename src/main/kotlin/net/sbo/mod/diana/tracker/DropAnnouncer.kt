@@ -45,6 +45,9 @@ internal object DropAnnouncer {
     private fun isAnnounced(itemId: String) =
         Drops.AnnounceDrop.entries.firstOrNull { it.name == itemId }?.let { it in Drops.announcedDrops } != false
 
+    /** " x2" for a drop the Archfiend Helmet doubled. */
+    private fun amountText(dropped: Int) = if (dropped > 1) " x$dropped" else ""
+
     private fun mfText(magicFind: Int) = if (magicFind > 0) " (+$magicFind ✯ Magic Find)" else ""
 
     fun playSound(sound: KProperty1<SoundSettingsData, String>, volume: KProperty1<SoundSettingsData, Float>) =
@@ -64,7 +67,7 @@ internal object DropAnnouncer {
             if (isCoG) {
                 MedalIntegration.saveCrownOfGreedClip()
                 // CoG is no longer a treasure and instead dropped by Minos King; worth announcing
-                announceLootToParty("Crown of Greed", "Crown of Greed$mfPrefix", amount = dianaTrackerMayorData.items.CROWN_OF_GREED + 1) // we didn't call trackItem yet, so add + 1
+                announceLootToParty("Crown of Greed", "Crown of Greed${amountText(amount)}$mfPrefix", amount = dianaTrackerMayorData.items.CROWN_OF_GREED + amount, dropped = amount) // we didn't call trackItem yet, so add it
             } else {
                 MedalIntegration.saveHiltOfRevelationsClip()
             }
@@ -79,10 +82,10 @@ internal object DropAnnouncer {
 
         // -1: not counted in the message, or no separate lootshare count
         val rawLsCount = if (color != null) Counters.mayorCount("${itemId}_LS") ?: -1 else -1
-        val realLsCount = if (rawLsCount != -1) rawLsCount + if (ls) 1 else 0 else -1 // we didn't call trackItem yet, avoids being #0
+        val realLsCount = if (rawLsCount != -1) rawLsCount + if (ls) amount else 0 else -1 // we didn't call trackItem yet, avoids being #0
 
         val rawCount = if (color != null) Counters.mayorCount(itemId) ?: -1 else -1
-        val realCount = if (rawCount != -1) rawCount + if (!ls || rawLsCount == -1) 1 else 0 else -1 // we didn't call trackItem yet, avoids being #0
+        val realCount = if (rawCount != -1) rawCount + if (!ls || rawLsCount == -1) amount else 0 else -1 // we didn't call trackItem yet, avoids being #0
 
         val count = when {
             realCount == -1 -> ""
@@ -100,12 +103,12 @@ internal object DropAnnouncer {
             if (customMsg.first) {
                 Chat.chat(customMsg.second)
             } else {
-                Chat.chat("§6[SBO] §lRARE DROP! §r${color ?: "§f"}$item§b$mfPrefix§d$lsText§e$count${if (hidePrice) "" else "§6 (+$price)"}")
+                Chat.chat("§6[SBO] §lRARE DROP! §r${color ?: "§f"}$item${amountText(amount)}§b$mfPrefix§d$lsText§e$count${if (hidePrice) "" else "§6 (+$price)"}")
             }
         }
 
         if (Drops.lootAnnouncerScreen && showMessageOrTitle && announced && actuallyRare && (!isCoG || Drops.announceCrownOfGreed)) {
-            Chat.showTitle("${color ?: "§f"}§l$item$lsText!", if (hidePrice) null else price, 0, 25, 35)
+            Chat.showTitle("${color ?: "§f"}§l$item${amountText(amount)}$lsText!", if (hidePrice) null else price, 0, 25, 35)
         }
 
         if (ls) {
@@ -122,23 +125,32 @@ internal object DropAnnouncer {
         Tracker.trackItem(if (trackLootshare && ls) itemId + "_LS" else itemId, amount, enforceCooldown)
     }
 
+    /** Tells only the player about a drop the Archfiend Helmet deleted. */
+    fun onDeletedDrop(item: String, magicFind: Int) {
+        val itemId = item.toItemId()
+        if (!Drops.lootAnnouncerChat || !isAnnounced(itemId)) return
+        val price = ItemPrices.getItemPrice(itemId)
+        val priceText = if (price == 0L) "" else "§c (-${ItemPrices.getItemPriceFormatted(itemId)} coins)"
+        Chat.chat("§6[SBO] §c§lDELETED! §r${dropColors[itemId] ?: "§f"}$item§b${mfText(magicFind)}$priceText")
+    }
+
     /** The party message for a drop, the custom drop message instead if there is one. */
-    fun announceDrop(name: String, customMsg: Pair<Boolean, String>, magicFind: Int, amount: Int, lsAmount: Int = -1) {
+    fun announceDrop(name: String, customMsg: Pair<Boolean, String>, magicFind: Int, amount: Int, lsAmount: Int = -1, dropped: Int = 1) {
         if (customMsg.first) {
             announceLootToParty(name, customMsg.second, true)
         } else {
-            announceLootToParty(name, name + mfText(magicFind), amount = amount, lsAmount = lsAmount)
+            announceLootToParty(name, name + amountText(dropped) + mfText(magicFind), amount = amount, lsAmount = lsAmount, dropped = dropped)
         }
     }
 
-    fun announceLootToParty(item: String, customMsg: String? = null, replaceDropMessage: Boolean = false, amount: Int = -1, lsAmount: Int = -1) {
+    fun announceLootToParty(item: String, customMsg: String? = null, replaceDropMessage: Boolean = false, amount: Int = -1, lsAmount: Int = -1, dropped: Int = 1) {
         if (!Drops.lootAnnouncerParty) return
         if (!isAnnounced(item.replace("_LS", "").toItemId())) return
         var msg = customMsg?.removeFormatting() ?: TextUtil.toTitleCase(item.replace("_LS", "").replace("_", " "))
 
         if (!replaceDropMessage) {
             val itemId = item.toItemId()
-            val price = ItemPrices.getItemPriceFormatted(itemId)
+            val price = ItemPrices.getItemPriceFormatted(itemId, dropped)
             val priceStr = if (price != "0") " (+$price coins)" else ""
             val ls = gotLootShareRecently() && itemId !in lootShareBlocklist
 

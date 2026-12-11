@@ -763,7 +763,13 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         "COA_COINS",
         "CURRENT_COA_START_COINS",
         "COA_TIME",
-        "COA_MAXED"
+        "COA_MAXED",
+        "ARCHFIEND_DOUBLED",
+        "ARCHFIEND_DELETED",
+        "ARCHFIEND_GAINED",
+        "ARCHFIEND_LOST",
+        "ARCHFIEND_DOUBLED_ITEMS",
+        "ARCHFIEND_DELETED_ITEMS",
     )
 
     /** Used up items (shurikens), their worth counts against the profit. */

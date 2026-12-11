@@ -7,6 +7,7 @@ import net.sbo.mod.config.Option
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.events.EventsGui
 import net.sbo.mod.diana.LootshareParty
+import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.Chains
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
@@ -149,6 +150,32 @@ object Trackers : Category("Trackers") {
         if (old != new && new != TrackerMode.OFF) {
             CrownOfAvarice.updateLines()
         }
+    }
+
+    var archfiendTracker by ObservableEntry(
+        option(TrackerMode.EVENT) {
+            this.name = literal("Archfiend Helmet Tracker")
+            this.since = "0.8.1"
+            this.description = literal(
+                "Shows how many drops your High Class Archfiend Helmet doubled and deleted, and the coins that made or cost you. Only while you wear it. \n" +
+                    "/sboguis to move the overlay.\n"
+            )
+        }
+    ) { old, new ->
+        if (old != new && new != TrackerMode.OFF) {
+            ArchfiendTracker.updateLines()
+        }
+    }
+
+    var archfiendMinPrice by ObservableEntry(
+        double(1.0) {
+            this.name = literal("Minimum Item Price")
+            this.since = "0.8.1"
+            depends(notOff(::archfiendTracker))
+            this.description = literal("The Archfiend Helmet Tracker lists every item worth at least this many million coins, with how often it was doubled and deleted. 0 lists all items. The totals below always count every drop.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
     }
 
     var statsTracker by boolean(false) {
