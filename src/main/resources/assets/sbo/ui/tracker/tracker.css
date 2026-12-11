@@ -26,6 +26,7 @@
 .tracker.stats { --accent: #c77dff; }
 .tracker.chains { --accent: #5ec8ff; }
 .tracker.lootshare { --accent: #55ffff; }
+.tracker.archfiend { --accent: #ff7a3d; }
 
 .tracker-head {
     display: flex;
@@ -72,6 +73,14 @@
 
 .tracker-value.coins { color: #ffaa00; }
 .tracker-value.profit { color: #5ee08a; }
+.tracker-value.loss { color: #ff6b6b; }
+
+/* The doubled and deleted columns of the Archfiend Helmet tracker */
+.tracker-value.gain-count, .tracker-value.loss-count, .tracker-coins { min-width: 16px; text-align: right; }
+.tracker-value.gain-count { color: #5ee08a; }
+.tracker-value.loss-count { color: #ff6b6b; }
+.tracker-coins { min-width: 34px; color: #ffaa00; }
+.tracker-coins.loss { color: #ff6b6b; }
 
 .tracker-extra { color: #6b6d74; }
 

@@ -1,5 +1,9 @@
 package net.sbo.mod.utils.data.cloud
 
+import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DELETED_ITEMS_KEY
+import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DOUBLED_ITEMS_KEY
+import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_GAINED_ITEMS_KEY
+import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_LOST_ITEMS_KEY
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -365,6 +369,9 @@ object CloudDiff {
         return files + (PAST_EVENTS to past.toString())
     }
 
+    /** The counts per item inside the items of a tracker. */
+    private val ITEM_MAPS = setOf(ARCHFIEND_DOUBLED_ITEMS_KEY, ARCHFIEND_DELETED_ITEMS_KEY, ARCHFIEND_GAINED_ITEMS_KEY, ARCHFIEND_LOST_ITEMS_KEY)
+
     // A mayor tracker of the given year that has not counted anything yet
     private fun emptied(mayor: JsonObject, year: Int): JsonObject = mayor.deepCopy().apply {
         for (group in listOf("items", "mobs")) {
@@ -372,6 +379,7 @@ object CloudDiff {
                 counts.keySet().toList().forEach { key -> if (key != COA_START && isNumber(counts.get(key))) counts.addProperty(key, 0) }
             }
         }
+        ITEM_MAPS.forEach { getAsJsonObjectOrNull("items")?.remove(it) }
         addProperty("year", year)
         addProperty("lastTrackedAt", 0)
     }
@@ -425,7 +433,8 @@ object CloudDiff {
     // Drop, mob and achievement counters: what both sides counted since the last sync is added up
     private fun isCount(change: Change): Boolean {
         val tracker = trackerPath(change.file, change.path)
-        val counter = if (tracker != null) tracker.size == 2 && tracker[0] in setOf("items", "mobs") && tracker[1] != COA_START
+        val counter = if (tracker != null) tracker.size == 2 && tracker[0] in setOf("items", "mobs") && tracker[1] != COA_START ||
+                tracker.size == 3 && tracker[0] == "items" && tracker[1] in ITEM_MAPS
             else change.file == ACHIEVEMENTS && change.path.firstOrNull() == "totalAchievements"
         return counter && isNumber(change.pc) && isNumber(change.cloud)
     }
