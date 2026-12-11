@@ -1,5 +1,6 @@
 package net.sbo.mod.utils.overlay
 
+import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.locale.Language
@@ -26,6 +27,8 @@ class OverlayTextLine(
     private var orderedText: FormattedCharSequence? = null
     private var orderedTextSource: String? = null
     private var orderedTextLanguage: Language? = null
+    private var obfuscated = false
+    private var preparedText: PreparedOverlayText? = null
 
     private var mouseEnterAction: (() -> Unit)? = null
     private var mouseLeaveAction: (() -> Unit)? = null
@@ -84,7 +87,9 @@ class OverlayTextLine(
         orderedText = computed
         orderedTextSource = currentText
         orderedTextLanguage = language
+        obfuscated = currentText.contains(ChatFormatting.OBFUSCATED.toString(), ignoreCase = true)
         cachedTextWidth = -1
+        preparedText = null
 
         return computed
     }
@@ -185,7 +190,10 @@ class OverlayTextLine(
         }
     }
 
-    fun draw(drawContext: GuiGraphicsExtractor, x: Int, y: Int, textRenderer: Font) {
+    fun draw(drawContext: GuiGraphicsExtractor, x: Int, y: Int, textRenderer: Font) =
+        draw(drawContext, x, y, textRenderer, null)
+
+    internal fun draw(drawContext: GuiGraphicsExtractor, x: Int, y: Int, textRenderer: Font, textBatch: OverlayTextBatch?) {
         if (text.isEmpty() && icon == null) return
 
         this.x = x
@@ -195,12 +203,27 @@ class OverlayTextLine(
         // Everything is centered vertically in the line, which is taller than the text with a large icon
         var currentX = x
         icon?.let { stack ->
+            textBatch?.flush()
             drawIcon(drawContext, stack, currentX, y + (lineHeight - 1 - iconSize) / 2)
             currentX += iconSize + GAP
         }
         if (text.isNotEmpty()) {
             val ordered = getOrderedText(text, Language.getInstance())
-            drawContext.text(textRenderer, ordered, currentX, y + (lineHeight - 1 - textRenderer.lineHeight) / 2, -1, shadow)
+            val textY = y + (lineHeight - 1 - textRenderer.lineHeight) / 2
+            if (textBatch == null || obfuscated) {
+                textBatch?.flush()
+                drawContext.text(textRenderer, ordered, currentX, textY, -1, shadow)
+            } else {
+                val generation = FontMetrics.generation
+                var prepared = preparedText
+                if (prepared == null || prepared.font !== textRenderer || prepared.fontGeneration != generation ||
+                    prepared.x != currentX || prepared.y != textY || prepared.shadow != shadow
+                ) {
+                    prepared = PreparedOverlayText(textRenderer, generation, ordered, currentX, textY, shadow)
+                    preparedText = prepared
+                }
+                textBatch.add(prepared)
+            }
         }
     }
 

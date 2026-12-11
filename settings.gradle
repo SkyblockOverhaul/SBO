@@ -3,9 +3,9 @@ import java.nio.file.Files
 pluginManagement {
     includeBuild("build-logic")
 
-    val kotlinVersion = providers.gradleProperty("kotlin.version").get()
-    val detektVersion = providers.gradleProperty("detekt.version").get()
-    val preprocessorVersion = providers.gradleProperty("preprocessor.version").get()
+    def kotlinVersion = providers.gradleProperty("kotlin.version").get()
+    def detektVersion = providers.gradleProperty("detekt.version").get()
+    def preprocessorVersion = providers.gradleProperty("preprocessor.version").get()
 
     plugins {
         id("org.jetbrains.kotlin.jvm") version kotlinVersion
@@ -19,21 +19,21 @@ pluginManagement {
 
         exclusiveContent {
             forRepository {
-                maven("https://maven.fabricmc.net")
+                maven { url = uri("https://maven.fabricmc.net") }
             }
 
             filter {
-                includeGroupByRegex("net\\.fabricmc(\\..*)?")
+                includeGroupByRegex(/net\.fabricmc(\..*)?/)
             }
         }
 
         exclusiveContent {
             forRepository {
-                maven("https://jitpack.io")
+                maven { url = uri("https://jitpack.io") }
             }
 
             filter {
-                includeGroupByRegex("com\\.github\\.replaymod(\\..*)?")
+                includeGroupByRegex(/com\.github\.replaymod(\..*)?/)
             }
         }
     }
@@ -47,34 +47,30 @@ pluginManagement {
     }
 }
 
-if (providers.gradleProperty("enableDetekt").map(String::toBoolean).getOrElse(false)) {
+if (providers.gradleProperty("enableDetekt").map { "true".equalsIgnoreCase(it) }.getOrElse(false)) {
     includeBuild("detekt-rules")
 }
 
 rootProject.name = "SBO"
-rootProject.buildFileName = "root.gradle.kts"
+rootProject.buildFileName = "root.gradle"
 
 include("event-processor")
 include(":sbo-common")
 project(":sbo-common").projectDir = file("versions/common")
 
-listOf(
-    "26.2-fabric",
-    "26.3-fabric"
-).forEach { version ->
+["26.2-fabric", "26.3-fabric"].each { version ->
     include(":$version")
-    project(":$version").apply {
-        projectDir = file("versions/$version")
-        // A clean checkout can lack a version directory when it has no version-specific files.
-        Files.createDirectories(projectDir.toPath())
-        buildFileName = "../../build.gradle.kts"
-    }
+    def versionProject = project(":$version")
+    versionProject.projectDir = file("versions/$version")
+    // A clean checkout can lack a version directory when it has no version-specific files.
+    Files.createDirectories(versionProject.projectDir.toPath())
+    versionProject.buildFileName = "../../build.gradle"
 }
 
 // GuiLib (web-style UI library) lives in its own repository. It normally comes from the SkyblockOverhaul Maven repo;
 // when ../SBO-GuiLib is checked out it is built from source instead (composite build). Disable with -Pguilib.local=false.
-val guiLibDir = file("../SBO-GuiLib")
-if (guiLibDir.isDirectory && providers.gradleProperty("guilib.local").orNull != "false") {
+def guiLibDir = file("../SBO-GuiLib")
+if (guiLibDir.isDirectory() && providers.gradleProperty("guilib.local").orNull != "false") {
     includeBuild(guiLibDir) {
         dependencySubstitution {
             substitute(module("net.sbo:guilib-26.2-fabric")).using(project(":26.2-fabric"))

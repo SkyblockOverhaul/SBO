@@ -178,7 +178,7 @@ private val App = component("Customizer") {
         }
     }
     useEscapeBack(unpublished || edited || saving) { close() }
-    val fit = useFitScale()
+    val fit = useFitScale("customizer")
 
     div(className = "cz-window", ref = fit.ref, style = fit.style) {
         header(className = "cz-header") {

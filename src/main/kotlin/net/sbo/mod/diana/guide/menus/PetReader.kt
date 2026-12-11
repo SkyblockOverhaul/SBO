@@ -1,11 +1,13 @@
 package net.sbo.mod.diana.guide.menus
 
+import java.nio.file.Files
 import java.util.regex.Pattern
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.serializer
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBO.mc
@@ -62,7 +64,8 @@ internal data class SummonedPet(val pet: KnownPet? = null, val at: Long = 0L)
  * it is open. Only the pets of the open page are seen. They update the matching pets and pets not on the page stay.
  * The chat lines of summon, Autopet, despawn and held item swap change the summoned pet. A pet added from an item to
  * the menu is added too. The pet line of the tab list tells the summoned pet after a restart, before any chat line.
- * Everything is saved per profile in .sbo/pets.json. The newest of SBO profile and these reads wins, see [merged].
+ * Everything is saved per profile in .sbo/pets.json. The newest of SBO profile and these reads wins, see [merged]. For
+ * the summoned pet only these live reads count, see [summonedPet].
  */
 internal object PetReader {
     private const val READ_EVERY_TICKS = 10
@@ -85,7 +88,13 @@ internal object PetReader {
     )
 
     private val saved = ProfileSaved("pets.json", serializer<PetState>(), "the pets")
-    private val summonedSaved = ProfileSaved("summoned-pet.json", serializer<SummonedPet>(), "the summoned pet")
+    private val summonedSaved = ProfileSaved("active-pet.json", serializer<SummonedPet>(), "the summoned pet")
+
+    /**
+     * The summoned pets of 0.8.1-beta.8 and older. They are deleted once so every pet starts as unknown. Some hold a
+     * wrong pet like BURROWS_DUG_2_482 from a tab line of another widget.
+     */
+    private val OLD_SUMMONED_FILES = listOf("summoned-pet.json", "summoned-pet-v2.json")
 
     /** The pet items seen in this session by pet uuid or "TYPE;TIER", for the icon. */
     private val stacks = HashMap<String, ItemStack>()
@@ -122,20 +131,18 @@ internal object PetReader {
     }
 
     /**
-     * The pet summoned now, from the newest of chat line, tab list, menu read and SBO profile, with a null pet when none
-     * is summoned. Null when none of them said anything yet on this profile.
+     * The pet summoned now from the last summon or despawn line, Autopet line, tab list or Pets menu read. A null pet
+     * when none is summoned. Null when none of them said anything yet on this profile, so the pet is unknown. The
+     * active pet of the SBO profile never counts here. It can be old or another pet for hours.
      */
-    fun summonedPet(): SummonedPet? {
-        val chat = summonedSaved.get()
-        val state = merged(GuideApi.profilePets, GuideApi.profileActivePet, GuideApi.dataAt).takeIf { it.at > 0L }
-        if (chat != null && (state == null || chat.at >= state.at)) return chat
-        return state?.let { known -> SummonedPet(known.active?.let { known.pets.getOrNull(it) }, known.at) }
-    }
+    fun summonedPet(): SummonedPet? = summonedSaved.get()
 
     /** The item of a pet seen in this session. */
     fun stack(pet: KnownPet): ItemStack? = pet.uuid?.let { stacks[it] } ?: stacks["${pet.type};${pet.tier}"]
 
     fun register() {
+        val sbo = FabricLoader.getInstance().gameDir.resolve(".sbo")
+        OLD_SUMMONED_FILES.forEach { runCatching { Files.deleteIfExists(sbo.resolve(it)) } }
         Register.onChatMessage(SUMMONED) { _, match -> summoned(match.groupValues[1]) }
         Register.onChatMessageCancelable(AUTOPET) { _, match ->
             summoned(match.group(1))
@@ -153,6 +160,9 @@ internal object PetReader {
         Register.onTick(TAB_EVERY_TICKS) { readTab() }
         Register.onChatMessage(HOLDING, noFormatting = true) { _, match ->
             val held = itemId(match.groupValues[1])
+            summonedSaved.get()?.let { live ->
+                live.pet?.let { summonedSaved.set(live.copy(pet = it.copy(heldItem = held))) }
+            }
             change { state ->
                 val index = state.active ?: return@change null
                 state.copy(pets = state.pets.mapIndexed { i, pet -> if (i == index) pet.copy(heldItem = held) else pet })
@@ -197,6 +207,10 @@ internal object PetReader {
         }
         if (read.isEmpty() || read.map { it.first } == lastRead) return
         lastRead = read.map { it.first }
+        read.firstOrNull { it.second }?.let { (pet, _) ->
+            chatAt = TimeUtil.currentTimeMillis()
+            summonedSaved.set(SummonedPet(pet, chatAt))
+        }
         change { state ->
             val pets = state.pets.toMutableList()
             val claimed = HashSet<Int>(otherPages)
@@ -242,16 +256,20 @@ internal object PetReader {
 
     /**
      * The pet line of the tab list, when the player shows the pet widget. It only counts when it changed, so a line that
-     * lags behind the chat never undoes a newer summon. A change right after a chat line is left to the chat.
+     * lags behind the chat never undoes a newer summon. A change right after a chat line is left to the chat. Only a
+     * line with a pet level or "No pet selected" counts. The line after the header can be another widget like
+     * "Burrows Dug: 2,482" when the pet widget ends a column.
      */
     private fun readTab() {
         val line = TabList.formattedLineAfter(TAB_HEADER) ?: return
+        val plain = line.removeFormatting().trim()
+        if (plain != NO_PET && !LEVEL.containsMatchIn(plain)) return
         val seen = ProfileData.current to line
         if (seen == tabSeen) return
         tabSeen = seen
         val now = TimeUtil.currentTimeMillis()
         if (now - chatAt < TAB_LAG_MS) return
-        val pet = if (line.removeFormatting().trim() == NO_PET) null else petFromName(line) ?: return
+        val pet = if (plain == NO_PET) null else petFromName(line) ?: return
         summonedSaved.set(SummonedPet(pet, now))
     }
 

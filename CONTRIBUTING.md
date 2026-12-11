@@ -84,7 +84,7 @@ SBO-Kotlin/
 ├── versions/                              # One project per Minecraft version, plus common/
 ├── event-processor/                       # KSP processor for @SboEvent and @SboModule
 ├── detekt-rules/                          # Own detekt rules
-├── build.gradle.kts                       # Build configuration
+├── build.gradle                           # Build configuration
 └── gradle.properties                      # Version and dependency versions
 ```
 

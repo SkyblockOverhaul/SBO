@@ -21,7 +21,7 @@ import java.nio.file.Files
 
 // Moves the values of an older config.jsonc to where the settings are now, before the categories load it
 internal object SettingsMigration {
-    const val VERSION = 5
+    const val VERSION = 7
 
     fun migrate(json: JsonObject) {
         val version = (json.get(Config.VERSION_KEY) as? JsonPrimitive)?.takeIf { it.isNumber }?.asInt ?: 0
@@ -30,6 +30,23 @@ internal object SettingsMigration {
         if (version < 3) toV3(json)
         if (version < 4) toV4(json)
         if (version < 5) toV5(json)
+        if (version < 6) toV6(json)
+        if (version < 7) toV7(json)
+    }
+
+    /**
+     * Kill Time Message was split in two. It stays the party message. The chat line is now Kill Time Message of its own.
+     * Who had it off does not get the chat line either.
+     */
+    private fun toV7(json: JsonObject) {
+        val rareMobs = json.get(RareMobs.id) as? JsonObject ?: return
+        if (rareMobs.boolean("sendKillTimeMessage") == false) rareMobs.addProperty("showKillTimeMessage", false)
+    }
+
+    /** Diana spam in Hide Messages became four groups. Who hid it before keeps every message hidden. */
+    private fun toV6(json: JsonObject) {
+        val hidden = (json.get(ChatSettings.id) as? JsonObject)?.get("hideMessages") as? JsonArray ?: return
+        if (hidden.remove(JsonPrimitive("diana"))) DIANA_GROUPS.forEach(hidden::add)
     }
 
     /** Burrows per Hour moved from General to Privacy. */
@@ -277,6 +294,9 @@ internal object SettingsMigration {
         "lootTracker", "mobTracker", "coaTracker", "lootSort", "mobSort", "statsSort", "trackerFont", "bazaarSettingDiana",
         "legacyTrackers", "trackerBackground", "allowedWarps", "ShareMobs", "ReceiveMobs", "NoShurikenMobs", "hideOwnWaypoints",
     )
+
+    /** What Diana spam in Hide Messages became. */
+    private val DIANA_GROUPS = listOf("spade", "warping", "burrows", "burrow_loot")
 
     // Old switch to the option of the setting that replaced it
     private val HIDDEN_MESSAGES = mapOf(

@@ -126,6 +126,7 @@ class EntryProvider<T, B : TypeBuilder, E : ConfigEntry<T>> @PublishedApi intern
         entry.warning = built.warning
         entry.caution = built.caution
         entry.recommended = built.recommended
+        entry.wip = built.wip
         entry.under = built.under
         if (entry is BooleanEntry) entry.inverted = built.inverted
         entry.since = built.since?.let { requireNotNull(ModVersion.parse(it)) { "Setting $id has an invalid since version: $it" } }
@@ -159,6 +160,9 @@ open class TypeBuilder(val id: String) {
 
     /** An on/off setting everyone should use, listed on the Recommended page of the settings while it is off. */
     var recommended: Boolean = false
+
+    /** Work in progress: the settings screen marks the setting with a WIP badge. */
+    var wip: Boolean = false
 
     /** The title of a [panel] in the same group. The setting is then an option in that panel. */
     var under: String? = null

@@ -53,7 +53,8 @@ internal val PresetPicker = component<PresetPickerProps>("CustomizerPresets") { 
                     if (book.presets[number - 1].settings == null) {
                         dialog = PresetDialog.Switch(number)
                     } else {
-                        val _ = commit(book.select(number))
+                        @Suppress("UNUSED_VARIABLE")
+                        val committed = commit(book.select(number))
                     }
                 } else dialog = PresetDialog.Switch(number)
             }

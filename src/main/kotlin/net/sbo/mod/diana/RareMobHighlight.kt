@@ -45,7 +45,7 @@ object RareMobHighlight {
 
         if (isPlayer || mob is Mannequin) {
             if (isPlayer && mob.uuid.version() == 4) return
-            if (!mob.isValidEntityInHub(checkInvisibility = false)) return
+            if (!mob.isValidEntityInHub()) return
 
             val rare = RareMob.fromName(mob.name.string)
 
@@ -82,7 +82,7 @@ object RareMobHighlight {
             val mob = entry.key
             val spawnTime = entry.longValue
 
-            if (!mob.isValidEntityInHub(checkInvisibility = false)) {
+            if (!mob.isValidEntityInHub()) {
                 pendingIterator.remove()
                 continue
             }
@@ -96,6 +96,6 @@ object RareMobHighlight {
             }
         }
 
-        rareMobs.keys.removeIf { !it.isValidEntityInHub(checkInvisibility = false) }
+        rareMobs.keys.removeIf { !it.isValidEntityInHub() }
     }
 }

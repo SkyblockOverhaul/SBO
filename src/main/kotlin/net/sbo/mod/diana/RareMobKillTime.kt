@@ -4,18 +4,19 @@ import it.unimi.dsi.fastutil.ints.IntSet
 import net.sbo.mod.settings.categories.RareMobs
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.chat.RetryTag
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.time.TimeUtil
 import net.sbo.mod.utils.waypoint.WaypointManager
+import java.util.regex.Pattern
 import kotlin.time.Duration
 import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Tracks rare-mob combat time separately from the cocoon hatch animation. */
 @SboModule
 object RareMobKillTime {
-    private const val HATCH_LOOKUP_TIMEOUT_NS = 20_000_000_000L
     private val mobTimers = mutableMapOf<String, MutableList<MobTimer>>()
     private val pendingCocoons = mutableListOf<PendingCocoon>()
 
@@ -39,6 +40,14 @@ object RareMobKillTime {
         val updated = "(?<mob>$rareNamePattern) killed in (?<elapsed>$duration)$hatch"
         Regex(""" \[SBO\] (?:$legacy|$updated)""")
     }
+
+    /** Ends the party message sent instead of the kill time when Kill Time Party Message is off. */
+    private const val DIED = "died"
+
+    /** The died message of [DIED] in party chat. SBO users do not see it. */
+    private val diedPattern: Pattern = Pattern.compile(
+        """^Party > (?<player>.+?): \[SBO] (?<mob>${RareMob.entries.joinToString("|") { Regex.escape(it.display) }}) $DIED(?:${RetryTag.PATTERN})?$"""
+    )
 
     internal fun parseKillTimeMessage(message: String): KillTimeMessage? {
         if (!message.contains("[SBO]")) return null
@@ -72,6 +81,11 @@ object RareMobKillTime {
             val kill = parseKillTimeMatch(match) ?: return@onChatMessage
             WaypointManager.removeRareMobWaypointBySpawner(kill.player, kill.mob)
         }
+
+        Register.onChatMessageCancelable(diedPattern, noFormatting = true) { _, match ->
+            WaypointManager.removeRareMobWaypointBySpawner(match.group("player"), match.group("mob"))
+            false
+        }
     }
 
     fun onMobSpawn(mob: String, fromCocoon: Boolean) {
@@ -85,10 +99,14 @@ object RareMobKillTime {
         pendingCocoons += PendingCocoon(mob, System.nanoTime(), knownIds)
     }
 
+    internal fun clearTimers() {
+        pendingCocoons.clear()
+        mobTimers.clear()
+    }
+
     private fun trackCocoonHatches() {
         if (!World.isInHub()) {
-            pendingCocoons.clear()
-            mobTimers.clear()
+            clearTimers()
             return
         }
 
@@ -104,7 +122,7 @@ object RareMobKillTime {
                 val hatchMs = (now - pending.caughtNs).coerceAtLeast(0L) / 1_000_000L
                 mobTimers.getOrPut(pending.mob) { mutableListOf() }.add(MobTimer(now, hatchMs, cocoon = true))
                 iterator.remove()
-            } else if (now - pending.caughtNs >= HATCH_LOOKUP_TIMEOUT_NS) {
+            } else if (now - pending.caughtNs >= DianaMobDetect.COCOON_HATCH_WINDOW_NS) {
                 // If the nametag never becomes trackable, retain a usable kill timer
                 // from CAUGHT! and clearly mark the hatch duration as unavailable.
                 mobTimers.getOrPut(pending.mob) { mutableListOf() }
@@ -120,14 +138,16 @@ object RareMobKillTime {
         val timer = timers.removeAt(0)
         if (timers.isEmpty()) mobTimers.remove(mob)
 
-        val elapsedNs = System.nanoTime() - timer.startNs
-        if (!nearby || !RareMobs.sendKillTimeMessage || elapsedNs <= 0L) return
+        val now = System.nanoTime()
+        val elapsedNs = now - timer.startNs
+        if (!nearby || elapsedNs <= 0L) return
 
         val elapsed = TimeUtil.formatTime(elapsedNs / 1_000_000L, decimalSeconds = true)
+        lastKill = FinishedKill(mob, elapsed, now)
         val hatch = timer.hatchMs?.let { " (cocoon hatch: ${TimeUtil.formatTime(it, decimalSeconds = true)})" }
             ?: if (timer.cocoon) " (cocoon hatch time unavailable)" else ""
         val personalBest = personalBestSuffix(mob, elapsedNs, elapsed)
-        Chat.chat("§6[SBO] §e$mob killed in §6$elapsed§e$hatch$personalBest")
+        if (RareMobs.showKillTimeMessage) Chat.chat("§6[SBO] §e$mob killed in §6$elapsed§e$hatch$personalBest")
         val shareType = when (mob) {
             RareMob.INQ.display -> RareMob.INQ
             RareMob.MANTICORE.display -> RareMob.MANTICORE
@@ -135,12 +155,28 @@ object RareMobKillTime {
             RareMob.SPHINX.display -> RareMob.SPHINX
             else -> null
         }
-        if (shareType != null && shareType in RareMobs.ShareMobs) {
-            Chat.pc("[SBO] Took $elapsed to kill the $mob!$hatch")
+        if (shareType == null || shareType !in RareMobs.ShareMobs) return
+        if (RareMobs.sendKillTimeMessage) {
+            val message = "[SBO] Took $elapsed to kill the $mob!$hatch"
+            Chat.pc(message, retry = RetryTag.retries(message))
             // TODO: Switch to the new party format once most players use a version that accepts both.
             // Chat.pc("[SBO] $mob killed in $elapsed$hatch")
+        } else if (RareMobs.shareRareMob) {
+            val message = "[SBO] $mob $DIED"
+            Chat.pc(message, retry = RetryTag.retries(message))
         }
     }
+
+    /** The rare mobs you spawned that are alive, with how long ago each one spawned. The oldest of a mob first. */
+    internal fun runningTimers(now: Long = System.nanoTime()): List<Pair<String, Long>> =
+        mobTimers.flatMap { (mob, timers) -> timers.map { mob to now - it.startNs } }
+
+    /** The last rare mob you spawned that died near you. */
+    internal var lastKill: FinishedKill? = null
+        private set
+
+    /** A kill of a rare mob you spawned, [elapsed] as the chat message shows it, [atNs] from [System.nanoTime]. */
+    internal data class FinishedKill(val mob: String, val elapsed: String, val atNs: Long)
 
     private fun personalBestSuffix(mob: String, elapsedNs: Long, elapsed: String): String {
         val data = DataManager.sboData

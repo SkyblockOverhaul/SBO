@@ -317,7 +317,9 @@ object Trackers : Category("Trackers") {
             this.name = literal("Opacity")
             this.since = "0.7.2-beta.3"
             this.range = 10..100
-            depends(state(::trackerBackground, "a tracker with background") { it.isNotEmpty() })
+            depends(state(::trackerBackground, "enabled for a modern tracker") { backgrounds ->
+                backgrounds.any { !isLegacy(it) }
+            })
             this.description = literal("How dark the box behind the trackers is, in percent ($DEFAULT_BACKGROUND_OPACITY is the normal look). Lower lets more of the game through, about 30% still keeps the text readable.")
         }
     ) { old, new ->

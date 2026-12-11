@@ -185,9 +185,11 @@ body {
 /* Diana, Quality of Life and SBO above their categories */
 .cfg-section { margin: 8px 0 2px 0; padding: 0 6px; font-size: 7px; color: var(--dim); }
 .cfg-category-name { flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Normal weight also in the bold home rows: bold digits sat lower in the pill */
 .cfg-count {
     padding: 0 3px;
     font-size: 7px;
+    font-weight: normal;
     color: var(--accent-text);
     background-color: var(--accent);
     border-radius: 6px;
@@ -305,6 +307,12 @@ body {
 .cfg-tile.locked .cfg-tile-name { color: var(--muted); }
 .cfg-tile.locked .cfg-row-control { opacity: 0.5; }
 .cfg-tile .cfg-row-control { max-width: 60%; }
+/*
+ * A tile is too narrow for the swatch and the hex code, the name ran under the field. Tiles show the swatch only,
+ * the picker that opens on a click shows the hex code.
+ */
+.cfg-tile.color .guilib-color-hex { display: none; }
+.cfg-tile.color .guilib-color-input { padding: 2px 3px; }
 /* The field holds the slider and its value. The slider takes what the value leaves. */
 .cfg-tile .cfg-slider-field { width: 140px; }
 /* A recommended feature says so in gold while it is off */
@@ -351,6 +359,24 @@ body {
 .cfg-tag { padding: 0 4px; font-size: 6px; border-radius: 3px; }
 .cfg-tag.recommended { color: var(--star); background-color: rgba(240, 178, 50, 0.15); }
 .cfg-tag.risk { color: var(--toast-warning); background-color: rgba(250, 166, 26, 0.15); }
+/* A setting that is still work in progress */
+.cfg-tag.wip { color: var(--toast-warning); background-color: rgba(250, 166, 26, 0.15); }
+/*
+ * The name with the WIP tag right after it, the tag is outlined so it reads as a label and not as a bar.
+ * In a narrow tile the tag goes below the name instead of squeezing it.
+ */
+.cfg-name-line { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 4px; min-width: 0; }
+/* Its own line height: the one of the name made the box taller than the text, so the text sat low */
+.cfg-wip {
+    flex-shrink: 0;
+    padding: 1px 2px;
+    font-size: 6px;
+    line-height: 6px;
+    font-weight: normal;
+    color: var(--toast-warning);
+    border: 1px solid rgba(250, 166, 26, 0.5);
+    border-radius: 3px;
+}
 .cfg-details-text { color: var(--text-soft); font-size: 7px; }
 .cfg-details-card .cfg-row-needs { margin-top: 4px; }
 .cfg-details-divider { margin: 8px 0 4px 0; border-top: 1px solid var(--border); }

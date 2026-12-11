@@ -135,6 +135,10 @@ sealed class ConfigEntry<T>(
     var recommended: Boolean = false
         internal set
 
+    /** From `wip` in its builder, the settings screen marks it as work in progress. */
+    var wip: Boolean = false
+        internal set
+
     /** From `under` in its builder: the title of the panel in its group it is an option of. */
     var under: String? = null
         internal set
@@ -336,6 +340,9 @@ class Choice(val id: String, val label: String, val description: String = "")
 interface Option {
     val label: String
     val description: String get() = ""
+
+    /** Work in progress. The dropdown adds (WIP) to [label] and says so in front of [description]. */
+    val wip: Boolean get() = false
 }
 
 /** Marks the constant that turns the feature off, see [isOff] and [nextOption]. */
@@ -354,9 +361,16 @@ private val Enum<*>.enumClass: Class<*> get() = javaClass.let { if (it.isEnum) i
 /** True for the constant marked with [OffOption]. */
 val Enum<*>.isOff: Boolean get() = name in offConstants[enumClass]
 
-val Enum<*>.optionLabel: String get() = (this as? Option)?.label ?: name.lowercase().replaceFirstChar { it.uppercase() }
+/** Text the dropdown shows for a WIP setting or option. */
+const val WIP_NOTE = "Work in progress, not tested in game yet."
 
-val Enum<*>.optionDescription: String get() = (this as? Option)?.description.orEmpty()
+private val Enum<*>.isWip: Boolean get() = (this as? Option)?.wip == true
+
+val Enum<*>.optionLabel: String
+    get() = ((this as? Option)?.label ?: name.lowercase().replaceFirstChar { it.uppercase() }).let { if (isWip) "$it (WIP)" else it }
+
+val Enum<*>.optionDescription: String
+    get() = (this as? Option)?.description.orEmpty().let { if (isWip) "$WIP_NOTE $it".trim() else it }
 
 /** The next constant, from the last one back to the first. The [OffOption] one is skipped, so cycling never turns a feature off. */
 fun <E : Enum<E>> E.nextOption(): E {

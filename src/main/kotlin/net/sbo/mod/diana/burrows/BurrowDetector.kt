@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.burrows
 
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
+import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
 import net.sbo.mod.settings.categories.Burrows
@@ -136,6 +137,7 @@ object BurrowDetector {
 
         Register.onChatMessage(deathMessageRegex) { _, _ ->
             if (!World.isInHub()) return@onChatMessage
+            RareMobKillTime.clearTimers()
             refreshBurrows(deathOriginating = true, expectedTimesDug = 1)
         }
 

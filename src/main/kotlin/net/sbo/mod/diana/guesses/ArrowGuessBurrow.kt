@@ -1,15 +1,19 @@
 package net.sbo.mod.diana.guesses
 
+import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.core.BlockPos
 import net.minecraft.core.particles.DustParticleOptions
 import net.minecraft.core.particles.ParticleTypes
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
 import net.minecraft.world.level.block.Blocks
+import net.minecraft.world.level.chunk.LevelChunk
+import net.minecraft.world.level.chunk.status.ChunkStatus
 import net.minecraft.world.phys.AABB
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.settings.categories.Burrows
-import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.collection.TimeLimitedSet
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.diana.BurrowDugEvent
@@ -46,16 +50,14 @@ object ArrowGuessBurrow {
     private const val PARTICLE_TOLERANCE = 0.005
     /** How far off the arrow a block can be per block of distance, its particles are rounded to floats. At most 0.0000044 was measured. */
     private const val MAX_LINE_ERROR = 0.00001
-    // TODO: measured with /sbodebughubscan on the live Hub and the Alpha Network (Nov 2026). Alpha's fairy forest has
-    //  grass up to x 203, so its max x is higher; on live the Hub ends at 175 and a guess past it would be over the void,
-    //  never loaded, and float at the arrow's height. Once the alpha changes are live, use the alpha bounds for both.
-    //  The rest is where burrows were ever dug, from the backend (Dec 2026): x -281..203, y 71..100, z -206..192. There is
-    //  more grass than that, down to y 41 in the crypts. The max is one more, an arrow starts and ends in a block's middle.
-    //  Before: x -283..175, y 60..105.
-    private val LIVE_HUB_BOUNDS = AABB(-282.0, 70.0, -207.0, 175.0, 101.0, 193.0)
-    private val ALPHA_HUB_BOUNDS = AABB(-282.0, 70.0, -207.0, 204.0, 101.0, 193.0)
-    /** The Hub island of the server the player is on, guesses outside of it are never valid. The min is exclusive, the max inclusive. */
-    val HUB_BOUNDS: AABB get() = if (HypixelModApi.isAlpha) ALPHA_HUB_BOUNDS else LIVE_HUB_BOUNDS
+    /**
+     * The Hub island. Guesses outside of it are never valid. The min is exclusive and the max inclusive.
+     * Measured with /sbodebughubscan (Nov 2026). The fairy forest has grass up to x 203 since the Hub update.
+     * The rest is where burrows were ever dug, from the backend (Dec 2026): x -281..203, y 71..100, z -206..192.
+     * There is more grass than that, down to y 41 in the crypts. The max is one more because an arrow starts and
+     * ends in the middle of a block. Before: x -283..175, y 60..105.
+     */
+    val HUB_BOUNDS = AABB(-282.0, 70.0, -207.0, 204.0, 101.0, 193.0)
     private val recentFoundArrows = TimeLimitedSet<RaycastUtils.Ray>(18.seconds)
     /**
      * The last arrow with no block to point at. It is drawn again and then solved again, see [onReceiveParticle]. The
@@ -146,6 +148,7 @@ object ArrowGuessBurrow {
         val containList = guessesAt(pos)
         val toRemove = mutableSetOf<GuessEntry>()
         containList.forEach {
+            it.pruneSubGuesses(::isBlockValid)
             if (!it.moveToNext()) {
                 toRemove.add(it)
                 it.removeAllWaypoints()
@@ -168,9 +171,8 @@ object ArrowGuessBurrow {
 
     @SboEvent
     fun onTick(event: TickEvent) {
+        if (allGuesses.isNotEmpty() && World.isInHub()) updateGuesses()
         tie?.let { (guess, origin) -> if (guess !in allGuesses || !isTie(guess, origin)) endTie() }
-        if (!Burrows.arrowGuess || !World.isInHub() || allGuesses.isEmpty()) return
-        checkMoveGuess()
     }
 
     @SboEvent
@@ -307,11 +309,8 @@ object ArrowGuessBurrow {
 
             WaypointManager.addArrowGuess(entry.getCurrent())
 
-            if (Burrows.showArrowSubGuesses) {
-                entry.getRemaining().forEach {
-                    WaypointManager.addArrowSubGuess(it)
-                }
-            }
+            // Dig tracking also uses these waypoints when their display is disabled.
+            entry.getRemaining().forEach(WaypointManager::addArrowSubGuess)
 
             if (Spade.showTitleWhenFailure && isTie(entry, ray.origin)) {
                 tie = entry to ray.origin
@@ -330,17 +329,24 @@ object ArrowGuessBurrow {
         return first
     }
 
-    private fun checkMoveGuess() {
-        if (allGuesses.isEmpty()) return
+    private fun updateGuesses() {
+        val advance = Burrows.arrowGuess
         // Where the spade's burrow particles have shown around by now, see BurrowParticleClock
-        val shownFrom = BurrowParticleClock.shownFrom()
+        val shownFrom = if (advance) BurrowParticleClock.shownFrom() else null
         val burrowLocations = if (shownFrom == null) emptySet() else BurrowDetector.burrows.values.asSequence().map { it.waypoint?.pos ?: SboVec.ZERO }.toHashSet()
         val shownRangeSq = BurrowParticleClock.SHOWN_RANGE * BurrowParticleClock.SHOWN_RANGE
         val toRemove = mutableSetOf<GuessEntry>()
 
+        // Entries can overlap. Reuse block checks across them for this tick.
+        val validity = if (allGuesses.size > 1) HashMap<SboVec, Boolean>() else null
+        fun isValid(pos: SboVec): Boolean = validity?.getOrPut(pos) { isBlockValid(pos) } ?: isBlockValid(pos)
+
         for (guess in allGuesses) {
+            guess.pruneSubGuesses(::isValid)
+            if (!advance) continue
+
             val current = guess.getCurrent()
-            if (!isBlockValid(current)) {
+            if (!isValid(current)) {
                 if (!guess.moveToNext()) {
                     toRemove.add(guess)
                 }
@@ -364,33 +370,24 @@ object ArrowGuessBurrow {
         return null
     }
 
-    internal fun isBlockValid(pos: SboVec): Boolean {
-        if (!HUB_BOUNDS.isInside(pos) || !isOnHubIsland(pos)) return false
-        if (pos in invalidCache) return false
-
-        if (!pos.isInLoadedChunk()) return true
-        return isBlockTrulyValid(pos)
-    }
+    internal fun isBlockValid(pos: SboVec): Boolean = isBlockValid(pos, cacheInvalid = true)
 
     /** [isBlockValid] without adding to the invalid block cache, the spade guess checks many blocks per particle. */
-    internal fun isBlockValidNoCache(pos: SboVec): Boolean {
-        if (!HUB_BOUNDS.isInside(pos) || !isOnHubIsland(pos)) return false
-        if (pos in invalidCache) return false
-        if (!pos.isInLoadedChunk()) return true
-        return isGroundBlock(pos)
-    }
+    internal fun isBlockValidNoCache(pos: SboVec): Boolean = isBlockValid(pos, cacheInvalid = false)
 
-    /** "Render Hub Island Only" keeps the chunks around the island from ever loading, a guess there would stay in the air. */
-    private fun isOnHubIsland(pos: SboVec): Boolean = pos.toBlockPos().let { HubIsland.contains(it.x shr 4, it.z shr 4) }
+    private fun isBlockValid(pos: SboVec, cacheInvalid: Boolean): Boolean {
+        if (!HUB_BOUNDS.isInside(pos)) return false
+        val blockPos = pos.toBlockPos()
+        val chunkX = blockPos.x shr 4
+        val chunkZ = blockPos.z shr 4
+        // With "Render Hub Island Only", guesses outside the island would never load and would float in the air.
+        if (!HubIsland.contains(chunkX, chunkZ) || pos in invalidCache) return false
 
-    private fun isGroundBlock(pos: SboVec): Boolean {
-        val block = pos.getBlockAt()
-        val isGround = block == Blocks.GRASS_BLOCK || block == Blocks.AIR && pos in recentClickedBlocks
-        return isGround && pos.up().getBlockAt() == Blocks.AIR
-    }
-
-    private fun isBlockTrulyValid(pos: SboVec): Boolean {
-        val valid = isGroundBlock(pos)
+        val level = mc.level ?: return true
+        if (!level.isInValidBounds(blockPos)) return true
+        val chunk = level.chunkSource.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false) ?: return true
+        val valid = isGroundBlock(pos, blockPos, chunk, level)
+        if (!cacheInvalid) return valid
 
         // Second condition is for an edge case where you would mine an arrow guess block and your network goes off - recentClickedBlocks would stop having the block after 4 seconds, and since network went off the server will not be able to put grass block back in again. So we check that server connection is healthy before proceeding to cache it as invalid.
         if (!valid && System.nanoTime() - ServerStats.lastPacket < TimeUnit.SECONDS.toNanos(4L) && invalidCache.size < MAX_INVALID_CACHE_SIZE) {
@@ -404,6 +401,15 @@ object ArrowGuessBurrow {
         }
 
         return valid
+    }
+
+    private fun isGroundBlock(pos: SboVec, blockPos: BlockPos, chunk: LevelChunk, level: ClientLevel): Boolean {
+        val block = chunk.getBlockState(blockPos).block
+        val isGround = block == Blocks.GRASS_BLOCK || block == Blocks.AIR && pos in recentClickedBlocks
+        if (!isGround) return false
+
+        val above = blockPos.above()
+        return level.isInValidBounds(above) && chunk.getBlockState(above).block == Blocks.AIR
     }
 
     /** True if [pos] is inside [HUB_BOUNDS]. */

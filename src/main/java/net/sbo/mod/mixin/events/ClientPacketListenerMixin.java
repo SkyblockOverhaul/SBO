@@ -8,6 +8,7 @@ import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundResetScorePacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetDisplayObjectivePacket;
 import net.minecraft.network.protocol.game.ClientboundSetObjectivePacket;
 import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
@@ -23,6 +24,7 @@ import net.sbo.mod.utils.events.impl.packets.ParticleReceiveEvent;
 import net.sbo.mod.utils.events.impl.packets.SetTimeReceiveEvent;
 import net.sbo.mod.utils.game.TabList;
 import net.sbo.mod.utils.game.ScoreBoard;
+import net.sbo.mod.utils.hubcache.HubChunkCache;
 import org.jspecify.annotations.NonNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -53,7 +55,14 @@ final class ClientPacketListenerMixin {
         final var actions = packet.actions();
         if (actions.contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER) || actions.contains(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME)) {
             TabList.INSTANCE.markDirty();
+            HubChunkCache.INSTANCE.confirmHubRenderArea(packet);
         }
+    }
+
+    @Inject(method = "handleRespawn", at = @At("TAIL"))
+    private final void sbo$onRespawn(@NonNull final ClientboundRespawnPacket packet, @NonNull final CallbackInfo ci) {
+        // A same-dimension respawn can keep the old client level and tab list.
+        HubChunkCache.INSTANCE.resetHubRenderArea();
     }
 
     @Inject(method = "handlePlayerInfoRemove", at = @At("TAIL"))

@@ -3,6 +3,7 @@ package net.sbo.mod.diana.tracker
 import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
+import net.sbo.mod.diana.guide.menus.KnownPet
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaMobs
 import net.sbo.mod.overlays.DianaStats
@@ -35,6 +36,8 @@ import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.settings.categories.ChatSettings
+import net.sbo.mod.settings.categories.ChatSettings.BurrowLootMessage
+import net.sbo.mod.settings.categories.ChatSettings.BurrowMessage
 
 /** The Diana tracker: reads the chat, pickup log and sacks and counts into the mayor, session and total tracker. */
 @SboModule
@@ -87,7 +90,7 @@ object Tracker {
             }
             val coins = matchResult.group(1).replace(",", "").toIntOrNull() ?: 0
             if (coins > 0 && !CrownOfAvarice.consumesCoins()) trackItem("COINS", coins)
-            ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
+            !ChatSettings.hides(BurrowLootMessage.COINS)
         }
 
         Register.onChatMessageCancelable(Pattern.compile("(.*?) §efound a §cPhoenix §epet!(.*?)$")) { _, matchResult ->
@@ -111,7 +114,7 @@ object Tracker {
                 trackItem("FISH_COINS", fishCoins)
                 trackItem("COINS", fishCoins)
             }
-            ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
+            !ChatSettings.hides(BurrowMessage.BURROW_DUG)
         }
 
         Register.onChatMessageCancelable(Pattern.compile("(.*?) §eYou dug (.*?)§2(.*?)§e!(.*?)$")) { _, matchResult ->
@@ -121,7 +124,7 @@ object Tracker {
                 EventRecord.onMobBurrow()
                 trackMobOnSpawnAndSave(mob)
             }
-            ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
+            !ChatSettings.hides(BurrowMessage.MOB_DUG)
         }
 
         Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! §eYou dug out a (.*?)§e!$")) { _, matchResult ->
@@ -129,7 +132,7 @@ object Tracker {
             when (val drop = matchResult.group(1).drop(2)) {
                 "Griffin Feather", "Mythos Fragment" -> {
                     trackItem(drop, 1)
-                    return@onChatMessageCancelable ChatSettings.HiddenMessage.DIANA !in ChatSettings.hideMessages
+                    return@onChatMessageCancelable !ChatSettings.hides(if (drop == "Griffin Feather") BurrowLootMessage.GRIFFIN_FEATHER else BurrowLootMessage.MYTHOS_FRAGMENT)
                 }
                 "Braided Griffin Feather" -> RareDrops.onBraidedFeather()
             }
@@ -242,18 +245,18 @@ object Tracker {
         lastSpawnedMob = mob
         lastSpawnedMobTime = System.nanoTime()
         RareMobKillTime.onMobSpawn(mob, fromCocoon)
-        RareMobs.countSpawn(mob)
+        RareMobs.countSpawn(mob, fromCocoon)
         DataManager.save(DataManager::sboData)
         DataManager.save(DataManager::dianaStatsData)
     }
 
-    internal fun trackMob(item: String) {
+    internal fun trackMob(item: String, pet: KnownPet?) {
         if (isMobOnCooldown.getOrDefault(item, false)) return
         isMobOnCooldown[item] = true
 
         trackItem(item, 1)
         trackItem("TOTAL_MOBS", 1)
-        RareMobs.countMob(1)
+        RareMobs.countMob(dianaStatsData, pet, spawnedMob = item)
         DataManager.save(DataManager::dianaStatsData)
 
         sleep(500) {
