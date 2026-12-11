@@ -74,6 +74,8 @@ object SettingsChanges {
         Triple("0.8.1-beta.6", "Look For Max Chains", "Uses the burrow spots of the new Hub. Spots in the new forest are shown, the ones of the old colosseum are gone."),
         Triple("0.8.1-beta.6", "Warp By Travel Time", "Knows the ground and the trees of the new Hub, so flying times there are right."),
         Triple("0.8.1-beta.6", "Hub Island Only", "The Chunk Cache keeps the chunks of the new Hub island and drops the ones that are gone."),
+        Triple("0.8.1-beta.7", "Diana Stats", "Mobs since Inquisitor, King, Manticore and Sphinx count again with Autopet. A pet item swap like the Four-Eyed Fish no longer brings back an old pet from the Hypixel API."),
+        Triple("0.8.1-beta.7", "Bestiary", "Leveled mobs like [Lv315] Exalted Sphinx no longer show up as +0 rows."),
     )
 
     /** The [NOTES] since the last update as name and description, newest first. Empty on a new install. */
