@@ -1,11 +1,13 @@
 package net.sbo.mod.diana.guide.menus
 
+import java.nio.file.Files
 import java.util.regex.Pattern
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.serializer
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBO.mc
@@ -63,7 +65,7 @@ internal data class SummonedPet(val pet: KnownPet? = null, val at: Long = 0L)
  * The chat lines of summon, Autopet, despawn and held item swap change the summoned pet. A pet added from an item to
  * the menu is added too. The pet line of the tab list tells the summoned pet after a restart, before any chat line.
  * Everything is saved per profile in .sbo/pets.json. The newest of SBO profile and these reads wins, see [merged]. For
- * the summoned pet the last live read always wins, see [summonedPet].
+ * the summoned pet only these live reads count, see [summonedPet].
  */
 internal object PetReader {
     private const val READ_EVERY_TICKS = 10
@@ -86,7 +88,10 @@ internal object PetReader {
     )
 
     private val saved = ProfileSaved("pets.json", serializer<PetState>(), "the pets")
-    private val summonedSaved = ProfileSaved("summoned-pet.json", serializer<SummonedPet>(), "the summoned pet")
+    private val summonedSaved = ProfileSaved("summoned-pet-v2.json", serializer<SummonedPet>(), "the summoned pet")
+
+    /** The summoned pets of 0.8.1-beta.7 and older. They are deleted once so every pet starts as unknown. */
+    private const val OLD_SUMMONED_FILE = "summoned-pet.json"
 
     /** The pet items seen in this session by pet uuid or "TYPE;TIER", for the icon. */
     private val stacks = HashMap<String, ItemStack>()
@@ -123,21 +128,17 @@ internal object PetReader {
     }
 
     /**
-     * The pet summoned now, with a null pet when none is summoned. Null when nothing said anything yet on this profile.
-     * The last chat line, Autopet line, tab list or menu read always wins. The SBO profile can lag behind Autopet swaps.
-     * A held item line also makes the known pets newer without saying which pet is out. The known pets only count
-     * when no live read was saved yet.
+     * The pet summoned now from the last summon or despawn line, Autopet line, tab list or Pets menu read. A null pet
+     * when none is summoned. Null when none of them said anything yet on this profile, so the pet is unknown. The
+     * active pet of the SBO profile never counts here. It can be old or another pet for hours.
      */
-    fun summonedPet(): SummonedPet? {
-        summonedSaved.get()?.let { return it }
-        val state = merged(GuideApi.profilePets, GuideApi.profileActivePet, GuideApi.dataAt).takeIf { it.at > 0L }
-        return state?.let { known -> SummonedPet(known.active?.let { known.pets.getOrNull(it) }, known.at) }
-    }
+    fun summonedPet(): SummonedPet? = summonedSaved.get()
 
     /** The item of a pet seen in this session. */
     fun stack(pet: KnownPet): ItemStack? = pet.uuid?.let { stacks[it] } ?: stacks["${pet.type};${pet.tier}"]
 
     fun register() {
+        runCatching { Files.deleteIfExists(FabricLoader.getInstance().gameDir.resolve(".sbo").resolve(OLD_SUMMONED_FILE)) }
         Register.onChatMessage(SUMMONED) { _, match -> summoned(match.groupValues[1]) }
         Register.onChatMessageCancelable(AUTOPET) { _, match ->
             summoned(match.group(1))

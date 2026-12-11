@@ -76,6 +76,7 @@ object SettingsChanges {
         Triple("0.8.1-beta.6", "Hub Island Only", "The Chunk Cache keeps the chunks of the new Hub island and drops the ones that are gone."),
         Triple("0.8.1-beta.7", "Diana Stats", "Mobs since Inquisitor, King, Manticore and Sphinx count again with Autopet. A pet item swap like the Four-Eyed Fish no longer brings back an old pet from the Hypixel API."),
         Triple("0.8.1-beta.7", "Bestiary", "Leveled mobs like [Lv315] Exalted Sphinx no longer show up as +0 rows."),
+        Triple("0.8.1-beta.8", "Diana Stats", "No more fake b2b2b in chat. SBO only trusts your pet from Autopet, the tab list or /pets. Until it knows your pet every mob counts."),
     )
 
     /** The [NOTES] since the last update as name and description, newest first. Empty on a new install. */
