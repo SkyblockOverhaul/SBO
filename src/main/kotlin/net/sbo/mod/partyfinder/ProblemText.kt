@@ -14,6 +14,7 @@ import net.sbo.mod.partyfinder.api.Problem
 import net.sbo.mod.settings.categories.Privacy
 import net.sbo.mod.utils.MojangAuth
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.floor
 import net.sbo.mod.utils.math.NumberUtil
 
@@ -66,7 +67,8 @@ object ProblemText {
                 } else {
                     "$label: needs one of ${picks(problem.need, def.choices)}"
                 }
-                else -> "$label: needs ${value(problem.stat, problem.need)}, has ${value(problem.stat, problem.have, own)}"
+                else -> if (problem.have is JsonNull && problem.playtimeLeftMs != null) "$label: ${playtimeLeft(problem.playtimeLeftMs)}"
+                    else "$label: needs ${value(problem.stat, problem.need)}, has ${value(problem.stat, problem.have, own)}"
             }
         }
     }
@@ -94,7 +96,7 @@ object ProblemText {
             }
         }
         val label = label(problem)
-        if (problem.have is JsonNull) return "$label: no data"
+        if (problem.have is JsonNull) return "$label: ${problem.playtimeLeftMs?.let(::playtimeLeft) ?: "no data"}"
         return when (target?.req(problem.stat)?.type) {
             "flag", "anyOf" -> "$label: missing"
             "rarity" -> "$label ${value(problem.stat, problem.have)}/${title(problem.need.text().orEmpty())}"
@@ -151,10 +153,14 @@ object ProblemText {
     /** A stat value as text: numbers, labels like "Adept", rarities, item lists and per tier numbers. */
     private val COMPACT_STATS = listOf("Xp", "Powder")
 
-    /** [own] is the player's own value, which has none while they don't share their burrows per hour. */
-    fun value(statId: String, value: JsonElement?, own: Boolean = false): String {
+    /**
+     * own is the player's own value, which has none while they don't share their burrows per hour. playtimeLeftMs
+     * replaces "no data" while the event still needs playtime before it shows a value.
+     */
+    fun value(statId: String, value: JsonElement?, own: Boolean = false, playtimeLeftMs: Long? = null): String {
         if (value == null || value === JsonNull) {
-            return if (own && statId == BPH && Privacy.bphSharing != Privacy.BphSharing.SHARE) "not shared" else "no data"
+            if (own && statId == BPH && Privacy.bphSharing != Privacy.BphSharing.SHARE) return "not shared"
+            return playtimeLeftMs?.let(::playtimeLeft) ?: "no data"
         }
         val stat = PartyCategories.stat(statId)
         return when (value) {
@@ -184,6 +190,9 @@ object ProblemText {
             is JsonObject -> value.entries.joinToString(", ") { (key, v) -> "${title(key)} ${value(statId, v)}" }
         }
     }
+
+    /** Text for the playtime the event still needs before the player's own burrows per hour show. */
+    fun playtimeLeft(ms: Long): String = "${ceil(ms / 60_000.0).toLong().coerceAtLeast(1)} min more playtime for verified BPH"
 
     fun number(value: Double): String =
         if (value == floor(value) && !value.isInfinite()) String.format(Locale.US, "%,d", value.toLong())
