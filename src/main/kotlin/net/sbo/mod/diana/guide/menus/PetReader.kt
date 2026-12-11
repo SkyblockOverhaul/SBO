@@ -62,7 +62,8 @@ internal data class SummonedPet(val pet: KnownPet? = null, val at: Long = 0L)
  * it is open. Only the pets of the open page are seen. They update the matching pets and pets not on the page stay.
  * The chat lines of summon, Autopet, despawn and held item swap change the summoned pet. A pet added from an item to
  * the menu is added too. The pet line of the tab list tells the summoned pet after a restart, before any chat line.
- * Everything is saved per profile in .sbo/pets.json. The newest of SBO profile and these reads wins, see [merged].
+ * Everything is saved per profile in .sbo/pets.json. The newest of SBO profile and these reads wins, see [merged]. For
+ * the summoned pet the last live read always wins, see [summonedPet].
  */
 internal object PetReader {
     private const val READ_EVERY_TICKS = 10
@@ -122,13 +123,14 @@ internal object PetReader {
     }
 
     /**
-     * The pet summoned now, from the newest of chat line, tab list, menu read and SBO profile, with a null pet when none
-     * is summoned. Null when none of them said anything yet on this profile.
+     * The pet summoned now, with a null pet when none is summoned. Null when nothing said anything yet on this profile.
+     * The last chat line, Autopet line, tab list or menu read always wins. The SBO profile can lag behind Autopet swaps.
+     * A held item line also makes the known pets newer without saying which pet is out. The known pets only count
+     * when no live read was saved yet.
      */
     fun summonedPet(): SummonedPet? {
-        val chat = summonedSaved.get()
+        summonedSaved.get()?.let { return it }
         val state = merged(GuideApi.profilePets, GuideApi.profileActivePet, GuideApi.dataAt).takeIf { it.at > 0L }
-        if (chat != null && (state == null || chat.at >= state.at)) return chat
         return state?.let { known -> SummonedPet(known.active?.let { known.pets.getOrNull(it) }, known.at) }
     }
 
@@ -153,6 +155,9 @@ internal object PetReader {
         Register.onTick(TAB_EVERY_TICKS) { readTab() }
         Register.onChatMessage(HOLDING, noFormatting = true) { _, match ->
             val held = itemId(match.groupValues[1])
+            summonedSaved.get()?.let { live ->
+                live.pet?.let { summonedSaved.set(live.copy(pet = it.copy(heldItem = held))) }
+            }
             change { state ->
                 val index = state.active ?: return@change null
                 state.copy(pets = state.pets.mapIndexed { i, pet -> if (i == index) pet.copy(heldItem = held) else pet })
@@ -197,6 +202,10 @@ internal object PetReader {
         }
         if (read.isEmpty() || read.map { it.first } == lastRead) return
         lastRead = read.map { it.first }
+        read.firstOrNull { it.second }?.let { (pet, _) ->
+            chatAt = TimeUtil.currentTimeMillis()
+            summonedSaved.set(SummonedPet(pet, chatAt))
+        }
         change { state ->
             val pets = state.pets.toMutableList()
             val claimed = HashSet<Int>(otherPages)
