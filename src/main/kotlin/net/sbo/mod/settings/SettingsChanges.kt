@@ -64,6 +64,27 @@ object SettingsChanges {
 
     private fun hits() = after?.let { after -> current?.let { newSettings(Settings, after, it) } }.orEmpty()
 
+    /**
+     * Changes without a new setting, shown in the What's New card of the hub above the new settings. Each is the
+     * version it came in, a short name and a description shown under the name. Listed like the settings by their version.
+     */
+    private val NOTES = listOf(
+        Triple("0.8.1-beta.6", "New Hub", "SBO knows the Hub after the Hypixel update: the fairy forest goes further east and the old colosseum is gone."),
+        Triple("0.8.1-beta.6", "Arrow Guesses", "Guesses in the new part of the fairy forest are valid now. Before they were thrown away as outside the Hub."),
+        Triple("0.8.1-beta.6", "Look For Max Chains", "Uses the burrow spots of the new Hub. Spots in the new forest are shown, the ones of the old colosseum are gone."),
+        Triple("0.8.1-beta.6", "Warp By Travel Time", "Knows the ground and the trees of the new Hub, so flying times there are right."),
+        Triple("0.8.1-beta.6", "Hub Island Only", "The Chunk Cache keeps the chunks of the new Hub island and drops the ones that are gone."),
+    )
+
+    /** The [NOTES] since the last update as name and description, newest first. Empty on a new install. */
+    fun releaseNotes(): List<Pair<String, String>> {
+        val after = after ?: return emptyList()
+        val upTo = current ?: return emptyList()
+        return NOTES.asSequence().mapNotNull { (version, name, description) ->
+            ModVersion.parse(version)?.takeIf { it > after && it <= upTo }?.let { it to (name to description) }
+        }.sortedByDescending { it.first }.map { it.second }.toList()
+    }
+
     /** The settings new since the last update as name and description, newest first. Empty on a new install. */
     fun newSettings(): List<Pair<String, String>> = hits().mapNotNull { hit ->
         (hit.element as? ConfigEntry<*>)?.let { it.name.stripFormatting() to it.description.stripFormatting() }

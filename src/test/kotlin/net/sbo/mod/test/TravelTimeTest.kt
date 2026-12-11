@@ -9,9 +9,9 @@ class TravelTimeTest {
     @Test
     fun `flying over the Hub's hills and trees takes longer than over flat ground`() {
         // 1.02 + 0.0061 per block, plus the high ground and tree tops of the bundled Hub surface on the way
-        assertEquals(2.574653, TravelTime.defaultFlySeconds(SboVec(0.5, 77.0, -0.5), SboVec(-200.0, 70.0, 60.0)), 1e-6)
+        assertEquals(2.570963, TravelTime.defaultFlySeconds(SboVec(0.5, 77.0, -0.5), SboVec(-200.0, 70.0, 60.0)), 1e-6)
         assertEquals(2.174966, TravelTime.defaultFlySeconds(SboVec(-250.0, 130.0, 45.0), SboVec(-150.0, 72.0, -100.0)), 1e-6)
-        assertEquals(1.969155, TravelTime.defaultFlySeconds(SboVec(44.5, 119.0, 93.5), SboVec(150.0, 74.0, 40.0)), 1e-6)
+        assertEquals(1.933742, TravelTime.defaultFlySeconds(SboVec(44.5, 119.0, 93.5), SboVec(150.0, 74.0, 40.0)), 1e-6)
         assertEquals(2.406887, TravelTime.defaultFlySeconds(SboVec(-100.0, 72.0, 80.0), SboVec(-20.0, 72.0, -60.0)), 1e-6)
     }
 

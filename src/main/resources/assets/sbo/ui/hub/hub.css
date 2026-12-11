@@ -330,6 +330,9 @@ body {
 .hub-news-list { flex-grow: 1; flex-basis: 0; min-height: 0; padding-right: 4px; }
 .hub-news-item { margin-bottom: 2px; padding-left: 5px; font-size: 7px; color: var(--text-soft); border-left: 1px solid var(--accent-soft); }
 .hub-news-item:hover { color: var(--text-strong); border-left-color: var(--accent); }
+.hub-news-note { margin-bottom: 5px; }
+.hub-news-note-name { color: var(--text-strong); }
+.hub-news-note-text { margin-top: 1px; font-size: 6px; color: var(--dim); }
 .hub-news-more, .hub-news-empty { font-size: 7px; color: var(--dim); }
 .hub-news-button {
     margin-top: 6px;

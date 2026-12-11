@@ -14,7 +14,6 @@ import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.settings.categories.Burrows
-import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.collection.TimeLimitedSet
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.diana.BurrowDugEvent
@@ -51,16 +50,14 @@ object ArrowGuessBurrow {
     private const val PARTICLE_TOLERANCE = 0.005
     /** How far off the arrow a block can be per block of distance, its particles are rounded to floats. At most 0.0000044 was measured. */
     private const val MAX_LINE_ERROR = 0.00001
-    // TODO: measured with /sbodebughubscan on the live Hub and the Alpha Network (Nov 2026). Alpha's fairy forest has
-    //  grass up to x 203, so its max x is higher; on live the Hub ends at 175 and a guess past it would be over the void,
-    //  never loaded, and float at the arrow's height. Once the alpha changes are live, use the alpha bounds for both.
-    //  The rest is where burrows were ever dug, from the backend (Dec 2026): x -281..203, y 71..100, z -206..192. There is
-    //  more grass than that, down to y 41 in the crypts. The max is one more, an arrow starts and ends in a block's middle.
-    //  Before: x -283..175, y 60..105.
-    private val LIVE_HUB_BOUNDS = AABB(-282.0, 70.0, -207.0, 175.0, 101.0, 193.0)
-    private val ALPHA_HUB_BOUNDS = AABB(-282.0, 70.0, -207.0, 204.0, 101.0, 193.0)
-    /** The Hub island of the server the player is on, guesses outside of it are never valid. The min is exclusive, the max inclusive. */
-    val HUB_BOUNDS: AABB get() = if (HypixelModApi.isAlpha) ALPHA_HUB_BOUNDS else LIVE_HUB_BOUNDS
+    /**
+     * The Hub island. Guesses outside of it are never valid. The min is exclusive and the max inclusive.
+     * Measured with /sbodebughubscan (Nov 2026). The fairy forest has grass up to x 203 since the Hub update.
+     * The rest is where burrows were ever dug, from the backend (Dec 2026): x -281..203, y 71..100, z -206..192.
+     * There is more grass than that, down to y 41 in the crypts. The max is one more because an arrow starts and
+     * ends in the middle of a block. Before: x -283..175, y 60..105.
+     */
+    val HUB_BOUNDS = AABB(-282.0, 70.0, -207.0, 204.0, 101.0, 193.0)
     private val recentFoundArrows = TimeLimitedSet<RaycastUtils.Ray>(18.seconds)
     /**
      * The last arrow with no block to point at. It is drawn again and then solved again, see [onReceiveParticle]. The
