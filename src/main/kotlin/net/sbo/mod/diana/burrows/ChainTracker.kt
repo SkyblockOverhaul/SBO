@@ -128,7 +128,11 @@ object ChainTracker {
         if (currentSpadeStep != null && currentSpadeStep !in steps) spadeStep = null
     }
 
-    /** Whether the waypoint ends its chain. A Start burrow always begins a chain. */
+    /**
+     * Whether [waypoint] is the end of its chain. Burrows are often close together, so of the known burrows only the one
+     * closest to the chain end step is it, and none while an arrow guess is closer (arrows hit the burrow's block, it
+     * isn't seen yet). A start burrow is always the first of its chain, never the end.
+     */
     fun isChainEnd(waypoint: Waypoint): Boolean {
         val step = nearest(waypoint.pos)?.takeIf { it.isChainEnd } ?: return false
         if (waypoint.type != "burrow") return true
@@ -136,7 +140,7 @@ object ChainTracker {
         val distance = step.distanceTo(waypoint.pos)
         return WaypointManager.getWaypointsOfType("burrow").none {
             it.text != "Start" && step.distanceTo(it.pos) < distance
-        }
+        } && WaypointManager.getWaypointsOfType("arrow").none { step.distanceTo(it.pos) < distance }
     }
 
     /** The step of the guess at [pos], if known. */
