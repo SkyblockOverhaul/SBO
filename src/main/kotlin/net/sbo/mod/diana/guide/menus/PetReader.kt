@@ -88,10 +88,13 @@ internal object PetReader {
     )
 
     private val saved = ProfileSaved("pets.json", serializer<PetState>(), "the pets")
-    private val summonedSaved = ProfileSaved("summoned-pet-v2.json", serializer<SummonedPet>(), "the summoned pet")
+    private val summonedSaved = ProfileSaved("active-pet.json", serializer<SummonedPet>(), "the summoned pet")
 
-    /** The summoned pets of 0.8.1-beta.7 and older. They are deleted once so every pet starts as unknown. */
-    private const val OLD_SUMMONED_FILE = "summoned-pet.json"
+    /**
+     * The summoned pets of 0.8.1-beta.8 and older. They are deleted once so every pet starts as unknown. Some hold a
+     * wrong pet like BURROWS_DUG_2_482 from a tab line of another widget.
+     */
+    private val OLD_SUMMONED_FILES = listOf("summoned-pet.json", "summoned-pet-v2.json")
 
     /** The pet items seen in this session by pet uuid or "TYPE;TIER", for the icon. */
     private val stacks = HashMap<String, ItemStack>()
@@ -138,7 +141,8 @@ internal object PetReader {
     fun stack(pet: KnownPet): ItemStack? = pet.uuid?.let { stacks[it] } ?: stacks["${pet.type};${pet.tier}"]
 
     fun register() {
-        runCatching { Files.deleteIfExists(FabricLoader.getInstance().gameDir.resolve(".sbo").resolve(OLD_SUMMONED_FILE)) }
+        val sbo = FabricLoader.getInstance().gameDir.resolve(".sbo")
+        OLD_SUMMONED_FILES.forEach { runCatching { Files.deleteIfExists(sbo.resolve(it)) } }
         Register.onChatMessage(SUMMONED) { _, match -> summoned(match.groupValues[1]) }
         Register.onChatMessageCancelable(AUTOPET) { _, match ->
             summoned(match.group(1))
@@ -252,16 +256,20 @@ internal object PetReader {
 
     /**
      * The pet line of the tab list, when the player shows the pet widget. It only counts when it changed, so a line that
-     * lags behind the chat never undoes a newer summon. A change right after a chat line is left to the chat.
+     * lags behind the chat never undoes a newer summon. A change right after a chat line is left to the chat. Only a
+     * line with a pet level or "No pet selected" counts. The line after the header can be another widget like
+     * "Burrows Dug: 2,482" when the pet widget ends a column.
      */
     private fun readTab() {
         val line = TabList.formattedLineAfter(TAB_HEADER) ?: return
+        val plain = line.removeFormatting().trim()
+        if (plain != NO_PET && !LEVEL.containsMatchIn(plain)) return
         val seen = ProfileData.current to line
         if (seen == tabSeen) return
         tabSeen = seen
         val now = TimeUtil.currentTimeMillis()
         if (now - chatAt < TAB_LAG_MS) return
-        val pet = if (line.removeFormatting().trim() == NO_PET) null else petFromName(line) ?: return
+        val pet = if (plain == NO_PET) null else petFromName(line) ?: return
         summonedSaved.set(SummonedPet(pet, now))
     }
 
