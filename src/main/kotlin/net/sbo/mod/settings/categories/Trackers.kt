@@ -167,12 +167,23 @@ object Trackers : Category("Trackers") {
         }
     }
 
-    var archfiendMinPrice by ObservableEntry(
-        double(1.0) {
+    var archfiendMinPriceThousands by ObservableEntry(
+        int(1000) {
             this.name = literal("Minimum Item Price")
             this.since = "0.8.1"
             depends(notOff(::archfiendTracker))
-            this.description = literal("The Archfiend Helmet Tracker lists every item worth at least this many million coins, with how often it was doubled and deleted. 0 lists all items. The totals below always count every drop.")
+            this.description = literal("The Archfiend Helmet Tracker lists every item worth at least this many thousand coins, with how often it was doubled and deleted. 250 is 250k, 1000 is 1M and 0 lists all items. The totals below always count every drop.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
+    }
+
+    var archfiendItemCoins by ObservableEntry(
+        boolean(true) {
+            this.name = literal("Item Coins")
+            this.since = "0.8.1"
+            depends(notOff(::archfiendTracker))
+            this.description = literal("Shows in brackets how many coins the doubled and deleted drops of each item in the Archfiend Helmet Tracker are worth.")
         }
     ) { old, new ->
         if (old != new) ArchfiendTracker.updateLines()

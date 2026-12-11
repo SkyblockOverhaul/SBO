@@ -2,6 +2,8 @@ package net.sbo.mod.utils.data.cloud
 
 import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DELETED_ITEMS_KEY
 import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DOUBLED_ITEMS_KEY
+import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_GAINED_ITEMS_KEY
+import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_LOST_ITEMS_KEY
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -368,7 +370,7 @@ object CloudDiff {
     }
 
     /** The counts per item inside the items of a tracker. */
-    private val ITEM_MAPS = setOf(ARCHFIEND_DOUBLED_ITEMS_KEY, ARCHFIEND_DELETED_ITEMS_KEY)
+    private val ITEM_MAPS = setOf(ARCHFIEND_DOUBLED_ITEMS_KEY, ARCHFIEND_DELETED_ITEMS_KEY, ARCHFIEND_GAINED_ITEMS_KEY, ARCHFIEND_LOST_ITEMS_KEY)
 
     // A mayor tracker of the given year that has not counted anything yet
     private fun emptied(mayor: JsonObject, year: Int): JsonObject = mayor.deepCopy().apply {

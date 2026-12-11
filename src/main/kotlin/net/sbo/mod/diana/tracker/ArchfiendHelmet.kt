@@ -116,10 +116,12 @@ object ArchfiendHelmet {
                 it.items.ARCHFIEND_DOUBLED++
                 it.items.ARCHFIEND_GAINED += coins
                 it.items.ARCHFIEND_DOUBLED_ITEMS.merge(item, 1, Int::plus)
+                it.items.ARCHFIEND_GAINED_ITEMS.merge(item, coins) { old, new -> old + new }
             } else {
                 it.items.ARCHFIEND_DELETED++
                 it.items.ARCHFIEND_LOST += coins
                 it.items.ARCHFIEND_DELETED_ITEMS.merge(item, 1, Int::plus)
+                it.items.ARCHFIEND_LOST_ITEMS.merge(item, coins) { old, new -> old + new }
             }
         }
         DataManager.saveTrackerData()

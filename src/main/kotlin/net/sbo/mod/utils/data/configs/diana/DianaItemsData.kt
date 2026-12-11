@@ -5,6 +5,8 @@ import kotlin.reflect.full.memberProperties
 
 internal const val ARCHFIEND_DOUBLED_ITEMS_KEY = "Archfiend Doubled Items"
 internal const val ARCHFIEND_DELETED_ITEMS_KEY = "Archfiend Deleted Items"
+internal const val ARCHFIEND_GAINED_ITEMS_KEY = "Archfiend Gained Coins Per Item"
+internal const val ARCHFIEND_LOST_ITEMS_KEY = "Archfiend Lost Coins Per Item"
 
 @Suppress("PropertyName")
 data class DianaItemsData(
@@ -59,6 +61,9 @@ data class DianaItemsData(
     /** How often the Archfiend Helmet doubled and deleted each item, by the name in its message. */
     @SerializedName(ARCHFIEND_DOUBLED_ITEMS_KEY) var ARCHFIEND_DOUBLED_ITEMS: MutableMap<String, Int> = mutableMapOf(),
     @SerializedName(ARCHFIEND_DELETED_ITEMS_KEY) var ARCHFIEND_DELETED_ITEMS: MutableMap<String, Int> = mutableMapOf(),
+    /** The coins that made and cost, by item. */
+    @SerializedName(ARCHFIEND_GAINED_ITEMS_KEY) var ARCHFIEND_GAINED_ITEMS: MutableMap<String, Long> = mutableMapOf(),
+    @SerializedName(ARCHFIEND_LOST_ITEMS_KEY) var ARCHFIEND_LOST_ITEMS: MutableMap<String, Long> = mutableMapOf(),
 ) {
     /** The CoA tracker's playtime, the Diana playtime for data from before it had its own (COA_TIME -1). */
     var coaTime: Long

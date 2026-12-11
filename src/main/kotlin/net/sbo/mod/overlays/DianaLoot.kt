@@ -770,6 +770,8 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         "ARCHFIEND_LOST",
         "ARCHFIEND_DOUBLED_ITEMS",
         "ARCHFIEND_DELETED_ITEMS",
+        "ARCHFIEND_GAINED_ITEMS",
+        "ARCHFIEND_LOST_ITEMS",
     )
 
     /** Used up items (shurikens), their worth counts against the profit. */
