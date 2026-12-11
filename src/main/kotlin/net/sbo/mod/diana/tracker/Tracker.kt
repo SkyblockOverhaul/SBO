@@ -128,6 +128,7 @@ object Tracker {
         }
 
         Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! §eYou dug out a (.*?)§e!$")) { _, matchResult ->
+            if (Chat.isOwnMessage) return@onChatMessageCancelable true
             if (!(lastBurrow == BurrowType.MOB && lastSpawnedMob == "Sphinx")) lastBurrow = BurrowType.TREASURE
             when (val drop = matchResult.group(1).drop(2)) {
                 "Griffin Feather", "Mythos Fragment" -> {
@@ -140,6 +141,7 @@ object Tracker {
         }
 
         Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
+            if (Chat.isOwnMessage) return@onChatMessageCancelable true
             RareDrops.onChatDrop(matchResult.group(1))
             true
         }

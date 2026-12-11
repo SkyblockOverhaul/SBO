@@ -52,8 +52,10 @@ internal object DropAnnouncer {
 
     fun onRareDrop(item: String, showMessageOrTitle: Boolean, trackLootshare: Boolean, magicFind: Int, amount: Int = 1, actuallyRare: Boolean = true, enforceCooldown: Boolean = true) {
         val itemId = item.toItemId()
+        val ls = gotLootShareRecently() && itemId !in lootShareBlocklist
+        val trackedId = if (trackLootshare && ls) itemId + "_LS" else itemId
 
-        if (Tracker.isItemOnCooldown(itemId) && enforceCooldown) return
+        if (Tracker.isItemOnCooldown(trackedId) && enforceCooldown) return
 
         val mfPrefix = mfText(magicFind)
         val isCoG = itemId == "CROWN_OF_GREED"
@@ -74,7 +76,6 @@ internal object DropAnnouncer {
         val hidePrice = ItemPrices.getItemPrice(itemId, amount) == 0L
         val price = "§6${ItemPrices.getItemPriceFormatted(itemId, amount)} coins"
 
-        val ls = gotLootShareRecently() && itemId !in lootShareBlocklist
         val lsText = if (ls) " (LS)" else ""
 
         // -1: not counted in the message, or no separate lootshare count
@@ -119,7 +120,7 @@ internal object DropAnnouncer {
             trackMagicFind(magicFind)
         }
 
-        Tracker.trackItem(if (trackLootshare && ls) itemId + "_LS" else itemId, amount, enforceCooldown)
+        Tracker.trackItem(trackedId, amount, enforceCooldown)
     }
 
     /** The party message for a drop, the custom drop message instead if there is one. */
