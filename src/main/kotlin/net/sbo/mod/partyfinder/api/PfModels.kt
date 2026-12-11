@@ -40,7 +40,9 @@ data class Problem(
     val name: String = "",
     val stat: String = "",
     val have: JsonElement = JsonNull,
-    val need: JsonElement = JsonNull
+    val need: JsonElement = JsonNull,
+    /** Own burrows per hour without a value: how much more playtime the running event needs before it shows one. */
+    val playtimeLeftMs: Long? = null
 )
 
 // GET /pf/categories
@@ -221,8 +223,12 @@ data class MemberView(
     val reported: Map<String, ReportedStat> = emptyMap()
 )
 
+/**
+ * scope says which event the value is from. For the player's own burrows per hour without a value it is "waiting" and
+ * playtimeLeftMs says how much more playtime the running event needs.
+ */
 @Serializable
-data class ReportedStat(val scope: String = "")
+data class ReportedStat(val scope: String = "", val playtimeLeftMs: Long? = null)
 
 @Serializable
 data class CheckData(

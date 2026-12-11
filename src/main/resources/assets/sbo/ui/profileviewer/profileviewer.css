@@ -248,15 +248,15 @@
     .pv-levels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
 }
 
-/* Profile list in the profile bar with a symbol in front of Ironman, Stranded and Bingo profiles */
+/* Profile list in the profile bar with a symbol after the names of Ironman, Stranded and Bingo profiles */
 .pv-profile-pick { display: flex; flex-shrink: 0; }
 /* As high as the refresh button in the same bar */
 .pv-profile-select { min-width: 70px; height: 14px; font-size: 7px; }
-.pv-mode-ironman, .pv-mode-island, .pv-mode-bingo, .pv-mode-none {
-    padding-left: 11px;
+.pv-mode-ironman, .pv-mode-island, .pv-mode-bingo {
+    padding-right: 11px;
     background-repeat: no-repeat;
     background-size: 7px 7px;
-    background-position: 2px center;
+    background-position: right 2px center;
 }
 .pv-mode-ironman { background-image: url("sbo:ui/profileviewer/mode-ironman.svg"); }
 .pv-mode-island { background-image: url("sbo:ui/profileviewer/mode-island.svg"); }
