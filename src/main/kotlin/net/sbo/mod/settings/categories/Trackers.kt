@@ -36,6 +36,16 @@ object Trackers : Category("Trackers") {
         CUSTOM("Custom", "Your own order, set with the arrows on the lines in the inventory."),
     }
 
+    /** Order of the items in the Archfiend Helmet tracker. */
+    enum class ArchfiendSort(override val label: String, override val description: String = "") : Option {
+        PRICE_DESC("Price ↓", "Most valuable item first."),
+        PRICE_ASC("Price ↑", "Cheapest item first."),
+        AMOUNT_DESC("Amount ↓", "Most often doubled and deleted first."),
+        AMOUNT_ASC("Amount ↑", "Least often doubled and deleted first."),
+        DOUBLED("Doubled ↓", "Most often doubled first."),
+        DELETED("Deleted ↓", "Most often deleted first."),
+    }
+
     // Order of the mob and stats tracker lines
     enum class LineSort(override val label: String, override val description: String = "") : Option {
         DEFAULT("Default"),
@@ -173,6 +183,17 @@ object Trackers : Category("Trackers") {
             this.since = "0.8.1"
             depends(notOff(::archfiendTracker))
             this.description = literal("The Archfiend Helmet Tracker lists every item worth at least this many coins, with how often it was doubled and deleted. 250000 is 250k and 0 lists all items. The totals below always count every drop.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
+    }
+
+    var archfiendSort by ObservableEntry(
+        option(ArchfiendSort.PRICE_DESC) {
+            this.name = literal("Archfiend Helmet Sort")
+            this.since = "0.8.1"
+            depends(notOff(::archfiendTracker))
+            this.description = literal("Order of the items in the Archfiend Helmet Tracker. It can also be changed by clicking Sort above the tracker in the inventory.")
         }
     ) { old, new ->
         if (old != new) ArchfiendTracker.updateLines()
