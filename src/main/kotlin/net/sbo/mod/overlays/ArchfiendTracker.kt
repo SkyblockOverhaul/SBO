@@ -29,7 +29,7 @@ import net.sbo.mod.utils.overlay.onlyInHub
 
 /**
  * What the High Class Archfiend Helmet doubled and deleted and the coins that made or cost, shown while it is worn.
- * Items worth [Trackers.archfiendMinPriceThousands] get their own line, the totals of all drops are at the bottom.
+ * Items worth [Trackers.archfiendMinPriceCoins] get their own line, the totals of all drops are at the bottom.
  */
 @SboModule
 object ArchfiendTracker : DirtyFlushableOverlay() {
@@ -97,7 +97,7 @@ object ArchfiendTracker : DirtyFlushableOverlay() {
 
     /** "Chimera I: +3 (+69M) -2 (-46M)" for every item above the minimum price, the most valuable one first. */
     private fun itemLines(items: DianaItemsData): List<String> {
-        val minPrice = Trackers.archfiendMinPriceThousands * 1_000L
+        val minPrice = Trackers.archfiendMinPriceCoins
         return (items.ARCHFIEND_DOUBLED_ITEMS.keys + items.ARCHFIEND_DELETED_ITEMS.keys).asSequence()
             .map { it to ItemPrices.getItemPrice(ArchfiendHelmet.itemId(it)) }
             .filter { (_, price) -> price >= minPrice }
