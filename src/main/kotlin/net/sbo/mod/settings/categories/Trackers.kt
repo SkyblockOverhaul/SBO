@@ -72,7 +72,7 @@ object Trackers : Category("Trackers") {
 
     // The trackers with a GuiLib look, for the look settings that apply to several of them
     enum class TrackerLook(override val label: String) : Option {
-        LOOT("Loot"), MOBS("Mobs"), STATS("Stats"), COA("CoA"), CHAINS("Chains"), LOOTSHARE("Lootshare"),
+        LOOT("Loot"), MOBS("Mobs"), STATS("Stats"), COA("CoA"), CHAINS("Chains"), LOOTSHARE("Lootshare"), ARCHFIEND("Archfiend Helmet"),
     }
 
     // The box of tracker.css and coa.css, rgba(14, 14, 16, 0.78)
@@ -422,6 +422,7 @@ object Trackers : Category("Trackers") {
         CrownOfAvarice.onLookChanged()
         Chains.onLookChanged()
         LootshareParty.onLookChanged()
+        ArchfiendTracker.onLookChanged()
     }
 
     init {
