@@ -28,6 +28,7 @@ object RareMobHighlight {
         Register.onTick(4) { updateTrackedMobs() }
 
         CustomGlowCallback.EVENT.register { entity, _ ->
+            if (LynxHighlight.isHittable(entity)) return@register ARGB.opaque(RareMobs.lynxGlowColor)
             if (!RareMobs.HighlightRareMobs) return@register GlowConstants.NO_GLOW
 
             val rareMob = rareMobs[entity] ?: return@register GlowConstants.NO_GLOW
