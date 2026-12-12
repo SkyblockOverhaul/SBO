@@ -49,6 +49,11 @@ object Tools : Category("Tools") {
         this.description = literal("Fast AOTV works everywhere, not only in the hub with a Diana spade in your inventory.")
     }
 
+    var preventRiftEntry by boolean(false) {
+        this.name = literal("Prevents You From Entering The Rift")
+        this.description = literal("Prevent you from entering the rift by blocking movement and the aotv toward the portal")
+    }
+
     init {
         sub {
             this.title = "Overlays"
