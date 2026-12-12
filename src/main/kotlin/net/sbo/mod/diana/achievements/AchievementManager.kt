@@ -464,7 +464,6 @@ object AchievementManager {
         TickScheduler.sleep(2000) {
             var chimV = false
             var lootingV = false
-            var divineGift3 = false
             val player = mc.player ?: return@sleep
 
             for (slot in 0..8) {
@@ -483,13 +482,11 @@ object AchievementManager {
                 if (enchants.getIntOr("ultimate_chimera", 0) == 5) chimV = true
                 // Hypixel moved Looting to looting_new up to VII (old V is new VII), unconverted items keep the old one
                 if (enchants.getIntOr("looting_new", 0) >= 7 || enchants.getIntOr("looting", 0) >= 5) lootingV = true
-                if (enchants.getIntOr("divine_gift", 0) == 3) divineGift3 = true
             }
 
             if (chimV) unlockAchievement(52)
             if (lootingV) unlockAchievement(53)
-            if (divineGift3) unlockAchievement(54)
-            if (chimV && lootingV && divineGift3) unlockAchievement(55)
+            if (chimV && lootingV) unlockAchievement(55)
         }
     }
 
@@ -599,6 +596,7 @@ object AchievementManager {
         addAchievement(40, "Blessed by fortune", "Get a Diana drop with 180 Magic Find", "Epic", 39)
         addAchievement(41, "Greed knows no bounds", "Get a Diana drop with 210 Magic Find", "Mythic", 40)
         addAchievement(42, "The principle of luck", "Get a Diana drop with 240 Magic Find", "Divine", 41)
+        addAchievement(54, "Divine Gift V", "Obtain Divine Gift V (open /stats to update)", "Legendary", repeatable = false)
 
         // Bestiary
         addAchievement(45, "Inquisitor Slayer", "Max the Inquisitor Bestiary", "Epic", repeatable = false)
@@ -618,8 +616,7 @@ object AchievementManager {
         // Daedalus Blade
         addAchievement(52, "Daedalus Mastery: Chimera V", "Chimera V on Daedalus Blade", "Legendary", repeatable = false)
         addAchievement(53, "Daedalus Mastery: Looting VII", "Looting VII on Daedalus Blade", "Legendary", repeatable = false)
-        addAchievement(54, "Daedalus Mastery: Divine Gift III", "Divine Gift III on Daedalus Blade", "Legendary", repeatable = false)
-        addAchievement(55, "Looking Clean", "Get max Divine Gift, Chimera, Looting", "Mythic", hidden = true, repeatable = false)
+        addAchievement(55, "Looking Clean", "Get max Chimera, Looting", "Mythic", hidden = true, repeatable = false)
         addAchievement(56, "Now you can't complain", "Obtain Enderman Slayer 9", "Epic", hidden = true, repeatable = false)
 
         // Kills

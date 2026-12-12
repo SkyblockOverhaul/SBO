@@ -5,10 +5,12 @@ import kotlinx.serialization.serializer
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.MfSource
 import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.utils.TextUtil.removeFormatting
+import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
@@ -156,6 +158,11 @@ internal object StatsMenuReader {
             found[if (category != null && category != name) "$name · $category" else name] = number(value)
         }
         if (found.isEmpty()) return
+        if (stat === magicFind && found.any { (name, value) ->
+                name.substringBefore(" · ").equals("Divine Gift", ignoreCase = true) && value == 5.0
+            }) { // If we have 5 mf from divine gift
+            AchievementManager.unlockAchievement(54) // Give the divine gift achievement
+        }
         stat.update(full = true) { it.copy(sources = found, complete = true, total = found.values.sum()) }
     }
 
