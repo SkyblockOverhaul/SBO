@@ -102,6 +102,7 @@
 .tracker-row.hidden .tracker-name,
 .tracker-row.hidden .tracker-value,
 .tracker-row.hidden .tracker-extra,
+.tracker-row.hidden .tracker-coins,
 .tracker-row.hidden .tracker-price {
     color: #55575d;
     text-decoration: line-through;
@@ -166,6 +167,7 @@
 .mc-yellow { color: #ffff55; }
 .mc-dark_red { color: #aa0000; }
 .mc-aqua { color: #55ffff; }
+.mc-white { color: #ffffff; }
 
 /* Inter: smaller sizes and weights look right with it, unlike the Minecraft font */
 .tracker.inter { font-family: inter; font-size: 7px; }

@@ -1,5 +1,6 @@
 package net.sbo.mod.overlays
 
+import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.*
 import net.minecraft.world.item.ItemStack
 import net.sbo.guilib.core.dsl.NodeBuilder
@@ -144,6 +145,11 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         LootItemData("ENCHANTED_GOLD", "Enchanted Gold", BLUE),
         LootItemData("FAKE_SHURIKEN", "Shuriken", RED, negativeValue = true),
     )
+
+    private val ITEM_COLORS = LOOT_ITEMS.associate { it.id to it.color }
+
+    /** The color of the loot line of [itemId], null for items the tracker does not have. */
+    internal fun itemColor(itemId: String): ChatFormatting? = ITEM_COLORS[itemId]
 
     fun init() {
         initOverlays()

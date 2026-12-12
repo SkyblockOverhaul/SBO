@@ -6,8 +6,11 @@ import net.minecraft.ChatFormatting.BOLD
 import net.minecraft.ChatFormatting.GOLD
 import net.minecraft.ChatFormatting.GRAY
 import net.minecraft.ChatFormatting.GREEN
+import net.minecraft.ChatFormatting.LIGHT_PURPLE
 import net.minecraft.ChatFormatting.RED
+import net.minecraft.ChatFormatting.STRIKETHROUGH
 import net.minecraft.ChatFormatting.UNDERLINE
+import net.minecraft.ChatFormatting.WHITE
 import net.minecraft.ChatFormatting.YELLOW
 import net.sbo.guilib.core.dsl.NodeBuilder
 import net.sbo.guilib.core.dsl.span
@@ -17,6 +20,7 @@ import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.diana.tracker.ArchfiendHelmet
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.data.configs.diana.DianaTracker
@@ -38,7 +42,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
     extraCondition = { World.isInHub() && DianaState.hasSpade && ArchfiendHelmet.isWorn },
     exampleLines = listOf(
         OverlayTextLine("$YELLOW${BOLD}Archfiend Helmet $GRAY(Event)"),
-        OverlayTextLine("$GRAY - ${GOLD}Chimera I: $GREEN+3 $GRAY($GOLD+69M$GRAY) $RED-2 $GRAY($RED-46M$GRAY)"),
+        OverlayTextLine("$GRAY - ${LIGHT_PURPLE}Chimera I: $GREEN+3 $GRAY($GOLD+69M$GRAY) $RED-2 $GRAY($RED-46M$GRAY)"),
         OverlayTextLine("$GRAY - ${GREEN}Doubled: ${AQUA}52 $GRAY(${AQUA}52.00%$GRAY) $GOLD+30.5M"),
         OverlayTextLine("$GRAY - ${RED}Deleted: ${AQUA}48 $GRAY(${AQUA}48.00%$GRAY) $RED-12.1M"),
         OverlayTextLine("$GRAY - ${YELLOW}Profit: $GOLD+18.4M"),
@@ -116,10 +120,9 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         }
         lines += OverlayTextLine("$YELLOW${BOLD}Archfiend Helmet $GRAY(${Trackers.archfiendTracker.label})")
         items(items).forEach {
-            lines += OverlayTextLine(
-                "$GRAY - $GOLD${it.name}: $GREEN+${formatNumber(it.doubled, true)}${coins(it.gained, "$GOLD+")} " +
-                    "$RED-${formatNumber(it.deleted, true)}${coins(it.lost, "$RED-")}"
-            )
+            val text = "$GRAY - ${it.color}${it.name}: $GREEN+${formatNumber(it.doubled, true)}${coins(it.gained, "$GOLD+")} " +
+                "$RED-${formatNumber(it.deleted, true)}${coins(it.lost, "$RED-")}"
+            lines += OverlayTextLine(if (it.hidden) "$GRAY$STRIKETHROUGH${text.removeFormatting()}" else text).onClick { toggleHidden(it.key) }
         }
         lines += OverlayTextLine(line("${GREEN}Doubled", items.ARCHFIEND_DOUBLED, total) + " $GOLD+${formatNumber(items.ARCHFIEND_GAINED)}")
         lines += OverlayTextLine(line("${RED}Deleted", items.ARCHFIEND_DELETED, total) + " $RED-${formatNumber(items.ARCHFIEND_LOST)}")
@@ -127,12 +130,20 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         return lines
     }
 
-    /** What the helmet did to one item. */
-    data class Item(val name: String, val doubled: Int, val deleted: Int, val gained: Long, val lost: Long)
+    /** What the helmet did to one item, in the color it has in [DianaLoot]. */
+    data class Item(val key: String, val hidden: Boolean, val name: String, val color: ChatFormatting, val doubled: Int, val deleted: Int, val gained: Long, val lost: Long)
 
-    /** Every item above the minimum price, in the order of [Trackers.archfiendSort]. */
+    // Its own key, so hiding an item here keeps it in Diana Loot
+    private fun hideKey(item: String) = "archfiend:${ArchfiendHelmet.itemId(item)}"
+
+    /**
+     * Every item above the minimum price, in the order of [Trackers.archfiendSort].
+     * Hidden ones are only there in the inventory, to show them again.
+     */
     private fun items(items: DianaItemsData): List<Item> {
         val minPrice = Trackers.archfiendMinPriceCoins
+        val hidden = DataManager.sboData.hideTrackerLines
+        val inventory = isCraftingScreenOpen()
         fun doubled(item: String) = items.ARCHFIEND_DOUBLED_ITEMS[item] ?: 0
         fun deleted(item: String) = items.ARCHFIEND_DELETED_ITEMS[item] ?: 0
         val mostValuable = compareByDescending<Pair<String, Long>> { (_, price) -> price }
@@ -146,11 +157,12 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         }
         return (items.ARCHFIEND_DOUBLED_ITEMS.keys + items.ARCHFIEND_DELETED_ITEMS.keys).asSequence()
             .map { it to ItemPrices.getItemPrice(ArchfiendHelmet.itemId(it)) }
-            .filter { (_, price) -> price >= minPrice }
+            .filter { (item, price) -> price >= minPrice && (inventory || hideKey(item) !in hidden) }
             .sortedWith(order)
             .map { (item, _) ->
                 Item(
-                    ArchfiendHelmet.displayName(item), doubled(item), deleted(item),
+                    hideKey(item), hideKey(item) in hidden,
+                    ArchfiendHelmet.displayName(item), DianaLoot.itemColor(ArchfiendHelmet.itemId(item)) ?: WHITE, doubled(item), deleted(item),
                     items.ARCHFIEND_GAINED_ITEMS[item] ?: 0, items.ARCHFIEND_LOST_ITEMS[item] ?: 0
                 )
             }.toList()
@@ -209,12 +221,12 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
             totalRow("Deleted", RED, view.deleted, total, "-${formatNumber(view.lost)}", "tracker-coins loss")
             val profit = view.gained - view.lost
             row(Row(null, "Profit", null, (if (profit < 0) "" else "+") + formatNumber(profit), valueClass = if (profit < 0) "loss" else "profit"))
-            if (view.inventory) hint("Click the badges to change them")
+            if (view.inventory) hint("Click an item to hide it, the badges to change them")
         }
     }
 
     private fun NodeBuilder.itemRow(item: Item, showCoins: Boolean) {
-        row(Row(null, item.name, GOLD, "+${formatNumber(item.doubled, true)}", valueClass = "gain-count")) {
+        row(Row(item.key, item.name, item.color, "+${formatNumber(item.doubled, true)}", hidden = item.hidden, valueClass = "gain-count")) {
             if (showCoins) span(className = "tracker-coins") { +if (item.gained == 0L) "" else "+${formatNumber(item.gained)}" }
             span(className = "tracker-value loss-count") { +"-${formatNumber(item.deleted, true)}" }
             if (showCoins) span(className = "tracker-coins loss") { +if (item.lost == 0L) "" else "-${formatNumber(item.lost)}" }
@@ -236,7 +248,10 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
             }
             "sort" -> Trackers.archfiendSort = Trackers.archfiendSort.nextOption()
             "reset" -> DianaLoot.askResetSession()
-            else -> return
+            else -> {
+                rowId(id)?.let(::toggleHidden)
+                return
+            }
         }
         updateLines()
     }
