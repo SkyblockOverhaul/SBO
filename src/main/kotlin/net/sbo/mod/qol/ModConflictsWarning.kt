@@ -36,8 +36,8 @@ object ModConflictsWarning {
 
         if ((spadeGuess || arrowGuess) && (Burrows.arrowGuess || Spade.spadeGuess)) { // Only warn if they use our guess & skyhanni's
             val message: Component = createWarning(
-                "§6[SBO] §cIt looks like you have the guess from Skyhanni enabled. This will make your experience worse. You can disable them with ",
-                redirectToSetting("§b/sh Guess Next Burrow§c!", "/sh Guess Next Burrow")
+                "§6[SBO] §cBoth SBO and SkyHanni have burrow guessing enabled, which may cause conflicts. You can disable SkyHanni's feature with ",
+                redirectToSetting("§b/sh Guess Next Burrow§c.", "/sh Guess Next Burrow")
             )
 
             Chat.chat(message)
@@ -45,8 +45,8 @@ object ModConflictsWarning {
 
         if (rareMobs && RareMobs.shareRareMob) { // Only warn if they use our rare mobs share & skyhanni's
             val message: Component = createWarning(
-                "§6[SBO] §cIt looks like your Skyhanni is sharing mobs. This will make your experience worse. You can disable them with ",
-                redirectToSetting("§b/sh Rare Diana Mob Waypoint§c!", "/sh Rare Diana Mob Waypoint")
+                "§6[SBO] §cBoth SBO and SkyHanni have Rare Diana mob sharing enabled, which may result in duplicate messages. You can disable SkyHanni's feature with ",
+                redirectToSetting("§b/sh Rare Diana Mob Waypoint§c.", "/sh Rare Diana Mob Waypoint")
             )
 
             Chat.chat(message)
