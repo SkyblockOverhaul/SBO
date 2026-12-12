@@ -131,26 +131,15 @@ object HelpCommand {
     }
 
     private fun copyLogs() {
-        ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
-            dispatcher.register(
-                ClientCommands.literal("sbocopylogs") // Command name
-                    .executes {
-                        LogsCopier.uploadLogs("latest") // Latest log by default
-                    }
-                    .then(
-                        ClientCommands.argument("log", StringArgumentType.greedyString())
-                            .suggests { _, builder ->
-                                LogsCopier.getLogFiles().keys
-                                    .filter { it.startsWith(builder.remaining, ignoreCase = true) }
-                                    .forEach { builder.suggest(it) } // Name of the logs file
-
-                                builder.buildFuture()
-                            }
-                            .executes {
-                                LogsCopier.uploadLogs(StringArgumentType.getString(it, "log")) // Upload the logs to mclo.gs to get the link back
-                            }
-                    )
-            )
+        Register.command(
+            "sbocopylogs",
+            argName = "log",
+            completions = {
+                if (it.isEmpty()) LogsCopier.getLogFiles().keys.toList() // The last 5 logs, we shouldn't need to go further back
+                else emptyList()
+            }
+        ) { args ->
+            LogsCopier.uploadLogs(args.firstOrNull() ?: "latest") // Upload the logs to mclo.gs and give back the link to it in chat & copies it to the clipboard
         }
     }
 

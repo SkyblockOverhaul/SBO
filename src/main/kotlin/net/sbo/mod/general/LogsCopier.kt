@@ -105,7 +105,7 @@ object LogsCopier {
             put("source", "SBO")
         }
 
-        // Copy the logs link to clipboard
+        // Copy the logs link to clipboard after getting it from mclo.gs' api
         val res = Http.sendPostRequest("https://api.mclo.gs/1/log", body.toString())
         res.result { response ->
             val data = response.body?.string() ?: return@result
