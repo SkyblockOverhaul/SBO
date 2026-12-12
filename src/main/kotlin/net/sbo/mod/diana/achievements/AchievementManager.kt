@@ -616,7 +616,7 @@ object AchievementManager {
         // Daedalus Blade
         addAchievement(52, "Daedalus Mastery: Chimera V", "Chimera V on Daedalus Blade", "Legendary", repeatable = false)
         addAchievement(53, "Daedalus Mastery: Looting VII", "Looting VII on Daedalus Blade", "Legendary", repeatable = false)
-        addAchievement(55, "Looking Clean", "Get max Chimera, Looting", "Mythic", hidden = true, repeatable = false)
+        addAchievement(55, "Looking Clean", "Get both Chimera V and Looting VII on Daedalus Blade", "Mythic", hidden = true, repeatable = false)
         addAchievement(56, "Now you can't complain", "Obtain Enderman Slayer 9", "Epic", hidden = true, repeatable = false)
 
         // Kills
