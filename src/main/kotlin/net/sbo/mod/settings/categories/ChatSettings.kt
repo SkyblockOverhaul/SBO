@@ -22,6 +22,7 @@ object ChatSettings : Category("Chat") {
         LOOTSHARE("Lootshare", "Only hides the lootshare party messages of SBO users in chat. The lootshare party overlay still sees them and keeps working."),
         CHARM("Charm", "The CHARM shard messages of Diana mobs."),
         COCOON("Cocoon", "The CAUGHT cocoon messages."),
+        LYNX("Lynx TP", "The Lynx TP messages. (Your Empyrean Siamese Lynx strayed too far from it's burrow and has returned...)"),
     }
 
     /** The single messages of [HiddenMessage.SPADE]. */
