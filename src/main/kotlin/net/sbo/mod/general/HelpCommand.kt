@@ -139,7 +139,12 @@ object HelpCommand {
                 else emptyList()
             }
         ) { args ->
-            LogsCopier.uploadLogs(args.firstOrNull() ?: "latest") // Upload the logs to mclo.gs and give back the link to it in chat & copies it to the clipboard
+            Chat.clickableChat(
+                "§6[SBO] §eYour selected log file will be uploaded to mclo.gs for easier reading and sharing. The generated link will be copied to your clipboard. Anyone with the link may view your logs.",
+                "§aClick to confirm upload"
+            ) {
+                LogsCopier.uploadLogs(args.firstOrNull() ?: "latest") // Upload the logs to mclo.gs and give back the link to it in chat & copies it to the clipboard
+            }
         }
     }
 
