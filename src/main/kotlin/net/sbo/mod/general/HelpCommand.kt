@@ -54,7 +54,7 @@ object HelpCommand {
         mapOf("cmd" to "sboguide", "desc" to "Opens the Diana guide with your gear, pet rules and tips"),
         mapOf("cmd" to "sboresetcoasession", "desc" to "Resets only the CoA session tracker"),
         mapOf("cmd" to "sboresetcoaevent", "desc" to "Resets only the CoA event tracker"),
-        mapOf("cmd" to "sbocopylog", "desc" to "Copy your logs so you can easily send them on discord")
+        mapOf("cmd" to "sbocopylogs", "desc" to "Upload the selected log to mclo.gs and copy the link.")
     )
 
     fun init() {
