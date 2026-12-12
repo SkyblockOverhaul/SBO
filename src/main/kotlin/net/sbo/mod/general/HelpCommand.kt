@@ -1,5 +1,13 @@
 package net.sbo.mod.general
 
+import com.mojang.brigadier.arguments.StringArgumentType
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands
+import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.DianaDropChances
 import net.sbo.mod.guis.HubGui
@@ -7,6 +15,9 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import java.util.Locale
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.http.Http
+import net.sbo.mod.utils.http.Http.getString
+import java.nio.file.Files
 
 @SboModule
 object HelpCommand {
@@ -42,7 +53,8 @@ object HelpCommand {
         mapOf("cmd" to "sbosounds", "desc" to "Opens custom sounds setting Gui"),
         mapOf("cmd" to "sboguide", "desc" to "Opens the Diana guide with your gear, pet rules and tips"),
         mapOf("cmd" to "sboresetcoasession", "desc" to "Resets only the CoA session tracker"),
-        mapOf("cmd" to "sboresetcoaevent", "desc" to "Resets only the CoA event tracker")
+        mapOf("cmd" to "sboresetcoaevent", "desc" to "Resets only the CoA event tracker"),
+        mapOf("cmd" to "sbocopylog", "desc" to "Copy your logs so you can easily send them on discord")
     )
 
     fun init() {
@@ -54,6 +66,7 @@ object HelpCommand {
 
         dropChances()
         spawnChances()
+        copyLogs()
     }
 
     /** The griffin rarities /sbodc takes. */
@@ -116,4 +129,29 @@ object HelpCommand {
             }
         }
     }
+
+    private fun copyLogs() {
+        ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
+            dispatcher.register(
+                ClientCommands.literal("sbocopylogs") // Command name
+                    .executes {
+                        LogsCopier.uploadLogs("latest") // Latest log by default
+                    }
+                    .then(
+                        ClientCommands.argument("log", StringArgumentType.greedyString())
+                            .suggests { _, builder ->
+                                LogsCopier.getLogFiles().keys
+                                    .filter { it.startsWith(builder.remaining, ignoreCase = true) }
+                                    .forEach { builder.suggest(it) } // Name of the logs file
+
+                                builder.buildFuture()
+                            }
+                            .executes {
+                                LogsCopier.uploadLogs(StringArgumentType.getString(it, "log")) // Upload the logs to mclo.gs to get the link back
+                            }
+                    )
+            )
+        }
+    }
+
 }
