@@ -61,13 +61,13 @@ object Tracker {
     internal var lastBurrow: BurrowType = BurrowType.START
         private set
 
-    // "Minos Hunter" intentionally skipped until its tracker entry exists.
     private val shardIds = mapOf(
         "King Minos" to "KING_MINOS_SHARD",
         "Sphinx" to "SPHINX_SHARD",
         "Minotaur" to "MINOTAUR_SHARD",
         "Cretan Bull" to "CRETAN_BULL_SHARD",
         "Harpy" to "HARPY_SHARD",
+        "Minos Hunter" to "MINOS_HUNTER_SHARD",
     )
 
     internal fun isItemOnCooldown(itemId: String) = isItemOnCooldown.getOrDefault(itemId, false)

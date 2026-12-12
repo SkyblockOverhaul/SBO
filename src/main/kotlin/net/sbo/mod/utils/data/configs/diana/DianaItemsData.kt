@@ -47,6 +47,7 @@ data class DianaItemsData(
     @SerializedName("MINOTAUR_SHARD") var MINOTAUR_SHARD: Int = 0,
     @SerializedName("CRETAN_BULL_SHARD") var CRETAN_BULL_SHARD: Int = 0,
     @SerializedName("HARPY_SHARD") var HARPY_SHARD: Int = 0,
+    @SerializedName("MINOS_HUNTER_SHARD") var MINOS_HUNTER_SHARD: Int = 0,
     @SerializedName("MYTHOLOGICAL_DYE") var MYTHOLOGICAL_DYE: Int = 0,
     @SerializedName("MYTH_THE_FISH") var MYTH_THE_FISH: Int = 0,
     @SerializedName("CoA Coins") var COA_COINS: Long = 0,
@@ -88,6 +89,7 @@ internal val ITEM_COUNT_GETTERS: Map<String, (DianaItemsData) -> Int> = mapOf(
     "HILT_OF_REVELATIONS" to { it.HILT_OF_REVELATIONS }, "KING_MINOS_SHARD" to { it.KING_MINOS_SHARD },
     "SPHINX_SHARD" to { it.SPHINX_SHARD }, "MINOTAUR_SHARD" to { it.MINOTAUR_SHARD },
     "CRETAN_BULL_SHARD" to { it.CRETAN_BULL_SHARD }, "HARPY_SHARD" to { it.HARPY_SHARD },
+	"MINOS_HUNTER_SHARD" to { it.MINOS_HUNTER_SHARD },
     "MYTHOLOGICAL_DYE" to { it.MYTHOLOGICAL_DYE }, "MYTH_THE_FISH" to { it.MYTH_THE_FISH },
     "FAKE_SHURIKEN" to { it.FAKE_SHURIKEN }, "TOTAL_BURROWS" to { it.TOTAL_BURROWS }
 )
