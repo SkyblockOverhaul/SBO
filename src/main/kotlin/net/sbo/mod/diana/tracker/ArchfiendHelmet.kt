@@ -3,6 +3,7 @@ package net.sbo.mod.diana.tracker
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.overlays.ArchfiendTracker
+import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
@@ -107,10 +108,11 @@ object ArchfiendHelmet {
         return true
     }
 
-    /** Counts what the helmet did for its tracker, at the price the item has right now. */
+    /** Counts what the helmet did to a Diana drop for its tracker, at the price the item has right now. */
     private fun track(item: String, amount: Int, doubled: Boolean) {
-        if (!World.isInHub() || !DianaState.hasSpade) return
-        val coins = ItemPrices.getItemPrice(itemId(item), amount)
+        val id = itemId(item)
+        if (!World.isInHub() || !DianaState.hasSpade || !isDianaDrop(id)) return
+        val coins = ItemPrices.getItemPrice(id, amount)
         listOf(DataManager.dianaTrackerMayorData, DataManager.dianaTrackerSessionData, DataManager.dianaTrackerTotalData).forEach {
             if (doubled) {
                 it.items.ARCHFIEND_DOUBLED++
@@ -127,6 +129,9 @@ object ArchfiendHelmet {
         DataManager.saveTrackerData()
         ArchfiendTracker.updateLines()
     }
+
+    /** Other Hub mobs drop things as well, like Potatoes. Minos Hunter Shards have no line in [DianaLoot] yet. */
+    private fun isDianaDrop(id: String): Boolean = DianaLoot.itemColor(id) != null || id == "MINOS_HUNTER_SHARD"
 
     /** How the tracker shows an item of the helmet's message, a book by its enchant. */
     internal fun displayName(item: String): String = book.find(item)?.groupValues?.get(1) ?: item
