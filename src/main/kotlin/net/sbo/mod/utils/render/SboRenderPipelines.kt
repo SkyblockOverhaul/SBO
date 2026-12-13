@@ -15,6 +15,9 @@ import com.mojang.blaze3d.platform.CompareOp
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
 import net.minecraft.client.renderer.BindGroupLayouts
 import net.minecraft.client.renderer.RenderPipelines
+//#if MC > 26.2
+//$$ import net.minecraft.client.renderer.oit.OitPipelineSet
+//#endif
 import net.sbo.mod.SBO
 
 /** Add new pipelines to [net.sbo.mod.compat.IrisCompatibility] */
@@ -47,4 +50,17 @@ object SboRenderPipelines {
             .withCull(false)
             .build()
     )
+
+    //#if MC > 26.2
+    //$$ /**
+    //$$  * OIT pipelines for [QUADS_THROUGH_WALLS].
+    //$$  * With Improved Transparency on, 26.3 draws every blended custom geometry in the OIT phase.
+    //$$  * A render type without OIT pipelines crashes the game there.
+    //$$  */
+    //$$ val OIT_QUADS_THROUGH_WALLS: OitPipelineSet = RenderPipelines.register(
+    //$$     OitPipelineSet.builder("sbo_quads_through_walls", RenderPipeline.builder(RenderPipelines.OIT_DEBUG_FILLED_SNIPPET))
+    //$$         .withoutDepthTest()
+    //$$         .build()
+    //$$ )
+    //#endif
 }

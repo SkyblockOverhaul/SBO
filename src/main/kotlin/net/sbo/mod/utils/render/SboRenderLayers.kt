@@ -14,6 +14,9 @@ object SboRenderLayers {
         "sbo/quads_through_walls",
         RenderSetup.builder(SboRenderPipelines.QUADS_THROUGH_WALLS)
             .sortOnUpload()
+            //#if MC > 26.2
+            //$$ .setOitPipelines(SboRenderPipelines.OIT_QUADS_THROUGH_WALLS)
+            //#endif
             .createRenderSetup()
     )
 }
