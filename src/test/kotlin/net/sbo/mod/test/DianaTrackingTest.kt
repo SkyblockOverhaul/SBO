@@ -23,14 +23,13 @@ import java.util.concurrent.TimeUnit
 
 class DianaTrackingTest {
     @Test
-    fun rareMobCountersFilterSpawnsWithAKnownPet() {
+    fun rareMobCountersFilterSpawnsWithALowGriffin() {
         val stats = DianaStatsData(
             mobsSinceInq = 1, mobsSinceSphinx = 1, mobsSinceManti = 1, mobsSinceKing = 1,
             b2bInq = true, b2bSphinx = true, b2bManti = true, b2bKing = true,
             champsSinceRelic = 5, kingSinceWool = 3,
         )
         val before = stats.copy()
-        RareMobs.countMob(stats, KnownPet("TIGER", "MYTHIC"))
         for (tier in listOf("COMMON", "UNCOMMON", "RARE", "EPIC")) {
             RareMobs.countMob(stats, KnownPet("GRIFFIN", tier))
         }
@@ -48,28 +47,30 @@ class DianaTrackingTest {
     }
 
     @Test
-    fun rareMobCountersCountEverySpawnWhenPetIsUnknown() {
-        val stats = DianaStatsData(
-            mobsSinceInq = 1, mobsSinceSphinx = 1, mobsSinceManti = 1, mobsSinceKing = 1,
-            b2bInq = true, b2bSphinx = true, b2bManti = true, b2bKing = true,
-            champsSinceRelic = 5, kingSinceWool = 3,
-        )
-        val before = stats.copy()
-        RareMobs.countMob(stats, null)
-        assertEquals(
-            before.copy(
-                mobsSinceInq = 2, mobsSinceSphinx = 2, mobsSinceManti = 2, mobsSinceKing = 2,
-                b2bInq = false, b2bSphinx = false, b2bManti = false, b2bKing = false,
-            ),
-            stats,
-        )
+    fun rareMobCountersCountEverySpawnWhenPetIsUnknownOrNoGriffin() {
+        for (pet in listOf(null, KnownPet("GOLDEN_DRAGON", "LEGENDARY"), KnownPet("TIGER", "MYTHIC"))) {
+            val stats = DianaStatsData(
+                mobsSinceInq = 1, mobsSinceSphinx = 1, mobsSinceManti = 1, mobsSinceKing = 1,
+                b2bInq = true, b2bSphinx = true, b2bManti = true, b2bKing = true,
+                champsSinceRelic = 5, kingSinceWool = 3,
+            )
+            val before = stats.copy()
+            RareMobs.countMob(stats, pet)
+            assertEquals(
+                before.copy(
+                    mobsSinceInq = 2, mobsSinceSphinx = 2, mobsSinceManti = 2, mobsSinceKing = 2,
+                    b2bInq = false, b2bSphinx = false, b2bManti = false, b2bKing = false,
+                ),
+                stats,
+            )
+        }
     }
 
     @Test
-    fun confirmedRareSpawnCountsTowardItsStreakEvenWithAStalePet() {
+    fun confirmedRareSpawnCountsTowardItsStreakEvenWithALowGriffin() {
         val stats = DianaStatsData(b2bKing = true)
         val before = stats.copy()
-        RareMobs.countMob(stats, KnownPet("TIGER", "MYTHIC"), spawnedMob = "King Minos")
+        RareMobs.countMob(stats, KnownPet("GRIFFIN", "EPIC"), spawnedMob = "King Minos")
         assertEquals(before.copy(mobsSinceKing = 1), stats)
     }
 
