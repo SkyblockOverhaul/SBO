@@ -1,9 +1,9 @@
 package net.sbo.mod.guis.events
 
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.span
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.span
 import net.sbo.mod.utils.data.configs.diana.DianaTracker
 import java.util.Locale
 import kotlin.math.abs

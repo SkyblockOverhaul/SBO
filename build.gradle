@@ -407,7 +407,7 @@ tasks.named("processResources", ProcessResources) {
             java_version_major: Integer.parseInt(versionedProperty("java.version")),
             hm_api_version: versionedProperty("hmapi.version"),
             render_chest_version: versionedProperty("renderchest.version"),
-            guilib_version: project.property("guilib.version"),
+            weaveui_version: project.property("weaveui.version"),
             modmenu_version: versionedProperty("modmenu.version")
     ])
 
@@ -434,8 +434,8 @@ dependencies {
 
     ksp(project(":event-processor"))
 
-    // GuiLib (see settings.gradle for building it from a local checkout).
-    implementation(include("net.sbo:guilib-$mcProject:${project.property('guilib.version')}"))
+    // WeaveUI (see settings.gradle for building it from a local checkout).
+    implementation(include("net.sbo:weaveui-$mcProject:${project.property('weaveui.version')}"))
 
     implementation(include("net.azureaaron:hm-api:${versionedProperty('hmapi.version')}"))
     implementation(include("net.azureaaron:render-chest:${versionedProperty('renderchest.version')}"))

@@ -58,39 +58,39 @@ body {
     --tint: rgba(255, 255, 255, 0.06);
     --tint-strong: rgba(255, 255, 255, 0.08);
     --star: #f0b232;
-    /* GuiLib's own controls, menus, tooltips and toasts in the theme colors */
-    --guilib-text: var(--text);
-    --guilib-text-strong: var(--text-strong);
-    --guilib-text-secondary: var(--text-soft);
-    --guilib-text-muted: var(--subtle);
-    --guilib-text-subtle: var(--dim);
-    --guilib-accent: var(--accent);
-    --guilib-accent-soft: var(--accent-soft);
-    --guilib-on-accent: var(--accent-text);
-    --guilib-surface: var(--menu);
-    --guilib-surface-2: var(--input-bg);
-    --guilib-surface-3: var(--popup);
-    --guilib-highlight: var(--highlight);
-    --guilib-tint: var(--tint);
-    --guilib-tint-strong: var(--tint-strong);
-    --guilib-backdrop: var(--backdrop);
-    --guilib-border: var(--input-border);
-    --guilib-border-hover: var(--input-border-hover);
-    --guilib-border-strong: var(--dim);
-    --guilib-border-subtle: var(--border);
-    --guilib-focus: var(--text-strong);
-    --guilib-button: var(--control);
-    --guilib-button-hover: var(--control-hover);
-    --guilib-button-active: var(--control-active);
-    --guilib-button-border: var(--control-border);
-    --guilib-track: var(--disabled);
-    --guilib-track-border: var(--input-border-hover);
-    --guilib-success: var(--toast-success);
-    --guilib-warning: var(--toast-warning);
-    --guilib-danger: var(--toast-error);
-    --guilib-danger-text: var(--menu-danger);
-    --guilib-scrollbar-thumb: var(--scrollbar-thumb);
-    --guilib-scrollbar-track: var(--scrollbar-track);
+    /* WeaveUI's own controls, menus, tooltips and toasts in the theme colors */
+    --weaveui-text: var(--text);
+    --weaveui-text-strong: var(--text-strong);
+    --weaveui-text-secondary: var(--text-soft);
+    --weaveui-text-muted: var(--subtle);
+    --weaveui-text-subtle: var(--dim);
+    --weaveui-accent: var(--accent);
+    --weaveui-accent-soft: var(--accent-soft);
+    --weaveui-on-accent: var(--accent-text);
+    --weaveui-surface: var(--menu);
+    --weaveui-surface-2: var(--input-bg);
+    --weaveui-surface-3: var(--popup);
+    --weaveui-highlight: var(--highlight);
+    --weaveui-tint: var(--tint);
+    --weaveui-tint-strong: var(--tint-strong);
+    --weaveui-backdrop: var(--backdrop);
+    --weaveui-border: var(--input-border);
+    --weaveui-border-hover: var(--input-border-hover);
+    --weaveui-border-strong: var(--dim);
+    --weaveui-border-subtle: var(--border);
+    --weaveui-focus: var(--text-strong);
+    --weaveui-button: var(--control);
+    --weaveui-button-hover: var(--control-hover);
+    --weaveui-button-active: var(--control-active);
+    --weaveui-button-border: var(--control-border);
+    --weaveui-track: var(--disabled);
+    --weaveui-track-border: var(--input-border-hover);
+    --weaveui-success: var(--toast-success);
+    --weaveui-warning: var(--toast-warning);
+    --weaveui-danger: var(--toast-error);
+    --weaveui-danger-text: var(--menu-danger);
+    --weaveui-scrollbar-thumb: var(--scrollbar-thumb);
+    --weaveui-scrollbar-track: var(--scrollbar-track);
     color: var(--text);
 }
 
@@ -273,9 +273,9 @@ body {
 .cfg-row-option-of { color: var(--subtle); }
 .cfg-row-control { display: flex; align-items: center; justify-content: flex-end; gap: 4px; flex-shrink: 0; max-width: 55%; }
 /* A clicked switch keeps its normal border. The white one shows only while the mouse is on the switch itself. */
-.cfg-row .guilib-switch { --guilib-focus: var(--guilib-track-border); }
-.cfg-row .guilib-switch.checked { --guilib-focus: var(--guilib-control-accent, var(--guilib-accent)); }
-.cfg-row .guilib-switch:hover .guilib-switch-track { border-color: var(--text-strong); }
+.cfg-row .weaveui-switch { --weaveui-focus: var(--weaveui-track-border); }
+.cfg-row .weaveui-switch.checked { --weaveui-focus: var(--weaveui-control-accent, var(--weaveui-accent)); }
+.cfg-row .weaveui-switch:hover .weaveui-switch-track { border-color: var(--text-strong); }
 /* A category page: every group is a title and a grid of its features. Their options are in the panel. */
 .cfg-group { margin-top: 8px; }
 .cfg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
@@ -311,8 +311,8 @@ body {
  * A tile is too narrow for the swatch and the hex code, the name ran under the field. Tiles show the swatch only,
  * the picker that opens on a click shows the hex code.
  */
-.cfg-tile.color .guilib-color-hex { display: none; }
-.cfg-tile.color .guilib-color-input { padding: 2px 3px; }
+.cfg-tile.color .weaveui-color-hex { display: none; }
+.cfg-tile.color .weaveui-color-input { padding: 2px 3px; }
 /* The field holds the slider and its value. The slider takes what the value leaves. */
 .cfg-tile .cfg-slider-field { width: 140px; }
 /* A recommended feature says so in gold while it is off */
@@ -329,9 +329,9 @@ body {
 .cfg-row.off .cfg-row-control { opacity: 0.6; }
 .cfg-tile.off .cfg-row-control { opacity: 0.6; }
 .cfg-row-recommended { font-size: 7px; color: var(--star); }
-.cfg-tile .guilib-switch { --guilib-focus: var(--guilib-track-border); }
-.cfg-tile .guilib-switch.checked { --guilib-focus: var(--guilib-control-accent, var(--guilib-accent)); }
-.cfg-tile .guilib-switch:hover .guilib-switch-track { border-color: var(--text-strong); }
+.cfg-tile .weaveui-switch { --weaveui-focus: var(--weaveui-track-border); }
+.cfg-tile .weaveui-switch.checked { --weaveui-focus: var(--weaveui-control-accent, var(--weaveui-accent)); }
+.cfg-tile .weaveui-switch:hover .weaveui-switch-track { border-color: var(--text-strong); }
 
 /* The panel on the right: the picked or hovered setting with its options */
 .cfg-details {
@@ -492,8 +492,8 @@ body {
 .cfg-diff { max-height: 45vh; }
 .cfg-diff-count { flex-grow: 1; color: var(--text-strong); font-weight: bold; }
 .cfg-diff-area { margin-bottom: 3px; border: 1px solid var(--border); border-radius: 4px; background-color: var(--card); }
-.cfg-diff-area .guilib-details-summary { padding: 3px 6px; }
-.cfg-diff-area .guilib-details-title { display: flex; flex-grow: 1; align-items: center; gap: 5px; }
+.cfg-diff-area .weaveui-details-summary { padding: 3px 6px; }
+.cfg-diff-area .weaveui-details-title { display: flex; flex-grow: 1; align-items: center; gap: 5px; }
 .cfg-diff-area-title { color: var(--text-strong); }
 .cfg-diff-area-count { padding: 0 4px; border-radius: 3px; background-color: var(--tint); color: var(--subtle); font-size: 7px; }
 .cfg-diff-area-taken { color: var(--title); font-size: 7px; }
@@ -511,7 +511,7 @@ body {
 .cfg-diff-columns:hover { background-color: transparent; }
 .cfg-diff-label { color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Both choices as wide as the Now and preset head above them */
-.cfg-diff-pick .guilib-segment { width: 70px; min-width: 70px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; font-size: 7px; }
+.cfg-diff-pick .weaveui-segment { width: 70px; min-width: 70px; max-width: 70px; overflow: hidden; text-overflow: ellipsis; font-size: 7px; }
 .cfg-diff-pick-head { display: flex; gap: 2px; padding: 0 3px; }
 .cfg-diff-pick-head span { width: 86px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cfg-preset-bulk { display: flex; align-items: center; gap: 4px; }
@@ -519,23 +519,23 @@ body {
 /* Copy Code: every category with a tick, Pick opens its sections */
 .cfg-share { max-height: 45vh; padding: 2px 4px; background-color: var(--panel); border: 1px solid var(--border); border-radius: 4px; }
 .cfg-share-category { display: flex; align-items: center; gap: 4px; padding: 2px 0; border-bottom: 1px solid var(--border); }
-.cfg-share-category .guilib-checkbox { flex-grow: 1; min-width: 0; color: var(--text-strong); }
+.cfg-share-category .weaveui-checkbox { flex-grow: 1; min-width: 0; color: var(--text-strong); }
 .cfg-share-count { color: var(--dim); font-size: 7px; }
 .cfg-share-part { padding: 1px 0 1px 10px; }
-.cfg-share-part .guilib-checkbox { color: var(--text-soft); font-size: 7px; }
+.cfg-share-part .weaveui-checkbox { color: var(--text-soft); font-size: 7px; }
 .cfg-details-since { margin-top: 4px; color: var(--dim); font-size: 7px; }
 .cfg-row.subsetting { margin-left: 10px; border-left-color: var(--border); border-radius: 0 3px 3px 0; }
 
 .cfg-select { min-width: 90px; max-width: 160px; }
-.cfg-select .guilib-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cfg-select .weaveui-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cfg-slider { width: 120px; }
 /* A slider and its value, the value turns into a field on click. The slider takes what the value leaves. */
 .cfg-slider-field { display: flex; align-items: center; gap: 4px; width: 150px; }
 .cfg-slider-field .cfg-slider { flex-grow: 1; width: auto; min-width: 0; }
-.cfg-slider-value { min-width: 22px; text-align: right; color: var(--guilib-text-muted); white-space: nowrap; cursor: text; border-bottom: 1px dashed transparent; }
+.cfg-slider-value { min-width: 22px; text-align: right; color: var(--weaveui-text-muted); white-space: nowrap; cursor: text; border-bottom: 1px dashed transparent; }
 .cfg-slider-value:hover { color: var(--text-strong); border-bottom-color: var(--dim); }
 .cfg-slider-input { width: 32px; min-width: 0; padding: 0 2px; text-align: right; }
-.guilib-slider-value { min-width: 22px; text-align: right; }
+.weaveui-slider-value { min-width: 22px; text-align: right; }
 .cfg-number { width: 90px; }
 .cfg-text { width: 160px; }
 .cfg-button { padding: 1px 8px; }
@@ -587,13 +587,13 @@ body {
 .cfg-result-category { margin: 6px 0 2px 0; padding: 0 4px 2px 4px; font-size: 8px; color: var(--title); border-bottom: 1px solid var(--border); }
 .cfg-empty { margin: 30px 0; text-align: center; color: var(--muted); }
 
-.guilib-select-menu {
+.weaveui-select-menu {
     scrollbar-color: transparent transparent;
     transition: scrollbar-color 300ms ease 600ms;
 }
 
 /*noinspection CssInvalidPseudoSelector*/
-.guilib-select-menu:scrolling, .guilib-select-menu:hover {
+.weaveui-select-menu:scrolling, .weaveui-select-menu:hover {
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     transition: scrollbar-color 120ms;
 }

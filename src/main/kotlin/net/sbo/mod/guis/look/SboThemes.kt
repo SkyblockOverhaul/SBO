@@ -253,7 +253,7 @@ object SboThemes {
         }
     }
 
-    // SBO's own CSS to look up classes, by file name in the reference folder; GuiLib's ua.css styles the plain elements
+    // SBO's own CSS to look up classes, by file name in the reference folder; WeaveUI's ua.css styles the plain elements
     private val REFERENCE = mapOf(
         "themes.css" to "/assets/sbo/ui/themes/themes.css",
         "hub.css" to "/assets/sbo/ui/hub/hub.css",
@@ -265,7 +265,7 @@ object SboThemes {
         "sounds.css" to "/assets/sbo/ui/sounds/sounds.css",
         "cloud.css" to "/assets/sbo/ui/cloud/cloud.css",
         "customizer.css" to "/assets/sbo/ui/customizer/customizer.css",
-        "elements.css" to "/assets/guilib/css/ua.css"
+        "elements.css" to "/assets/weaveui/css/ua.css"
     )
 
     /**

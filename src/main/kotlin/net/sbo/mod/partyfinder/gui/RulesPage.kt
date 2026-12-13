@@ -1,13 +1,13 @@
 package net.sbo.mod.partyfinder.gui
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h3
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.span
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.b
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h3
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.span
 import net.sbo.mod.partyfinder.ProblemText
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.RulesData
@@ -29,7 +29,7 @@ internal val RulesPage = component<Unit>("RulesPage") {
             button(onClick = { attempt++ }) { +"Try again" }
         }
         null -> message("Loading the rules...")
-        else -> scroll(className = "pf-form pf-rules guilib-autohide") {
+        else -> scroll(className = "pf-form pf-rules weaveui-autohide") {
             h3(className = "pf-section") { +"Party Finder Rules" }
             p(className = "pf-hint") { +loaded.intro }
             loaded.rules.forEachIndexed { i, rule ->

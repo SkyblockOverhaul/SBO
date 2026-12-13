@@ -50,7 +50,7 @@
 * **Fabric Language Kotlin**: SBO is written in Kotlin. [Download from Modrinth](https://modrinth.com/mod/fabric-language-kotlin)
 * **Mod Menu** (optional): shows SBO in the mod list. [Download from Modrinth](https://modrinth.com/mod/modmenu)
 
-GuiLib, HM API and Render Chest are bundled with the SBO jar.
+WeaveUI, HM API and Render Chest are bundled with the SBO jar.
 
 ### Step-by-Step Installation
 

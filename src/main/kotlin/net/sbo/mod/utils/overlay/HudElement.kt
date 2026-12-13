@@ -4,7 +4,7 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.renderer.RenderPipelines
-import net.sbo.guilib.fabric.image.Images
+import net.sbo.weaveui.fabric.image.Images
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.overlayData
@@ -27,7 +27,7 @@ internal fun <T : HudElement> T.mustHaveSpade(): T = apply {
 }
 
 /**
- * Something on the HUD that /sboguis can move and scale: an [Overlay] of text lines or a [GuiLibOverlay].
+ * Something on the HUD that /sboguis can move and scale: an [Overlay] of text lines or a [WeaveUIOverlay].
  * Keeps the saved position, keeps it on the screen and runs the render conditions.
  * @property name The name of this HUD element.
  * @property x The horizontal position of this HUD element.
@@ -129,7 +129,7 @@ abstract class HudElement(
         eyeBounds = floatArrayOf(left, top, left + width, top + height)
     }
 
-    // The SVG at [src] [size] GUI px big, rasterized by GuiLib at the screen's real pixel size; [color] is its currentColor
+    // The SVG at [src] [size] GUI px big, rasterized by WeaveUI at the screen's real pixel size; [color] is its currentColor
     private fun drawIcon(drawContext: GuiGraphicsExtractor, src: String, x: Float, y: Float, size: Float, color: Int) {
         val entry = Images.entry(src) ?: return
         val pixels = Images.physical(size)
