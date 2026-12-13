@@ -833,7 +833,7 @@ private fun NodeBuilder.memberRow(
                     tooltip(content = { statInfo(id) }, className = "pf-tip", key = id) {
                         span(className = classNames("pf-stat", "estimated" to StatView.estimated(id), "missing" to (value == null || value === JsonNull))) {
                             span(className = "pf-stat-name") { +"${StatView.label(id)} " }
-                            pieces(StatView.valuePieces(id, value))
+                            pieces(StatView.valuePieces(id, value, playtimeLeftMs = member.reported[id]?.playtimeLeftMs))
                             if (lastEvent) span(className = "pf-muted") { +" (last event)" }
                         }
                     }

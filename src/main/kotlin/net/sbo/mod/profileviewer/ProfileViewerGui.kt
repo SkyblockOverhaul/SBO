@@ -505,18 +505,12 @@ object ProfileViewerGui {
             return
         }
         span(className = "pv-profile-pick", title = info) {
-            // Names without a symbol get the same gap on the left, so all names line up
-            val symbols = profile.profiles.any { it.gameMode in SYMBOL_MODES }
             select(value = profile.profileId, className = "pv-profile-select", onChange = { onProfile(it.value) }) {
                 profile.profiles.forEach { entry ->
                     option(
                         entry.id, entry.name,
                         title = GAME_MODES[entry.gameMode]?.first,
-                        className = when {
-                            entry.gameMode in SYMBOL_MODES -> "pv-mode-${entry.gameMode}"
-                            symbols -> "pv-mode-none"
-                            else -> null
-                        }
+                        className = if (entry.gameMode in SYMBOL_MODES) "pv-mode-${entry.gameMode}" else null
                     )
                 }
             }

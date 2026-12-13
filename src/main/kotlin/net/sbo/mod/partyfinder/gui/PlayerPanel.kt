@@ -45,7 +45,7 @@ internal fun NodeBuilder.playerPanel(inspected: InspectedPlayer, target: PartyTa
                             "estimated" to StatView.estimated(id),
                             "missing" to (value == null || value === JsonNull)
                         )) {
-                            pieces(StatView.valuePieces(id, value))
+                            pieces(StatView.valuePieces(id, value, playtimeLeftMs = member.reported[id]?.playtimeLeftMs))
                         }
                     }
                     if (def != null && need != null) div(className = "pf-panel-need") {

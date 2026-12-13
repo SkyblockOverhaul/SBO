@@ -112,7 +112,7 @@ private val App = component("Customizer") {
                 return
             }
             presets = book
-            draft = book.active.settings
+            draft = book.effectiveSettings(book.selectedPreset, response)
             load = Load.Ready(response)
         } else {
             if (response.code == "NOT_ELIGIBLE") SboCustomizer.rememberAccess(false)
@@ -196,7 +196,7 @@ private val App = component("Customizer") {
                 } }
                 button(disabled = saving || !edited, title = "Restore the saved preset", onClick = {
                     gradients.remove(book.selectedPreset)
-                    draft = book.active.settings
+                    draft = book.effectiveSettings(book.selectedPreset, ready.customizer)
                 }) { +"Undo" }
                 button(className = "cz-primary", disabled = saving || !(edited || unpublished), onClick = { save(settings, ready.customizer) }) {
                     +if (saving) "Saving..." else "Save"
@@ -252,7 +252,7 @@ private val App = component("Customizer") {
                     val restored = book.select(book.selectedPreset, book.active.copy(settings = book.active.settings))
                     if (!commit(restored)) return@button
                     gradients.remove(book.selectedPreset)
-                    draft = book.active.settings
+                    draft = book.effectiveSettings(book.selectedPreset, ready.customizer)
                     GuiLib.close()
                 }) { +"Discard" }
                 button(className = "cz-primary", onClick = {

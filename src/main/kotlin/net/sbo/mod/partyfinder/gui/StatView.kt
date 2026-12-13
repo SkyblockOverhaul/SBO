@@ -31,13 +31,16 @@ internal object StatView {
 
     fun label(statId: String): String = PartyCategories.stat(statId)?.label ?: statId
 
-    /** A value with its accuracy mark: "42+" for checked minimums, "~620" for estimates. [own] is the player's own value. */
-    fun value(statId: String, value: JsonElement?, own: Boolean = false): String =
-        valuePieces(statId, value, own).joinToString("") { it.text }
+    /**
+     * A value with its accuracy mark: "42+" for checked minimums, "~620" for estimates. own is the player's own value,
+     * playtimeLeftMs replaces a missing one while the event still needs playtime.
+     */
+    fun value(statId: String, value: JsonElement?, own: Boolean = false, playtimeLeftMs: Long? = null): String =
+        valuePieces(statId, value, own, playtimeLeftMs).joinToString("") { it.text }
 
     /** [value] in pieces, colored by themes with Hypixel colors. */
-    fun valuePieces(statId: String, value: JsonElement?, own: Boolean = false): List<Piece> {
-        if (value == null || value === JsonNull) return listOf(Piece(ProblemText.value(statId, value, own)))
+    fun valuePieces(statId: String, value: JsonElement?, own: Boolean = false, playtimeLeftMs: Long? = null): List<Piece> {
+        if (value == null || value === JsonNull) return listOf(Piece(ProblemText.value(statId, value, own, playtimeLeftMs)))
         val pieces = when {
             value is JsonArray && value.isNotEmpty() -> value.flatMapIndexed { i, item ->
                 val id = (item as? JsonObject)?.get("id")?.text() ?: item.text() ?: "?"
@@ -244,7 +247,7 @@ internal fun NodeBuilder.statInfo(statId: String, own: MemberView? = null) {
     }
     if (own != null) div(className = "pf-tip-own") {
         +"You: "
-        pieces(StatView.valuePieces(statId, own.stats[statId]))
+        pieces(StatView.valuePieces(statId, own.stats[statId], playtimeLeftMs = own.reported[statId]?.playtimeLeftMs))
     }
 }
 
