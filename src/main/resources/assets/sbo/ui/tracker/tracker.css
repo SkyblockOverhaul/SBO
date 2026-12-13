@@ -75,11 +75,35 @@
 .tracker-value.profit { color: #5ee08a; }
 .tracker-value.loss { color: #ff6b6b; }
 
+/* Lines with columns that line up (overlays/ScrollList.kt). The gap between columns is padding, so a click there counts too */
+.tracker-grid {
+    display: grid;
+    row-gap: 1px;
+}
+
+.tracker-cell {
+    padding-left: 4px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tracker-cell.first {
+    margin-right: 0;
+    padding-left: 0;
+    text-align: left;
+}
+
+/* Only there to make its column wide enough */
+.tracker-cell.size {
+    height: 0;
+    margin-top: -1px;
+    visibility: hidden;
+}
+
 /* The doubled and deleted columns of the Archfiend Helmet tracker */
-.tracker-value.gain-count, .tracker-value.loss-count, .tracker-coins { min-width: 16px; text-align: right; }
 .tracker-value.gain-count { color: #5ee08a; }
 .tracker-value.loss-count { color: #ff6b6b; }
-.tracker-coins { min-width: 34px; color: #ffaa00; }
+.tracker-coins { color: #ffaa00; }
 .tracker-coins.loss { color: #ff6b6b; }
 
 .tracker-extra { color: #6b6d74; }
@@ -102,8 +126,8 @@
 .tracker-row.hidden .tracker-name,
 .tracker-row.hidden .tracker-value,
 .tracker-row.hidden .tracker-extra,
-.tracker-row.hidden .tracker-coins,
-.tracker-row.hidden .tracker-price {
+.tracker-row.hidden .tracker-price,
+.tracker-cell.hidden {
     color: #55575d;
     text-decoration: line-through;
 }

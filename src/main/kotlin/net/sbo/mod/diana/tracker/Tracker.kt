@@ -149,9 +149,8 @@ object Tracker {
         }
 
         Register.onChatMessageCancelable(ArchfiendHelmet.dyeDrop, noFormatting = true) { _, matchResult ->
-            val player = matchResult.group(1).removeFormatting().lowercase().trim()
             val dye = matchResult.group(2)
-            if (player.contains(Player.getName()?.lowercase()?.trim().orEmpty())) {
+            if (ArchfiendHelmet.isDyeOf(matchResult.group(1), Player.getName())) {
                 // Other dyes are no Diana drops, they only wait for the helmet's tracker
                 ArchfiendHelmet.resolve(dye) { amount -> if (dye == ArchfiendHelmet.DYE) RareDrops.onMythologicalDye(amount) }
             }

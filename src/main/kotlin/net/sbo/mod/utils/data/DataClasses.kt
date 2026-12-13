@@ -76,7 +76,8 @@ data class CloudStatusResponse(
 @Serializable
 data class AhItemsAllResponse(
     val updatedAt: Long = 0,
-    val items: Map<String, AhItemPrice> = emptyMap()
+    /** Without a default: an error answer has no items and has to fail, an empty list is a real answer. */
+    val items: Map<String, AhItemPrice>
 )
 
 @Serializable
@@ -89,7 +90,8 @@ data class AhItemPrice(
 /** Hypixel's list of every SkyBlock item, to find an item's id by its name. */
 @Serializable
 data class HypixelItemsResponse(
-    val items: List<HypixelItem> = emptyList()
+    /** Without a default, so an error answer fails instead of counting as an empty list. */
+    val items: List<HypixelItem>
 )
 
 @Serializable

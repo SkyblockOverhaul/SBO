@@ -4,9 +4,10 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 import net.sbo.mod.SBO
-import net.sbo.mod.overlays.ArchfiendTracker
+import net.sbo.mod.diana.tracker.ArchfiendHelmet
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.settings.categories.Trackers
+import net.sbo.mod.utils.OnDemandData
 import net.sbo.mod.utils.data.AhItemsAllResponse
 import net.sbo.mod.utils.data.HypixelBazaarResponse
 import net.sbo.mod.utils.data.HypixelItem
@@ -24,17 +25,25 @@ import net.sbo.mod.utils.events.annotations.SboModule
 /** Item prices from the bazaar, the auction house and NPCs. */
 @SboModule
 object ItemPrices {
+    /** The Diana items on the AH, from /ahItems. Every player loads them. */
     @Volatile private var priceDataAh: Map<String, Long> = emptyMap()
-    // /ahItems/all allows one request per 30 minutes, so a failed load waits a bit before it tries again
-    private val AH_RETRY_NANOS = TimeUnit.MINUTES.toNanos(5)
+    private val AH_RETRY_NANOS = TimeUnit.MINUTES.toNanos(1)
     private var lastAhFetchNanos: Long? = null
     @Volatile private var priceDataBazaar: HypixelBazaarResponse? = null
 
-    /** Item ids by their plain name in lower case, from Hypixel's item list, see [mapIdsByName]. */
-    @Volatile private var idsByName: Map<String, String> = emptyMap()
-    /** Item rarities by id, like LEGENDARY. */
-    @Volatile private var tiersById: Map<String, String> = emptyMap()
-    private var lastItemsFetchNanos: Long? = null
+    // /ahItems/all allows one request per 30 minutes
+    private val ALL_AH_REFRESH_NANOS = TimeUnit.MINUTES.toNanos(30)
+    private val HELMET_RETRY_NANOS = TimeUnit.MINUTES.toNanos(5)
+    private val HELMET_GRACE_NANOS = TimeUnit.MINUTES.toNanos(30)
+
+    /** The price of every AH item, only while the Archfiend Helmet needs it, see [ArchfiendHelmet.needsPrices]. */
+    private val allAhPrices = OnDemandData(ALL_AH_REFRESH_NANOS, HELMET_RETRY_NANOS, HELMET_GRACE_NANOS, ::loadAllAhPrices)
+    /** Hypixel's item list, only while the Archfiend Helmet needs it. */
+    private val itemList = OnDemandData(null, HELMET_RETRY_NANOS, HELMET_GRACE_NANOS, ::loadItemList)
+
+    /** @property idsByName item ids by their plain name in lower case, see [mapIdsByName]
+     *  @property tiersById item rarities by id, like LEGENDARY */
+    private class ItemList(val idsByName: Map<String, String>, val tiersById: Map<String, String>)
 
     fun init() {
         Register.onTick(20 * 60 * 5) {
@@ -43,6 +52,12 @@ object ItemPrices {
 
         Register.onTick(20 * 60 * 30) {
             updateAhPrices()
+        }
+
+        Register.onTick(20) {
+            val needed = ArchfiendHelmet.needsPrices()
+            allAhPrices.update(needed)
+            itemList.update(needed)
         }
 
         // Workaround to not timeout on the first requests since there is a lot of work being done that steals CPU time from our HTTP threads during game startup. Wait after at least 1 second of virtual thread carrier threads being available, and runAsync's ForkJoinPool task queue to become empty to be able to run our task.
@@ -58,14 +73,11 @@ object ItemPrices {
     fun onWorldChange(event: WorldChangeEvent) {
         val lastFetch = lastAhFetchNanos
         if (priceDataAh.isEmpty() && (lastFetch == null || System.nanoTime() - lastFetch > AH_RETRY_NANOS)) updateAhPrices()
-        val lastItems = lastItemsFetchNanos
-        if (idsByName.isEmpty() && (lastItems == null || System.nanoTime() - lastItems > AH_RETRY_NANOS)) updateItemNames()
     }
 
     private fun updateItemPriceInfo() {
         updateBazaarPrices()
         updateAhPrices()
-        updateItemNames()
     }
 
     private fun updateBazaarPrices() {
@@ -78,43 +90,34 @@ object ItemPrices {
             }
     }
 
-    /** The average lowest BIN of the last 5 hours of every AH item, from /ahItems/all with the SBO key. */
     private fun updateAhPrices() {
         lastAhFetchNanos = System.nanoTime()
-        SboApi.ahItemsAll()
-            .toJson<AhItemsAllResponse>(true) { json ->
-                priceDataAh = json.items.mapValues { it.value.price.roundToLong() }
-                DianaLoot.updateLines()
-                ArchfiendTracker.updateLines()
-            }.error { error ->
-                SBO.logger.error("Unexpected error while fetching AH item prices from /ahItems/all, using /ahItems", error)
-                updateLegacyAhPrices()
-            }
-    }
-
-    /** The old list without a key, only the Diana items. For when there is no SBO key or /ahItems/all fails. */
-    private fun updateLegacyAhPrices() {
         SboApi.ahItems()
             .toJson<List<Map<String, Map<String, Long>>>>(true) { json ->
-                if (priceDataAh.isNotEmpty()) return@toJson
                 priceDataAh = json.asSequence().flatMap { it.entries }.associate { it.key to it.value["price"]!! }
                 DianaLoot.updateLines()
-                ArchfiendTracker.updateLines()
             }.error { error ->
                 SBO.logger.error("Unexpected error while fetching AH item prices", error)
             }
     }
 
-    /** Hypixel's item list, so a drop can be priced by the name in its chat message. Items rarely change, so once per start. */
-    private fun updateItemNames() {
-        lastItemsFetchNanos = System.nanoTime()
+    /** The average lowest BIN of the last 5 hours of every AH item, with the SBO key. */
+    private fun loadAllAhPrices(onLoaded: (Map<String, Long>) -> Unit) {
+        SboApi.ahItemsAll()
+            .toJson<AhItemsAllResponse>(true) { json ->
+                onLoaded(json.items.mapValues { it.value.price.roundToLong() })
+            }.error { error ->
+                SBO.logger.error("Unexpected error while fetching the prices of all AH items", error)
+            }
+    }
+
+    /** So a drop can be priced by the name in its chat message. */
+    private fun loadItemList(onLoaded: (ItemList) -> Unit) {
         Http.sendGetRequest("https://api.hypixel.net/v2/resources/skyblock/items")
             .toJson<HypixelItemsResponse>(true) { json ->
                 val tiers = HashMap<String, String>(json.items.size * 2)
                 json.items.forEach { item -> item.tier?.let { tiers[item.id] = it } }
-                idsByName = mapIdsByName(json.items)
-                tiersById = tiers
-                ArchfiendTracker.updateLines()
+                onLoaded(ItemList(mapIdsByName(json.items), tiers))
             }.error { error ->
                 SBO.logger.error("Unexpected error while fetching the SkyBlock item list", error)
             }
@@ -132,16 +135,16 @@ object ItemPrices {
     private fun normalizeName(name: String) = name.replace(formatting, "").trim().lowercase()
 
     /** The id of an item by its name as SkyBlock shows it, like "Enchanted Gold Ingot". Null while unknown or not loaded. */
-    fun idByName(name: String): String? = idsByName[normalizeName(name)]
+    fun idByName(name: String): String? = itemList.value?.idsByName?.get(normalizeName(name))
+
+    /** Whether [idByName] can answer. */
+    val itemListLoaded: Boolean get() = itemList.value != null
 
     /** The rarity of an item, like LEGENDARY. Null while unknown or not loaded. */
-    fun tier(id: String): String? = tiersById[id]
+    fun tier(id: String): String? = itemList.value?.tiersById?.get(id)
 
     /** Whether the bazaar has [id] under exactly that id. */
     fun bazaarHas(id: String): Boolean = priceDataBazaar?.products?.containsKey(id) == true
-
-    /** Whether the AH price list has [id]. */
-    fun ahHas(id: String): Boolean = priceDataAh.containsKey(id)
 
     /** Whether the item is sold on the bazaar. Looting 7 is, under its new id. False before the bazaar was loaded. */
     fun onBazaar(sbId: String): Boolean {
@@ -163,15 +166,33 @@ object ItemPrices {
         return apiIds.firstOrNull { it.startsWith("${kind}_") && it.replace("_", "") == joined } ?: id
     }
 
+    /** The id the bazaar has an item under. */
+    private fun bazaarId(sbId: String): String = when {
+        sbId == "CHIMERA" -> "ENCHANTMENT_ULTIMATE_CHIMERA_1"
+        sbId == "LOOTING_7" -> "ENCHANTMENT_LOOTING_7"
+        // Shards are on the bazaar, dyes on the AH
+        sbId.endsWith("_SHARD") -> shardOrDyeId(sbId, priceDataBazaar?.products?.keys.orEmpty())
+        else -> sbId
+    }
+
+    /** The AH price of an item: the Diana list first, the list of all items is only there for the Archfiend Helmet. */
+    private fun ahPrice(sbId: String): Long? {
+        fun of(prices: Map<String, Long>) = prices[if (sbId.endsWith("_DYE")) shardOrDyeId(sbId, prices.keys) else bazaarId(sbId)]
+        return of(priceDataAh) ?: allAhPrices.value?.let(::of)
+    }
+
+    /**
+     * Whether everything [getItemPrice] needs for this item is loaded, so a price of 0 means that it is worth nothing.
+     * Something on the bazaar can't be on the AH.
+     */
+    fun isPriceLoaded(sbId: String): Boolean {
+        if (Trackers.npcOnlyPrices) return true
+        if (priceDataBazaar == null) return false
+        return allAhPrices.value != null || onBazaar(bazaarId(sbId)) || sbId == "LOOTING_7" || ahPrice(sbId) != null
+    }
+
     fun getItemPrice(sbId: String, amount: Int = 1): Long {
-        val id = when {
-            sbId == "CHIMERA" -> "ENCHANTMENT_ULTIMATE_CHIMERA_1"
-            sbId == "LOOTING_7" -> "ENCHANTMENT_LOOTING_7"
-            // Shards are on the bazaar, dyes on the AH
-            sbId.endsWith("_SHARD") -> shardOrDyeId(sbId, priceDataBazaar?.products?.keys.orEmpty())
-            sbId.endsWith("_DYE") -> shardOrDyeId(sbId, priceDataAh.keys)
-            else -> sbId
-        }
+        val id = bazaarId(sbId)
 
         val products = priceDataBazaar?.products
         // Hypixel moved Looting 7 to ENCHANTMENT_LOOTING_NEW_7, the old id is a leftover without orders.
@@ -189,7 +210,7 @@ object ItemPrices {
         }
 
         // Looting 7 is bazaar only, its /ahItems entry is just for older mod versions and would override the bazaar setting
-        val ahPrice = if (sbId == "LOOTING_7") 0.0 else priceDataAh[id]?.toDouble() ?: 0.0
+        val ahPrice = if (sbId == "LOOTING_7") 0.0 else ahPrice(sbId)?.toDouble() ?: 0.0
         val npcPrice = npcSellValueMap[id]?.toDouble() ?: 0.0
 
         val preferNpc =

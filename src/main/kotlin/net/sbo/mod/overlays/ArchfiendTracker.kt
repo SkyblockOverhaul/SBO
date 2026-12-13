@@ -4,6 +4,7 @@ import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.AQUA
 import net.minecraft.ChatFormatting.BLUE
 import net.minecraft.ChatFormatting.BOLD
+import net.minecraft.ChatFormatting.DARK_GRAY
 import net.minecraft.ChatFormatting.DARK_PURPLE
 import net.minecraft.ChatFormatting.GOLD
 import net.minecraft.ChatFormatting.GRAY
@@ -15,7 +16,7 @@ import net.minecraft.ChatFormatting.UNDERLINE
 import net.minecraft.ChatFormatting.WHITE
 import net.minecraft.ChatFormatting.YELLOW
 import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.span
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.nextOption
 import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.diana.tracker.ArchfiendHelmet
@@ -91,18 +92,27 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         }
 
     private var inventoryOpen = false
+    /** There is a mouse to scroll with. */
+    private var canScroll = false
+    private val scroll = ScrollList()
 
     fun init() {
         initOverlays()
+        onScroll {
+            scroll.scroll(it, Trackers.archfiendItemLimit)
+            updateLines()
+        }
         updateLines()
 
         // Resets and profile switches change the numbers without a drop
         Register.onTick(20) { updateLines() }
-        // The buttons are only there in the inventory
+        // The buttons are only there in the inventory, the scroll hint also in the chat
         Register.onTick {
             val open = isCraftingScreenOpen()
-            if (open == inventoryOpen) return@onTick
+            val scrolls = SCREENS.any { it(mc.gui.screen()) }
+            if (open == inventoryOpen && scrolls == canScroll) return@onTick
             inventoryOpen = open
+            canScroll = scrolls
             updateLines()
         }
     }
@@ -119,15 +129,51 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
             if (Trackers.archfiendTracker == Trackers.TrackerMode.SESSION) lines += resetSession
         }
         lines += OverlayTextLine("$YELLOW${BOLD}Archfiend Helmet $GRAY(${Trackers.archfiendTracker.label})")
-        items(items).forEach {
-            val text = "$GRAY - ${it.color}${it.name}: $GREEN+${formatNumber(it.doubled, true)}${coins(it.gained, "$GOLD+")} " +
-                "$RED-${formatNumber(it.deleted, true)}${coins(it.lost, "$RED-")}"
-            lines += OverlayTextLine(if (it.hidden) "$GRAY$STRIKETHROUGH${text.removeFormatting()}" else text).onClick { toggleHidden(it.key) }
+        val all = items(items)
+        val window = window(all)
+        // As wide as the widest item of all, so nothing moves while scrolling
+        val widths = columnWidths(all.map(::legacyCells))
+        window.shown.forEach { item ->
+            val cells = legacyCells(item).map { if (item.hidden && it.isNotEmpty()) "$GRAY$STRIKETHROUGH${it.removeFormatting()}" else it }
+            lines += tableRow(cells, widths) { toggleHidden(item.key) }
         }
-        lines += OverlayTextLine(line("${GREEN}Doubled", items.ARCHFIEND_DOUBLED, total) + " $GOLD+${formatNumber(items.ARCHFIEND_GAINED)}")
-        lines += OverlayTextLine(line("${RED}Deleted", items.ARCHFIEND_DELETED, total) + " $RED-${formatNumber(items.ARCHFIEND_LOST)}")
-        lines += OverlayTextLine("$GRAY - ${YELLOW}Profit: ${if (profit < 0) "$RED" else "$GOLD+"}${formatNumber(profit)}")
+        position(window, canScroll)?.let { lines += OverlayTextLine("$DARK_GRAY   $it") }
+        val totals = listOf(
+            listOf("$GRAY - ${GREEN}Doubled:", "$AQUA${formatNumber(items.ARCHFIEND_DOUBLED, true)}", percent(items.ARCHFIEND_DOUBLED, total), "$GOLD+${formatNumber(items.ARCHFIEND_GAINED)}"),
+            listOf("$GRAY - ${RED}Deleted:", "$AQUA${formatNumber(items.ARCHFIEND_DELETED, true)}", percent(items.ARCHFIEND_DELETED, total), "$RED-${formatNumber(items.ARCHFIEND_LOST)}"),
+            listOf("$GRAY - ${YELLOW}Profit:", "", "", "${if (profit < 0) "$RED" else "$GOLD+"}${formatNumber(profit)}"),
+        )
+        val totalWidths = columnWidths(totals)
+        totals.forEach { lines += tableRow(it, totalWidths) }
         return lines
+    }
+
+    private fun window(all: List<Item>) =
+        scroll.window(all, Trackers.archfiendItemLimit, Trackers.archfiendTracker to Trackers.archfiendSort)
+
+    /** "1-10 of 31", with how to see the others where there is a mouse. Null when all items are shown. */
+    private fun position(window: ScrollList.Window<Item>, canScroll: Boolean): String? =
+        window.position?.let { if (canScroll) "$it, scroll for more" else it }
+
+    private fun legacyCells(item: Item): List<String> = listOf(
+        "$GRAY - ${item.color}${item.name}:",
+        "$GREEN+${formatNumber(item.doubled, true)}", coins(item.gained, "$GOLD+"),
+        "$RED-${formatNumber(item.deleted, true)}", coins(item.lost, "$RED-"),
+    )
+
+    /** The width of every column, with a space between them. A column without any text takes none. */
+    private fun columnWidths(rows: List<List<String>>): List<Int> {
+        if (rows.isEmpty()) return emptyList()
+        val space = mc.font.width(" ")
+        return rows.first().indices.map { i ->
+            val width = rows.maxOf { mc.font.width(it[i]) }
+            if (i == 0 || width == 0) width else width + space
+        }
+    }
+
+    /** The [cells] as one line: the name on the left, the numbers right aligned in their column. */
+    private fun tableRow(cells: List<String>, widths: List<Int>, onClick: () -> Unit = {}): List<OverlayTextLine> = cells.mapIndexed { i, text ->
+        OverlayTextLine(text, linebreak = i == cells.lastIndex, minWidth = widths[i], alignRight = i > 0).onClick(onClick)
     }
 
     /** What the helmet did to one item, in the color it has in [DianaLoot] or of its rarity. */
@@ -180,9 +226,9 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         else -> WHITE
     }
 
-    /** " (+69M)", nothing while there are no coins or the setting is off. */
+    /** "(+69M)", nothing while there are no coins or the setting is off. */
     private fun coins(amount: Long, prefix: String): String =
-        if (!Trackers.archfiendItemCoins || amount == 0L) "" else " $GRAY($prefix${formatNumber(amount)}$GRAY)"
+        if (!Trackers.archfiendItemCoins || amount == 0L) "" else "$GRAY($prefix${formatNumber(amount)}$GRAY)"
 
     data class View(
         val mode: String,
@@ -190,6 +236,10 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         val sort: String,
         val session: Boolean,
         val items: List<Item>,
+        /** Which of the items these are, see [position]. */
+        val position: String?,
+        /** The widest text of every column over all items, for [trackerGrid]. */
+        val widest: List<String>,
         val itemCoins: Boolean,
         val doubled: Int,
         val deleted: Int,
@@ -201,12 +251,16 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
     override fun view(): View {
         val mode = Trackers.archfiendTracker
         val items = data?.items ?: DianaItemsData()
+        val all = items(items)
+        val window = window(all)
         return View(
             mode = TextUtil.toTitleCase("$mode"),
             sellType = TextUtil.toTitleCase(Trackers.bazaarSettingDiana.name),
             sort = Trackers.archfiendSort.label,
             session = mode == Trackers.TrackerMode.SESSION,
-            items = items(items),
+            items = window.shown,
+            position = position(window, canScroll),
+            widest = if (window.position == null) emptyList() else widest(all.map { row(it, Trackers.archfiendItemCoins) }) { mc.font.width(it) },
             itemCoins = Trackers.archfiendItemCoins,
             doubled = items.ARCHFIEND_DOUBLED,
             deleted = items.ARCHFIEND_DELETED,
@@ -226,29 +280,42 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
                 }
                 badge(view.mode, "mode", view.inventory)
             }
-            view.items.forEach { itemRow(it, view.itemCoins) }
+            trackerGrid(view.items.map { row(it, view.itemCoins) }, view.widest)
+            view.position?.let { hint(it) }
             if (view.items.isNotEmpty()) separator()
-            val total = view.doubled + view.deleted
-            totalRow("Doubled", GREEN, view.doubled, total, "+${formatNumber(view.gained)}", "tracker-coins")
-            totalRow("Deleted", RED, view.deleted, total, "-${formatNumber(view.lost)}", "tracker-coins loss")
-            val profit = view.gained - view.lost
-            row(Row(null, "Profit", null, (if (profit < 0) "" else "+") + formatNumber(profit), valueClass = if (profit < 0) "loss" else "profit"))
+            trackerGrid(totals(view.doubled, view.deleted, view.gained, view.lost))
             if (view.inventory) hint("Click an item to hide it, the badges to change them")
         }
     }
 
-    private fun NodeBuilder.itemRow(item: Item, showCoins: Boolean) {
-        row(Row(item.key, item.name, item.color, "+${formatNumber(item.doubled, true)}", hidden = item.hidden, valueClass = "gain-count")) {
-            if (showCoins) span(className = "tracker-coins") { +if (item.gained == 0L) "" else "+${formatNumber(item.gained)}" }
-            span(className = "tracker-value loss-count") { +"-${formatNumber(item.deleted, true)}" }
-            if (showCoins) span(className = "tracker-coins loss") { +if (item.lost == 0L) "" else "-${formatNumber(item.lost)}" }
-        }
+    internal fun row(item: Item, showCoins: Boolean): GridRow = GridRow(
+        item.key,
+        listOfNotNull(
+            GridCell(item.name, nameClass(item.color)),
+            GridCell("+${formatNumber(item.doubled, true)}", "tracker-value gain-count"),
+            GridCell(if (item.gained == 0L) "" else "+${formatNumber(item.gained)}", "tracker-coins").takeIf { showCoins },
+            GridCell("-${formatNumber(item.deleted, true)}", "tracker-value loss-count"),
+            GridCell(if (item.lost == 0L) "" else "-${formatNumber(item.lost)}", "tracker-coins loss").takeIf { showCoins },
+        ),
+        item.hidden,
+    )
+
+    internal fun totals(doubled: Int, deleted: Int, gained: Long, lost: Long): List<GridRow> {
+        val total = doubled + deleted
+        val profit = gained - lost
+        fun row(name: String, color: ChatFormatting?, count: String, percent: String, coins: String, coinsClass: String) =
+            GridRow(null, listOf(GridCell(name, nameClass(color)), GridCell(count, "tracker-value"), GridCell(percent, "tracker-extra"), GridCell(coins, coinsClass)))
+        return listOf(
+            row("Doubled", GREEN, formatNumber(doubled, true), "${calcPercentOne(doubled, total)}%", "+${formatNumber(gained)}", "tracker-coins"),
+            row("Deleted", RED, formatNumber(deleted, true), "${calcPercentOne(deleted, total)}%", "-${formatNumber(lost)}", "tracker-coins loss"),
+            row("Profit", null, "", "", (if (profit < 0) "" else "+") + formatNumber(profit), if (profit < 0) "tracker-value loss" else "tracker-value profit"),
+        )
     }
 
-    private fun NodeBuilder.totalRow(name: String, color: ChatFormatting, count: Int, total: Int, coins: String, coinsClass: String) {
-        row(Row(null, name, color, formatNumber(count, true), "${calcPercentOne(count, total)}%")) {
-            span(className = coinsClass) { +coins }
-        }
+    /** The widest text of every column of [rows], measured with [width]. */
+    internal fun widest(rows: List<GridRow>, width: (String) -> Int): List<String> {
+        val columns = rows.firstOrNull()?.cells?.indices ?: return emptyList()
+        return columns.map { i -> rows.map { it.cells[i].text }.maxBy(width) }
     }
 
     override fun elementClicked(id: String) {
@@ -268,6 +335,5 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         updateLines()
     }
 
-    private fun line(name: String, count: Int, total: Int): String =
-        "$GRAY - $name: $AQUA${formatNumber(count, true)} $GRAY($AQUA${calcPercentOne(count, total)}%$GRAY)"
+    private fun percent(count: Int, total: Int): String = "$GRAY($AQUA${calcPercentOne(count, total)}%$GRAY)"
 }

@@ -161,12 +161,13 @@ internal object ProfileData {
     }
 
     /**
-     * Counters are added up. -1 means "not set" (the CoA time of old data), it only stays when no profile has a value.
+     * Counters are added up, also the ones per item inside the Archfiend Helmet's maps. -1 means "not set" (the CoA time of old data), it only stays when no profile has a value.
      */
     private fun addUp(objects: List<JsonObject>): JsonObject {
         val out = JsonObject()
         objects.flatMap { it.keySet() }.distinct().forEach { key ->
             val values = objects.mapNotNull { it.get(key) }
+            if (values.all { it is JsonObject }) return@forEach out.add(key, addUp(values.filterIsInstance<JsonObject>()))
             val numbers = values.filter { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }.map { it.asDouble }
             if (numbers.size != values.size) return@forEach out.add(key, values.first())
             val set = numbers.filter { it >= 0 }

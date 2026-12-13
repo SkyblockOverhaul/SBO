@@ -65,6 +65,12 @@ abstract class DianaOverlay<V : Any>(
         modern.tooltip(::tooltip)
     }
 
+    /** Runs [action] when the mouse wheel is turned over the tracker in the inventory or chat, up is positive. */
+    protected fun onScroll(action: (amount: Double) -> Unit) {
+        overlay.onScroll(action)
+        modern.onScroll(action)
+    }
+
     /** Called when a look setting changes: the other look takes over at the same saved position. */
     fun onLookChanged() {
         lookChanged = true

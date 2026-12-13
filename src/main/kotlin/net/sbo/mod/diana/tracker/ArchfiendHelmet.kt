@@ -2,13 +2,17 @@ package net.sbo.mod.diana.tracker
 
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.overlays.ArchfiendTracker
+import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.TrackerLock
+import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.game.ItemLookup
 import net.sbo.mod.utils.game.ItemPrices
+import net.sbo.mod.utils.http.Http
 import net.minecraft.world.item.ItemStack
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
@@ -40,6 +44,8 @@ object ArchfiendHelmet {
     // What the helmet did to a dye comes right after its broadcast and does not name it
     private val dyeMessage = Pattern.compile("^(?:Miraculously|Tragically), this item was (DOUBLED|DELETED) by their High Class Archfiend Helmet!")
 
+    private val dyePlayer = Regex("^(?:\\[[^]]*]\\s*)*(\\w+)")
+
     private val book = Regex("^Enchanted Book \\((.+)\\)$")
     private val enchantLevel = Regex("^(.+?) ([IVX]+|\\d+)$")
     private val romanValues = mapOf('I' to 1, 'V' to 5, 'X' to 10)
@@ -63,6 +69,7 @@ object ArchfiendHelmet {
             }
             if (isWorn) lastWorn = System.nanoTime()
         }
+        Register.onTick(20) { priceWaitingDrops() }
 
         Register.onChatMessageCancelable(message, noFormatting = true) { _, match ->
             // Read before finish: the matcher is reused for every message, and the drop message SBO sends there resets it
@@ -82,6 +89,19 @@ object ArchfiendHelmet {
     }
 
     internal const val DYE = "Mythological Dye"
+
+    /** Whether the player a dye broadcast names, with ranks like "[MVP+] Alice", is the one with [name]. */
+    internal fun isDyeOf(player: String, name: String?): Boolean {
+        val own = name?.trim()
+        return !own.isNullOrEmpty() && dyePlayer.find(player.removeFormatting().trim())?.groupValues?.get(1).equals(own, ignoreCase = true)
+    }
+
+    /**
+     * Whether the prices of all items are needed: while the helmet is worn, and for drops that still wait for their
+     * price. Never with the tracker off, the drops of that time get their coins once it is turned on.
+     */
+    fun needsPrices(): Boolean =
+        Trackers.archfiendTracker != Trackers.TrackerMode.OFF && (isWorn || trackedItems().any(::hasUnpriced))
 
     /**
      * Calls [onResult] with how many of a drop the player got: 2 when the helmet doubled it, 0 when it deleted it.
@@ -111,26 +131,83 @@ object ArchfiendHelmet {
 
     /**
      * Counts what the helmet did to any drop for its tracker, at the price the item has right now: bazaar, AH or NPC,
-     * whichever is highest, see [ItemPrices.getItemPrice].
+     * whichever is highest, see [ItemPrices.getItemPrice]. While that price is not loaded yet, the drop waits for it.
      */
     private fun track(item: String, amount: Int, doubled: Boolean) {
-        val id = itemId(item)
-        val coins = ItemPrices.getItemPrice(id, amount)
-        listOf(DataManager.dianaTrackerMayorData, DataManager.dianaTrackerSessionData, DataManager.dianaTrackerTotalData).forEach {
-            if (doubled) {
-                it.items.ARCHFIEND_DOUBLED++
-                it.items.ARCHFIEND_GAINED += coins
-                it.items.ARCHFIEND_DOUBLED_ITEMS.merge(item, 1, Int::plus)
-                it.items.ARCHFIEND_GAINED_ITEMS.merge(item, coins) { old, new -> old + new }
-            } else {
-                it.items.ARCHFIEND_DELETED++
-                it.items.ARCHFIEND_LOST += coins
-                it.items.ARCHFIEND_DELETED_ITEMS.merge(item, 1, Int::plus)
-                it.items.ARCHFIEND_LOST_ITEMS.merge(item, coins) { old, new -> old + new }
+        // Like every drop: an event that ended goes to the past events first
+        MayorReset.check()
+        val coins = coinsOf(item, amount)
+        TrackerLock.change {
+            listOf(DataManager.dianaTrackerMayorData, DataManager.dianaTrackerSessionData, DataManager.dianaTrackerTotalData).forEach {
+                count(it.items, item, amount, doubled, coins)
             }
+            DataManager.dianaTrackerMayorData.lastTrackedAt = Http.serverTimeMillis()
         }
         DataManager.saveTrackerData()
         ArchfiendTracker.updateLines()
+    }
+
+    /** What [amount] of an item are worth, null while the data for it is not loaded. */
+    private fun coinsOf(item: String, amount: Int): Long? {
+        if (needsItemList(item) && !ItemPrices.itemListLoaded) return null
+        val id = itemId(item)
+        return if (ItemPrices.isPriceLoaded(id)) ItemPrices.getItemPrice(id, amount) else null
+    }
+
+    /** Adds one drop to a tracker. Without [coins] its amount is kept there until [priceUnpriced] knows them. */
+    internal fun count(items: DianaItemsData, item: String, amount: Int, doubled: Boolean, coins: Long?) {
+        if (doubled) {
+            items.ARCHFIEND_DOUBLED++
+            items.ARCHFIEND_DOUBLED_ITEMS.merge(item, 1, Int::plus)
+        } else {
+            items.ARCHFIEND_DELETED++
+            items.ARCHFIEND_DELETED_ITEMS.merge(item, 1, Int::plus)
+        }
+        if (coins != null) addCoins(items, item, doubled, coins)
+        else (if (doubled) items.ARCHFIEND_DOUBLED_UNPRICED else items.ARCHFIEND_DELETED_UNPRICED).merge(item, amount, Int::plus)
+    }
+
+    private fun addCoins(items: DianaItemsData, item: String, doubled: Boolean, coins: Long) {
+        if (doubled) {
+            items.ARCHFIEND_GAINED += coins
+            items.ARCHFIEND_GAINED_ITEMS.merge(item, coins, Long::plus)
+        } else {
+            items.ARCHFIEND_LOST += coins
+            items.ARCHFIEND_LOST_ITEMS.merge(item, coins, Long::plus)
+        }
+    }
+
+    private fun hasUnpriced(items: DianaItemsData) =
+        items.ARCHFIEND_DOUBLED_UNPRICED.isNotEmpty() || items.ARCHFIEND_DELETED_UNPRICED.isNotEmpty()
+
+    /** The loaded trackers and past events. An event can end while one of its drops still waits for a price. */
+    private fun trackedItems(): List<DianaItemsData> =
+        listOf(DataManager.dianaTrackerMayorData, DataManager.dianaTrackerSessionData, DataManager.dianaTrackerTotalData).map { it.items } +
+            DataManager.pastDianaEventsData.events.map { it.items }
+
+    /**
+     * Adds the coins of drops from before the prices were loaded. They wait inside their tracker, so they stay with
+     * their event, session and profile, go away with a reset, and wait there too while another profile is loaded.
+     */
+    private fun priceWaitingDrops() {
+        val waiting = trackedItems().filter(::hasUnpriced)
+        if (waiting.isEmpty()) return
+        val changed = TrackerLock.change { waiting.count { priceUnpriced(it, ::coinsOf) } }
+        if (changed == 0) return
+        DataManager.saveTrackerData()
+        DataManager.save(DataManager::pastDianaEventsData)
+        ArchfiendTracker.updateLines()
+    }
+
+    /** True when [coinsOf] knew the coins of any waiting drop. */
+    internal fun priceUnpriced(items: DianaItemsData, coinsOf: (item: String, amount: Int) -> Long?): Boolean {
+        fun price(unpriced: MutableMap<String, Int>, doubled: Boolean): Boolean = unpriced.entries.removeIf { (item, amount) ->
+            val coins = coinsOf(item, amount) ?: return@removeIf false
+            addCoins(items, item, doubled, coins)
+            true
+        }
+        val doubled = price(items.ARCHFIEND_DOUBLED_UNPRICED, true)
+        return price(items.ARCHFIEND_DELETED_UNPRICED, false) || doubled
     }
 
     /** How the tracker shows an item of the helmet's message, a book by its enchant. */
@@ -153,6 +230,10 @@ object ArchfiendHelmet {
             else -> ItemPrices.idByName(item) ?: guess
         }
     }
+
+    /** Whether [itemId] looks the name up in Hypixel's item list. */
+    private fun needsItemList(item: String): Boolean =
+        item != "Enchanted Gold Ingot" && !item.endsWith(" Shard") && !item.endsWith(" Dye") && !book.matches(item)
 
     /** "Ultimate Wise V" is ENCHANTMENT_ULTIMATE_WISE_5. Some ultimates leave Ultimate out of their name, like Chimera. */
     private fun bookId(enchant: String): String? {

@@ -188,6 +188,18 @@ object Trackers : Category("Trackers") {
         if (old != new) ArchfiendTracker.updateLines()
     }
 
+    var archfiendItemLimit by ObservableEntry(
+        int(10) {
+            this.name = literal("Items Shown")
+            this.since = "0.8.1"
+            this.range = 1..100
+            depends(notOff(::archfiendTracker))
+            this.description = literal("How many items the Archfiend Helmet Tracker shows at once. With more items than that, scroll over the tracker in the inventory or chat to see the others.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
+    }
+
     var archfiendSort by ObservableEntry(
         option(ArchfiendSort.PRICE_DESC) {
             this.name = literal("Archfiend Helmet Sort")

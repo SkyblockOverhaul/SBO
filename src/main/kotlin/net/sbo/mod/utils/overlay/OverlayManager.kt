@@ -1,5 +1,7 @@
 package net.sbo.mod.utils.overlay
 
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
@@ -30,6 +32,13 @@ object OverlayManager {
             if (!DianaState.hasSpade) unmetRequirements = unmetRequirements or HUD_HAS_SPADE
             val editing = mc.gui.screen() is OverlayEditScreen
             overlays.fastForEach { it.updateConditions(unmetRequirements, editing) }
+        }
+
+        ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
+            if (screen is OverlayEditScreen) return@register
+            ScreenMouseEvents.allowMouseScroll(screen).register { _, mouseX, mouseY, _, amount ->
+                overlays.none { it.overlayScrolled(mouseX, mouseY, amount) }
+            }
         }
 
 //        example:
