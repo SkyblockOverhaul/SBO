@@ -98,17 +98,20 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
     private var canScroll = false
     private val scroll = ScrollList()
 
+    /**
+     * The lines are also updated every second, resets and profile switches change the numbers without a drop. And when
+     * a screen opens or closes: the buttons are only there in the inventory, the scroll hint also in the chat.
+     */
     fun init() {
         initOverlays()
         onScroll {
-            scroll.scroll(it, Trackers.archfiendItemLimit)
-            updateLines()
+            val scrolled = scroll.scroll(it, Trackers.archfiendItemLimit)
+            if (scrolled) updateLines()
+            scrolled
         }
         updateLines()
 
-        // Resets and profile switches change the numbers without a drop
         Register.onTick(20) { updateLines() }
-        // The buttons are only there in the inventory, the scroll hint also in the chat
         Register.onTick {
             val open = isCraftingScreenOpen()
             val scrolls = SCREENS.any { it(mc.gui.screen()) }
@@ -119,6 +122,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         }
     }
 
+    /** The columns are as wide as the widest item of all, so nothing moves while scrolling. */
     override fun generateLines(): List<OverlayTextLine> {
         val items = data?.items ?: return emptyList()
         val total = items.ARCHFIEND_DOUBLED + items.ARCHFIEND_DELETED
@@ -133,7 +137,6 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         lines += OverlayTextLine("$YELLOW${BOLD}Archfiend Helmet $GRAY(${Trackers.archfiendTracker.label})")
         val all = items(items)
         val window = window(all)
-        // As wide as the widest item of all, so nothing moves while scrolling
         val widths = columnWidths(all.map(::legacyCells))
         window.shown.forEach { item ->
             val cells = legacyCells(item).map { if (item.hidden && it.isNotEmpty()) "$GRAY$STRIKETHROUGH${it.removeFormatting()}" else it }
@@ -194,9 +197,11 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         }
     }
 
-    /** The [cells] as one line: the name on the left, the numbers right aligned in their column. [tooltip] shows for all of it. */
+    /**
+     * The [cells] as one line: the name on the left, the numbers right aligned in their column. [tooltip] shows for all
+     * of it. An empty cell gets a space, a line without text would ignore the mouse.
+     */
     private fun tableRow(cells: List<String>, widths: List<Int>, tooltip: String? = null, onClick: () -> Unit = {}): List<OverlayTextLine> = cells.mapIndexed { i, text ->
-        // A line without text ignores the mouse, an empty cell should not
         val line = OverlayTextLine(if (text.isEmpty() && widths[i] > 0) " " else text, linebreak = i == cells.lastIndex, minWidth = widths[i], alignRight = i > 0).onClick(onClick)
         if (tooltip == null) return@mapIndexed line
         line.onHover { drawContext, textRenderer ->
@@ -212,11 +217,11 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         val profit: Long get() = gained - lost
     }
 
-    // Its own key, so hiding an item here keeps it in Diana Loot
+    /** Its own key, so hiding an item here keeps it in Diana Loot. */
     private fun hideKey(item: String) = "archfiend:${ArchfiendHelmet.itemId(item)}"
 
     /**
-     * Every item above the minimum price, in the order of [Trackers.archfiendSort].
+     * Every item above the minimum price, in the order of [Trackers.archfiendSort]. An amount is the one its line shows.
      * Hidden ones are only there in the inventory, to show them again.
      */
     private fun items(items: DianaItemsData): List<Item> {
@@ -225,7 +230,6 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         val inventory = isCraftingScreenOpen()
         fun doubled(item: String) = items.ARCHFIEND_DOUBLED_ITEMS[item] ?: 0
         fun deleted(item: String) = items.ARCHFIEND_DELETED_ITEMS[item] ?: 0
-        // What the line shows as its amount
         fun amount(item: String) = if (Trackers.archfiendCompactLoot) doubled(item) - deleted(item) else doubled(item) + deleted(item)
         val mostValuable = compareByDescending<Pair<String, Long>> { (_, price) -> price }
         val order = when (Trackers.archfiendSort) {
@@ -284,7 +288,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         val inventory: Boolean
     )
 
-    // For the tooltip of the new look
+    /** For the tooltip of the new look. */
     private var shownItems: List<Item> = emptyList()
 
     override fun tooltip(id: String): String? {

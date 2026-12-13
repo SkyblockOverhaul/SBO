@@ -19,7 +19,7 @@ internal class OnDemandData<T : Any>(
     private var lastNeeded: Long? = null
     private var lastLoad: Long? = null
     private var lastLoadWorked = false
-    // Only the answer to the newest load counts, letting the data go makes every answer on its way too late
+    /** Only the answer to the newest load counts, letting the data go makes every answer on its way too late. */
     private var ticket = 0
 
     /** Call it regularly: loads the data when it is needed and due, and lets it go when it was not needed for a while. */
@@ -45,10 +45,13 @@ internal class OnDemandData<T : Any>(
         }
     }
 
+    /**
+     * Whether it is time for the next load. Data that was let go and is needed again only waits for [refreshNanos], the
+     * limit on how often it may load.
+     */
     private fun isDue(now: Long): Boolean {
         val last = lastLoad ?: return true
         if (!lastLoadWorked) return now - last >= retryNanos
-        // Let go and needed again: only a limit on how often it may load is left to wait for
         val wait = refreshNanos ?: return value == null
         return now - last >= wait
     }

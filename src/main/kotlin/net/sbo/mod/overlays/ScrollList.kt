@@ -8,8 +8,9 @@ import net.sbo.guilib.core.dsl.span
 /** Which part of a list that is too long for its overlay is shown. The mouse wheel moves it. */
 internal class ScrollList {
     private var first = 0
+    private var total = 0
     private var order: Any? = null
-    // Touchpads scroll by parts of a step
+    /** Touchpads scroll by parts of a step, this is what did not make a whole row yet. */
     private var rest = 0.0
 
     /** The part of [items] to show, at most [limit]. With another [order] than last time it starts at the top again. */
@@ -19,15 +20,21 @@ internal class ScrollList {
             first = 0
             rest = 0.0
         }
+        total = items.size
         first = first.coerceIn(0, (items.size - limit).coerceAtLeast(0))
         return Window(items.drop(first).take(limit), first, items.size)
     }
 
-    /** Moves the part by wheel steps of [amount], up is positive. The next [window] keeps it inside the list. */
-    fun scroll(amount: Double, limit: Int) {
+    /**
+     * Moves the part by wheel steps of [amount], up is positive. The next [window] keeps it inside the list.
+     * False when the whole list fits into [limit], there is nothing to scroll then.
+     */
+    fun scroll(amount: Double, limit: Int): Boolean {
+        if (total <= limit) return false
         rest -= amount * minOf(ROWS_PER_STEP, limit)
         first += rest.toInt()
         rest -= rest.toInt()
+        return true
     }
 
     data class Window<T>(val shown: List<T>, val first: Int, val total: Int) {

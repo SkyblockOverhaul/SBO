@@ -143,7 +143,6 @@ object Tracker {
         Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
             if (Chat.isOwnMessage) return@onChatMessageCancelable true
             val drop = matchResult.group(1)
-            // The helmet only changes mob drops, not what comes out of a burrow
             if ("You dug out" in drop) RareDrops.onChatDrop(drop) else ArchfiendHelmet.resolve(drop) { amount -> RareDrops.onChatDrop(drop, amount) }
             true
         }
@@ -151,7 +150,6 @@ object Tracker {
         Register.onChatMessageCancelable(ArchfiendHelmet.dyeDrop, noFormatting = true) { _, matchResult ->
             val dye = matchResult.group(2)
             if (ArchfiendHelmet.isDyeOf(matchResult.group(1), Player.getName())) {
-                // Other dyes are no Diana drops, they only wait for the helmet's tracker
                 ArchfiendHelmet.resolve(dye) { amount -> if (dye == ArchfiendHelmet.DYE) RareDrops.onMythologicalDye(amount) }
             }
             true

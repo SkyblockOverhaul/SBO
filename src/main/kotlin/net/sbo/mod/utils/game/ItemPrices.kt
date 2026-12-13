@@ -31,14 +31,17 @@ object ItemPrices {
     private var lastAhFetchNanos: Long? = null
     @Volatile private var priceDataBazaar: HypixelBazaarResponse? = null
 
-    // /ahItems/all allows one request per 30 minutes
+    /** /ahItems/all allows one request per 30 minutes. */
     private val ALL_AH_REFRESH_NANOS = TimeUnit.MINUTES.toNanos(30)
     private val HELMET_RETRY_NANOS = TimeUnit.MINUTES.toNanos(5)
     private val HELMET_GRACE_NANOS = TimeUnit.MINUTES.toNanos(30)
 
-    /** The price of every AH item, only while the Archfiend Helmet needs it, see [ArchfiendHelmet.needsPrices]. */
+    /**
+     * The price of every AH item, only while the Archfiend Helmet needs it, see [ArchfiendHelmet.needsPrices]. Not with
+     * NPC prices only, those come with the mod.
+     */
     private val allAhPrices = OnDemandData(ALL_AH_REFRESH_NANOS, HELMET_RETRY_NANOS, HELMET_GRACE_NANOS, ::loadAllAhPrices)
-    /** Hypixel's item list, only while the Archfiend Helmet needs it. */
+    /** Hypixel's item list, only while the Archfiend Helmet needs it. Also with NPC prices only, for the ids and colors. */
     private val itemList = OnDemandData(null, HELMET_RETRY_NANOS, HELMET_GRACE_NANOS, ::loadItemList)
 
     /** @property idsByName item ids by their plain name in lower case, see [mapIdsByName]
@@ -56,7 +59,7 @@ object ItemPrices {
 
         Register.onTick(20) {
             val needed = ArchfiendHelmet.needsPrices()
-            allAhPrices.update(needed)
+            allAhPrices.update(needed && !Trackers.npcOnlyPrices)
             itemList.update(needed)
         }
 
@@ -154,23 +157,22 @@ object ItemPrices {
 
     /**
      * The id the API lists a shard or dye under. That is SHARD_X or DYE_X for nearly all, but some items keep the word
-     * at the end, like PRISMARINE_SHARD and TENTACLE_DYE.
+     * at the end, like PRISMARINE_SHARD and TENTACLE_DYE. And the API splits some names into other words than the game:
+     * "Cinderbat Shard" is SHARD_CINDER_BAT.
      */
     internal fun shardOrDyeId(sbId: String, apiIds: Set<String>): String {
         if (sbId in apiIds) return sbId
-        val kind = sbId.substringAfterLast('_')   // "SHARD"
-        val id = "${kind}_${sbId.substringBeforeLast('_')}"   // "SHARD_WITHER"
+        val kind = sbId.substringAfterLast('_')
+        val id = "${kind}_${sbId.substringBeforeLast('_')}"
         if (id in apiIds) return id
-        // The API splits some names into other words than the game: "Cinderbat Shard" is SHARD_CINDER_BAT
         val joined = id.replace("_", "")
         return apiIds.firstOrNull { it.startsWith("${kind}_") && it.replace("_", "") == joined } ?: id
     }
 
-    /** The id the bazaar has an item under. */
+    /** The id the bazaar has an item under. Shards are there, dyes are on the AH. */
     private fun bazaarId(sbId: String): String = when {
         sbId == "CHIMERA" -> "ENCHANTMENT_ULTIMATE_CHIMERA_1"
         sbId == "LOOTING_7" -> "ENCHANTMENT_LOOTING_7"
-        // Shards are on the bazaar, dyes on the AH
         sbId.endsWith("_SHARD") -> shardOrDyeId(sbId, priceDataBazaar?.products?.keys.orEmpty())
         else -> sbId
     }

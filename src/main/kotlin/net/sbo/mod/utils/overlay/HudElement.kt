@@ -168,10 +168,13 @@ abstract class HudElement(
 
     open fun overlayClicked(mouseX: Double, mouseY: Double) {}
 
-    private var scrollAction: ((amount: Double) -> Unit)? = null
+    private var scrollAction: ((amount: Double) -> Boolean)? = null
 
-    /** Runs [action] when the mouse wheel is turned over it in one of the [allowedScreens], up is positive. */
-    fun onScroll(action: (amount: Double) -> Unit) {
+    /**
+     * Runs [action] when the mouse wheel is turned over it in one of the [allowedScreens], up is positive.
+     * It returns whether there was something to scroll, otherwise the screen below gets the wheel.
+     */
+    fun onScroll(action: (amount: Double) -> Boolean) {
         scrollAction = action
     }
 
@@ -180,8 +183,7 @@ abstract class HudElement(
         val action = scrollAction ?: return false
         if (amount == 0.0 || !World.isInSkyblock() || isCollapsed()) return false
         if (!allowedScreens.any { it(mc.gui.screen()) } || !isOverOverlay(mouseX, mouseY)) return false
-        action(amount)
-        return true
+        return action(amount)
     }
 
     fun init() {

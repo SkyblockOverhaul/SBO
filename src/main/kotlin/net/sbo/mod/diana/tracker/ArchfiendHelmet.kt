@@ -5,6 +5,8 @@ import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.ProfileData
+import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.data.TrackerLock
 import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.events.Register
@@ -41,7 +43,7 @@ object ArchfiendHelmet {
     )
     /** The broadcast of a dye drop: who got it and which dye. */
     internal val dyeDrop: Pattern = Pattern.compile("^[A-Z ]*WOW! (.*?) \\w+ an? (.+? Dye)!")
-    // What the helmet did to a dye comes right after its broadcast and does not name it
+    /** What the helmet did to a dye comes right after its broadcast and does not name it. */
     private val dyeMessage = Pattern.compile("^(?:Miraculously|Tragically), this item was (DOUBLED|DELETED) by their High Class Archfiend Helmet!")
 
     private val dyePlayer = Regex("^(?:\\[[^]]*]\\s*)*(\\w+)")
@@ -50,40 +52,51 @@ object ArchfiendHelmet {
     private val enchantLevel = Regex("^(.+?) ([IVX]+|\\d+)$")
     private val romanValues = mapOf('I' to 1, 'V' to 5, 'X' to 10)
 
-    private class WaitingDrop(val name: String, val onResult: (amount: Int) -> Unit)
+    /** Whose trackers are loaded. */
+    private data class TrackerOwner(val account: String, val profile: String, val alpha: Boolean)
 
-    private val waiting = mutableListOf<WaitingDrop>()
+    private fun trackerOwner() = TrackerOwner(SboFolder.uuid, ProfileData.current, DataManager.alphaActive)
+
+    private val waiting = WaitingDrops(::trackerOwner)
     private var lastStack: ItemStack? = null
     private var lastWorn: Long? = null
+    private var lastWornBy: TrackerOwner? = null
 
     var isWorn = false
         private set
 
+    /**
+     * The helmet's slot holds a new stack whenever the server changes it, so its item is only read then.
+     *
+     * The groups of a message are read before [WaitingDrops.finish]: the matcher is reused for every message, and the
+     * drop message SBO sends there resets it.
+     */
     fun init() {
         Register.onTick {
-            // The slot holds a new stack whenever the server changes it, so the item is only read then
             val stack = mc.player?.inventory?.getItem(HELMET_SLOT)
             if (stack !== lastStack) {
                 lastStack = stack
                 isWorn = stack != null && !stack.isEmpty && ItemLookup(stack).sbId == HELMET_ID
             }
-            if (isWorn) lastWorn = System.nanoTime()
+            if (isWorn) {
+                lastWorn = System.nanoTime()
+                lastWornBy = trackerOwner()
+            }
         }
         Register.onTick(20) { priceWaitingDrops() }
 
         Register.onChatMessageCancelable(message, noFormatting = true) { _, match ->
-            // Read before finish: the matcher is reused for every message, and the drop message SBO sends there resets it
             val doubled = match.group(1) == "DOUBLED"
             val item = match.group(2)
             val amount = match.group(3)?.replace(",", "")?.toIntOrNull() ?: 1
-            finish(doubled) { item in it }
-            track(item, amount, doubled)
+            val drop = waiting.finish(if (doubled) 2 else 0) { item in it }
+            if (drop == null || waiting.isCurrent(drop)) track(item, amount, doubled)
             true
         }
 
         Register.onChatMessageCancelable(dyeMessage, noFormatting = true) { _, match ->
             val doubled = match.group(1) == "DOUBLED"
-            finish(doubled) { it.endsWith(" Dye") }?.let { track(it, 1, doubled) }
+            waiting.finish(if (doubled) 2 else 0) { it.endsWith(" Dye") }?.let { if (waiting.isCurrent(it)) track(it.name, 1, doubled) }
             true
         }
     }
@@ -105,36 +118,28 @@ object ArchfiendHelmet {
 
     /**
      * Calls [onResult] with how many of a drop the player got: 2 when the helmet doubled it, 0 when it deleted it.
-     * Right away with 1 when the helmet is not worn.
+     * Right away with 1 when the helmet is not worn, never when another profile is loaded by then.
+     *
+     * Only for mob drops and dyes, the helmet does not change what comes out of a burrow. Dyes that are no Diana drops
+     * wait here too, for the helmet's own tracker.
      * @param drop the drop message, has the item name in it
      */
     fun resolve(drop: String, onResult: (amount: Int) -> Unit) {
         val worn = lastWorn
-        if (!isWorn && (worn == null || System.nanoTime() - worn > SWAP_NANOS)) {
+        if (!isWorn && (worn == null || System.nanoTime() - worn > SWAP_NANOS || lastWornBy != trackerOwner())) {
             onResult(1)
             return
         }
-        val waitingDrop = WaitingDrop(drop.removeFormatting(), onResult)
-        waiting += waitingDrop
-        sleep(WAIT_MS) {
-            if (waiting.remove(waitingDrop)) onResult(1)
-        }
-    }
-
-    /** Ends the wait of the first drop that [matches] and returns its name. Null when none waits. */
-    private fun finish(doubled: Boolean, matches: (String) -> Boolean): String? {
-        val drop = waiting.firstOrNull { matches(it.name) } ?: return null
-        waiting.remove(drop)
-        drop.onResult(if (doubled) 2 else 0)
-        return drop.name
+        val waitingDrop = waiting.add(drop.removeFormatting(), onResult)
+        sleep(WAIT_MS) { waiting.timeOut(waitingDrop) }
     }
 
     /**
      * Counts what the helmet did to any drop for its tracker, at the price the item has right now: bazaar, AH or NPC,
      * whichever is highest, see [ItemPrices.getItemPrice]. While that price is not loaded yet, the drop waits for it.
+     * Like for every drop, an event that ended goes to the past events first.
      */
     private fun track(item: String, amount: Int, doubled: Boolean) {
-        // Like every drop: an event that ended goes to the past events first
         MayorReset.check()
         val coins = coinsOf(item, amount)
         TrackerLock.change {
@@ -215,7 +220,8 @@ object ArchfiendHelmet {
 
     /**
      * The id [ItemPrices] knows an item of the helmet's message by. Diana drops, shards and dyes by their name, books
-     * by their enchant, everything else by Hypixel's item list.
+     * by their enchant, everything else by Hypixel's item list. Shards and dyes are X_SHARD and X_DYE here, [ItemPrices]
+     * finds the id the API has for them, like SHARD_X and DYE_X.
      */
     internal fun itemId(item: String): String {
         val enchant = book.find(item)?.groupValues?.get(1)
@@ -225,7 +231,6 @@ object ArchfiendHelmet {
             enchant == "Looting VII" || enchant == "Looting 7" -> "LOOTING_7"
             enchant != null -> bookId(enchant) ?: guess
             item == "Enchanted Gold Ingot" -> "ENCHANTED_GOLD"
-            // ItemPrices finds the id the API has for X_SHARD and X_DYE, like SHARD_X and DYE_X
             item.endsWith(" Shard") || item.endsWith(" Dye") -> guess
             else -> ItemPrices.idByName(item) ?: guess
         }
