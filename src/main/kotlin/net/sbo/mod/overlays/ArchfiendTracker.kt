@@ -2,7 +2,9 @@ package net.sbo.mod.overlays
 
 import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.AQUA
+import net.minecraft.ChatFormatting.BLUE
 import net.minecraft.ChatFormatting.BOLD
+import net.minecraft.ChatFormatting.DARK_PURPLE
 import net.minecraft.ChatFormatting.GOLD
 import net.minecraft.ChatFormatting.GRAY
 import net.minecraft.ChatFormatting.GREEN
@@ -15,7 +17,6 @@ import net.minecraft.ChatFormatting.YELLOW
 import net.sbo.guilib.core.dsl.NodeBuilder
 import net.sbo.guilib.core.dsl.span
 import net.sbo.mod.config.nextOption
-import net.sbo.mod.diana.DianaState
 import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.diana.tracker.ArchfiendHelmet
 import net.sbo.mod.settings.categories.Trackers
@@ -27,7 +28,6 @@ import net.sbo.mod.utils.data.configs.diana.DianaTracker
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.game.ItemPrices
-import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import net.sbo.mod.utils.overlay.isCraftingScreenOpen
@@ -39,7 +39,7 @@ import net.sbo.mod.utils.overlay.isCraftingScreenOpen
 @SboModule
 object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
     "Diana Archfiend Helmet", Trackers.TrackerLook.ARCHFIEND, { Trackers.archfiendTracker != Trackers.TrackerMode.OFF },
-    extraCondition = { World.isInHub() && DianaState.hasSpade && ArchfiendHelmet.isWorn },
+    extraCondition = { ArchfiendHelmet.isWorn },
     exampleLines = listOf(
         OverlayTextLine("$YELLOW${BOLD}Archfiend Helmet $GRAY(Event)"),
         OverlayTextLine("$GRAY - ${LIGHT_PURPLE}Chimera I: $GREEN+3 $GRAY($GOLD+69M$GRAY) $RED-2 $GRAY($RED-46M$GRAY)"),
@@ -130,7 +130,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         return lines
     }
 
-    /** What the helmet did to one item, in the color it has in [DianaLoot]. */
+    /** What the helmet did to one item, in the color it has in [DianaLoot] or of its rarity. */
     data class Item(val key: String, val hidden: Boolean, val name: String, val color: ChatFormatting, val doubled: Int, val deleted: Int, val gained: Long, val lost: Long)
 
     // Its own key, so hiding an item here keeps it in Diana Loot
@@ -162,10 +162,22 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
             .map { (item, _) ->
                 Item(
                     hideKey(item), hideKey(item) in hidden,
-                    ArchfiendHelmet.displayName(item), DianaLoot.itemColor(ArchfiendHelmet.itemId(item)) ?: WHITE, doubled(item), deleted(item),
+                    ArchfiendHelmet.displayName(item), itemColor(ArchfiendHelmet.itemId(item)), doubled(item), deleted(item),
                     items.ARCHFIEND_GAINED_ITEMS[item] ?: 0, items.ARCHFIEND_LOST_ITEMS[item] ?: 0
                 )
             }.toList()
+    }
+
+    /** Diana drops keep their Diana Loot color, other items get the color of their rarity. */
+    private fun itemColor(id: String): ChatFormatting = DianaLoot.itemColor(id) ?: when (ItemPrices.tier(id)) {
+        "UNCOMMON" -> GREEN
+        "RARE" -> BLUE
+        "EPIC" -> DARK_PURPLE
+        "LEGENDARY" -> GOLD
+        "MYTHIC" -> LIGHT_PURPLE
+        "DIVINE" -> AQUA
+        "SPECIAL", "VERY_SPECIAL" -> RED
+        else -> WHITE
     }
 
     /** " (+69M)", nothing while there are no coins or the setting is off. */

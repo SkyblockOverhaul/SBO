@@ -4,9 +4,13 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToLong
 import net.sbo.mod.SBO
+import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.settings.categories.Trackers
+import net.sbo.mod.utils.data.AhItemsAllResponse
 import net.sbo.mod.utils.data.HypixelBazaarResponse
+import net.sbo.mod.utils.data.HypixelItem
+import net.sbo.mod.utils.data.HypixelItemsResponse
 import net.sbo.mod.utils.data.configs.npcSellValueMap
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.TickScheduler.sleep
@@ -20,10 +24,17 @@ import net.sbo.mod.utils.events.annotations.SboModule
 /** Item prices from the bazaar, the auction house and NPCs. */
 @SboModule
 object ItemPrices {
-    private var priceDataAh: Map<String, Long> = emptyMap()
-    private val AH_RETRY_NANOS = TimeUnit.MINUTES.toNanos(1)
+    @Volatile private var priceDataAh: Map<String, Long> = emptyMap()
+    // /ahItems/all allows one request per 30 minutes, so a failed load waits a bit before it tries again
+    private val AH_RETRY_NANOS = TimeUnit.MINUTES.toNanos(5)
     private var lastAhFetchNanos: Long? = null
-    private var priceDataBazaar: HypixelBazaarResponse? = null
+    @Volatile private var priceDataBazaar: HypixelBazaarResponse? = null
+
+    /** Item ids by their plain name in lower case, from Hypixel's item list, see [mapIdsByName]. */
+    @Volatile private var idsByName: Map<String, String> = emptyMap()
+    /** Item rarities by id, like LEGENDARY. */
+    @Volatile private var tiersById: Map<String, String> = emptyMap()
+    private var lastItemsFetchNanos: Long? = null
 
     fun init() {
         Register.onTick(20 * 60 * 5) {
@@ -47,11 +58,14 @@ object ItemPrices {
     fun onWorldChange(event: WorldChangeEvent) {
         val lastFetch = lastAhFetchNanos
         if (priceDataAh.isEmpty() && (lastFetch == null || System.nanoTime() - lastFetch > AH_RETRY_NANOS)) updateAhPrices()
+        val lastItems = lastItemsFetchNanos
+        if (idsByName.isEmpty() && (lastItems == null || System.nanoTime() - lastItems > AH_RETRY_NANOS)) updateItemNames()
     }
 
     private fun updateItemPriceInfo() {
         updateBazaarPrices()
         updateAhPrices()
+        updateItemNames()
     }
 
     private fun updateBazaarPrices() {
@@ -64,16 +78,70 @@ object ItemPrices {
             }
     }
 
+    /** The average lowest BIN of the last 5 hours of every AH item, from /ahItems/all with the SBO key. */
     private fun updateAhPrices() {
         lastAhFetchNanos = System.nanoTime()
+        SboApi.ahItemsAll()
+            .toJson<AhItemsAllResponse>(true) { json ->
+                priceDataAh = json.items.mapValues { it.value.price.roundToLong() }
+                DianaLoot.updateLines()
+                ArchfiendTracker.updateLines()
+            }.error { error ->
+                SBO.logger.error("Unexpected error while fetching AH item prices from /ahItems/all, using /ahItems", error)
+                updateLegacyAhPrices()
+            }
+    }
+
+    /** The old list without a key, only the Diana items. For when there is no SBO key or /ahItems/all fails. */
+    private fun updateLegacyAhPrices() {
         SboApi.ahItems()
             .toJson<List<Map<String, Map<String, Long>>>>(true) { json ->
+                if (priceDataAh.isNotEmpty()) return@toJson
                 priceDataAh = json.asSequence().flatMap { it.entries }.associate { it.key to it.value["price"]!! }
                 DianaLoot.updateLines()
+                ArchfiendTracker.updateLines()
             }.error { error ->
                 SBO.logger.error("Unexpected error while fetching AH item prices", error)
             }
     }
+
+    /** Hypixel's item list, so a drop can be priced by the name in its chat message. Items rarely change, so once per start. */
+    private fun updateItemNames() {
+        lastItemsFetchNanos = System.nanoTime()
+        Http.sendGetRequest("https://api.hypixel.net/v2/resources/skyblock/items")
+            .toJson<HypixelItemsResponse>(true) { json ->
+                val tiers = HashMap<String, String>(json.items.size * 2)
+                json.items.forEach { item -> item.tier?.let { tiers[item.id] = it } }
+                idsByName = mapIdsByName(json.items)
+                tiersById = tiers
+                ArchfiendTracker.updateLines()
+            }.error { error ->
+                SBO.logger.error("Unexpected error while fetching the SkyBlock item list", error)
+            }
+    }
+
+    /** Some names are shared. Drops are never starred, so the normal item wins over its STARRED_ one, otherwise the first. */
+    internal fun mapIdsByName(items: List<HypixelItem>): Map<String, String> {
+        val names = HashMap<String, String>(items.size * 2)
+        items.sortedBy { it.id.startsWith("STARRED_") }.forEach { names.putIfAbsent(normalizeName(it.name), it.id) }
+        return names
+    }
+
+    private val formatting = Regex("§.")
+
+    private fun normalizeName(name: String) = name.replace(formatting, "").trim().lowercase()
+
+    /** The id of an item by its name as SkyBlock shows it, like "Enchanted Gold Ingot". Null while unknown or not loaded. */
+    fun idByName(name: String): String? = idsByName[normalizeName(name)]
+
+    /** The rarity of an item, like LEGENDARY. Null while unknown or not loaded. */
+    fun tier(id: String): String? = tiersById[id]
+
+    /** Whether the bazaar has [id] under exactly that id. */
+    fun bazaarHas(id: String): Boolean = priceDataBazaar?.products?.containsKey(id) == true
+
+    /** Whether the AH price list has [id]. */
+    fun ahHas(id: String): Boolean = priceDataAh.containsKey(id)
 
     /** Whether the item is sold on the bazaar. Looting 7 is, under its new id. False before the bazaar was loaded. */
     fun onBazaar(sbId: String): Boolean {
@@ -81,15 +149,27 @@ object ItemPrices {
         return sbId == "LOOTING_7" || products.containsKey(sbId)
     }
 
+    /**
+     * The id the API lists a shard or dye under. That is SHARD_X or DYE_X for nearly all, but some items keep the word
+     * at the end, like PRISMARINE_SHARD and TENTACLE_DYE.
+     */
+    internal fun shardOrDyeId(sbId: String, apiIds: Set<String>): String {
+        if (sbId in apiIds) return sbId
+        val kind = sbId.substringAfterLast('_')   // "SHARD"
+        val id = "${kind}_${sbId.substringBeforeLast('_')}"   // "SHARD_WITHER"
+        if (id in apiIds) return id
+        // The API splits some names into other words than the game: "Cinderbat Shard" is SHARD_CINDER_BAT
+        val joined = id.replace("_", "")
+        return apiIds.firstOrNull { it.startsWith("${kind}_") && it.replace("_", "") == joined } ?: id
+    }
+
     fun getItemPrice(sbId: String, amount: Int = 1): Long {
         val id = when {
             sbId == "CHIMERA" -> "ENCHANTMENT_ULTIMATE_CHIMERA_1"
             sbId == "LOOTING_7" -> "ENCHANTMENT_LOOTING_7"
-            sbId.endsWith("_SHARD") || sbId.endsWith("_DYE") -> {
-                val suffix = sbId.substringAfterLast('_')   // "SHARD"
-                val name = sbId.substringBeforeLast('_')   // "WITHER"
-                "${suffix}_$name"
-            }
+            // Shards are on the bazaar, dyes on the AH
+            sbId.endsWith("_SHARD") -> shardOrDyeId(sbId, priceDataBazaar?.products?.keys.orEmpty())
+            sbId.endsWith("_DYE") -> shardOrDyeId(sbId, priceDataAh.keys)
             else -> sbId
         }
 

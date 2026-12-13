@@ -167,7 +167,7 @@ object Trackers : Category("Trackers") {
             this.name = literal("Archfiend Helmet Tracker")
             this.since = "0.8.1"
             this.description = literal(
-                "Shows how many drops your High Class Archfiend Helmet doubled and deleted, and the coins that made or cost you. Only while you wear it. \n" +
+                "Shows how many drops your High Class Archfiend Helmet doubled and deleted, and the coins that made or cost you. Counts every drop, not only Diana loot, priced from the bazaar or the AH. Only shown while you wear it. \n" +
                     "/sboguis to move the overlay.\n"
             )
         }

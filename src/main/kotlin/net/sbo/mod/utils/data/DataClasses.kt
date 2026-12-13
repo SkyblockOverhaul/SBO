@@ -74,6 +74,32 @@ data class CloudStatusResponse(
 )
 
 @Serializable
+data class AhItemsAllResponse(
+    val updatedAt: Long = 0,
+    val items: Map<String, AhItemPrice> = emptyMap()
+)
+
+@Serializable
+data class AhItemPrice(
+    /** Average lowest BIN of the last 5 hours. */
+    val price: Double = 0.0,
+    val lbin: Double = 0.0
+)
+
+/** Hypixel's list of every SkyBlock item, to find an item's id by its name. */
+@Serializable
+data class HypixelItemsResponse(
+    val items: List<HypixelItem> = emptyList()
+)
+
+@Serializable
+data class HypixelItem(
+    val id: String,
+    val name: String = "",
+    val tier: String? = null
+)
+
+@Serializable
 data class HypixelBazaarResponse(
     // val success: Boolean = false,
     // val lastUpdated: Long = 0,

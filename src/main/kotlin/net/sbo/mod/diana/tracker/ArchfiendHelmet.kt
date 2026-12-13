@@ -1,9 +1,7 @@
 package net.sbo.mod.diana.tracker
 
 import net.sbo.mod.SBO.mc
-import net.sbo.mod.diana.DianaState
 import net.sbo.mod.overlays.ArchfiendTracker
-import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
@@ -11,7 +9,6 @@ import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.game.ItemLookup
 import net.sbo.mod.utils.game.ItemPrices
-import net.sbo.mod.utils.game.World
 import net.minecraft.world.item.ItemStack
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
@@ -38,10 +35,14 @@ object ArchfiendHelmet {
     internal val message: Pattern = Pattern.compile(
         "^(?:JACKPOT|WOMP WOMP)! You(?:r High Class Archfiend Helmet)? just (DOUBLED|DELETED) an? (.+?)(?: x([\\d,]+))?!$"
     )
-    // A dye says it in its own broadcast
+    /** The broadcast of a dye drop: who got it and which dye. */
+    internal val dyeDrop: Pattern = Pattern.compile("^[A-Z ]*WOW! (.*?) \\w+ an? (.+? Dye)!")
+    // What the helmet did to a dye comes right after its broadcast and does not name it
     private val dyeMessage = Pattern.compile("^(?:Miraculously|Tragically), this item was (DOUBLED|DELETED) by their High Class Archfiend Helmet!")
 
     private val book = Regex("^Enchanted Book \\((.+)\\)$")
+    private val enchantLevel = Regex("^(.+?) ([IVX]+|\\d+)$")
+    private val romanValues = mapOf('I' to 1, 'V' to 5, 'X' to 10)
 
     private class WaitingDrop(val name: String, val onResult: (amount: Int) -> Unit)
 
@@ -75,7 +76,7 @@ object ArchfiendHelmet {
 
         Register.onChatMessageCancelable(dyeMessage, noFormatting = true) { _, match ->
             val doubled = match.group(1) == "DOUBLED"
-            if (finish(doubled) { it == DYE }) track(DYE, 1, doubled)
+            finish(doubled) { it.endsWith(" Dye") }?.let { track(it, 1, doubled) }
             true
         }
     }
@@ -100,19 +101,20 @@ object ArchfiendHelmet {
         }
     }
 
-    /** Ends the wait of the first drop that [matches]. False when none waits. */
-    private fun finish(doubled: Boolean, matches: (String) -> Boolean): Boolean {
-        val drop = waiting.firstOrNull { matches(it.name) } ?: return false
+    /** Ends the wait of the first drop that [matches] and returns its name. Null when none waits. */
+    private fun finish(doubled: Boolean, matches: (String) -> Boolean): String? {
+        val drop = waiting.firstOrNull { matches(it.name) } ?: return null
         waiting.remove(drop)
         drop.onResult(if (doubled) 2 else 0)
-        return true
+        return drop.name
     }
 
-    /** Counts what the helmet did to a Diana drop for its tracker, at the price the item has right now. */
+    /**
+     * Counts what the helmet did to any drop for its tracker, at the price the item has right now: bazaar, AH or NPC,
+     * whichever is highest, see [ItemPrices.getItemPrice].
+     */
     private fun track(item: String, amount: Int, doubled: Boolean) {
         val id = itemId(item)
-        // Other Hub mobs drop things as well, like Potatoes
-        if (!World.isInHub() || !DianaState.hasSpade || DianaLoot.itemColor(id) == null) return
         val coins = ItemPrices.getItemPrice(id, amount)
         listOf(DataManager.dianaTrackerMayorData, DataManager.dianaTrackerSessionData, DataManager.dianaTrackerTotalData).forEach {
             if (doubled) {
@@ -134,14 +136,41 @@ object ArchfiendHelmet {
     /** How the tracker shows an item of the helmet's message, a book by its enchant. */
     internal fun displayName(item: String): String = book.find(item)?.groupValues?.get(1) ?: item
 
-    /** The id [ItemPrices] knows an item of the helmet's message by. */
+    /**
+     * The id [ItemPrices] knows an item of the helmet's message by. Diana drops, shards and dyes by their name, books
+     * by their enchant, everything else by Hypixel's item list.
+     */
     internal fun itemId(item: String): String {
         val enchant = book.find(item)?.groupValues?.get(1)
+        val guess = item.replace("'", "").toItemId()
         return when {
             enchant == "Chimera I" || enchant == "Chimera 1" -> "CHIMERA"
             enchant == "Looting VII" || enchant == "Looting 7" -> "LOOTING_7"
+            enchant != null -> bookId(enchant) ?: guess
             item == "Enchanted Gold Ingot" -> "ENCHANTED_GOLD"
-            else -> item.replace("'", "").toItemId()
+            // ItemPrices finds the id the API has for X_SHARD and X_DYE, like SHARD_X and DYE_X
+            item.endsWith(" Shard") || item.endsWith(" Dye") -> guess
+            else -> ItemPrices.idByName(item) ?: guess
         }
+    }
+
+    /** "Ultimate Wise V" is ENCHANTMENT_ULTIMATE_WISE_5. Some ultimates leave Ultimate out of their name, like Chimera. */
+    private fun bookId(enchant: String): String? {
+        val match = enchantLevel.find(enchant) ?: return null
+        val name = match.groupValues[1].replace("'", "").toItemId()
+        val level = match.groupValues[2].let { it.toIntOrNull() ?: romanToInt(it) }
+        val plain = "ENCHANTMENT_${name}_$level"
+        val ultimate = "ENCHANTMENT_ULTIMATE_${name}_$level"
+        return if (!ItemPrices.bazaarHas(plain) && ItemPrices.bazaarHas(ultimate)) ultimate else plain
+    }
+
+    private fun romanToInt(roman: String): Int {
+        var total = 0
+        roman.forEachIndexed { i, c ->
+            val value = romanValues.getValue(c)
+            val next = roman.getOrNull(i + 1)?.let { romanValues.getValue(it) } ?: 0
+            total += if (value < next) -value else value
+        }
+        return total
     }
 }

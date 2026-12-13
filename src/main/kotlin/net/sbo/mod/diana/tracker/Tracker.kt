@@ -146,13 +146,12 @@ object Tracker {
             true
         }
 
-        Register.onChatMessageCancelable(
-            Pattern.compile("^[A-Z ]*WOW! (.*?) \\w+ a Mythological Dye.*$"),
-            noFormatting = true
-        ) { _, matchResult ->
+        Register.onChatMessageCancelable(ArchfiendHelmet.dyeDrop, noFormatting = true) { _, matchResult ->
             val player = matchResult.group(1).removeFormatting().lowercase().trim()
+            val dye = matchResult.group(2)
             if (player.contains(Player.getName()?.lowercase()?.trim().orEmpty())) {
-                ArchfiendHelmet.resolve(ArchfiendHelmet.DYE) { amount -> RareDrops.onMythologicalDye(amount) }
+                // Other dyes are no Diana drops, they only wait for the helmet's tracker
+                ArchfiendHelmet.resolve(dye) { amount -> if (dye == ArchfiendHelmet.DYE) RareDrops.onMythologicalDye(amount) }
             }
             true
         }
