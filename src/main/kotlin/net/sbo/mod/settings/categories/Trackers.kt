@@ -222,6 +222,17 @@ object Trackers : Category("Trackers") {
         if (old != new) ArchfiendTracker.updateLines()
     }
 
+    var archfiendCompactLoot by ObservableEntry(
+        boolean(false) {
+            this.name = literal("Compact Loot")
+            this.since = "0.8.1"
+            depends(notOff(::archfiendTracker))
+            this.description = literal("Shows only what is left of each item in the Archfiend Helmet Tracker: 8 doubled and 7 deleted are +1, with the profit or loss of both together. The amount sorts use that number too. Hover over an item in the inventory or chat to see everything.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
+    }
+
     var statsTracker by boolean(false) {
         this.name = literal("Diana Stats Tracker")
         this.description = literal("Shows stats like Mobs since Inquisitor, Inquisitors since Chimera, /sboguis to move the overlay.")
