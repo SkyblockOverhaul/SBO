@@ -3,10 +3,12 @@
 package net.sbo.mod.utils.math
 
 import net.sbo.mod.utils.events.annotations.CommonCode
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.round
-import java.text.DecimalFormat
-import kotlin.math.abs
 
 object NumberUtil {
     /**
@@ -21,7 +23,7 @@ object NumberUtil {
 
     fun Float.roundTo(precision: Int): Float = toDouble().roundTo(precision).toFloat()
 
-    private val NUMBER_FORMAT = DecimalFormat("#,###")
+    private val NUMBER_FORMAT = DecimalFormat("#,###", DecimalFormatSymbols.getInstance(Locale.ROOT))
     private val BILLION_FORMAT = DecimalFormat("0.00b")
     private val MILLION_FORMAT = DecimalFormat("0.0m")
     private val THOUSAND_FORMAT = DecimalFormat("0.0k")
