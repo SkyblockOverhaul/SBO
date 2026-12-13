@@ -312,7 +312,6 @@ object PartyCommands {
                 "!version" -> sendResponse("SBO version: ${SBO.version} | Minecraft version: ${SBO.mcVersion}")
                 "!help" -> if (settings.dianaPartyCommands) {
                     help()
-                    sendResponse("Available diana party commands: ${helpCommands.joinToString(",")}")
                 }
                 "!since" -> handleSinceCommand(secondArg)
                 "!block" -> if (settings.blockUser && secondArg != null) Chat.command("block add $secondArg")
