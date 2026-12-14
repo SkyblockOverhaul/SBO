@@ -47,8 +47,8 @@ internal class CakeReminderTimer {
 }
 
 /**
- * Reminds the player in chat and with a toast when the Magic Find Century Cake ran out: once per connection on the
- * SkyBlock join and then every hour. A cake SBO never saw being eaten is only mentioned on the join, because the player
+ * Reminds the player in chat and with a toast when the Magic Find or Tracking Century Cake ran out: once per connection
+ * on the SkyBlock join and then every hour. A cake SBO never saw being eaten is only mentioned on the join, because the player
  * may not use cakes at all. Does nothing on the Alpha Network.
  */
 @SboModule
@@ -57,7 +57,7 @@ object CakeReminder {
     /** How many checks in a row have to be ready first. Hypixel's texture pack can start loading a moment after the join. */
     private const val READY_CHECKS = 2
     private const val TOAST_MS = 10_000L
-    private const val STAT = "Magic Find"
+    private val STATS = listOf("Magic Find", "Tracking")
 
     private val timer = CakeReminderTimer()
     private val toastId = SystemToast.SystemToastId(TOAST_MS)
@@ -80,11 +80,12 @@ object CakeReminder {
         }
         if (++readyChecks < READY_CHECKS) return
         val now = TimeUtil.currentTimeMillis()
-        val cake = CenturyCakes.find(STAT)
-        val missing = cake == null || cake.endsAt <= now
-        val due = timer.due(now, joined && missing && Tools.cakeJoinReminder, missing && cake != null && Tools.cakeHourlyReminder)
+        val unknown = STATS.filter { CenturyCakes.find(it) == null }
+        val ranOut = STATS.filter { stat -> CenturyCakes.find(stat)?.let { it.endsAt <= now } == true }
+        val missing = unknown.isNotEmpty() || ranOut.isNotEmpty()
+        val due = timer.due(now, joined && missing && Tools.cakeJoinReminder, ranOut.isNotEmpty() && Tools.cakeHourlyReminder)
         joined = false
-        if (due) remind(known = cake != null)
+        if (due) remind(ranOut, unknown)
     }
 
     /** The cakes are saved per profile, so Hypixel has to name it first. A loading texture pack would hide the toast. */
@@ -92,16 +93,21 @@ object CakeReminder {
         HypixelModApi.isOnSkyblock && !HypixelModApi.isAlpha && mc.player != null && mc.gui.overlay() == null &&
             OwnStats.profileId() != null
 
-    private fun remind(known: Boolean) {
-        val toast = if (known) "Your $STAT cake ran out!" else "$STAT cake: eaten date unknown"
+    /** One message for all cakes. Cakes that ran out come first, unknown ones are only named when none did. */
+    private fun remind(ranOut: List<String>, unknown: List<String>) {
+        val stats = ranOut.ifEmpty { unknown }
+        val names = stats.joinToString(" and ")
+        val many = stats.size > 1
+        val s = if (many) "s" else ""
+        val toast = if (ranOut.isNotEmpty()) "Your $names cake$s ran out!" else "$names cake$s: eaten date unknown"
         SBO.toast(
             Component.literal("SBO Century Cake").withStyle(ChatFormatting.GOLD),
             Component.literal(toast).withStyle(ChatFormatting.YELLOW),
             toastId
         )
         Chat.chat(
-            if (known) "§6[SBO] §eYour §b$STAT §eCentury Cake ran out. Eat a new one!"
-            else "§6[SBO] §cSBO does not know when you last ate your $STAT Century Cake. Eat it once and SBO keeps track of it."
+            if (ranOut.isNotEmpty()) "§6[SBO] §eYour §b$names §eCentury Cake$s ran out. Eat ${if (many) "new ones" else "a new one"}!"
+            else "§6[SBO] §cSBO does not know when you last ate your $names Century Cake$s. Eat ${if (many) "them" else "it"} once and SBO keeps track of ${if (many) "them" else "it"}."
         )
     }
 }

@@ -58,13 +58,13 @@ object Tools : Category("Tools") {
     var cakeJoinReminder by boolean(true) {
         this.name = literal("Reminder on Join")
         this.since = "0.8.1"
-        this.description = literal("Reminds you in chat and with a toast when you join SkyBlock if your Magic Find Century Cake ran out or SBO does not know when you ate it.")
+        this.description = literal("Reminds you in chat and with a toast when you join SkyBlock if your Magic Find or Tracking Century Cake ran out or SBO does not know when you ate it.")
     }
 
     var cakeHourlyReminder by boolean(true) {
         this.name = literal("Hourly Reminder")
         this.since = "0.8.1"
-        this.description = literal("Reminds you in chat and with a toast every hour while your Magic Find Century Cake has run out.")
+        this.description = literal("Reminds you in chat and with a toast every hour while your Magic Find or Tracking Century Cake has run out.")
     }
 
     init {

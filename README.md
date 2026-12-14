@@ -203,7 +203,7 @@ Open it with `/sbopf`. Its settings are inside the party finder window.
 | **Assume Muted** | Sends mod messages only to yourself instead of party chat |
 | **Phoenix Announcer** | On-screen alert when you drop a Phoenix pet |
 | **Fast AOTV** | Uses the Aspect of the Void faster while you hold right click |
-| **Century Cake Reminders** | Chat message and toast on join and every hour while your Magic Find cake is missing |
+| **Century Cake Reminders** | Chat message and toast on join and every hour while your Magic Find or Tracking cake is missing |
 | **Loadout Keybinds** | Keys to equip loadouts and change pages in the `/loadouts` menu |
 | **Achievements** | SBO achievements with a pause menu button (`/sboachievements`) |
 | **What's New** | New settings are listed at the top of the settings after an update. Disable All New Settings starts them off |
