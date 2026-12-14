@@ -163,7 +163,7 @@ object ChatSettings : Category("Chat") {
     var dianaPartyCommands by boolean(true) {
         depends(::partyCommands)
         this.name = literal("Diana Stats Commands")
-        this.description = literal("Enable Diana party commands. (!chim, !inq, !relic, !stick, !since, !burrow, !mob) (note: you need to have Diana tracker enabled)")
+        this.description = literal("Enable Diana party commands. (!chim, !inq, !relic, !stick, !since, !burrow, !mob, !stats {player}) (note: you need to have Diana tracker enabled)")
     }
 
     var blockUser by boolean(true) {
