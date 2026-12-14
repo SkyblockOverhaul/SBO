@@ -96,6 +96,7 @@ WeaveUI, HM API and Render Chest are bundled with the SBO jar.
 | **Colors** | Own colors for closest guess, other guesses, sub guesses, start, mob and treasure burrows, rare mobs and other waypoints |
 | **Waypoint Look** | Dynamic or fixed opacity, text opacity, scale and shadow, times dug and a distance cutoff. Look Alike copies the SkyHanni look |
 | **Waypoints From Chat** | Creates waypoints from coordinates in chat (`x: 20, y: 60, z: 80`) |
+| **Kept Over Restarts** | Burrows, guesses and running chains are still there after restarting the game, until their 30 minutes are over |
 | **Hide Own Waypoints** | Hides waypoints from coordinates or rare mobs you sent yourself |
 
 ### Diana Warp
