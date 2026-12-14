@@ -133,6 +133,22 @@ object RareMobs : Category("Rare Mobs") {
         this.allowAlpha = true
     }
 
+    var highlightLynx by boolean(true) {
+        this.name = literal("Highlight Siamese Lynx")
+        this.since = "0.8.1"
+        this.description = literal("Highlights the Siamese Lynx you can hit right now with a glowing effect. It is the cat with the angry particles, and it changes after every hit.")
+    }
+
+    var lynxGlowColor by color(
+        Color(1.0f, 0.9f, 0.2f).rgb
+    ) {
+        this.name = literal("Siamese Lynx")
+        this.since = "0.8.1"
+        depends(::highlightLynx)
+        this.description = literal("Glow color for the Siamese Lynx you can hit.")
+        this.allowAlpha = false
+    }
+
     init {
         sub {
             this.title = "Lootshare"
