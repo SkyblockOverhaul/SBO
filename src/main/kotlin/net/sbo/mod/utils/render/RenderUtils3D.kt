@@ -492,6 +492,11 @@ object RenderUtils3D {
         ctx.pushPop {
             translate(vec.x - cam.x, vec.y + 1.0 - cam.y, vec.z - cam.z)
 
+            if (PlainBeam.isNeeded) {
+                PlainBeam.submit(ctx.poseStack(), ctx.submitNodeCollector(), rgb)
+                return@pushPop
+            }
+
             BeaconRenderer.submitBeaconBeam(
                 ctx.poseStack(),
                 ctx.submitNodeCollector(),
