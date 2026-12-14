@@ -9,6 +9,7 @@ import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.utils.data.DataManager.dianaStatsData
+import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
 import net.sbo.mod.utils.time.TimeUtil.formatTime
 import net.sbo.mod.utils.TextUtil.getPlayerName
@@ -39,7 +40,8 @@ object PartyCommands {
     //   }
     // For count+percent: use fmt("Label", count, "ITEM_KEY", "MOB_KEY")
 
-    private val commandRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
+    private const val COOP_PREFIX = "§bCo-op > "
+    internal val commandRegex = Regex("^(?:§9[^§]+ §[0-9a-fk-or]> |$COOP_PREFIX)(.*?)§[0-9a-fk-or]*: ?(.*)$")
     private val commandSeparator = Regex("\\s+")
 
     val settings = ChatSettings
@@ -66,7 +68,7 @@ object PartyCommands {
     )
 
     fun init() {
-        registerPartyChatListeners()
+        registerChatListeners()
         partyCommands()
     }
 
@@ -284,18 +286,31 @@ object PartyCommands {
         "!stats", "!stat", "!totalstats", "!totalstat", "!sessionstats", "!sessionstat"
     )
 
-    private fun registerPartyChatListeners() {
+    private val partyOnlyCommands = setOf(
+        "!w", "!warp", "!allinv", "!allinvite", "!ptme", "!transfer", "!demote", "!promote", "!block", "!unblock"
+    )
+
+    internal data class ChatCommand(val command: String, val secondArg: String?, val playerName: String, val isCoop: Boolean)
+
+    internal fun parseCommand(match: MatchResult): ChatCommand? {
+        val isCoop = match.value.startsWith(COOP_PREFIX)
+        val parts = match.groupValues[2].removeFormatting().trim().split(commandSeparator)
+        val command = parts.first().lowercase()
+        if (parts.size > 1 && command !in commandsWithArgs) return null
+        if (isCoop && command in partyOnlyCommands) return null
+        return ChatCommand(command, parts.getOrNull(1), getPlayerName(match.groupValues[1]), isCoop)
+    }
+
+    private fun registerChatListeners() {
         DianaStats.registerReplaceStatsMessage()
         Register.onChatMessage(commandRegex) { _, matchResult ->
-            val unformattedPlayerName = matchResult.groupValues[1]
-            val fullMessage = matchResult.groupValues[2]
-            val messageParts = fullMessage.trim().split(commandSeparator)
-            val command = messageParts.getOrNull(0)?.lowercase()?.removeFormatting() ?: return@onChatMessage
-            val secondArg = messageParts.getOrNull(1)
-            val playerName = getPlayerName(unformattedPlayerName)
+            val (command, secondArg, playerName, isCoop) = parseCommand(matchResult) ?: return@onChatMessage
             val user = Player.getName() ?: return@onChatMessage
 
-            if (messageParts.size > 1 && command !in commandsWithArgs) return@onChatMessage
+            fun send(text: String) {
+                if (isCoop) Chat.coopChat(text) else Chat.pc(text)
+            }
+            fun sendResponse(msg: String) = send("[SBO] $msg")
 
             when (command) {
                 "!w", "!warp" -> if (settings.warpCommand) sendCommand("p warp")
@@ -321,16 +336,16 @@ object PartyCommands {
                     if (!isTargetedPlayer(secondArg ?: playerName, user)) return@onChatMessage
 
                     when (command) {
-                        "!stats", "!stat" -> DianaStats.sendPlayerStats()
-                        "!totalstats", "!totalstat" -> DianaStats.sendPlayerStats(total = true)
-                        "!sessionstats", "!sessionstat" -> DianaStats.sendPlayerStats(null)
+                        "!stats", "!stat" -> send(DianaStats.playerStatsMessage())
+                        "!totalstats", "!totalstat" -> send(DianaStats.playerStatsMessage(total = true))
+                        "!sessionstats", "!sessionstat" -> send(DianaStats.playerStatsMessage(null))
                     }
                 }
                 "!version" -> sendResponse("SBO version: ${SBO.version} | Minecraft version: ${SBO.mcVersion}")
                 "!help" -> if (settings.dianaPartyCommands) {
                     help()
                 }
-                "!since" -> handleSinceCommand(secondArg)
+                "!since" -> if (settings.dianaPartyCommands) sinceResponse(secondArg, dianaStatsData)?.let(::sendResponse)
                 "!block" -> if (settings.blockUser && secondArg != null) Chat.command("block add $secondArg")
                 "!unblock" -> if (settings.blockUser && secondArg != null) Chat.command("block remove $secondArg")
                 else -> commandMap[command]?.let { cmd ->
@@ -344,8 +359,8 @@ object PartyCommands {
         return target.equals(user, ignoreCase = true)
     }
 
-    private fun handleSinceCommand(secondArg: String?) {
-        val response = when (secondArg?.lowercase()) {
+    internal fun sinceResponse(secondArg: String?, dianaStatsData: DianaStatsData): String? {
+        return when (secondArg?.lowercase()) {
             "chimera", "chim", "chims", "chimeras", "book", "books" -> "Inqs since chim: ${dianaStatsData.inqsSinceChim}"
             "stick", "sticks" -> "Minos since stick: ${dianaStatsData.minotaursSinceStick}"
             "relic", "relics" -> "Champs since relic: ${dianaStatsData.champsSinceRelic}"
@@ -364,13 +379,9 @@ object PartyCommands {
             "foodls", "brainfoodls", "lsfood", "lsbrainfood", "lsbrain" -> "Sphinx since lootshare brain food: ${dianaStatsData.sphinxSinceLsFood}"
             "stinger", "stingers", "fatefulstinger" -> "Mantis since stinger: ${dianaStatsData.mantiSinceStinger}"
             "stingerls", "lsstinger", "fatefulstingerls", "lsfatefulstinger" -> "Mantis since lootshare stinger: ${dianaStatsData.mantiSinceLsStinger}"
-            else -> return
+            else -> null
         }
-        sendResponse(response)
     }
 
     private fun sendCommand(cmd: String) = Chat.command(cmd)
-    private fun sendResponse(msg: String) {
-        Chat.pc("[SBO] $msg")
-    }
 }

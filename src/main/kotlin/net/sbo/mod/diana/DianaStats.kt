@@ -22,8 +22,8 @@ internal object DianaStats {
         Pattern.DOTALL
     )
 
-    private val STATS_PATTERN_TWO: Pattern = Pattern.compile(
-        """§9Party §8> (.*?)§f: (?:\[SBO\] )?""" +
+    internal val STATS_PATTERN_TWO: Pattern = Pattern.compile(
+        """^((?:§9Party §8|§bCo-op )> .*?§f:) (?:\[SBO\] )?""" +
             """Pt:([^-]+)-""" +                       // 2 playtime
             """Pr:(.+?)/(.+?)/h-""" +                 // 3 profit, 4 profit/h
             """B:(.+?)/(.+?)-""" +                    // 5 burrows, 6 burrows/h
@@ -70,7 +70,7 @@ internal object DianaStats {
             }
 
             val statsMessage = ArrayList<String>().apply {
-                add("§9Party §8> ${matcher.group(1)}§f:")
+                add(matcher.group(1))
                 add("§ePlaytime: §b${matcher.group(2)}")
                 add("§aBurrows: §b${matcher.group(5)} §7(${matcher.group(6)}/h)")
                 add("§aMobs: §b${matcher.group(7)} §7(${matcher.group(8)}/h)")
@@ -180,9 +180,9 @@ internal object DianaStats {
         )
     }
 
-    internal fun sendPlayerStats(total: Boolean? = false) {
+    internal fun playerStatsMessage(total: Boolean? = false): String {
         val stats = getPlayerStats(total)
-        val statsMessage = buildString {
+        return buildString {
             append("Pt:${stats.playtime}-") // Playtime
             append("Pr:${stats.profit[0]}/${stats.profit[2]}/h-") // Profit & Profit/h
             append("B:${stats.burrows}/${stats.burrowsPerHour}-") // Burrows & Burrows/h
@@ -202,8 +202,6 @@ internal object DianaStats {
             if (stats.woolsDropped > 0) append("W${stats.woolsDropped}/${stats.woolDropRate}-") // Wools & Wool %
             if (stats.dyesDropped > 0) append("D${stats.dyesDropped}/${stats.dyeDropRate}") // Dyes & Dye %
         }
-
-        Chat.pc(statsMessage)
     }
 
     internal data class PlayerStats(
