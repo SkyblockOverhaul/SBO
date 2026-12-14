@@ -1,4 +1,4 @@
-package net.sbo.mod.diana
+package net.sbo.mod.diana.highlight
 
 import net.sbo.mod.config.OffOption
 import net.sbo.mod.config.Option

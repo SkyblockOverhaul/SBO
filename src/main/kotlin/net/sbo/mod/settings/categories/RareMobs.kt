@@ -4,10 +4,10 @@ import java.awt.Color
 import net.sbo.mod.config.Category
 import net.sbo.mod.config.Option
 import net.sbo.mod.diana.DropMessages
-import net.sbo.mod.diana.ExtraHighlightMob
-import net.sbo.mod.diana.ExtraHighlightPreview
-import net.sbo.mod.diana.ExtraHighlightStyle
-import net.sbo.mod.diana.ExtraHighlightTracers
+import net.sbo.mod.diana.highlight.ExtraHighlightMob
+import net.sbo.mod.diana.highlight.ExtraHighlightPreview
+import net.sbo.mod.diana.highlight.ExtraHighlightStyle
+import net.sbo.mod.diana.highlight.ExtraHighlightTracers
 import net.sbo.mod.diana.LootshareDisplay
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.utils.chat.Chat
@@ -160,7 +160,7 @@ object RareMobs : Category("Rare Mobs") {
         this.preview = { ExtraHighlightPreview() }
     }
 
-    var extraHighlightMobs by options(ExtraHighlightMob.entries) {
+    var extraHighlightMobs by options(ExtraHighlightMob.entries.filter { it != ExtraHighlightMob.OTHER }) {
         this.name = literal("Mobs")
         this.since = "0.8.1"
         depends(::extraHighlight)

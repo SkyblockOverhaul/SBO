@@ -1,6 +1,7 @@
-package net.sbo.mod.diana
+package net.sbo.mod.diana.highlight
 
 import net.sbo.mod.config.Option
+import net.sbo.mod.diana.RareMob
 
 enum class ExtraHighlightMob(override val label: String, override val description: String) : Option {
     HARPY("Harpy", "Your own Harpies, with a line to find them when they jump up."),

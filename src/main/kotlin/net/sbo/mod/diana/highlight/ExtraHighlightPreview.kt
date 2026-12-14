@@ -1,4 +1,4 @@
-package net.sbo.mod.diana
+package net.sbo.mod.diana.highlight
 
 import com.google.common.collect.ImmutableMultimap
 import com.mojang.authlib.GameProfile

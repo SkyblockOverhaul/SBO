@@ -1,4 +1,4 @@
-package net.sbo.mod.diana
+package net.sbo.mod.diana.highlight
 
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
@@ -11,6 +11,7 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.settings.categories.RareMobs
 import net.sbo.mod.utils.events.DianaEvents
 import net.sbo.mod.utils.events.Register

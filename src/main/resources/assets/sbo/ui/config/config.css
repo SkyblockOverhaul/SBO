@@ -416,7 +416,7 @@ body {
 .cfg-options .cfg-row.stacked .cfg-row-control > * { flex-grow: 1; min-width: 0; }
 .cfg-options .cfg-row.stacked .cfg-textarea, .cfg-options .cfg-row.stacked .cfg-text { width: auto; flex-grow: 1; min-width: 0; }
 .cfg-options .cfg-row.stacked .cfg-select { max-width: none; }
-/* The Minos Inquisitor of Extra Highlight (diana/ExtraHighlightPreview.kt). */
+/* The Minos Inquisitor of Extra Highlight (diana/highlight/ExtraHighlightPreview.kt). */
 .extra-highlight-stage {
     position: relative;
     height: 90px;

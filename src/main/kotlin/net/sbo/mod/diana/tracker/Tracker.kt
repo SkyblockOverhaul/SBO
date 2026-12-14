@@ -1,6 +1,6 @@
 package net.sbo.mod.diana.tracker
 
-import net.sbo.mod.diana.ExtraHighlight
+import net.sbo.mod.diana.highlight.ExtraHighlight
 import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
