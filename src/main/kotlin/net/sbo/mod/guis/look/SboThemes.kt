@@ -29,6 +29,9 @@ object SboThemes {
     private const val CLOUD_BACKUP = "cloud-backup"
     private val SYNC_NAME = Regex("^[A-Za-z0-9_][A-Za-z0-9 _.()-]{0,63}\\.(json|css)$", RegexOption.IGNORE_CASE)
     private val RESERVED_NAME = Regex("^(con|prn|aux|nul|com[1-9]|lpt[1-9])$", RegexOption.IGNORE_CASE)
+
+    /** Class and variable names from before GuiLib became WeaveUI. Player CSS with `.guilib-x` or `--guilib-x` still works this way. */
+    private val OLD_UI_NAME = Regex("""(\.|--)guilib-""")
     // SHA-256 of the first example.json (Forest) without "\r"
     private const val OLD_EXAMPLE_SHA256 = "3bfceb75dd1d977ca3be889b135234a0f36903abc3d065e802b0a823135fd53b"
 
@@ -219,7 +222,10 @@ object SboThemes {
         )
     }
 
-    /** Text of a CSS file of the theme folder, null when it is missing, too big or can't be read. */
+    /**
+     * Text of a CSS file of the theme folder, null when it is missing, too big or cannot be read.
+     * Old GuiLib names in it are read as the WeaveUI names. The file itself stays as it is.
+     */
     fun readCss(file: File?): String? {
         if (file == null || !file.isFile) return null
         if (file.length() > MAX_CSS_BYTES) {
@@ -227,7 +233,7 @@ object SboThemes {
             return null
         }
         return try {
-            file.readText()
+            file.readText().replace(OLD_UI_NAME, "$1weaveui-")
         } catch (e: Exception) {
             logger.warn("[SBO] Theme CSS ${file.name} not read: ${e.message}")
             null
