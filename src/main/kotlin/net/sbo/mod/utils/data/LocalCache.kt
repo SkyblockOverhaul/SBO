@@ -21,7 +21,8 @@ class LocalCache<T>(
     private val serializer: KSerializer<T>,
     private val maxAgeMillis: Long? = null,
 ) {
-    private val file: Path = FabricLoader.getInstance().gameDir.resolve(".sbo").resolve(fileName)
+    /** Lazy, so an object that holds a cache can load before Fabric does, like in the unit tests. */
+    private val file: Path by lazy { FabricLoader.getInstance().gameDir.resolve(".sbo").resolve(fileName) }
 
     /** Written to a temporary file first, so a crash never leaves half a file. A failure is only logged. */
     @Synchronized
