@@ -26,8 +26,10 @@ import java.text.SimpleDateFormat
 import java.util.*
 import net.sbo.mod.diana.DianaRates
 import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.RareMobKillTime.formatKillTime
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.configs.sbo.SboData
 import net.sbo.mod.utils.events.annotations.SboModule
 
 @SboModule
@@ -82,7 +84,7 @@ object PartyCommands {
         "!chim", "!chimls", "!stick", "!relic", "!dye", "!feathers",
         "!shelmet", "!remedies", "!plushie", "!claws", "!crown", "!souvenir", "!myth",
         "!kingshard", "!sphinxshard", "!minotaurshard", "!cretanshard", "!harpyshard",
-        "!profit", "!playtime", "!mobs", "!burrows", "!mf",
+        "!profit", "!playtime", "!mobs", "!burrows", "!mf", "!pb",
         "!stats <playername>",
         "!since (chim, chimls, relic, stick, inq, king, manti, core, corels, stinger, stingerls, wool, woolls, sphinx, food, foodls, looting, lootingls)"
     )
@@ -251,15 +253,17 @@ object PartyCommands {
             val profitHour = DianaLoot.profitPerHour(tracker, profit)
             "Profit: ${formatNumber(profit)} (${TextUtil.toTitleCase(offerType)}) ${formatNumber(profitHour)}/h"
         },
-        PartyCommand(listOf("!pb", "!pbs", "!personalbest", "personalbests")) {
-            val data = DataManager.sboData
-            "Personal bests: " + RareMob.entries.joinToString(" · ") { mob ->
-                data.rareMobKillTimeBestsNs[mob.display]?.let {
-                    "${mob.display}: ${formatTime(it / 1_000_000L, decimalSeconds = true)}"
-                } ?: "${mob.display}: 0.0s"
-            }
+        PartyCommand(listOf("!pb", "!pbs", "!personalbest", "!personalbests", "personalbests")) {
+            personalBestsResponse(DataManager.sboData)
         },
     )
+
+    internal fun personalBestsResponse(data: SboData): String =
+        RareMob.entries.joinToString(" · ", prefix = "Personal bests: ") { mob ->
+            val best = data.rareMobKillTimeBestsNs[mob.display]?.let(::formatKillTime) ?: "0.0s"
+            val average = data.rareMobKillTimeTotals[mob.display]?.averageNs?.let(::formatKillTime) ?: "-"
+            "${mob.display}: $best (avg $average)"
+        }
 
     private val commandMap: Map<String, PartyCommand> by lazy {
         dianaCommands.flatMap { cmd -> cmd.aliases.map { it to cmd } }.toMap()
