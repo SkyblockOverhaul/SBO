@@ -731,6 +731,14 @@ object DianaMobDetect {
             trackedMob.entity to mob
         }
 
+    /** [loadTimeNs] and [loadPos] are from when the name stand showed up. */
+    internal class LiveMob(val stand: ArmorStand, val name: String, val loadTimeNs: Long, val loadPos: Vec3)
+
+    internal fun getLiveMobs(): List<LiveMob> =
+        tracked.values.mapNotNull { mob ->
+            if (mob.entity.id in defeated) null else LiveMob(mob.entity, mob.name, mob.loadTimeNs, mob.loadPos)
+        }
+
     internal fun getKnownDianaMobEntityIds(): IntOpenHashSet =
         IntOpenHashSet(tracked.size + unconfirmed.size).apply {
             addAll(tracked.keys)

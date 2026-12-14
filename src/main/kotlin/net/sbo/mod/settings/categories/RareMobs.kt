@@ -4,6 +4,10 @@ import java.awt.Color
 import net.sbo.mod.config.Category
 import net.sbo.mod.config.Option
 import net.sbo.mod.diana.DropMessages
+import net.sbo.mod.diana.ExtraHighlightMob
+import net.sbo.mod.diana.ExtraHighlightPreview
+import net.sbo.mod.diana.ExtraHighlightStyle
+import net.sbo.mod.diana.ExtraHighlightTracers
 import net.sbo.mod.diana.LootshareDisplay
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.utils.chat.Chat
@@ -147,6 +151,71 @@ object RareMobs : Category("Rare Mobs") {
         depends(::highlightLynx)
         this.description = literal("Glow color for the Siamese Lynx you can hit.")
         this.allowAlpha = false
+    }
+
+    var extraHighlight by boolean(false) {
+        this.name = literal("Extra Highlight")
+        this.since = "0.8.1"
+        this.description = literal("Draws a box around Diana mobs that you can't miss, also through other players but not through blocks.")
+        this.preview = { ExtraHighlightPreview() }
+    }
+
+    var extraHighlightMobs by options(ExtraHighlightMob.entries) {
+        this.name = literal("Mobs")
+        this.since = "0.8.1"
+        depends(::extraHighlight)
+        this.description = literal("Which mobs get a box. Of the common mobs only the ones you dug out.")
+    }
+
+    var ExtraHighlightColor by color(
+        Color(0.0f, 1.0f, 0.25f).rgb
+    ) {
+        this.name = literal("Color")
+        this.since = "0.8.1"
+        depends(::extraHighlight)
+        this.description = literal("Color of the box and the tracers.")
+        this.allowAlpha = false
+    }
+
+    var extraHighlightStyle by option(ExtraHighlightStyle.FILLED_OUTLINE) {
+        this.name = literal("Box")
+        this.since = "0.8.1"
+        depends(::extraHighlight)
+        this.description = literal("How the box looks.")
+    }
+
+    var extraHighlightFill by int(45) {
+        this.name = literal("Fill")
+        this.since = "0.8.1"
+        this.range = 5..100
+        this.slider = true
+        depends(on(::extraHighlight), state(::extraHighlightStyle, "filled") { it.filled })
+        this.description = literal("How solid the inside of the box is, in percent. At 100 you no longer see the mob in it.")
+    }
+
+    var extraHighlightLineWidth by int(5) {
+        this.name = literal("Line Width")
+        this.since = "0.8.1"
+        this.range = 1..12
+        this.slider = true
+        depends(on(::extraHighlight), state(::extraHighlightStyle, "with lines") { it.outlined })
+        this.description = literal("How thick the edges of the box are.")
+    }
+
+    var extraHighlightTracers by option(ExtraHighlightTracers.NEAREST) {
+        this.name = literal("Tracers")
+        this.since = "0.8.1"
+        depends(::extraHighlight)
+        this.description = literal("Lines from your crosshair to the mobs, also when they are above or behind you.")
+    }
+
+    var extraHighlightTracerWidth by int(6) {
+        this.name = literal("Tracer Width")
+        this.since = "0.8.1"
+        this.range = 1..12
+        this.slider = true
+        depends(on(::extraHighlight), notOff(::extraHighlightTracers))
+        this.description = literal("How thick the tracers are.")
     }
 
     init {

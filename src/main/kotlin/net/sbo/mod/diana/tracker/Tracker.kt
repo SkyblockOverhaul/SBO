@@ -1,5 +1,6 @@
 package net.sbo.mod.diana.tracker
 
+import net.sbo.mod.diana.ExtraHighlight
 import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
@@ -261,6 +262,7 @@ object Tracker {
         RareMobs.countSpawn(mob, fromCocoon)
         DataManager.save(DataManager::sboData)
         DataManager.save(DataManager::dianaStatsData)
+        ExtraHighlight.onMobDug(mob, fromCocoon)
     }
 
     internal fun trackMob(item: String, pet: KnownPet?) {

@@ -416,6 +416,26 @@ body {
 .cfg-options .cfg-row.stacked .cfg-row-control > * { flex-grow: 1; min-width: 0; }
 .cfg-options .cfg-row.stacked .cfg-textarea, .cfg-options .cfg-row.stacked .cfg-text { width: auto; flex-grow: 1; min-width: 0; }
 .cfg-options .cfg-row.stacked .cfg-select { max-width: none; }
+/* The Minos Inquisitor of Extra Highlight (diana/ExtraHighlightPreview.kt). */
+.extra-highlight-stage {
+    position: relative;
+    height: 90px;
+    flex-shrink: 0;
+    margin-bottom: 4px;
+    background: linear-gradient(180deg, #2c4a6b, #7fa3c8);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.extra-highlight-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 9px; background: linear-gradient(180deg, #4f7a3a, #3b5e2b); }
+.extra-highlight-note { margin-top: 38px; text-align: center; font-size: 7px; color: var(--text); }
+.extra-highlight-scene { position: relative; width: 100%; max-width: 120px; height: 100%; margin: 0 auto; }
+.extra-highlight-model { position: absolute; right: -4px; top: 8px; width: 54px; height: 78px; }
+.extra-highlight-box { position: absolute; right: 7px; top: 6px; width: 32px; height: 79px; }
+.extra-highlight-fill, .extra-highlight-outline { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.extra-highlight-corner { position: absolute; }
+.extra-highlight-tracer { position: absolute; left: 9px; right: 23px; top: 45px; }
+.extra-highlight-crosshair { position: absolute; left: 6px; top: 40px; font-family: minecraft; font-size: 8px; color: #ffffff; }
 .cfg-details-footer { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 5px; border-top: 1px solid var(--border); }
 .cfg-details-since { flex-grow: 1; font-size: 6px; color: var(--dim); }
 .cfg-details-reset { margin-left: auto; padding: 0 6px; font-size: 7px; }

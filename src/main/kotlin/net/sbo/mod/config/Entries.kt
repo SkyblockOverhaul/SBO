@@ -9,6 +9,7 @@ package net.sbo.mod.config
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
 import java.util.EnumSet
+import net.sbo.weaveui.core.dsl.NodeBuilder
 
 fun <T> Collection<T>.asList(): List<T> =
     this as? List<T> ?: toList()
@@ -128,6 +129,7 @@ class EntryProvider<T, B : TypeBuilder, E : ConfigEntry<T>> @PublishedApi intern
         entry.recommended = built.recommended
         entry.wip = built.wip
         entry.under = built.under
+        entry.preview = built.preview
         if (entry is BooleanEntry) entry.inverted = built.inverted
         entry.since = built.since?.let { requireNotNull(ModVersion.parse(it)) { "Setting $id has an invalid since version: $it" } }
         entries.add(entry)
@@ -166,6 +168,9 @@ open class TypeBuilder(val id: String) {
 
     /** The title of a [panel] in the same group. The setting is then an option in that panel. */
     var under: String? = null
+
+    /** Drawn in the settings screen above the panel of the setting. */
+    var preview: (NodeBuilder.() -> Unit)? = null
 
     /**
      * For an on/off setting whose on state stops something, like Disable Achievements. Toggle Everything Off then reads
