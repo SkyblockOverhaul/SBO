@@ -1,9 +1,5 @@
 package net.sbo.mod.general
 
-import net.minecraft.ChatFormatting
-import net.minecraft.client.gui.components.toasts.SystemToast
-import net.minecraft.network.chat.Component
-import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.CenturyCakes
 import net.sbo.mod.partyfinder.OwnStats
@@ -14,6 +10,7 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
+import net.sbo.mod.utils.overlay.HudToast
 import net.sbo.mod.utils.time.TimeUtil
 
 /**
@@ -60,7 +57,6 @@ object CakeReminder {
     private val STATS = listOf("Magic Find", "Tracking")
 
     private val timer = CakeReminderTimer()
-    private val toastId = SystemToast.SystemToastId(TOAST_MS)
     private var joined = true
     private var readyChecks = 0
 
@@ -100,11 +96,7 @@ object CakeReminder {
         val many = stats.size > 1
         val s = if (many) "s" else ""
         val toast = if (ranOut.isNotEmpty()) "Your $names cake$s ran out!" else "$names cake$s: eaten date unknown"
-        SBO.toast(
-            Component.literal("SBO Century Cake").withStyle(ChatFormatting.GOLD),
-            Component.literal(toast).withStyle(ChatFormatting.YELLOW),
-            toastId
-        )
+        HudToast.show(toast, if (ranOut.isNotEmpty()) "warning" else "error", "SBO Century Cake", TOAST_MS)
         Chat.chat(
             if (ranOut.isNotEmpty()) "§6[SBO] §eYour §b$names §eCentury Cake$s ran out. Eat ${if (many) "new ones" else "a new one"}!"
             else "§6[SBO] §cSBO does not know when you last ate your $names Century Cake$s. Eat ${if (many) "them" else "it"} once and SBO keeps track of ${if (many) "them" else "it"}."
