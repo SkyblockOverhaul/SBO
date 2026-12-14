@@ -1,21 +1,21 @@
 package net.sbo.mod.partyfinder.gui
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h3
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.playerHead
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.sortableList
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.switch
-import net.sbo.guilib.core.dsl.tabs
-import net.sbo.guilib.core.dsl.useToast
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h3
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.playerHead
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.sortableList
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.switch
+import net.sbo.weaveui.core.dsl.tabs
+import net.sbo.weaveui.core.dsl.useToast
 import net.sbo.mod.partyfinder.BlockedPlayers
 import net.sbo.mod.partyfinder.PartyPlayer
 import net.sbo.mod.partyfinder.ProblemText
@@ -79,7 +79,7 @@ internal val SettingsPage = component<SettingsProps>("SettingsPage") { props ->
     }
 
     // Own key per section, so every section starts at the top
-    scroll(className = "pf-form guilib-autohide", key = "settings:$section") {
+    scroll(className = "pf-form weaveui-autohide", key = "settings:$section") {
         when (section) {
             "favorites" -> {
                 settingRow(

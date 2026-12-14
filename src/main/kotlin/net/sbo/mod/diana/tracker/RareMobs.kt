@@ -26,9 +26,13 @@ internal object RareMobs {
         /** Counts the spawn for the mob's drops. */
         val countForDrops: DianaStatsData.() -> Unit,
     ) {
-        /** An unknown pet counts as able to spawn the mob. */
-        fun canSpawnWith(pet: KnownPet?): Boolean = pet == null || pet.type == "GRIFFIN" &&
-            (pet.tier == "MYTHIC" || !requiresMythicGriffin && pet.tier == "LEGENDARY")
+        /**
+         * Only a Griffin below the needed rarity stops the mob. An unknown pet or any other pet counts as able to spawn
+         * it. Autopet rules swap to pets like a Golden Dragon in combat and back to the Griffin on the next dig. The pet
+         * SBO saw last at a spawn is then often not the Griffin that Hypixel counted.
+         */
+        fun canSpawnWith(pet: KnownPet?): Boolean = pet == null || pet.type != "GRIFFIN" ||
+            pet.tier == "MYTHIC" || !requiresMythicGriffin && pet.tier == "LEGENDARY"
     }
 
     private val rareMobs = mapOf(

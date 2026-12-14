@@ -1,18 +1,18 @@
 package net.sbo.mod.customizer.gui
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.useEscapeBack
-import net.sbo.guilib.core.dsl.useToast
-import net.sbo.guilib.fabric.GuiLib
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.useEscapeBack
+import net.sbo.weaveui.core.dsl.useToast
+import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.guis.look.SboLook
@@ -36,7 +36,7 @@ import net.sbo.mod.guis.ScreenBack
  */
 object CustomizerGui {
     fun open() {
-        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Customizer") }
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Customizer") }
     }
 }
 
@@ -131,7 +131,7 @@ private val App = component("Customizer") {
         if (saving || !sameAccount()) return
         if (settings == account.settings) {
             val current = presets ?: return
-            if (commit(current.withActiveSettings(settings, account)) && closeAfterSave) GuiLib.close()
+            if (commit(current.withActiveSettings(settings, account)) && closeAfterSave) WeaveUI.close()
             return
         }
         saving = true
@@ -147,7 +147,7 @@ private val App = component("Customizer") {
                         val current = presets
                         if (current != null && commit(current.withActiveSettings(settings, account)) && draft == settings) {
                             draft = settings
-                            if (closeAfterSave) GuiLib.close()
+                            if (closeAfterSave) WeaveUI.close()
                         }
                         toast.success("Others see your new look within a few minutes.", title = "Saved")
                     } else {
@@ -171,10 +171,10 @@ private val App = component("Customizer") {
     val edited = book != null && ready != null && settings != book.effectiveSettings(book.selectedPreset, ready.customizer)
     fun close() {
         when {
-            !sameAccount() -> GuiLib.close()
+            !sameAccount() -> WeaveUI.close()
             saving -> return
             unpublished || edited -> leaving = true
-            else -> GuiLib.close()
+            else -> WeaveUI.close()
         }
     }
     useEscapeBack(unpublished || edited || saving) { close() }
@@ -216,7 +216,7 @@ private val App = component("Customizer") {
                     Load.Loading -> {
                         div(className = "cz-center") { +"Loading..." }
                     }
-                    is Load.Failed -> scroll(className = "cz-panel cz-panel-tall guilib-autohide") {
+                    is Load.Failed -> scroll(className = "cz-panel cz-panel-tall weaveui-autohide") {
                         failed(state)
                         heading("How supporters look")
                         Supporters(supportersProps)
@@ -228,7 +228,7 @@ private val App = component("Customizer") {
                             draft = it
                         })
                         nav(customizer, section) { section = it }
-                        scroll(className = "cz-panel guilib-autohide", key = "panel:${book.selectedPreset}:$section") {
+                        scroll(className = "cz-panel weaveui-autohide", key = "panel:${book.selectedPreset}:$section") {
                             when (section) {
                                 PLAYER -> playerPanel(customizer, settings, symbolPart, { symbolPart = it }) { draft = it }
                                 SUPPORTERS -> Supporters(supportersProps)
@@ -253,7 +253,7 @@ private val App = component("Customizer") {
                     if (!commit(restored)) return@button
                     gradients.remove(book.selectedPreset)
                     draft = book.effectiveSettings(book.selectedPreset, ready.customizer)
-                    GuiLib.close()
+                    WeaveUI.close()
                 }) { +"Discard" }
                 button(className = "cz-primary", onClick = {
                     leaving = false

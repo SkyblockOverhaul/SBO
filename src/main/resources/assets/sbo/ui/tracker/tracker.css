@@ -1,5 +1,5 @@
 /*
- * Diana loot, mobs, stats, chains and lootshare overlays (overlays/DianaOverlay.kt), GuiLib HUD overlays drawn
+ * Diana loot, mobs, stats, chains and lootshare overlays (overlays/DianaOverlay.kt), WeaveUI HUD overlays drawn
  * every frame.
  * Same look as the CoA tracker (ui/coa/coa.css) and kept cheap to draw the same way: Minecraft's font by default, only
  * the outer box is rounded and everything inside is a plain fill. 8px is the Minecraft font's own size.

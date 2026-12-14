@@ -2,17 +2,17 @@ package net.sbo.mod.overlays
 
 import net.minecraft.ChatFormatting.GOLD
 import net.minecraft.world.item.ItemStack
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.item
-import net.sbo.guilib.core.dsl.span
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.item
+import net.sbo.weaveui.core.dsl.span
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.nextOption
 import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.overlay.CHAT_SCREEN_FILTER
 import net.sbo.mod.utils.overlay.CRAFTING_PLAYER_INVENTORY_FILTER
-import net.sbo.mod.utils.overlay.GuiLibOverlay
+import net.sbo.mod.utils.overlay.WeaveUIOverlay
 import net.sbo.mod.utils.overlay.Overlay
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
@@ -55,8 +55,8 @@ object CrownOfAvarice {
     // Both looks share one name, so they share the saved position; only the chosen one is shown
     private const val OVERLAY_NAME = "Diana Crown Of Avarice"
 
-    // The new look, built with GuiLib (sbo:ui/coa/coa.css), a click on the view badge in the inventory changes the view
-    private val overlay = GuiLibOverlay(
+    // The new look, built with WeaveUI (sbo:ui/coa/coa.css), a click on the view badge in the inventory changes the view
+    private val overlay = WeaveUIOverlay(
         OVERLAY_NAME, 10f, 10f,
         allowedScreens = listOf(CRAFTING_PLAYER_INVENTORY_FILTER, CHAT_SCREEN_FILTER),
         stylesheets = listOf("sbo:ui/coa/coa.css")
@@ -198,7 +198,7 @@ object CrownOfAvarice {
         helmet = stack
         val worn = if (helmet.isCrownOfAvarice()) ItemLookup(helmet!!) else null
         // A new copy only when the item changed, the overlay re-renders when the icon is a different stack
-        // The icon is only relevant for the new GuiLib overlay, avoid comparing all components of the ItemStack every call if legacy text-based overlay is used instead.
+        // The icon is only relevant for the new WeaveUI overlay, avoid comparing all components of the ItemStack every call if legacy text-based overlay is used instead.
         if (overlay.checkCondition() && worn != null && icon.let { it == null || !it.hasSameItemAndComponents(helmet!!) }) {
             icon = helmet!!.copy()
         }
@@ -305,7 +305,7 @@ object CrownOfAvarice {
             shownView = null
         }
         val view = currentView()
-        // Re-rendering means a full GuiLib layout pass, so only when something shown changed
+        // Re-rendering means a full WeaveUI layout pass, so only when something shown changed
         if (view == shownView) return
         shownView = view
         if (Trackers.isLegacy(Trackers.TrackerLook.COA)) legacyOverlay.setLines(legacyLines(view)) else overlay.setContent { content(view) }

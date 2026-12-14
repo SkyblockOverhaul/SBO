@@ -1,11 +1,11 @@
 package net.sbo.mod.guis.look
 
-import net.sbo.guilib.core.dsl.ComponentScope
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.useClipboard
+import net.sbo.weaveui.core.dsl.ComponentScope
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.useClipboard
 import net.sbo.mod.settings.Settings
 import net.sbo.mod.settings.categories.Themes
 import net.sbo.mod.utils.data.DataManager
@@ -43,7 +43,7 @@ object UiScale {
 
     fun own(stored: Float?): Float? = stored?.takeIf { it in GLOBAL_CHOICES }
 
-    /** The scale GuiLib gets, null = Minecraft's GUI scale. */
+    /** The scale WeaveUI gets, null = Minecraft's GUI scale. */
     fun resolve(own: Float?): Float? = (own(own) ?: global).takeIf { it != AUTO }
 }
 

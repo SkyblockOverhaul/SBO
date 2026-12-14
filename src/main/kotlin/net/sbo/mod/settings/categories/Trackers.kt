@@ -70,7 +70,7 @@ object Trackers : Category("Trackers") {
         MINECRAFT("Minecraft"), INTER("Inter"),
     }
 
-    // The trackers with a GuiLib look, for the look settings that apply to several of them
+    // The trackers with a WeaveUI look, for the look settings that apply to several of them
     enum class TrackerLook(override val label: String) : Option {
         LOOT("Loot"), MOBS("Mobs"), STATS("Stats"), COA("CoA"), CHAINS("Chains"), LOOTSHARE("Lootshare"), ARCHFIEND("Archfiend Helmet"),
     }

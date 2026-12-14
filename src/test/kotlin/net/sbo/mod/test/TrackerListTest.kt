@@ -1,17 +1,17 @@
 package net.sbo.mod.test
 
 import net.minecraft.ChatFormatting
-import net.sbo.guilib.core.UiRoot
-import net.sbo.guilib.core.css.Origin
-import net.sbo.guilib.core.css.Stylesheet
-import net.sbo.guilib.core.dom.Element
-import net.sbo.guilib.core.dom.VComponent
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.layout.FontMetrics
-import net.sbo.guilib.core.layout.TextMeasurer
-import net.sbo.guilib.core.layout.TextStyle
+import net.sbo.weaveui.core.UiRoot
+import net.sbo.weaveui.core.css.Origin
+import net.sbo.weaveui.core.css.Stylesheet
+import net.sbo.weaveui.core.dom.Element
+import net.sbo.weaveui.core.dom.VComponent
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.layout.FontMetrics
+import net.sbo.weaveui.core.layout.TextMeasurer
+import net.sbo.weaveui.core.layout.TextStyle
 import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.ScrollList
 import net.sbo.mod.overlays.trackerGrid
@@ -85,8 +85,8 @@ class TrackerListTest {
         Stylesheet.parse(javaClass.getResource(path)!!.readText(), path, origin)
 
     private fun layout(content: NodeBuilder.() -> Unit): Element {
-        val root = UiRoot(font, listOf(css("/assets/guilib/css/ua.css", Origin.USER_AGENT), css("/assets/sbo/ui/tracker/tracker.css", Origin.AUTHOR)))
-        val hud = component("Hud") { div(className = "guilib-hud") { div(className = "tracker archfiend") { content() } } }
+        val root = UiRoot(font, listOf(css("/assets/weaveui/css/ua.css", Origin.USER_AGENT), css("/assets/sbo/ui/tracker/tracker.css", Origin.AUTHOR)))
+        val hud = component("Hud") { div(className = "weaveui-hud") { div(className = "tracker archfiend") { content() } } }
         root.render(VComponent(hud, Unit, null))
         root.frame(1000f, 1000f)
         return root.document.body

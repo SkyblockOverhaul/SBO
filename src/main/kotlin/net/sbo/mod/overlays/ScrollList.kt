@@ -1,9 +1,9 @@
 package net.sbo.mod.overlays
 
 import net.minecraft.ChatFormatting
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.span
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.span
 
 /** Which part of a list that is too long for its overlay is shown. The mouse wheel moves it. */
 internal class ScrollList {

@@ -1,24 +1,24 @@
 package net.sbo.mod.partyfinder.gui
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.aside
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h2
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.main
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.sortableList
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.tabs
-import net.sbo.guilib.core.dsl.useToast
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.aside
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h2
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.main
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.sortableList
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.tabs
+import net.sbo.weaveui.core.dsl.useToast
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.sbo.guilib.fabric.GuiLib
+import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.look.SboLook
@@ -62,7 +62,7 @@ object PartyFinderGui {
             )
             return
         }
-        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Party Finder") }
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Party Finder") }
     }
 
     /** Opens the create page of key, for example "kuudra/burning", with start filled in. Must run on the client thread. */
@@ -233,12 +233,12 @@ object PartyFinderGui {
                             button(className = "pf-small danger", onClick = { PartyFinderManager.removePartyFromQueue() }) { +"Remove" }
                         }
                     }
-                    closeButton("pf-close") { GuiLib.close() }
+                    closeButton("pf-close") { WeaveUI.close() }
                 }
 
                 div(className = "pf-body") {
                     aside(className = "pf-sidebar") {
-                        scroll(className = "pf-side-scroll guilib-autohide") {
+                        scroll(className = "pf-side-scroll weaveui-autohide") {
                             div(className = "pf-side-title") { +"Favorites" }
                             if (favorites.isEmpty()) {
                                 p(className = "pf-hint") { +"Click a star to pin a party type here." }
@@ -287,7 +287,7 @@ object PartyFinderGui {
                     }
 
                     // pf-main-list lets low windows scroll the toolbar away with the parties
-                    main(className = classNames("pf-main", "pf-main-list guilib-autohide" to (page == "parties"))) {
+                    main(className = classNames("pf-main", "pf-main-list weaveui-autohide" to (page == "parties"))) {
                         when {
                             page == "rules" -> RulesPage(Unit, key = "rules")
                             page == "settings" -> SettingsPage(

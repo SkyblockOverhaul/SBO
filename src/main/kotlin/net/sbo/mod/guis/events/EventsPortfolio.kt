@@ -1,11 +1,11 @@
 package net.sbo.mod.guis.events
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.event.MouseEvent
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.event.MouseEvent
 import net.sbo.mod.utils.math.NumberUtil
 import java.util.Locale
 import kotlin.math.atan2

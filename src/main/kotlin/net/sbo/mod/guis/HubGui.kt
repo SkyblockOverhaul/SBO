@@ -3,20 +3,20 @@ package net.sbo.mod.guis
 import net.minecraft.world.item.Item
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h1
-import net.sbo.guilib.core.dsl.h2
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.item
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.playerHead
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.fabric.GuiLib
-import net.sbo.guilib.fabric.GuiLibScreen
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h1
+import net.sbo.weaveui.core.dsl.h2
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.item
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.playerHead
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.fabric.WeaveUI
+import net.sbo.weaveui.fabric.WeaveUIScreen
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
@@ -45,7 +45,7 @@ object HubGui {
     private val STYLES = listOf("sbo:ui/hub/hub.css", SboLook.STYLE)
 
     fun open() {
-        ScreenBack.open { GuiLib.open(App, STYLES, title = "Skyblock Overhaul") }
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "Skyblock Overhaul") }
     }
 
     /** [whatsNew] opens on What's New even when it was seen already. */
@@ -82,7 +82,7 @@ object HubGui {
         return true
     }
 
-    fun settingsScreen(): GuiLibScreen = ConfigGui.screen(Settings, "SBO Settings", onBack = ::open, whatsNew = SettingsChanges.whatsNew())
+    fun settingsScreen(): WeaveUIScreen = ConfigGui.screen(Settings, "SBO Settings", onBack = ::open, whatsNew = SettingsChanges.whatsNew())
 
     private class Tile(
         val title: String,
@@ -163,7 +163,7 @@ object HubGui {
 
     private val CREDITS = listOf(
         Link("SkyHanni", "Spade Guess (bloxigus) and Arrow Guess (SidOfThe7Cs)", "https://github.com/hannibal002/SkyHanni"),
-        Link("GuiLib", "UI library for these screens (SkyblockOverhaul)", "https://skyblockoverhaul.github.io/maven/guilib/"),
+        Link("WeaveUI", "UI library for these screens (SkyblockOverhaul)", "https://skyblockoverhaul.github.io/maven/weaveui/"),
         Link("hm-api", "Hypixel Mod API wrapper (AzureAaron)", "https://github.com/AzureAaron/hm-api"),
         Link("RenderChest", "Glow API (AzureAaron)", "https://github.com/AzureAaron/RenderChest"),
         Link("Fabric API", "Modding API (FabricMC)", "https://github.com/FabricMC/fabric-api"),
@@ -212,7 +212,7 @@ object HubGui {
                         div(className = "hub-tagline") { +"Version ${SBO.version}" }
                     }
                 }
-                closeButton { GuiLib.close() }
+                closeButton { WeaveUI.close() }
             }
 
             div(className = "hub-body") {
@@ -263,7 +263,7 @@ object HubGui {
                     h2(className = "hub-card-title") { +"Credits" }
                     closeButton { showCredits = false }
                 }
-                scroll(className = "hub-commands-list guilib-autohide") {
+                scroll(className = "hub-commands-list weaveui-autohide") {
                     CREDITS.forEach { credit ->
                         button(className = "hub-credit", key = credit.title, title = "Open ${credit.url}", onClick = { SBO.openInBrowser(credit.url) }) {
                             div(className = "hub-command-name") { +credit.title }
@@ -283,7 +283,7 @@ object HubGui {
                     h2(className = "hub-card-title") { +"Commands" }
                     closeButton { showCommands = false }
                 }
-                scroll(className = "hub-commands-list guilib-autohide") {
+                scroll(className = "hub-commands-list weaveui-autohide") {
                     HelpCommand.commands.forEach { command ->
                         div(className = "hub-command", key = command["cmd"]) {
                             div(className = "hub-command-name") { +"/${command["cmd"]}" }
@@ -308,7 +308,7 @@ object HubGui {
         div(className = "hub-news") {
             div(className = "hub-news-title") { +"What's new" }
             div(className = "hub-news-version") { +SBO.version }
-            scroll(className = "hub-news-list guilib-autohide") {
+            scroll(className = "hub-news-list weaveui-autohide") {
                 if (notes.isEmpty() && news.isEmpty()) div(className = "hub-news-empty") { +"No new settings since your last update." }
                 notes.forEach { (name, description) ->
                     div(className = "hub-news-item hub-news-note", key = "note-$name") {

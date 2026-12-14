@@ -1,5 +1,5 @@
 /*
- * Crown of Avarice tracker (overlays/CrownOfAvarice.kt), a GuiLib HUD overlay drawn every frame.
+ * Crown of Avarice tracker (overlays/CrownOfAvarice.kt), a WeaveUI HUD overlay drawn every frame.
  * Kept cheap to draw: Minecraft's font by default (drawn like vanilla text, about 30% cheaper than Inter), only the
  * outer box is rounded and everything inside is a plain fill (rounded corners, gradients and overflow clipping each add
  * work per frame). 8px is the Minecraft font's own size, other sizes scale it and blur it.
