@@ -67,14 +67,24 @@ project(":sbo-common").projectDir = file("versions/common")
     versionProject.buildFileName = "../../build.gradle"
 }
 
-// GuiLib (web-style UI library) lives in its own repository. It normally comes from the SkyblockOverhaul Maven repo;
-// when ../SBO-GuiLib is checked out it is built from source instead (composite build). Disable with -Pguilib.local=false.
-def guiLibDir = file("../SBO-GuiLib")
-if (guiLibDir.isDirectory() && providers.gradleProperty("guilib.local").orNull != "false") {
-    includeBuild(guiLibDir) {
+// WeaveUI (web-style UI library) lives in its own repository. It normally comes from the SkyblockOverhaul Maven repo;
+// when a checkout is found it is built from source instead (composite build). Disable with -Pweaveui.local=false.
+// The checkout is ../SBO-WeaveUI next to this repo by default. Elsewhere set weaveui.dir, e.g. in ~/.gradle/gradle.properties.
+// IntelliJ sync skips the composite build: the IDE would read WeaveUI's shared source with the Minecraft version of
+// WeaveUI's mainProject, not SBO's. The sync uses the checkout's version from mavenLocal instead, one jar per Minecraft
+// version (run publishToMavenLocal in the checkout after API changes). Builds and runs still use the source directly.
+def weaveUiDir = file(providers.gradleProperty("weaveui.dir").orNull ?: "../SBO-WeaveUI")
+def weaveUiLocal = weaveUiDir.isDirectory() && providers.gradleProperty("weaveui.local").orNull != "false"
+def ideSync = providers.systemProperty("idea.sync.active").orNull == "true"
+if (weaveUiLocal && ideSync) {
+    def props = new Properties()
+    new File(weaveUiDir, "gradle.properties").withInputStream { props.load(it) }
+    gradle.ext.weaveUiMavenLocalVersion = props.getProperty("mod.version")
+} else if (weaveUiLocal) {
+    includeBuild(weaveUiDir) {
         dependencySubstitution {
-            substitute(module("net.sbo:guilib-26.2-fabric")).using(project(":26.2-fabric"))
-            substitute(module("net.sbo:guilib-26.3-fabric")).using(project(":26.3-fabric"))
+            substitute(module("net.sbo:weaveui-26.2-fabric")).using(project(":26.2-fabric"))
+            substitute(module("net.sbo:weaveui-26.3-fabric")).using(project(":26.3-fabric"))
         }
     }
 }

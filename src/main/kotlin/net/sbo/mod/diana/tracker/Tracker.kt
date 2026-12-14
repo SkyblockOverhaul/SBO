@@ -46,10 +46,7 @@ object Tracker {
     internal val rareDropMessage: Pattern = Pattern.compile("^§6§lRARE DROP! (.*?)$")
 
     private val otherDrops = listOf("ENCHANTED_ANCIENT_CLAW", "ANCIENT_CLAW", "ENCHANTED_GOLD")
-    private val sackDrops = listOf("Enchanted Gold", "Ancient Claw", "Enchanted Ancient Claw")
-    private const val CLAWS_PER_ENCHANTED = 160
-    private const val CLAW_NAME = "Ancient Claw"
-    private const val ENCHANTED_CLAW_NAME = "Enchanted Ancient Claw"
+    private val sackDrops = listOf("Enchanted Gold", Claws.CLAW_NAME, Claws.ENCHANTED_NAME)
     private val isMobOnCooldown: MutableMap<String, Boolean> = mutableMapOf()
     private val isItemOnCooldown: MutableMap<String, Boolean> = mutableMapOf()
 
@@ -61,13 +58,13 @@ object Tracker {
     internal var lastBurrow: BurrowType = BurrowType.START
         private set
 
-    // "Minos Hunter" intentionally skipped until its tracker entry exists.
     private val shardIds = mapOf(
         "King Minos" to "KING_MINOS_SHARD",
         "Sphinx" to "SPHINX_SHARD",
         "Minotaur" to "MINOTAUR_SHARD",
         "Cretan Bull" to "CRETAN_BULL_SHARD",
         "Harpy" to "HARPY_SHARD",
+        "Minos Hunter" to "MINOS_HUNTER_SHARD",
     )
 
     internal fun isItemOnCooldown(itemId: String) = isItemOnCooldown.getOrDefault(itemId, false)
@@ -128,6 +125,7 @@ object Tracker {
         }
 
         Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! §eYou dug out a (.*?)§e!$")) { _, matchResult ->
+            if (Chat.isOwnMessage) return@onChatMessageCancelable true
             if (!(lastBurrow == BurrowType.MOB && lastSpawnedMob == "Sphinx")) lastBurrow = BurrowType.TREASURE
             when (val drop = matchResult.group(1).drop(2)) {
                 "Griffin Feather", "Mythos Fragment" -> {
@@ -140,16 +138,17 @@ object Tracker {
         }
 
         Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
-            RareDrops.onChatDrop(matchResult.group(1))
+            if (Chat.isOwnMessage) return@onChatMessageCancelable true
+            val drop = matchResult.group(1)
+            if ("You dug out" in drop) RareDrops.onChatDrop(drop) else ArchfiendHelmet.resolve(drop) { amount -> RareDrops.onChatDrop(drop, amount) }
             true
         }
 
-        Register.onChatMessageCancelable(
-            Pattern.compile("^[A-Z ]*WOW! (.*?) \\w+ a Mythological Dye.*$"),
-            noFormatting = true
-        ) { _, matchResult ->
-            val player = matchResult.group(1).removeFormatting().lowercase().trim()
-            if (player.contains(Player.getName()?.lowercase()?.trim().orEmpty())) RareDrops.onMythologicalDye()
+        Register.onChatMessageCancelable(ArchfiendHelmet.dyeDrop, noFormatting = true) { _, matchResult ->
+            val dye = matchResult.group(2)
+            if (ArchfiendHelmet.isDyeOf(matchResult.group(1), Player.getName())) {
+                ArchfiendHelmet.resolve(dye) { amount -> if (dye == ArchfiendHelmet.DYE) RareDrops.onMythologicalDye(amount) }
+            }
             true
         }
 
@@ -171,6 +170,10 @@ object Tracker {
             true
         }
 
+        Register.onChatMessage(Claws.supercraftMessage, noFormatting = true) { _, matchResult ->
+            Claws.supercraftAmount(matchResult.value)?.let { onClawsSupercrafted(it) }
+        }
+
         Register.onChatMessage(dugOutMessageRegex) { _, matchResult ->
             if (matchResult.groupValues[2].contains("Myth the Fish")) RareDrops.onMythTheFish()
         }
@@ -189,10 +192,9 @@ object Tracker {
     fun trackWithPickuplogStackable(item: Item, amount: Int) {
         sleep (1000) {
             if (!dianaMobDiedRecently(3) && !gotLootShareRecently(3)) return@sleep
-            if (item.itemId in otherDrops) {
-                trackItem(item.itemId, amount)
-                return@sleep
-            }
+            if (item.itemId !in otherDrops) return@sleep
+            val dropped = if (item.itemId == "ENCHANTED_ANCIENT_CLAW") amount - Claws.supercrafted.take(amount) else amount
+            if (dropped > 0) trackItem(item.itemId, dropped)
         }
     }
 
@@ -200,17 +202,18 @@ object Tracker {
      * Counts the drops of one sack message. Added and removed hold the amount per item name.
      * Auto compact turns 160 Ancient Claws into one Enchanted Ancient Claw inside the sack.
      * The same message then adds the Enchanted Ancient Claws and removes the claws.
-     * Those Enchanted Ancient Claws are no drop. The tracked claws turn into them instead.
      * A sell from the sack only removes claws and changes nothing.
+     * Enchanted Ancient Claws from a supercraft were already turned by its chat message.
      */
     fun trackWithSacksMessage(added: Map<String, Int>, removed: Map<String, Int>) {
         if (!allowSackTracking) return
-        val compacted = minOf(added[ENCHANTED_CLAW_NAME] ?: 0, (removed[CLAW_NAME] ?: 0) / CLAWS_PER_ENCHANTED)
-        if (compacted > 0) compactClaws(compacted)
+        val addedEnchanted = added[Claws.ENCHANTED_NAME] ?: 0
+        val claws = Claws.splitSack(addedEnchanted, removed[Claws.CLAW_NAME] ?: 0, Claws.supercrafted.take(addedEnchanted))
+        if (claws.compacted > 0) compactClaws(claws.compacted)
         if (!dianaMobDiedRecently(30)) return
         added.forEach { (itemName, amount) ->
             val item = itemName.replace("Ingot", "").trim()
-            val dropped = if (item == ENCHANTED_CLAW_NAME) amount - compacted else amount
+            val dropped = if (item == Claws.ENCHANTED_NAME) claws.dropped else amount
             if (item in sackDrops && dropped > 0) trackItem(item, dropped)
         }
     }
@@ -223,10 +226,20 @@ object Tracker {
      */
     private fun compactClaws(enchanted: Int) {
         listOf(dianaTrackerMayorData, dianaTrackerSessionData, dianaTrackerTotalData).forEach {
-            Counters.compact(it, "ANCIENT_CLAW", "ENCHANTED_ANCIENT_CLAW", CLAWS_PER_ENCHANTED, enchanted)
+            Counters.compact(it, "ANCIENT_CLAW", "ENCHANTED_ANCIENT_CLAW", Claws.PER_ENCHANTED, enchanted)
         }
         saveTrackerData()
         DianaLoot.updateLines()
+    }
+
+    /**
+     * A supercraft turns the tracked claws into Enchanted Ancient Claws right away.
+     * The crafted claws then show up in a sack message or the pickup log. Those are skipped there.
+     */
+    private fun onClawsSupercrafted(amount: Int) {
+        if (amount <= 0) return
+        compactClaws(amount)
+        Claws.supercrafted.add(amount)
     }
 
     fun trackScavengerCoins(amount: Long) {

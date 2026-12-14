@@ -1,6 +1,6 @@
 package net.sbo.mod.test
 
-import net.sbo.mod.utils.overlay.GuiLibOverlay
+import net.sbo.mod.utils.overlay.WeaveUIOverlay
 import net.sbo.mod.utils.overlay.HUD_HAS_SPADE
 import net.sbo.mod.utils.overlay.HUD_IN_HUB
 import net.sbo.mod.utils.overlay.Overlay
@@ -23,7 +23,7 @@ class HudConditionsTest {
             .onlyInHub()
             .mustHaveSpade()
             .setExtraCondition { hasCrown }
-        val modern = GuiLibOverlay("Crown", 0f, 0f, allowedScreens = emptyList())
+        val modern = WeaveUIOverlay("Crown", 0f, 0f, allowedScreens = emptyList())
             .setCondition { enabled && !legacyLook }
             .onlyInHub()
             .mustHaveSpade()

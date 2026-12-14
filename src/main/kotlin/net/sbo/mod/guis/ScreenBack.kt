@@ -4,7 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents
 import net.minecraft.client.gui.screens.Screen
-import net.sbo.guilib.fabric.GuiLibScreen
+import net.sbo.weaveui.fabric.WeaveUIScreen
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.events.annotations.SboModule
 import java.util.WeakHashMap
@@ -13,7 +13,7 @@ import java.util.WeakHashMap
  * Escape on an SBO screen that was opened from another SBO screen goes back to that one. The close button still
  * closes everything. A screen opened from the game, chat or a screen of another mod closes on Escape as before.
  *
- * Going back sets the old screen again. A GuiLib screen renders itself new when it opens again, with the same props.
+ * Going back sets the old screen again. A WeaveUI screen renders itself new when it opens again, with the same props.
  */
 @SboModule
 object ScreenBack {
@@ -37,7 +37,7 @@ object ScreenBack {
     fun <S : Screen> open(open: () -> S): S {
         val before = mc.gui.screen()
         val screen = open()
-        val parent = (before as? GuiLibScreen)?.let { parentFor(screen, it) }
+        val parent = (before as? WeaveUIScreen)?.let { parentFor(screen, it) }
         if (parent == null || parent === screen) {
             parents.remove(screen)
         } else if (parents.put(screen, parent) == null) {

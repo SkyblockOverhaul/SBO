@@ -4,19 +4,19 @@ import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.chips
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.input
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.fabric.GuiLib
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.chips
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.input
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.achievements.Achievement
 import net.sbo.mod.diana.achievements.AchievementManager
@@ -36,7 +36,7 @@ object AchievementsGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Achievements") }
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Achievements") }
     }
 
     fun init() {
@@ -123,7 +123,7 @@ object AchievementsGui {
                 select(value = UiScale.id(UiScale.own(view.uiScale)), onChange = { e -> update(view.copy(uiScale = UiScale.parse(e.value))) }, className = "ach-scale-select") {
                     UiScale.OWN_CHOICES.forEach { scale -> option(UiScale.id(scale), "Size: ${UiScale.label(scale)}") }
                 }
-                closeButton("ach-close") { GuiLib.close() }
+                closeButton("ach-close") { WeaveUI.close() }
             }
 
             div(className = "ach-toolbar") {
@@ -160,7 +160,7 @@ object AchievementsGui {
                 RARITIES.forEach { option(it, it, className = rarityClass(it)) }
             }
 
-            scroll(className = "ach-list guilib-autohide") {
+            scroll(className = "ach-list weaveui-autohide") {
                 when {
                     shown.isEmpty() -> div(className = "ach-empty") { +"No achievements match." }
                     grouped -> RARITIES.forEach { rarity ->

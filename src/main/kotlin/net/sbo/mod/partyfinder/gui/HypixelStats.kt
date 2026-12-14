@@ -1,7 +1,7 @@
 package net.sbo.mod.partyfinder.gui
 
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.img
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.img
 
 /** The icon and color of a SkyBlock stat like in Hypixel's stats menu. */
 internal class HypixelStat(val icon: String, val color: String)

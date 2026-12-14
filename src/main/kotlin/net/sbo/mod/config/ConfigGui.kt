@@ -7,31 +7,31 @@
 package net.sbo.mod.config
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.sbo.guilib.core.dom.ComponentType
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dom.createContext
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.aside
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.colorInput
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h1
-import net.sbo.guilib.core.dsl.h2
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.input
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.multiSelect
-import net.sbo.guilib.core.dsl.numberInput
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.slider
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.switch
-import net.sbo.guilib.core.dsl.textarea
-import net.sbo.guilib.core.dsl.useEscapeBack
-import net.sbo.guilib.fabric.GuiLib
-import net.sbo.guilib.fabric.GuiLibScreen
+import net.sbo.weaveui.core.dom.ComponentType
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dom.createContext
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.aside
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.colorInput
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h1
+import net.sbo.weaveui.core.dsl.h2
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.input
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.multiSelect
+import net.sbo.weaveui.core.dsl.numberInput
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.slider
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.switch
+import net.sbo.weaveui.core.dsl.textarea
+import net.sbo.weaveui.core.dsl.useEscapeBack
+import net.sbo.weaveui.fabric.WeaveUI
+import net.sbo.weaveui.fabric.WeaveUIScreen
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.guis.look.useSboScale
@@ -68,7 +68,7 @@ object ConfigGui {
         escapeBack: Boolean = false,
     ) {
         val start = page ?: focus?.let { categoryOf(config, it) }
-        ScreenBack.open { GuiLib.open(app(config, title, onBack, whatsNew, start, query, focus, escapeBack), STYLES, title) }
+        ScreenBack.open { WeaveUI.open(app(config, title, onBack, whatsNew, start, query, focus, escapeBack), STYLES, title) }
     }
 
     /** The setting with the id [id] anywhere in [config]. Null when there is none. */
@@ -76,8 +76,8 @@ object ConfigGui {
         config.elements.firstOrNull { it is ConfigEntry<*> && it.id == id } as ConfigEntry<*>?
             ?: config.children.firstNotNullOfOrNull { find(it, id) }
 
-    fun screen(config: Config, title: String, onBack: (() -> Unit)? = null, whatsNew: WhatsNew? = null): GuiLibScreen =
-        GuiLib.screen(app(config, title, onBack, whatsNew), STYLES, title)
+    fun screen(config: Config, title: String, onBack: (() -> Unit)? = null, whatsNew: WhatsNew? = null): WeaveUIScreen =
+        WeaveUI.screen(app(config, title, onBack, whatsNew), STYLES, title)
 
     private fun app(
         config: Config,
@@ -273,12 +273,12 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                     span(className = "cfg-saves-label") { +"Preset:" }
                     span(className = "cfg-saves-name") { +configName }
                 }
-                closeButton("cfg-close") { GuiLib.close() }
+                closeButton("cfg-close") { WeaveUI.close() }
             }
 
             div(className = "cfg-main") {
                 aside(className = "cfg-sidebar") {
-                    scroll(className = "cfg-categories guilib-autohide") {
+                    scroll(className = "cfg-categories weaveui-autohide") {
                         if (whatsNew != null) {
                             val classes = listOfNotNull("cfg-category", "home", "whats-new", "active".takeIf { showNew && !searching }).joinToString(" ")
                             button(className = classes, key = "cat:new", onClick = {
@@ -326,7 +326,7 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                 }
 
                 // A click on empty space unpins the panel, tiles and rows stop their clicks before they get here
-                scroll(className = "cfg-body guilib-autohide", ref = body, onClick = { ui.unselect() }) {
+                scroll(className = "cfg-body weaveui-autohide", ref = body, onClick = { ui.unselect() }) {
                     when {
                         searching -> results(query, hits, revision.value)
                         showNew && whatsNew != null -> whatsNewPage(whatsNew, revision.value, ui)
@@ -340,7 +340,7 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                 }
 
                 aside(className = "cfg-details") {
-                    scroll(className = "cfg-details-scroll guilib-autohide") { details(config, shown, revision.value, ui) }
+                    scroll(className = "cfg-details-scroll weaveui-autohide") { details(config, shown, revision.value, ui) }
                 }
             }
 
@@ -1083,7 +1083,7 @@ private fun NodeBuilder.strings(entry: StringsEntry, ui: Ui, refresh: () -> Unit
 }
 
 /**
- * The props change with the key and its conflicts, GuiLib only draws the control again when they do.
+ * The props change with the key and its conflicts, WeaveUI only draws the control again when they do.
  *
  * @property entry the key setting the control changes
  * @property value the key of [entry]
@@ -1158,7 +1158,7 @@ private val KeybindControl = component<KeybindProps>("ConfigKeybind") { (entry, 
     }
 }
 
-/** GuiLib's [domButton] (0 left, 1 middle, 2 right, like the DOM) as Minecraft's button number (GLFW, SDL from 26.3). */
+/** WeaveUI's [domButton] (0 left, 1 middle, 2 right, like the DOM) as Minecraft's button number (GLFW, SDL from 26.3). */
 private fun minecraftButton(domButton: Int): Int =
     //#if MC >= 26.3
     //$$ domButton + 1

@@ -2,9 +2,9 @@ package net.sbo.mod.utils.overlay
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
-import net.sbo.guilib.core.dom.Element
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.fabric.GuiLibHud
+import net.sbo.weaveui.core.dom.Element
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.fabric.WeaveUIHud
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.render.RenderUtils2D
@@ -13,12 +13,12 @@ import java.util.function.BooleanSupplier
 import kotlin.math.ceil
 
 /**
- * An overlay built with GuiLib (tags + CSS) instead of text lines, moved and scaled in /sboguis like the others.
+ * An overlay built with WeaveUI (tags + CSS) instead of text lines, moved and scaled in /sboguis like the others.
  * Call [setContent] whenever the shown data changes; drawing reuses the last content every frame, so it stays cheap.
  * It gets no mouse input of its own. In the [allowedScreens], [onClick] runs for a click on it (or on one element of it),
  * [onElementClick] and [tooltip] for the element with an id under the mouse.
  */
-class GuiLibOverlay(
+class WeaveUIOverlay(
     name: String,
     x: Float,
     y: Float,
@@ -26,8 +26,8 @@ class GuiLibOverlay(
     allowedScreens: List<(screen: Screen?) -> Boolean> = listOf(CHAT_SCREEN_FILTER),
     private val stylesheets: List<String> = emptyList()
 ) : HudElement(name, x, y, scale, allowedScreens) {
-    // Made on first draw, GuiLib documents can't be made while the game is still starting
-    private var hud: GuiLibHud? = null
+    // Made on first draw, WeaveUI documents can't be made while the game is still starting
+    private var hud: WeaveUIHud? = null
     private var content: (NodeBuilder.() -> Unit)? = null
     private var contentChanged = false
 
@@ -52,12 +52,12 @@ class GuiLibOverlay(
         tooltip = text
     }
 
-    fun setCondition(condition: BooleanSupplier): GuiLibOverlay {
+    fun setCondition(condition: BooleanSupplier): WeaveUIOverlay {
         this.condition = condition
         return this
     }
 
-    fun setExtraCondition(condition: BooleanSupplier): GuiLibOverlay {
+    fun setExtraCondition(condition: BooleanSupplier): WeaveUIOverlay {
         this.extraCondition = condition
         return this
     }
@@ -67,7 +67,7 @@ class GuiLibOverlay(
         contentChanged = true
     }
 
-    // The size of the last drawn frame, GuiLib lays it out while drawing
+    // The size of the last drawn frame, WeaveUI lays it out while drawing
     override fun contentWidth(): Int = ceil(hud?.width ?: 0f).toInt()
 
     override fun contentHeight(): Int = ceil(hud?.height ?: 0f).toInt()
@@ -88,7 +88,7 @@ class GuiLibOverlay(
     override fun render(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
         if (!checkCondition()) return
         val content = content ?: return
-        val hud = hud ?: GuiLibHud(stylesheets).also { hud = it }
+        val hud = hud ?: WeaveUIHud(stylesheets).also { hud = it }
         if (contentChanged) {
             hud.render(content)
             contentChanged = false

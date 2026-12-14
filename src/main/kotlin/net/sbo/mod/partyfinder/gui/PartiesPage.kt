@@ -1,33 +1,33 @@
 package net.sbo.mod.partyfinder.gui
 
 import kotlinx.serialization.json.JsonNull
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.checkbox
-import net.sbo.guilib.core.dsl.chips
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.collapse
-import net.sbo.guilib.core.dsl.contextMenu
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h3
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.input
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.numberInput
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.playerHead
-import net.sbo.guilib.core.dsl.radioGroup
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.multiSelect
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.textarea
-import net.sbo.guilib.core.dsl.tooltip
-import net.sbo.guilib.core.dsl.useClipboard
-import net.sbo.guilib.core.dsl.useToast
-import net.sbo.guilib.core.event.KeyboardEvent
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.b
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.checkbox
+import net.sbo.weaveui.core.dsl.chips
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.collapse
+import net.sbo.weaveui.core.dsl.contextMenu
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h3
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.input
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.numberInput
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.playerHead
+import net.sbo.weaveui.core.dsl.radioGroup
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.multiSelect
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.textarea
+import net.sbo.weaveui.core.dsl.tooltip
+import net.sbo.weaveui.core.dsl.useClipboard
+import net.sbo.weaveui.core.dsl.useToast
+import net.sbo.weaveui.core.event.KeyboardEvent
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.partyfinder.BlockedPlayers
 import net.sbo.mod.partyfinder.OwnStats
@@ -235,7 +235,7 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
         val count = filter.dialogCount()
         // Looks like the quick filter chips next to it
         div(
-            className = classNames("guilib-chip", "pf-filter-button", "selected" to (count > 0)),
+            className = classNames("weaveui-chip", "pf-filter-button", "selected" to (count > 0)),
             title = "More filters and sorting",
             onClick = { filtersOpen = true }
         ) {
@@ -255,7 +255,7 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
         }
         if (hidden.isNotEmpty()) {
             // Looks like the filter chips in the same bar
-            div(className = "guilib-chip", title = "Show the parties you hid", onClick = { hidden = emptySet() }) {
+            div(className = "weaveui-chip", title = "Show the parties you hid", onClick = { hidden = emptySet() }) {
                 +"Show ${hidden.size} hidden"
             }
         }
@@ -275,7 +275,7 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
     }
     target.info?.let { div(className = "pf-hint") { +it } }
 
-    scroll(className = "pf-list guilib-autohide") {
+    scroll(className = "pf-list weaveui-autohide") {
         when {
             parties == null && error != null -> message("Could not load the parties. $error")
             parties == null -> message("Loading parties...")

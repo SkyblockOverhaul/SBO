@@ -17,11 +17,12 @@ import net.sbo.mod.settings.categories.Privacy
 import net.sbo.mod.settings.categories.RareMobs
 import net.sbo.mod.settings.categories.Spade
 import net.sbo.mod.settings.categories.Tools
+import net.sbo.mod.settings.categories.Trackers
 import java.nio.file.Files
 
 // Moves the values of an older config.jsonc to where the settings are now, before the categories load it
 internal object SettingsMigration {
-    const val VERSION = 7
+    const val VERSION = 8
 
     fun migrate(json: JsonObject) {
         val version = (json.get(Config.VERSION_KEY) as? JsonPrimitive)?.takeIf { it.isNumber }?.asInt ?: 0
@@ -32,6 +33,21 @@ internal object SettingsMigration {
         if (version < 5) toV5(json)
         if (version < 6) toV6(json)
         if (version < 7) toV7(json)
+        if (version < 8) toV8(json)
+    }
+
+    /**
+     * The Archfiend Helmet tracker got the tracker look settings. Who had every tracker in Legacy Look or with a
+     * Background gets this one there too.
+     */
+    private fun toV8(json: JsonObject) {
+        val trackers = json.get(Trackers.id) as? JsonObject ?: return
+        val old = listOf("loot", "mobs", "stats", "coa", "chains", "lootshare").map(::JsonPrimitive)
+        for (setting in listOf("legacyTrackers", "trackerBackground")) {
+            val looks = trackers.get(setting) as? JsonArray ?: continue
+            val added = JsonPrimitive("archfiend")
+            if (old.all { it in looks } && added !in looks) looks.add(added)
+        }
     }
 
     /**

@@ -3,20 +3,20 @@ package net.sbo.mod.diana.guide
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.a
-import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.footer
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.playerHead
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.tabs
-import net.sbo.guilib.fabric.GuiLib
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.a
+import net.sbo.weaveui.core.dsl.b
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.footer
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.playerHead
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.tabs
+import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.attributes.AttributeMenuReader
@@ -96,7 +96,7 @@ object GuideGui {
      */
     private fun openSetting(id: String, tab: String, scrollTop: Float) {
         val opened = HubGui.openSetting(id) {
-            if (!GearScan.onSkyblock()) return@openSetting GuiLib.close()
+            if (!GearScan.onSkyblock()) return@openSetting WeaveUI.close()
             startScroll = scrollTop
             open(tab)
         }
@@ -114,7 +114,7 @@ object GuideGui {
         }
         startTab = tab
         GuideData.fetch()
-        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Diana Guide") }
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Diana Guide") }
     }
 
     fun init() {
@@ -213,7 +213,7 @@ object GuideGui {
                             reload++
                         }
                     ) { img(src = "${StatView.ICONS}/refresh.svg", className = "dg-icon") }
-                    closeButton("dg-close") { GuiLib.close() }
+                    closeButton("dg-close") { WeaveUI.close() }
                 }
                 tabs(value = chapter, onChange = { chapter = it }, className = "dg-tabs") {
                     TABS.forEach { (value, label) -> tab(value, label) }
@@ -225,7 +225,7 @@ object GuideGui {
                     img(src = "${StatView.ICONS}/refresh.svg", className = "dg-loading-icon")
                     span { +"Loading your gear and SBO profile..." }
                 }
-            } else scroll(className = "dg-main guilib-autohide", ref = main) {
+            } else scroll(className = "dg-main weaveui-autohide", ref = main) {
                 if (!GearScan.onSkyblock()) banner("You are not on SkyBlock. Armor and inventory come from your SBO profile and can be a few minutes old.")
                 error?.let { message ->
                     div(className = "dg-banner bad") {
@@ -294,7 +294,7 @@ internal fun ago(ms: Long): String {
 }
 
 /**
- * A link that opens in the browser. The `a` of GuiLib does not navigate by itself. Its tooltip names the site and not
+ * A link that opens in the browser. The `a` of WeaveUI does not navigate by itself. Its tooltip names the site and not
  * the whole URL. A long URL has no spaces to wrap at and ran off the screen.
  */
 internal fun NodeBuilder.link(label: String, url: String) {
