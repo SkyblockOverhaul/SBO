@@ -69,9 +69,10 @@ object SBO : ClientModInitializer {
 
 	fun id(path: String, owner: String = MOD_ID): Identifier = Identifier.fromNamespaceAndPath(owner, path)
 
-    fun toast(title: Component, message: Component) {
+    /** @param id sets how long the toast stays. The default is 5 seconds */
+    fun toast(title: Component, message: Component, id: SystemToast.SystemToastId = SystemToast.SystemToastId.PERIODIC_NOTIFICATION) {
         mc.gui.toastManager().addToast(
-            SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION, title, message)
+            SystemToast(id, title, message)
         )
     }
 

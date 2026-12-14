@@ -7,7 +7,7 @@ import net.sbo.mod.utils.overlay.OverlayEditScreen
 
 object Tools : Category("Tools") {
 
-    override val description = "Fast AOTV and the overlays."
+    override val description = "Fast AOTV, Century Cake reminders and the overlays."
 
     override val section = "Quality of Life"
     override val sharedByDefault = false
@@ -47,6 +47,24 @@ object Tools : Category("Tools") {
         this.since = "0.8.1-beta.5"
         depends(::fastAotv)
         this.description = literal("Fast AOTV works everywhere, not only in the hub with a Diana spade in your inventory.")
+    }
+
+    init {
+        sub {
+            this.title = "Century Cake"
+        }
+    }
+
+    var cakeJoinReminder by boolean(true) {
+        this.name = literal("Reminder on Join")
+        this.since = "0.8.1"
+        this.description = literal("Reminds you in chat and with a toast when you join SkyBlock if your Magic Find Century Cake ran out or SBO does not know when you ate it.")
+    }
+
+    var cakeHourlyReminder by boolean(true) {
+        this.name = literal("Hourly Reminder")
+        this.since = "0.8.1"
+        this.description = literal("Reminds you in chat and with a toast every hour while your Magic Find Century Cake has run out.")
     }
 
     init {
