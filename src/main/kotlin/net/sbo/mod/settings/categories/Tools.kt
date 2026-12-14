@@ -2,8 +2,6 @@ package net.sbo.mod.settings.categories
 
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
-import net.sbo.mod.config.OffOption
-import net.sbo.mod.config.Option
 import net.sbo.mod.guis.ScreenBack
 import net.sbo.mod.utils.overlay.OverlayEditScreen
 
@@ -13,14 +11,6 @@ object Tools : Category("Tools") {
 
     override val section = "Quality of Life"
     override val sharedByDefault = false
-
-    /** When the Century Cake reminder comes. */
-    enum class CakeReminderMode(override val label: String, override val description: String = "") : Option {
-        @OffOption OFF("Off"),
-        JOIN("On Join", "When you join SkyBlock. Also when SBO does not know when you ate the cake."),
-        HOURLY("Hourly", "Every hour while the cake has run out."),
-        BOTH("On Join and Hourly", "When you join SkyBlock and then every hour."),
-    }
 
     init {
         sub {
@@ -65,10 +55,23 @@ object Tools : Category("Tools") {
         }
     }
 
-    var cakeReminder by option(CakeReminderMode.BOTH) {
+    var cakeReminder by boolean(true) {
         this.name = literal("Century Cake Reminder")
         this.since = "0.8.1"
-        this.description = literal("Reminds you in chat and with a toast when your Magic Find or Tracking Century Cake ran out, hover an option for when.")
+        this.description = literal("Reminds you in chat and with a toast when your Magic Find or Tracking Century Cake ran out.")
+    }
+
+    // Both without a since: Disable All New Settings would turn them off too, then the reminder does nothing once it is turned on
+    var cakeReminderOnJoin by boolean(true) {
+        this.name = literal("On Join")
+        depends(::cakeReminder)
+        this.description = literal("Reminds you when you join SkyBlock. Also when SBO does not know when you ate the cake.")
+    }
+
+    var cakeReminderHourly by boolean(true) {
+        this.name = literal("Hourly")
+        depends(::cakeReminder)
+        this.description = literal("Reminds you every hour while the cake has run out.")
     }
 
     init {
