@@ -24,8 +24,11 @@ import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.*
 import net.sbo.mod.diana.DianaRates
+import net.sbo.mod.diana.RareMob
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.time.TimeUtil
 
 @SboModule
 object PartyCommands {
@@ -246,6 +249,14 @@ object PartyCommands {
             val offerType = if (Trackers.npcOnlyPrices) "NPC Sell" else Trackers.bazaarSettingDiana.name
             val profitHour = DianaLoot.profitPerHour(tracker, profit)
             "Profit: ${formatNumber(profit)} (${TextUtil.toTitleCase(offerType)}) ${formatNumber(profitHour)}/h"
+        },
+        PartyCommand(listOf("!pb", "!pbs", "!personalbest", "personalbests"), { settings.dianaPartyCommands }) {
+            val data = DataManager.sboData
+            "Personal bests: " + RareMob.entries.joinToString(" · ") { mob ->
+                data.rareMobKillTimeBestsNs[mob.display]?.let {
+                    "${mob.display}: ${formatTime(it / 1_000_000L, decimalSeconds = true)}"
+                } ?: "${mob.display}: 0.0s"
+            }
         },
     )
 
