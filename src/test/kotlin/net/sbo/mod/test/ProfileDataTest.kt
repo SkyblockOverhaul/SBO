@@ -110,15 +110,15 @@ class ProfileDataTest {
     @Test
     fun `the archfiend helmet is no diana data and adds up by item`() {
         fun counts(doubled: String) = """{"doubled":$doubled,"deleted":{}}"""
-        fun helmet(total: String, event: String, year: Int, session: String, at: Int) =
-            json("""{"total":${counts(total)},"event":${counts(event)},"eventYear":$year,"session":${counts(session)},"lastTrackedAt":$at}""")
+        fun helmet(total: String, ofYear: String, year: Int, session: String, at: Int) =
+            json("""{"total":${counts(total)},"year":${counts(ofYear)},"electionYear":$year,"session":${counts(session)},"lastTrackedAt":$at}""")
         val own = helmet("""{"A":3}""", """{"A":1}""", 531, "{}", 9)
         val old = helmet("""{"A":1,"B":2}""", """{"B":2}""", 530, """{"B":1}""", 5)
         val merged = ProfileData.merge(ProfileData.HELMET, own, old)
         assertEquals(json("""{"doubled":{"A":4,"B":2},"deleted":{}}"""), merged.get("total"))
-        assertEquals(own.get("event"), merged.get("event"))
+        assertEquals(own.get("year"), merged.get("year"))
         assertEquals(json("""{"doubled":{"B":1},"deleted":{}}"""), merged.get("session"))
-        assertEquals(531, merged.get("eventYear").asInt)
+        assertEquals(531, merged.get("electionYear").asInt)
         assertEquals(9, merged.get("lastTrackedAt").asInt)
 
         assertFalse(ProfileData.countsAsOwnData(ProfileData.HELMET))

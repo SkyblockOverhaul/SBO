@@ -109,7 +109,7 @@ object ArchfiendHelmet {
     }
 
     /** Whether the prices of all items are needed: only while the helmet is worn, the tracker is not shown without it. */
-    fun needsPrices(): Boolean = isWorn && Trackers.archfiendTracker != Trackers.TrackerMode.OFF
+    fun needsPrices(): Boolean = isWorn && Trackers.archfiendTracker != Trackers.HelmetTrackerMode.OFF
 
     /**
      * Calls [onResult] with how many of a drop the player got: 2 when the helmet doubled it, 0 when it deleted it.

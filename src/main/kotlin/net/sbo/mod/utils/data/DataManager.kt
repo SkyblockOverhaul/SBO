@@ -10,6 +10,7 @@ import com.google.gson.reflect.TypeToken
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.SBO
 import net.sbo.mod.diana.tracker.Counters
+import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaMobs
@@ -472,13 +473,18 @@ object DataManager {
                 dianaTrackerMayorData.reset()
                 dianaTrackerMayorData.year = net.sbo.mod.utils.game.Mayor.mayorElectedYear
                 dianaTrackerSessionData.reset()
-                archfiendHelmetData.event = HelmetCounts()
-                archfiendHelmetData.session = HelmetCounts()
                 if (allProfiles) DATA_SAVER_EXECUTOR.execute {
                     resetOtherEventTrackers()
                     ProfileData.clearOthers(ProfileData.SESSION)
-                    ProfileData.clearOtherHelmets("event", "session")
                 }
+            }
+            DataReset.Part.ARCHFIEND_HELMET -> {
+                TrackerLock.change {
+                    archfiendHelmetData.year = HelmetCounts()
+                    archfiendHelmetData.electionYear = net.sbo.mod.utils.game.Mayor.mayorElectedYear
+                    archfiendHelmetData.session = HelmetCounts()
+                }
+                if (allProfiles) DATA_SAVER_EXECUTOR.execute { ProfileData.clearOtherHelmets(ProfileData.HELMET_YEAR, ProfileData.HELMET_SESSION) }
             }
             DataReset.Part.PAST_EVENTS -> {
                 pastDianaEventsData.events = emptyList()
@@ -507,6 +513,7 @@ object DataManager {
         DianaStats.updateLines()
         MagicFind.updateLines()
         CrownOfAvarice.updateLines()
+        ArchfiendTracker.updateLines()
         SBO.logger.info("[sbo] Reset ${parts.joinToString()} on this PC${if (allProfiles) " for all profiles" else ""}")
     }
 

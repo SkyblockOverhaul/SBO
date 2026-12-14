@@ -4,25 +4,25 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 
 /**
- * Merges the total, event and session of archfiendHelmet.json (see ArchfiendHelmetData), for [CloudDiff].
+ * Merges the total, year and session of archfiendHelmet.json (see ArchfiendHelmetData), for [CloudDiff].
  *
  * Both PCs count on their own, so what each of them counted since the last sync is added up, also when that is equal on
  * both. Two files with the same time of the last drop hold the same drops, nothing is added there.
  */
 internal object CloudHelmet {
-    private const val EVENT = "event"
-    private const val EVENT_YEAR = "eventYear"
+    private const val YEAR = "year"
+    private const val ELECTION_YEAR = "electionYear"
     private const val LAST_TRACKED = "lastTrackedAt"
-    private val PARTS = listOf("total", EVENT, "session")
+    private val PARTS = listOf("total", YEAR, "session")
     private val KINDS = listOf("doubled", "deleted")
 
     /**
-     * The merged file. A part that the player has to pick is missing in it. Of two events only the newer one goes on, the
-     * older one is still in the total. [base]: the last sync, null if unknown.
+     * The merged file. A part that the player has to pick is missing in it. Of two SkyBlock years only the newer one goes on,
+     * the older one is still in the total. [base]: the last sync, null if unknown.
      */
     fun merge(pc: JsonObject, cloud: JsonObject, base: JsonObject?): JsonObject {
-        val pcYear = number(pc, EVENT_YEAR)
-        val cloudYear = number(cloud, EVENT_YEAR)
+        val pcYear = number(pc, ELECTION_YEAR)
+        val cloudYear = number(cloud, ELECTION_YEAR)
         val year = maxOf(pcYear, cloudYear)
         val sameDrops = number(pc, LAST_TRACKED) == number(cloud, LAST_TRACKED)
         val out = JsonObject()
@@ -30,15 +30,15 @@ internal object CloudHelmet {
             val here = counts(pc, part)
             val there = counts(cloud, part)
             val merged = when {
-                part == EVENT && pcYear != cloudYear -> if (pcYear > cloudYear) here else there
+                part == YEAR && pcYear != cloudYear -> if (pcYear > cloudYear) here else there
                 else -> {
-                    val endedSince = part == EVENT && base != null && number(base, EVENT_YEAR) < year
+                    val endedSince = part == YEAR && base != null && number(base, ELECTION_YEAR) < year
                     mergeCounts(here, there, if (endedSince) emptyMap() else base?.let { counts(it, part) }, sameDrops)
                 }
             } ?: continue
             out.add(part, toJson(merged))
         }
-        out.addProperty(EVENT_YEAR, year)
+        out.addProperty(ELECTION_YEAR, year)
         out.addProperty(LAST_TRACKED, maxOf(number(pc, LAST_TRACKED), number(cloud, LAST_TRACKED)))
         return out
     }

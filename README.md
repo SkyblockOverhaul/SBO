@@ -262,6 +262,8 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sbolegacylook <yes\|no>` | - | Switch all trackers to the legacy look or keep the new one |
 | `/sboresetcoasession` | - | Reset the CoA session tracker |
 | `/sboresetcoaevent` | - | Reset the CoA event tracker |
+| `/sboresetarchfiendsession` | - | Reset the Archfiend Helmet session tracker |
+| `/sboresetarchfiendyear` | - | Reset the Archfiend Helmet year tracker |
 | `/sbosounds` | - | Open the custom sounds window |
 | `/sbotestmedalclip [drop\|all]` | `/sbomedaltest` | Test Medal clip saving |
 | `/sbocloud` | - | Open Cloud Sync |

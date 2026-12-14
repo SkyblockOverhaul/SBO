@@ -26,10 +26,15 @@ import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.ProfileData
+import net.sbo.mod.utils.data.TrackerLock
 import net.sbo.mod.utils.data.configs.diana.HelmetCounts
 import net.sbo.mod.utils.events.Register
+import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.events.impl.game.GameCloseEvent
 import net.sbo.mod.utils.game.ItemPrices
+import net.sbo.mod.utils.game.Mayor
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import net.sbo.mod.utils.overlay.isCraftingScreenOpen
@@ -42,10 +47,10 @@ import kotlin.math.abs
  */
 @SboModule
 object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
-    "Diana Archfiend Helmet", Trackers.TrackerLook.ARCHFIEND, { Trackers.archfiendTracker != Trackers.TrackerMode.OFF },
+    "Archfiend Helmet", Trackers.TrackerLook.ARCHFIEND, { Trackers.archfiendTracker != Trackers.HelmetTrackerMode.OFF },
     extraCondition = { ArchfiendHelmet.isWorn },
     exampleLines = listOf(
-        OverlayTextLine("$YELLOW${BOLD}Archfiend Helmet $GRAY(Event)"),
+        OverlayTextLine("$YELLOW${BOLD}Archfiend Helmet $GRAY(Year)"),
         OverlayTextLine("$GRAY - ${LIGHT_PURPLE}Chimera I: $GREEN+3 $GRAY($GOLD+69M$GRAY) $RED-2 $GRAY($RED-46M$GRAY)"),
         OverlayTextLine("$GRAY - ${GREEN}Doubled: ${AQUA}52 $GRAY(${AQUA}52.00%$GRAY) $GOLD+30.5M"),
         OverlayTextLine("$GRAY - ${RED}Deleted: ${AQUA}48 $GRAY(${AQUA}48.00%$GRAY) $RED-12.1M"),
@@ -67,24 +72,56 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
     private val changeSort = Button({ "Sort: ${Trackers.archfiendSort.label}" }) {
         Trackers.archfiendSort = Trackers.archfiendSort.nextOption()
     }
+    private val resetYear = OverlayUtils.createClickableTextLine(
+        text = "${RED}Reset Year",
+        hoverText = "$RED${UNDERLINE}Reset Year",
+        onClick = { askReset(Trackers.HelmetTrackerMode.YEAR) }
+    )
     private val resetSession = OverlayUtils.createClickableTextLine(
         text = "${RED}Reset Session",
         hoverText = "$RED${UNDERLINE}Reset Session",
-        onClick = { askResetSession() }
+        onClick = { askReset(Trackers.HelmetTrackerMode.SESSION) }
     )
 
-    private fun askResetSession() {
-        ConfirmGui.confirmReset("Reset the helmet session?", "What the Archfiend Helmet did in this session starts from zero. The Diana trackers stay.") {
-            resetSession()
-            Chat.chat("§6[SBO] §aArchfiend Helmet session has been reset.")
+    /**
+     * Asks first, then resets the year or the session of the helmet tracker only. The Diana trackers have their own
+     * resets and stay. The total is never reset here.
+     */
+    private fun askReset(mode: Trackers.HelmetTrackerMode) {
+        val part = when (mode) {
+            Trackers.HelmetTrackerMode.YEAR -> "this SkyBlock year"
+            Trackers.HelmetTrackerMode.SESSION -> "this session"
+            else -> return
+        }
+        ConfirmGui.confirmReset("Reset the Archfiend Helmet ${mode.label.lowercase()}?", "What the Archfiend Helmet did in $part starts from zero. The Diana trackers stay.") {
+            reset(mode)
+            Chat.chat("§6[SBO] §aArchfiend Helmet ${mode.label.lowercase()} tracker has been reset.")
         }
     }
 
-    /** Also when the session of the Diana trackers ends with the game. */
-    fun resetSession() {
-        DataManager.archfiendHelmetData.session = HelmetCounts()
+    /** Starts the year or the session of the helmet tracker from zero, also the session when the game closes. */
+    fun reset(mode: Trackers.HelmetTrackerMode) {
+        TrackerLock.change {
+            val data = DataManager.archfiendHelmetData
+            when (mode) {
+                Trackers.HelmetTrackerMode.YEAR -> {
+                    data.year = HelmetCounts()
+                    data.electionYear = Mayor.mayorElectedYear
+                }
+                Trackers.HelmetTrackerMode.SESSION -> data.session = HelmetCounts()
+                else -> return@change
+            }
+        }
         DataManager.save(DataManager::archfiendHelmetData)
         updateLines()
+    }
+
+    /** Runs before the Cloud Sync upload on close, like the Diana session reset, but only with its own setting. */
+    @SboEvent(SboEvent.Priority.HIGH)
+    fun onGameClose(event: GameCloseEvent) {
+        if (!Trackers.archfiendResetSessionOnRestart) return
+        reset(Trackers.HelmetTrackerMode.SESSION)
+        ProfileData.clearOtherHelmets(ProfileData.HELMET_SESSION)
     }
 
     /** A button whose text shows the picked option. */
@@ -102,10 +139,10 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
 
     private val counts: HelmetCounts?
         get() = when (Trackers.archfiendTracker) {
-            Trackers.TrackerMode.TOTAL -> DataManager.archfiendHelmetData.total
-            Trackers.TrackerMode.EVENT -> DataManager.archfiendHelmetData.event
-            Trackers.TrackerMode.SESSION -> DataManager.archfiendHelmetData.session
-            else -> null
+            Trackers.HelmetTrackerMode.TOTAL -> DataManager.archfiendHelmetData.total
+            Trackers.HelmetTrackerMode.YEAR -> DataManager.archfiendHelmetData.yearOf(Mayor.mayorElectedYear)
+            Trackers.HelmetTrackerMode.SESSION -> DataManager.archfiendHelmetData.session
+            Trackers.HelmetTrackerMode.OFF -> null
         }
 
     private var inventoryOpen = false
@@ -116,9 +153,12 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
     /**
      * The lines are also updated every second, resets and profile switches change the numbers without a drop. And when
      * a screen opens or closes: the buttons are only there in the inventory, the scroll hint also in the chat.
+     * Its own reset commands only touch this tracker, never the Diana trackers.
      */
     fun init() {
         initOverlays()
+        Register.command("sboresetarchfiendsession") { askReset(Trackers.HelmetTrackerMode.SESSION) }
+        Register.command("sboresetarchfiendyear") { askReset(Trackers.HelmetTrackerMode.YEAR) }
         onScroll {
             val scrolled = scroll.scroll(it, Trackers.archfiendItemLimit)
             if (scrolled) updateLines()
@@ -146,7 +186,11 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
             changeSellType.refresh()
             changeSort.refresh()
             lines += listOf(changeView, delimiter, changeSellType.line, changeSort.line)
-            if (Trackers.archfiendTracker == Trackers.TrackerMode.SESSION) lines += resetSession
+            when (Trackers.archfiendTracker) {
+                Trackers.HelmetTrackerMode.YEAR -> lines += resetYear
+                Trackers.HelmetTrackerMode.SESSION -> lines += resetSession
+                Trackers.HelmetTrackerMode.TOTAL, Trackers.HelmetTrackerMode.OFF -> Unit
+            }
         }
         lines += OverlayTextLine("$YELLOW${BOLD}Archfiend Helmet $GRAY(${Trackers.archfiendTracker.label})")
         val all = listed(items)
@@ -309,7 +353,8 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         val mode: String,
         val sellType: String,
         val sort: String,
-        val session: Boolean,
+        /** The year and the session can be reset, the total not. */
+        val resettable: Boolean,
         val items: List<Item>,
         /** Which of the items these are, see [position]. */
         val position: String?,
@@ -340,7 +385,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
             mode = TextUtil.toTitleCase("$mode"),
             sellType = TextUtil.toTitleCase(Trackers.bazaarSettingDiana.name),
             sort = Trackers.archfiendSort.label,
-            session = mode == Trackers.TrackerMode.SESSION,
+            resettable = mode == Trackers.HelmetTrackerMode.YEAR || mode == Trackers.HelmetTrackerMode.SESSION,
             items = window.shown,
             position = position(window, canScroll),
             widest = if (window.position == null) emptyList() else widestTexts(all.map { row(it, Trackers.archfiendItemCoins, Trackers.archfiendCompactLoot) }),
@@ -357,7 +402,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
                 if (view.inventory) {
                     badge(view.sellType, "sell", clickable = true)
                     badge(view.sort, "sort", clickable = true)
-                    if (view.session) badge("Reset", "reset", clickable = true, extraClass = "danger")
+                    if (view.resettable) badge("Reset", "reset", clickable = true, extraClass = "danger")
                 }
                 badge(view.mode, "mode", view.inventory)
             }
@@ -409,7 +454,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
                 DianaLoot.updateLines()
             }
             "sort" -> Trackers.archfiendSort = Trackers.archfiendSort.nextOption()
-            "reset" -> askResetSession()
+            "reset" -> askReset(Trackers.archfiendTracker)
             else -> {
                 rowId(id)?.let(::toggleHidden)
                 return

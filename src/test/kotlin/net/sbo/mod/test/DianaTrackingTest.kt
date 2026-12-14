@@ -230,23 +230,24 @@ class DianaTrackingTest {
     }
 
     @Test
-    fun helmetCountsItemsAndStartsANewEvent() {
+    fun helmetCountsItemsAndStartsANewYear() {
         val data = ArchfiendHelmetData()
         data.count("A", 3, doubled = true, year = 530, now = 1)
         data.count("A", 1, doubled = false, year = 530, now = 2)
         assertEquals(HelmetCounts(mutableMapOf("A" to 3), mutableMapOf("A" to 1)), data.total)
-        assertEquals(data.total, data.event)
+        assertEquals(data.total, data.year)
         assertEquals(data.total, data.session)
-        // The next election: only the event starts over
+        // The next election: only the year starts over
         data.count("B", 2, doubled = true, year = 531, now = 3)
-        assertEquals(HelmetCounts(mutableMapOf("B" to 2)), data.event)
+        assertEquals(HelmetCounts(mutableMapOf("B" to 2)), data.year)
+        assertEquals(HelmetCounts(), data.yearOf(532))
         assertEquals(mapOf("A" to 3, "B" to 2), data.total.doubled)
         assertEquals(data.total, data.session)
         assertEquals(3, data.lastTrackedAt)
         // The time was ahead before
         data.count("B", 1, doubled = true, year = 530, now = 2)
-        assertEquals(mapOf("B" to 3), data.event.doubled)
-        assertEquals(530, data.eventYear)
+        assertEquals(mapOf("B" to 3), data.year.doubled)
+        assertEquals(530, data.electionYear)
     }
 
     @Test

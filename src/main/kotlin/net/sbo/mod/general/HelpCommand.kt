@@ -42,7 +42,9 @@ object HelpCommand {
         mapOf("cmd" to "sbosounds", "desc" to "Opens custom sounds setting Gui"),
         mapOf("cmd" to "sboguide", "desc" to "Opens the Diana guide with your gear, pet rules and tips"),
         mapOf("cmd" to "sboresetcoasession", "desc" to "Resets only the CoA session tracker"),
-        mapOf("cmd" to "sboresetcoaevent", "desc" to "Resets only the CoA event tracker")
+        mapOf("cmd" to "sboresetcoaevent", "desc" to "Resets only the CoA event tracker"),
+        mapOf("cmd" to "sboresetarchfiendsession", "desc" to "Resets the Archfiend Helmet session tracker (asks first)"),
+        mapOf("cmd" to "sboresetarchfiendyear", "desc" to "Resets the Archfiend Helmet year tracker (asks first)")
     )
 
     fun init() {

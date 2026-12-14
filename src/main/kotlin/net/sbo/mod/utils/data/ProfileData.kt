@@ -48,6 +48,9 @@ internal object ProfileData {
     const val PAST_EVENTS = "pastDianaEvents.json"
     const val STATS = "dianaStats.json"
     const val HELMET = "archfiendHelmet.json"
+    /** The parts of [HELMET] that can be reset, see ArchfiendHelmetData. */
+    const val HELMET_YEAR = "year"
+    const val HELMET_SESSION = "session"
     val FILES = setOf(TOTAL, MAYOR, SESSION, PAST_EVENTS, STATS, HELMET)
 
     /** The profile whose data the DataManager fields hold. Changed only on the data saver thread, see DataManager. */
@@ -80,7 +83,7 @@ internal object ProfileData {
     /** Forgets the other profiles of a file, e.g. all sessions when the game restarts. */
     fun clearOthers(fileName: String) = othersOf(fileName).clear()
 
-    /** Forgets [parts] of what the Archfiend Helmet did on the other profiles, "event" or "session". The total stays. */
+    /** Forgets [parts] of what the Archfiend Helmet did on the other profiles, [HELMET_YEAR] or [HELMET_SESSION]. The total stays. */
     fun clearOtherHelmets(vararg parts: String) =
         othersOf(HELMET).replaceAll { _, tree -> tree.deepCopy().apply { parts.forEach(::remove) } }
 
@@ -168,19 +171,19 @@ internal object ProfileData {
         }
     }
 
-    /** Everything the Archfiend Helmet did on two profiles, of the events only the newer one if they are not the same. */
+    /** Everything the Archfiend Helmet did on two profiles, of the years only the newer one if they are not the same. */
     private fun addHelmets(own: JsonObject, old: JsonObject): JsonObject {
-        val year = maxOf(number(own, "eventYear"), number(old, "eventYear"))
+        val year = maxOf(number(own, "electionYear"), number(old, "electionYear"))
         val lastTrackedAt = maxOf(number(own, "lastTrackedAt"), number(old, "lastTrackedAt"))
-        val counted = listOf(own, old).map { if (number(it, "eventYear") < year) it.deepCopy().apply { remove("event") } else it }
+        val counted = listOf(own, old).map { if (number(it, "electionYear") < year) it.deepCopy().apply { remove(HELMET_YEAR) } else it }
         return addUp(counted).apply {
-            addProperty("eventYear", year.toInt())
+            addProperty("electionYear", year.toInt())
             addProperty("lastTrackedAt", lastTrackedAt.toLong())
         }
     }
 
     /** How many items the Archfiend Helmet doubled and deleted, all parts added up. */
-    internal fun helmetItems(tree: JsonObject): Double = listOf("total", "event", "session").sumOf { part ->
+    internal fun helmetItems(tree: JsonObject): Double = listOf("total", HELMET_YEAR, HELMET_SESSION).sumOf { part ->
         (tree.get(part) as? JsonObject)?.entrySet()?.sumOf { (_, items) ->
             (items as? JsonObject)?.entrySet()?.sumOf { (_, count) -> numberOf(count) } ?: 0.0
         } ?: 0.0

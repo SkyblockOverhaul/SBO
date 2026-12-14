@@ -583,8 +583,8 @@ class CloudDiffTest {
 
     private val helmet = "archfiendHelmet.json"
 
-    private fun helmetFile(total: String, event: String = total, year: Int = 530, session: String = total, at: Int = 1) =
-        """{"total":${counts(total)},"event":${counts(event)},"eventYear":$year,"session":${counts(session)},"lastTrackedAt":$at}"""
+    private fun helmetFile(total: String, ofYear: String = total, year: Int = 530, session: String = total, at: Int = 1) =
+        """{"total":${counts(total)},"year":${counts(ofYear)},"electionYear":$year,"session":${counts(session)},"lastTrackedAt":$at}"""
 
     // "A5 -A2 B1": 5 A and 1 B doubled, 2 A deleted
     private fun counts(text: String): String {
@@ -649,21 +649,21 @@ class CloudDiffTest {
         assertEquals(json(helmetFile("A7", session = "A6", at = 3)), json(merged.getValue(helmet)))
         // Reset on one side only, or on both
         assertHelmet(helmetFile("A4", session = ""), helmetFile("A4", session = ""), base, base)
-        assertHelmet(helmetFile("A6", event = "A6", session = "", at = 3), helmetFile("A5", session = "", at = 2), helmetFile("A5", session = "", at = 3), base)
+        assertHelmet(helmetFile("A6", ofYear = "A6", session = "", at = 3), helmetFile("A5", session = "", at = 2), helmetFile("A5", session = "", at = 3), base)
     }
 
     @Test
-    fun onlyTheNewerHelmetEventGoesOn() {
+    fun onlyTheNewerHelmetYearGoesOn() {
         val base = helmetFile("A4")
-        // One PC is still in the old event
+        // One PC is still in the old year
         assertHelmet(
-            helmetFile("A6", event = "A1", year = 531, session = "A6", at = 3),
-            helmetFile("A5", at = 2), helmetFile("A5", event = "A1", year = 531, at = 3), base,
+            helmetFile("A6", ofYear = "A1", year = 531, session = "A6", at = 3),
+            helmetFile("A5", at = 2), helmetFile("A5", ofYear = "A1", year = 531, at = 3), base,
         )
         // Both are in the new one
         assertHelmet(
-            helmetFile("A6", event = "A2", year = 531, session = "A6", at = 3),
-            helmetFile("A5", event = "A1", year = 531, at = 2), helmetFile("A5", event = "A1", year = 531, at = 3), base,
+            helmetFile("A6", ofYear = "A2", year = 531, session = "A6", at = 3),
+            helmetFile("A5", ofYear = "A1", year = 531, at = 2), helmetFile("A5", ofYear = "A1", year = 531, at = 3), base,
         )
     }
 

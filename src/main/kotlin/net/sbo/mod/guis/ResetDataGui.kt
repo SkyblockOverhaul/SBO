@@ -99,7 +99,7 @@ object ResetDataGui {
                         option("this", "This profile", title = "Only the profile you are on right now")
                         option("all", "All profiles", title = "Every SkyBlock profile of this account")
                     }
-                    div(className = "cs-hint") { +"Only for the trackers, past events and drop counters. Everything else is the same on all profiles." }
+                    div(className = "cs-hint") { +"Only for the trackers, past events, drop counters and the Archfiend Helmet tracker. Everything else is the same on all profiles." }
                 }
             }
             div(className = "cs-footer") {
@@ -151,8 +151,8 @@ object ResetDataGui {
             } else {
                 val profiles = when {
                     parts.none { it.perProfile } -> ""
-                    allProfiles -> " The trackers, past events and drop counters go back to the start on all your SkyBlock profiles."
-                    else -> " The trackers, past events and drop counters only on the SkyBlock profile you are on."
+                    allProfiles -> " The trackers, past events, drop counters and the Archfiend Helmet tracker go back to the start on all your SkyBlock profiles."
+                    else -> " The trackers, past events, drop counters and the Archfiend Helmet tracker only on the SkyBlock profile you are on."
                 }
                 add("Locally: ${parts.sortedBy { it.ordinal }.joinToString(", ") { it.label }} go back to the start.$profiles")
                 add("Before that, SBO saves a backup on this PC. You can load it under Cloud Sync > Backups.")
