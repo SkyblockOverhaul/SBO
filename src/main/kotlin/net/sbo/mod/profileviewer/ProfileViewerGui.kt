@@ -4,8 +4,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.Component
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.aside
@@ -71,6 +69,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.guis.look.closeButton
 import net.sbo.mod.guis.look.CloseButton
 import net.sbo.mod.guis.ScreenBack
+import net.sbo.mod.utils.overlay.HudToast
 
 @SboModule
 object ProfileViewerGui {
@@ -146,10 +145,7 @@ object ProfileViewerGui {
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open(name: String? = null, party: Boolean = false) {
         if (!World.isInSkyblock()) {
-            SBO.toast(
-                Component.literal("SBO").withStyle(ChatFormatting.GOLD),
-                Component.literal("Join Skyblock before opening Profile Viewer!").withStyle(ChatFormatting.RED)
-            )
+            HudToast.show("Join Skyblock before opening Profile Viewer!", "error")
             return
         }
         startName = name

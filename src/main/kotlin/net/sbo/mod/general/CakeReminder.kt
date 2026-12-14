@@ -4,6 +4,7 @@ import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.CenturyCakes
 import net.sbo.mod.partyfinder.OwnStats
 import net.sbo.mod.settings.categories.Tools
+import net.sbo.mod.settings.categories.Tools.CakeReminderMode
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
@@ -79,12 +80,15 @@ object CakeReminder {
         val unknown = STATS.filter { CenturyCakes.find(it) == null }
         val ranOut = STATS.filter { stat -> CenturyCakes.find(stat)?.let { it.endsAt <= now } == true }
         val missing = unknown.isNotEmpty() || ranOut.isNotEmpty()
-        val due = timer.due(now, joined && missing && Tools.cakeJoinReminder, ranOut.isNotEmpty() && Tools.cakeHourlyReminder)
+        val mode = Tools.cakeReminder
+        val onJoin = mode == CakeReminderMode.JOIN || mode == CakeReminderMode.BOTH
+        val hourly = mode == CakeReminderMode.HOURLY || mode == CakeReminderMode.BOTH
+        val due = timer.due(now, joined && missing && onJoin, ranOut.isNotEmpty() && hourly)
         joined = false
         if (due) remind(ranOut, unknown)
     }
 
-    /** The cakes are saved per profile, so Hypixel has to name it first. A loading texture pack would hide the toast. */
+    /** The cakes are saved per profile, so Hypixel has to name it first. Not while a texture pack loads, nobody reads the chat then. */
     private fun ready(): Boolean =
         HypixelModApi.isOnSkyblock && !HypixelModApi.isAlpha && mc.player != null && mc.gui.overlay() == null &&
             OwnStats.profileId() != null

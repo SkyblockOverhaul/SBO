@@ -7,9 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import net.azureaaron.hmapi.network.packet.v2.s2c.PartyInfoS2CPacket
-import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.profileviewer.ProfileViewerGui
 import net.sbo.mod.partyfinder.api.CheckBody
@@ -43,6 +41,7 @@ import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.overlay.HudToast
 
 @SboModule
 object PartyFinderManager {
@@ -1225,10 +1224,7 @@ object PartyFinderManager {
         val queuedAt = quietSinceNanos ?: return
         if (!inQueue || System.nanoTime() - queuedAt < QUIET_QUEUE_HINT_NANOS) return
         quietSinceNanos = null
-        SBO.toast(
-            Component.literal("SBO Party Finder").withStyle(ChatFormatting.GOLD),
-            Component.literal("Nobody joined in 10 minutes. Try lowering your requirements.").withStyle(ChatFormatting.YELLOW)
-        )
+        HudToast.show("Nobody joined in 10 minutes. Try lowering your requirements.", "warning", "SBO Party Finder")
         Chat.chat(
             Chat.textComponent("§6[SBO] §eNobody joined your party in the last 10 minutes. Try lowering or adjusting your requirements.\n"),
             Chat.textComponent("§7[§aOpen Party Finder§7]", "Open the Party Finder", "/sbopf")

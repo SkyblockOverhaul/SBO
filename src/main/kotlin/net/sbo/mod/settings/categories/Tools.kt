@@ -2,6 +2,8 @@ package net.sbo.mod.settings.categories
 
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
+import net.sbo.mod.config.OffOption
+import net.sbo.mod.config.Option
 import net.sbo.mod.guis.ScreenBack
 import net.sbo.mod.utils.overlay.OverlayEditScreen
 
@@ -11,6 +13,14 @@ object Tools : Category("Tools") {
 
     override val section = "Quality of Life"
     override val sharedByDefault = false
+
+    /** When the Century Cake reminder comes. */
+    enum class CakeReminderMode(override val label: String, override val description: String = "") : Option {
+        @OffOption OFF("Off"),
+        JOIN("On Join", "When you join SkyBlock. Also when SBO does not know when you ate the cake."),
+        HOURLY("Hourly", "Every hour while the cake has run out."),
+        BOTH("On Join and Hourly", "When you join SkyBlock and then every hour."),
+    }
 
     init {
         sub {
@@ -55,16 +65,10 @@ object Tools : Category("Tools") {
         }
     }
 
-    var cakeJoinReminder by boolean(true) {
-        this.name = literal("Reminder on Join")
+    var cakeReminder by option(CakeReminderMode.BOTH) {
+        this.name = literal("Century Cake Reminder")
         this.since = "0.8.1"
-        this.description = literal("Reminds you in chat and with a toast when you join SkyBlock if your Magic Find or Tracking Century Cake ran out or SBO does not know when you ate it.")
-    }
-
-    var cakeHourlyReminder by boolean(true) {
-        this.name = literal("Hourly Reminder")
-        this.since = "0.8.1"
-        this.description = literal("Reminds you in chat and with a toast every hour while your Magic Find or Tracking Century Cake has run out.")
+        this.description = literal("Reminds you in chat and with a toast when your Magic Find or Tracking Century Cake ran out, hover an option for when.")
     }
 
     init {

@@ -1,13 +1,11 @@
 package net.sbo.mod.utils.version
 
-import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.Style
 import net.sbo.mod.SBO
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.Http
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.overlay.HudToast
 
 @SboModule
 object UpdateChecker {
@@ -81,14 +79,7 @@ object UpdateChecker {
 
         val versionUrl = "https://modrinth.com/mod/skyblock-overhaul/version/$latestId"
 
-        SBO.toast(
-                Component.literal("SBO").setStyle(
-                    Style.EMPTY.withColor(ChatFormatting.GOLD)
-                ),
-                Component.literal("Outdated version, please update!").setStyle(
-                    Style.EMPTY.withColor(ChatFormatting.YELLOW)
-                )
-        )
+        HudToast.show("Outdated version, please update!", "warning")
 
         Chat.chat(breakLine)
         Chat.clickableChat(
