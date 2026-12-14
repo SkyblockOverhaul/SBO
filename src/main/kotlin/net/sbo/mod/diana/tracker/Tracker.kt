@@ -4,6 +4,7 @@ import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
 import net.sbo.mod.diana.guide.menus.KnownPet
+import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaMobs
 import net.sbo.mod.overlays.DianaStats
@@ -58,13 +59,13 @@ object Tracker {
     internal var lastBurrow: BurrowType = BurrowType.START
         private set
 
-    // "Minos Hunter" intentionally skipped until its tracker entry exists.
     private val shardIds = mapOf(
         "King Minos" to "KING_MINOS_SHARD",
         "Sphinx" to "SPHINX_SHARD",
         "Minotaur" to "MINOTAUR_SHARD",
         "Cretan Bull" to "CRETAN_BULL_SHARD",
         "Harpy" to "HARPY_SHARD",
+        "Minos Hunter" to "MINOS_HUNTER_SHARD",
     )
 
     internal fun isItemOnCooldown(itemId: String) = isItemOnCooldown.getOrDefault(itemId, false)
@@ -139,16 +140,16 @@ object Tracker {
 
         Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
             if (Chat.isOwnMessage) return@onChatMessageCancelable true
-            RareDrops.onChatDrop(matchResult.group(1))
+            val drop = matchResult.group(1)
+            if ("You dug out" in drop) RareDrops.onChatDrop(drop) else ArchfiendHelmet.resolve(drop) { amount -> RareDrops.onChatDrop(drop, amount) }
             true
         }
 
-        Register.onChatMessageCancelable(
-            Pattern.compile("^[A-Z ]*WOW! (.*?) \\w+ a Mythological Dye.*$"),
-            noFormatting = true
-        ) { _, matchResult ->
-            val player = matchResult.group(1).removeFormatting().lowercase().trim()
-            if (player.contains(Player.getName()?.lowercase()?.trim().orEmpty())) RareDrops.onMythologicalDye()
+        Register.onChatMessageCancelable(ArchfiendHelmet.dyeDrop, noFormatting = true) { _, matchResult ->
+            val dye = matchResult.group(2)
+            if (ArchfiendHelmet.isDyeOf(matchResult.group(1), Player.getName())) {
+                ArchfiendHelmet.resolve(dye) { amount -> if (dye == ArchfiendHelmet.DYE) RareDrops.onMythologicalDye(amount) }
+            }
             true
         }
 
@@ -186,6 +187,8 @@ object Tracker {
             DianaLoot.resetSession()
             // The sessions of the other SkyBlock profiles start over as well
             ProfileData.clearOthers(ProfileData.SESSION)
+            ArchfiendTracker.resetSession()
+            ProfileData.clearOtherHelmets("session")
         }
     }
 

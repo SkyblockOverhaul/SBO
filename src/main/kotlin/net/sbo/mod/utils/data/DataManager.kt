@@ -65,6 +65,9 @@ object DataManager {
     @JvmField @DataField("dianaTrackerMayor.json")
     var dianaTrackerMayorData: DianaTrackerMayorData = DianaTrackerMayorData()
 
+    @JvmField @DataField("archfiendHelmet.json")
+    var archfiendHelmetData: ArchfiendHelmetData = ArchfiendHelmetData()
+
     @JvmField @DataField("partyFinderConfigState.json")
     var partyFinderConfigState: PartyFinderConfigState = PartyFinderConfigState()
 
@@ -76,6 +79,8 @@ object DataManager {
 
     private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
     private const val MAX_BACKUPS = 10
+
+    private fun jsonTree(data: Any): JsonElement = TrackerLock.toJson(gson, data)
 
     private val DATA_SAVER_EXECUTOR: ExecutorService = Executors.newSingleThreadExecutor { r ->
         Thread(r, "sbo-data-saver-thread").apply {
@@ -97,7 +102,7 @@ object DataManager {
     // Overlay positions, party finder and sound settings stay shared.
     private val ALPHA_FILES = setOf(
         "SboData.json", "sbo_achievements.json", "pastDianaEvents.json", "dianaStats.json",
-        "dianaTrackerTotal.json", "dianaTrackerSession.json", "dianaTrackerMayor.json"
+        "dianaTrackerTotal.json", "dianaTrackerSession.json", "dianaTrackerMayor.json", ProfileData.HELMET
     )
     private const val ALPHA_DIR = "alpha"
 
@@ -197,7 +202,7 @@ object DataManager {
 
     /** What a data object looks like in its file: the Diana files also hold the other SkyBlock profiles, see ProfileData. */
     private fun fileTree(data: Any, fileName: String): JsonElement {
-        val tree = gson.toJsonTree(data)
+        val tree = jsonTree(data)
         return if (ProfileData.isProfileFile(fileName)) ProfileData.join(fileName, tree.asJsonObject) else tree
     }
 
@@ -237,7 +242,7 @@ object DataManager {
             "dianaTrackerTotal.json", "dianaTrackerSession.json", "dianaTrackerMayor.json" -> {
                 loadDianaTrackerData(modName, fileName, fieldType as Class<DianaTracker>, defaultSupplier as () -> DianaTracker)
             }
-            ProfileData.PAST_EVENTS -> loadProfileFile(modName, fileName, fieldType as Class<Any>, defaultSupplier)
+            ProfileData.PAST_EVENTS, ProfileData.HELMET -> loadProfileFile(modName, fileName, fieldType as Class<Any>, defaultSupplier)
             ProfileData.STATS -> {
                 moveStatsOutOfSboData(modName, fileName)
                 loadProfileFile(modName, fileName, fieldType as Class<Any>, defaultSupplier)
@@ -263,7 +268,7 @@ object DataManager {
         }.onFailure { SBO.logger.error("[$modName] Could not move the Diana drop counters to ${ProfileData.STATS}", it) }
     }
 
-    /** The past events and drop counters: like any other file, but with one tree per SkyBlock profile. */
+    /** The past events, drop counters and the Archfiend Helmet: like any other file, but with one tree per SkyBlock profile. */
     private fun loadProfileFile(modName: String, fileName: String, clazz: Class<Any>, defaultSupplier: () -> Any): Any {
         val dataFile = File(File(FabricLoader.getInstance().configDir.toFile(), modName), fileName)
         if (!dataFile.exists()) {
@@ -467,9 +472,12 @@ object DataManager {
                 dianaTrackerMayorData.reset()
                 dianaTrackerMayorData.year = net.sbo.mod.utils.game.Mayor.mayorElectedYear
                 dianaTrackerSessionData.reset()
+                archfiendHelmetData.event = HelmetCounts()
+                archfiendHelmetData.session = HelmetCounts()
                 if (allProfiles) DATA_SAVER_EXECUTOR.execute {
                     resetOtherEventTrackers()
                     ProfileData.clearOthers(ProfileData.SESSION)
+                    ProfileData.clearOtherHelmets("event", "session")
                 }
             }
             DataReset.Part.PAST_EVENTS -> {
@@ -523,7 +531,7 @@ object DataManager {
     // === SKYBLOCK PROFILES ===
 
     /** A data object as JSON, the way it is saved for one profile. */
-    internal fun trackerTree(data: Any): JsonObject = gson.toJsonTree(data).asJsonObject
+    internal fun trackerTree(data: Any): JsonObject = jsonTree(data).asJsonObject
 
     private fun profileFields() = this::class.java.declaredFields.filter {
         it.isAnnotationPresent(DataField::class.java) && ProfileData.isProfileFile(it.getAnnotation(DataField::class.java).fileName)
@@ -548,7 +556,7 @@ object DataManager {
         val fields = profileFields().associateBy { it.getAnnotation(DataField::class.java).fileName }
         // The data of a profile, the one that is loaded is in the fields and not among the others
         fun dataOf(profile: String, file: String): JsonObject? =
-            if (profile == old) gson.toJsonTree(fields.getValue(file).get(this)).asJsonObject else ProfileData.othersOf(file)[profile]
+            if (profile == old) jsonTree(fields.getValue(file).get(this)).asJsonObject else ProfileData.othersOf(file)[profile]
         fun hasData(profile: String, files: Collection<String> = fields.keys) =
             files.any { file -> dataOf(profile, file)?.let { !ProfileData.isEmpty(file, it) } == true }
         val takeOver = takesOldData == true && id != ProfileData.UNASSIGNED && id !in sboData.notOldDataProfiles &&
@@ -696,7 +704,7 @@ object DataManager {
     /** Whether the loaded profile has Diana data of its own, see [ProfileData.countsAsOwnData]. */
     private fun hasOwnData() = profileFields().any { field ->
         val file = field.getAnnotation(DataField::class.java).fileName
-        ProfileData.countsAsOwnData(file) && !ProfileData.isEmpty(file, gson.toJsonTree(field.get(this)).asJsonObject)
+        ProfileData.countsAsOwnData(file) && !ProfileData.isEmpty(file, jsonTree(field.get(this)).asJsonObject)
     }
 
     /** Whether [profile], one that is not loaded, has Diana data of its own, see [ProfileData.countsAsOwnData]. */
@@ -765,7 +773,8 @@ object DataManager {
 
     /** Hands the data of this profile on as data without a profile, the next profile without data of its own takes it over. */
     private fun releaseProfile(): Boolean {
-        if (profileFields().any { ProfileData.othersOf(it.getAnnotation(DataField::class.java).fileName).containsKey(ProfileData.UNASSIGNED) }) {
+        val files = profileFields().map { it.getAnnotation(DataField::class.java).fileName } - ProfileData.HELMET
+        if (files.any { ProfileData.othersOf(it).containsKey(ProfileData.UNASSIGNED) }) {
             Chat.chat("§6[SBO] §eOther trackers are still waiting for a profile. Join the profile they belong to first.")
             return false
         }
@@ -790,21 +799,27 @@ object DataManager {
      * Stores the current Diana data as profile `storeAs` and loads the data of `loadFrom` (null: empty data) for profile
      * `newId`. [pick] gets the current profile and the file names and returns those three. With [keepOwn] a file that
      * `loadFrom` has nothing in keeps what `newId` has, and the drop counters of both come together (ProfileData.merge).
+     * What the Archfiend Helmet did is never from before the profiles, so it stays on the profile it was counted on. Only
+     * what it did before SBO knew the profile goes to the one that takes the old data.
      * True when the loaded data came from the data without a profile.
      */
     private fun moveProfiles(keepOwn: Boolean = false, pick: (old: String, files: List<String>) -> Triple<String, String, String?>): Boolean =
         swapTrackers { fields, files ->
             val (storeAs, newId, loadFrom) = pick(ProfileData.current, files)
+            val current = ProfileData.current
             files.zip(fields).forEach { (file, field) ->
-                val tree = gson.toJsonTree(field.get(this)).asJsonObject
+                val tree = jsonTree(field.get(this)).asJsonObject
+                val owner = if (file == ProfileData.HELMET) current else storeAs
                 // Empty data without a profile is not worth keeping
-                if (storeAs != ProfileData.UNASSIGNED || !ProfileData.isEmpty(file, tree)) ProfileData.othersOf(file)[storeAs] = tree
+                if (owner != ProfileData.UNASSIGNED || !ProfileData.isEmpty(file, tree)) ProfileData.othersOf(file)[owner] = tree
             }
             val trees = files.map { file ->
-                val taken = loadFrom?.let { ProfileData.othersOf(file).remove(it) }
+                val helmet = file == ProfileData.HELMET
+                val from = if (helmet && loadFrom != ProfileData.UNASSIGNED) newId else loadFrom
+                val taken = from?.let { ProfileData.othersOf(file).remove(it) }
                 val own = ProfileData.othersOf(file)[newId]
                 when {
-                    !keepOwn || own == null -> taken ?: JsonObject()
+                    !keepOwn && !helmet || own == null -> taken ?: JsonObject()
                     taken == null || ProfileData.isEmpty(file, taken) -> own
                     // The drop counters of both, like an answer "Add to this profile"
                     !ProfileData.countsAsOwnData(file) -> ProfileData.merge(file, own, taken)

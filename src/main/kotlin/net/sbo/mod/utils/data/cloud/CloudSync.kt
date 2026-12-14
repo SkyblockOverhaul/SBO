@@ -614,7 +614,7 @@ object CloudSync {
         // They read the drop counters from SBO Data, the ones of the profile the player is on
         val stats = files[ProfileData.STATS]?.let { runCatching { JsonParser.parseString(it).asJsonObject }.getOrNull() }
             ?.let { ProfileData.splitTree(it, ProfileData.current).first }
-        return (files - ProfileData.STATS).mapValues { (file, text) ->
+        return (files - ProfileData.STATS - ProfileData.HELMET).mapValues { (file, text) ->
             when {
                 ProfileData.isProfileFile(file) -> {
                     val tree = ProfileData.oldFormat(file, JsonParser.parseString(text).asJsonObject)

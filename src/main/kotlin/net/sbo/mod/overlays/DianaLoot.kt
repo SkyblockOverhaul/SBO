@@ -1,5 +1,6 @@
 package net.sbo.mod.overlays
 
+import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.*
 import net.minecraft.world.item.ItemStack
 import net.sbo.weaveui.core.dsl.NodeBuilder
@@ -138,12 +139,18 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         LootItemData("ANTIQUE_REMEDIES", "Antique Remedies", DARK_GREEN),
         LootItemData("CRETAN_BULL_SHARD", "Cretan Bull Shard", DARK_GREEN),
         LootItemData("HARPY_SHARD", "Harpy Shard", DARK_GREEN),
+        LootItemData("MINOS_HUNTER_SHARD", "Minos Hunter Shard", DARK_GREEN),
         LootItemData("HILT_OF_REVELATIONS", "Hilt of Revelations", BLUE),
         LootItemData("ANCIENT_CLAW", "Ancient Claw", BLUE),
         LootItemData("ENCHANTED_ANCIENT_CLAW", "Enchanted Ancient Claw", BLUE),
         LootItemData("ENCHANTED_GOLD", "Enchanted Gold", BLUE),
         LootItemData("FAKE_SHURIKEN", "Shuriken", RED, negativeValue = true),
     )
+
+    private val ITEM_COLORS = LOOT_ITEMS.associate { it.id to it.color }
+
+    /** The color of the Diana drop [itemId], null for items that are none. */
+    internal fun itemColor(itemId: String): ChatFormatting? = ITEM_COLORS[itemId]
 
     fun init() {
         initOverlays()

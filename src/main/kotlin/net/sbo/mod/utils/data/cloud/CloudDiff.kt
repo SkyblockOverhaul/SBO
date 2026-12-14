@@ -78,6 +78,8 @@ object CloudDiff {
     private const val TRACKER_MAYOR = "dianaTrackerMayor.json"
     private const val TRACKER_SESSION = "dianaTrackerSession.json"
     private val TRACKER_FILES = setOf(TRACKER_TOTAL, TRACKER_MAYOR, TRACKER_SESSION)
+    /** What the Archfiend Helmet did, merged by [CloudHelmet]. A last sync from before this file counts as an empty one. */
+    private const val HELMET = "archfiendHelmet.json"
     private const val COA_UUID = "currentCoaUuid"
     private const val COA_START = "COA Start Coins"
     private const val COA_TIME = "CoA Time"
@@ -105,6 +107,7 @@ object CloudDiff {
         STATS to AreaDef("Diana Stats", listOf(STATS)),
         "soundSettingsData.json" to AreaDef("Sounds", listOf("soundSettingsData.json")),
         TRACKERS to AreaDef("Diana Tracker", listOf(TRACKER_TOTAL, TRACKER_MAYOR, TRACKER_SESSION)),
+        HELMET to AreaDef("Archfiend Helmet", listOf(HELMET)),
         ACHIEVEMENTS to AreaDef("Achievements", listOf(ACHIEVEMENTS)),
         PAST_EVENTS to AreaDef("Past Diana Events", listOf(PAST_EVENTS)),
         "partyFinderConfigState.json" to AreaDef("Party Finder", listOf("partyFinderConfigState.json")),
@@ -189,6 +192,12 @@ object CloudDiff {
                     null -> {}
                     ASK -> return@flatMap changes.also { if (!decide) wouldKeep[file] = null }
                     else -> return@flatMap whole(tracker.value as? JsonObject)
+                }
+                if (file == HELMET) {
+                    val merged = CloudHelmet.merge(pcJson, cloudJson, baseJson ?: JsonObject().takeIf { base != null })
+                    if (decide) auto += merged.entrySet().map { (part, value) -> CloudAuto(file, listOf(part), value) }
+                    else changes.forEach { change -> wouldPick[change] = if (merged.has(change.path[0])) Decided(get(merged, change.path)) else null }
+                    return@flatMap if (decide) changes.filter { !merged.has(it.path[0]) } else changes
                 }
                 changes.filter { change ->
                     val decided = resolve(change, pcJson, cloudJson, times)
@@ -683,6 +692,7 @@ object CloudDiff {
                 ?: by(TRACKER_MAYOR) { number(it, "lastTrackedAt") }
                 ?: by(TRACKER_MAYOR, ::trackerCount)
                 ?: by(TRACKER_SESSION, ::trackerCount)
+            HELMET -> by(HELMET) { number(it, "lastTrackedAt") }
             ACHIEVEMENTS -> by(ACHIEVEMENTS) { number(it, "lastEventYear") }
                 ?: by(ACHIEVEMENTS) { (it.getAsJsonObject("achievements")?.size() ?: 0) + sum(it.get("totalAchievements")) }
             PAST_EVENTS -> by(PAST_EVENTS) { (it.getAsJsonArray("events")?.size() ?: 0).toDouble() }

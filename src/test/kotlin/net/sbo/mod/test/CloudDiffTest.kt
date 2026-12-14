@@ -4,10 +4,12 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import net.sbo.mod.utils.data.cloud.CloudComparison
 import net.sbo.mod.utils.data.cloud.CloudDiff
+import net.sbo.mod.utils.data.cloud.CloudProfiles
 import net.sbo.mod.utils.data.cloud.CloudSide
 import net.sbo.mod.utils.data.cloud.CloudTimes
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -577,5 +579,102 @@ class CloudDiffTest {
         assertTrue(result.areas.isEmpty())
         val merged = json(mergeAll(pcFiles, cloudFiles, result)[CloudDiff.THEMES])
         assertFalse(merged.has("gone.css"))
+    }
+
+    private val helmet = "archfiendHelmet.json"
+
+    private fun helmetFile(total: String, event: String = total, year: Int = 530, session: String = total, at: Int = 1) =
+        """{"total":${counts(total)},"event":${counts(event)},"eventYear":$year,"session":${counts(session)},"lastTrackedAt":$at}"""
+
+    // "A5 -A2 B1": 5 A and 1 B doubled, 2 A deleted
+    private fun counts(text: String): String {
+        val (deleted, doubled) = text.split(" ").filter { it.isNotEmpty() }.partition { it.startsWith("-") }
+        fun map(items: List<String>) = items.joinToString(",", "{", "}") { it.removePrefix("-").let { item -> "\"${item.take(1)}\":${item.drop(1)}" } }
+        return """{"doubled":${map(doubled)},"deleted":${map(deleted)}}"""
+    }
+
+    // The whole way Auto Merge takes, in both directions. null: a part has to be picked
+    private fun mergedHelmet(one: String, other: String, base: String?, baseFiles: Map<String, String>? = null): JsonObject? {
+        fun files(tracker: String) = mapOf(helmet to """{"profiles":{"p1":$tracker,"p2":${helmetFile("C7")}}}""")
+        fun merged(pc: Map<String, String>, cloud: Map<String, String>): JsonObject? {
+            val mine = CloudProfiles.view(pc, "p1")
+            val theirs = CloudProfiles.view(cloud, "p1", pc)
+            val result = CloudDiff.compare(mine, theirs, baseFiles ?: base?.let { CloudProfiles.view(files(it), "p1", pc) })
+            if (result.areas.isNotEmpty()) return null.also { assertEquals(listOf(helmet), result.areas.map { it.id }) }
+            val profiles = json(CloudProfiles.rejoin(mergeAll(mine, theirs, result), pc, cloud, "p1").getValue(helmet)).getAsJsonObject("profiles")
+            assertEquals(json(helmetFile("C7")), profiles.get("p2"))
+            return profiles.getAsJsonObject("p1")
+        }
+        val here = merged(files(one), files(other))
+        assertEquals(here, merged(files(other), files(one)))
+        return here
+    }
+
+    private fun assertHelmet(expected: String, one: String, other: String, base: String?) = assertEquals(json(expected), mergedHelmet(one, other, base))
+
+    @Test
+    fun helmetItemsOfBothPcsAreAdded() {
+        val base = helmetFile("A4 -A1")
+        // As many on both, only the time of the last drop says that they are not the same
+        assertHelmet(helmetFile("A6 -A1", at = 3), helmetFile("A5 -A1", at = 2), helmetFile("A5 -A1", at = 3), base)
+        assertHelmet(helmetFile("A7 -A2 B3", at = 3), helmetFile("A5 -A2", at = 2), helmetFile("A6 -A1 B3", at = 3), base)
+        // Only one of them got something
+        assertHelmet(helmetFile("A5 -A1", at = 2), helmetFile("A5 -A1", at = 2), base, base)
+        // The last sync is from before this file
+        val first = mergedHelmet(helmetFile("A1", at = 2), helmetFile("A1 B1", at = 3), null, mapOf("SboData.json" to "{}"))
+        assertEquals(json(helmetFile("A2 B1", at = 3)), first)
+    }
+
+    @Test
+    fun sameHelmetDropsAreNotAdded() {
+        val base = helmetFile("A4")
+        val save = helmetFile("A5", at = 2)
+        assertHelmet(save, save, save, base)
+        // The session started over since, the total is still the same save
+        assertHelmet(helmetFile("A5", session = "", at = 2), save, helmetFile("A5", session = "", at = 2), base)
+        // The cloud already has the counts of both PCs, the last sync here is older
+        assertHelmet(helmetFile("A7", at = 2), save, helmetFile("A7", at = 2), base)
+    }
+
+    @Test
+    fun resetHelmetSessionAsks() {
+        val base = helmetFile("A4")
+        val reset = helmetFile("A5", session = "A1", at = 2)
+        val other = helmetFile("A6", at = 3)
+        assertNull(mergedHelmet(reset, other, base))
+        val result = CloudDiff.compare(mapOf(helmet to reset), mapOf(helmet to other), mapOf(helmet to base))
+        // Only the session is open, the rest is added up
+        assertTrue(result.areas.single().fields.all { it.label.startsWith("Session") })
+        val merged = CloudDiff.merge(mapOf(helmet to reset), mapOf(helmet to other), result, mapOf(helmet to CloudSide.CLOUD))
+        assertEquals(json(helmetFile("A7", session = "A6", at = 3)), json(merged.getValue(helmet)))
+        // Reset on one side only, or on both
+        assertHelmet(helmetFile("A4", session = ""), helmetFile("A4", session = ""), base, base)
+        assertHelmet(helmetFile("A6", event = "A6", session = "", at = 3), helmetFile("A5", session = "", at = 2), helmetFile("A5", session = "", at = 3), base)
+    }
+
+    @Test
+    fun onlyTheNewerHelmetEventGoesOn() {
+        val base = helmetFile("A4")
+        // One PC is still in the old event
+        assertHelmet(
+            helmetFile("A6", event = "A1", year = 531, session = "A6", at = 3),
+            helmetFile("A5", at = 2), helmetFile("A5", event = "A1", year = 531, at = 3), base,
+        )
+        // Both are in the new one
+        assertHelmet(
+            helmetFile("A6", event = "A2", year = 531, session = "A6", at = 3),
+            helmetFile("A5", event = "A1", year = 531, at = 2), helmetFile("A5", event = "A1", year = 531, at = 3), base,
+        )
+    }
+
+    @Test
+    fun helmetWithoutLastSync() {
+        // Nothing on one side
+        assertHelmet(helmetFile("A5", at = 2), helmetFile("", year = 0, at = 0), helmetFile("A5", at = 2), null)
+        assertNull(mergedHelmet(helmetFile("A5", at = 2), helmetFile("A6", at = 3), null))
+        // Auto Merge off: every difference is shown, with what it would pick
+        val shown = CloudDiff.compare(mapOf(helmet to helmetFile("A5", at = 2)), mapOf(helmet to helmetFile("A6", at = 3)), mapOf(helmet to helmetFile("A4")), decide = false)
+        assertTrue(shown.auto.isEmpty())
+        assertEquals("7", shown.areas.single().fields.first { it.label == "Total › Doubled › A" }.auto)
     }
 }

@@ -7,6 +7,7 @@ import net.sbo.mod.config.Option
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.events.EventsGui
 import net.sbo.mod.diana.LootshareParty
+import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.Chains
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
@@ -35,6 +36,16 @@ object Trackers : Category("Trackers") {
         CUSTOM("Custom", "Your own order, set with the arrows on the lines in the inventory."),
     }
 
+    /** Order of the items in the Archfiend Helmet tracker. */
+    enum class ArchfiendSort(override val label: String, override val description: String = "") : Option {
+        PRICE_DESC("Price ↓", "Most valuable item first."),
+        PRICE_ASC("Price ↑", "Cheapest item first."),
+        AMOUNT_DESC("Amount ↓", "Most doubled and deleted items first."),
+        AMOUNT_ASC("Amount ↑", "Fewest doubled and deleted items first."),
+        DOUBLED("Doubled ↓", "Most doubled items first."),
+        DELETED("Deleted ↓", "Most deleted items first."),
+    }
+
     // Order of the mob and stats tracker lines
     enum class LineSort(override val label: String, override val description: String = "") : Option {
         DEFAULT("Default"),
@@ -61,7 +72,7 @@ object Trackers : Category("Trackers") {
 
     // The trackers with a WeaveUI look, for the look settings that apply to several of them
     enum class TrackerLook(override val label: String) : Option {
-        LOOT("Loot"), MOBS("Mobs"), STATS("Stats"), COA("CoA"), CHAINS("Chains"), LOOTSHARE("Lootshare"),
+        LOOT("Loot"), MOBS("Mobs"), STATS("Stats"), COA("CoA"), CHAINS("Chains"), LOOTSHARE("Lootshare"), ARCHFIEND("Archfiend Helmet"),
     }
 
     // The box of tracker.css and coa.css, rgba(14, 14, 16, 0.78)
@@ -149,6 +160,77 @@ object Trackers : Category("Trackers") {
         if (old != new && new != TrackerMode.OFF) {
             CrownOfAvarice.updateLines()
         }
+    }
+
+    var archfiendTracker by ObservableEntry(
+        option(TrackerMode.EVENT) {
+            this.name = literal("Archfiend Helmet Tracker")
+            this.since = "0.8.1"
+            this.description = literal(
+                "Shows how many items your High Class Archfiend Helmet doubled and deleted, and the coins that made or cost you at current prices. Counts every drop, not only Diana loot, apart from the Diana trackers. Only shown while you wear it. \n" +
+                    "/sboguis to move the overlay.\n"
+            )
+        }
+    ) { old, new ->
+        if (old != new && new != TrackerMode.OFF) {
+            ArchfiendTracker.updateLines()
+        }
+    }
+
+    var archfiendMinPriceCoins by ObservableEntry(
+        int(1_000_000) {
+            this.name = literal("Minimum Item Price")
+            this.since = "0.8.1"
+            depends(notOff(::archfiendTracker))
+            this.description = literal("The Archfiend Helmet Tracker lists every item worth at least this many coins, with how many were doubled and deleted. 250000 is 250k and 0 lists all items. The totals below always count every item.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
+    }
+
+    var archfiendItemLimit by ObservableEntry(
+        int(10) {
+            this.name = literal("Items Shown")
+            this.since = "0.8.1"
+            this.range = 1..100
+            depends(notOff(::archfiendTracker))
+            this.description = literal("How many items the Archfiend Helmet Tracker shows at once. With more items than that, scroll over the tracker in the inventory or chat to see the others.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
+    }
+
+    var archfiendSort by ObservableEntry(
+        option(ArchfiendSort.PRICE_DESC) {
+            this.name = literal("Archfiend Helmet Sort")
+            this.since = "0.8.1"
+            depends(notOff(::archfiendTracker))
+            this.description = literal("Order of the items in the Archfiend Helmet Tracker. It can also be changed by clicking Sort above the tracker in the inventory.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
+    }
+
+    var archfiendItemCoins by ObservableEntry(
+        boolean(true) {
+            this.name = literal("Item Coins")
+            this.since = "0.8.1"
+            depends(notOff(::archfiendTracker))
+            this.description = literal("Shows in brackets how many coins the doubled and deleted items in the Archfiend Helmet Tracker are worth.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
+    }
+
+    var archfiendCompactLoot by ObservableEntry(
+        boolean(false) {
+            this.name = literal("Compact Loot")
+            this.since = "0.8.1"
+            depends(notOff(::archfiendTracker))
+            this.description = literal("Shows only what is left of each item in the Archfiend Helmet Tracker: 8 doubled and 7 deleted are +1, with the profit or loss of both together. The amount sorts use that number too. Hover over an item in the inventory or chat to see everything.")
+        }
+    ) { old, new ->
+        if (old != new) ArchfiendTracker.updateLines()
     }
 
     var statsTracker by boolean(false) {
@@ -363,6 +445,7 @@ object Trackers : Category("Trackers") {
         CrownOfAvarice.onLookChanged()
         Chains.onLookChanged()
         LootshareParty.onLookChanged()
+        ArchfiendTracker.onLookChanged()
     }
 
     init {
