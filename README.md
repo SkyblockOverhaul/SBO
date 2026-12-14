@@ -151,6 +151,7 @@ All trackers move with `/sboguis`.
 | **Receive Rare-Mob** | Creates waypoints when someone shares a rare mob, per mob |
 | **Scan World for Rare-Mob** | Creates waypoints for rare mobs in loaded chunks |
 | **Highlight Rare Mobs** | Glow on King, Manticore, Sphinx and Inquisitor, with a color per mob |
+| **Fade Players Near Rare Mobs** | Makes other players see-through or hides them close to a rare mob |
 | **Lootshare Display** | Shows above rare mobs whether you hit them enough to lootshare |
 | **Lootshare Message** | Party message once you dealt enough damage to lootshare |
 | **Lootshare Party Overlay** | Lists who in your party sent the lootshare message |

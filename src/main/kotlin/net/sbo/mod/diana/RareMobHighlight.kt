@@ -5,6 +5,7 @@ import net.azureaaron.renderchest.api.CustomGlowCallback
 import net.azureaaron.renderchest.api.GlowConstants
 import net.minecraft.client.player.RemotePlayer
 import net.minecraft.util.ARGB
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.Mannequin
 import net.sbo.mod.settings.categories.RareMobs
@@ -37,9 +38,14 @@ object RareMobHighlight {
         }
     }
 
+    private fun isTracking() = RareMobs.HighlightRareMobs || RareMobs.fadePlayersNearRareMobs
+
+    internal fun isRareMobWithin(entity: Entity, range: Double): Boolean =
+        rareMobs.keys.any { it.isValidEntityInHub() && it.distanceToSqr(entity) <= range * range }
+
     @SboEvent
     fun onEntityLoad(event: EntityLoadEvent) {
-        if (!RareMobs.HighlightRareMobs) return
+        if (!isTracking()) return
 
         val mob = event.entity
         val isPlayer = mob is RemotePlayer
@@ -69,7 +75,7 @@ object RareMobHighlight {
     }
 
     private fun updateTrackedMobs() {
-        if (!RareMobs.HighlightRareMobs) {
+        if (!isTracking()) {
             pendingMobs.clear()
             rareMobs.clear()
             return
