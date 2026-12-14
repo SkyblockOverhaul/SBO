@@ -23,20 +23,20 @@ class ExtraHighlightTest {
 
     @Test
     fun aHarpyThatIsOneTickEarlierDoesNotTakeTheDig() {
-        val dug = DugMob("Harpy", start)
-        dug.observeCandidate(other, 5.0, start, start)
+        val dug = DugMob("Harpy", Vec3.ZERO, start)
+        dug.observe(other, "Harpy", at(5.0), start, start)
         assertEquals(emptyList<UUID>(), dug.takeMatches(start, emptySet()))
 
-        dug.observeCandidate(mine, 1.0, start + tick, start + tick)
+        dug.observe(mine, "Harpy", at(1.0), start + tick, start + tick)
         assertEquals(listOf(mine), dug.takeMatches(start + settle, emptySet()))
         assertTrue(dug.isOver(start + settle))
     }
 
     @Test
     fun twoHarpiesOnConsecutiveTicksAtTheSameDistanceStayUnclaimed() {
-        val dug = DugMob("Harpy", start)
-        dug.observeCandidate(other, 2.0, start, start)
-        dug.observeCandidate(mine, 2.0, start + tick, start + tick)
+        val dug = DugMob("Harpy", Vec3.ZERO, start)
+        dug.observe(other, "Harpy", at(2.0), start, start)
+        dug.observe(mine, "Harpy", at(2.0), start + tick, start + tick)
 
         assertEquals(emptyList<UUID>(), dug.takeMatches(start + 2 * settle, emptySet()))
         assertEquals(listOf(mine), dug.takeMatches(start + 2 * settle, setOf(other)))
@@ -44,19 +44,19 @@ class ExtraHighlightTest {
 
     @Test
     fun theLoadTimeDecidesBetweenTwoCloseHarpies() {
-        val dug = DugMob("Harpy", start)
-        dug.observeCandidate(other, 2.0, start - 20 * tick, start)
-        dug.observeCandidate(mine, 2.5, start + tick, start + tick)
+        val dug = DugMob("Harpy", Vec3.ZERO, start)
+        dug.observe(other, "Harpy", at(2.0), start - 20 * tick, start)
+        dug.observe(mine, "Harpy", at(2.5), start + tick, start + tick)
 
         assertEquals(listOf(mine), dug.takeMatches(start + settle, emptySet()))
     }
 
     @Test
     fun bothLynxesAreYoursAndAThirdOneIsNot() {
-        val dug = DugMob("Siamese Lynxes", start)
-        dug.observeCandidate(third, 6.0, start, start)
-        dug.observeCandidate(mine, 1.0, start, start)
-        dug.observeCandidate(other, 2.0, start, start)
+        val dug = DugMob("Siamese Lynxes", Vec3.ZERO, start)
+        dug.observe(third, "Lynx", at(6.0), start, start)
+        dug.observe(mine, "Lynx", at(1.0), start, start)
+        dug.observe(other, "Lynx", at(2.0), start, start)
 
         assertEquals(setOf(mine, other), dug.takeMatches(start + settle, emptySet()).toSet())
         assertTrue(dug.isOver(start + settle))
@@ -64,21 +64,37 @@ class ExtraHighlightTest {
 
     @Test
     fun theSecondLynxCanComeLater() {
-        val dug = DugMob("Siamese Lynxes", start)
-        dug.observeCandidate(mine, 1.0, start, start)
+        val dug = DugMob("Siamese Lynxes", Vec3.ZERO, start)
+        dug.observe(mine, "Lynx", at(1.0), start, start)
         assertEquals(listOf(mine), dug.takeMatches(start + settle, emptySet()))
         assertFalse(dug.isOver(start + settle))
 
-        dug.observeCandidate(other, 1.0, start + settle, start + settle)
+        dug.observe(other, "Lynx", at(1.0), start + settle, start + settle)
         assertEquals(emptyList<UUID>(), dug.takeMatches(start + settle + tick, setOf(mine)))
         assertEquals(listOf(other), dug.takeMatches(start + 2 * settle, setOf(mine)))
     }
 
     @Test
+    fun aStandThatAnotherDigTookDoesNotShortenTheWait() {
+        val dug = DugMob("Harpy", Vec3.ZERO, start)
+        dug.observe(other, "Harpy", at(1.0), start, start)
+
+        val taken = start + settle
+        dug.observe(third, "Harpy", at(5.0), taken, taken)
+        assertEquals(emptyList<UUID>(), dug.takeMatches(taken, setOf(other)))
+
+        dug.observe(mine, "Harpy", at(1.0), taken + tick, taken + tick)
+        assertEquals(listOf(mine), dug.takeMatches(taken + settle, setOf(other)))
+    }
+
+    @Test
     fun aStandFromBeforeTheCocoonCannotHatchFromIt() {
-        assertFalse(DugMob("Harpy", start, fromCocoon = true).canMatch("Harpy", start - tick, 1.0))
-        assertTrue(DugMob("Harpy", start, fromCocoon = true).canMatch("Harpy", start + tick, 1.0))
-        assertTrue(DugMob("Harpy", start).canMatch("Harpy", start - tick, 1.0))
+        val cocoon = DugMob("Harpy", Vec3.ZERO, start, fromCocoon = true)
+        cocoon.observe(other, "Harpy", at(1.0), start - tick, start)
+        assertEquals(emptyList<UUID>(), cocoon.takeMatches(start + settle, emptySet()))
+
+        cocoon.observe(mine, "Harpy", at(1.0), start + settle, start + settle)
+        assertEquals(listOf(mine), cocoon.takeMatches(start + 2 * settle, emptySet()))
     }
 
     private fun at(x: Double, y: Double = 0.0) = Vec3(x, y, 0.0)

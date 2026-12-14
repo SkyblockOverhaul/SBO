@@ -42,8 +42,7 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
 
     private class Drawn(val mob: Shown, val box: AABB)
 
-    /** The mobs you dug out whose name stands are not known yet, with where you dug. */
-    private val digs = mutableListOf<Pair<DugMob, Vec3>>()
+    private val digs = mutableListOf<DugMob>()
     private val own = mutableSetOf<UUID>()
     private var tracked: List<Shown> = emptyList()
 
@@ -57,7 +56,7 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
         val player = mc.player ?: return
         val now = System.nanoTime()
         val digPos = if (fromCocoon) null else DianaEvents.takeRecentSpadeClick(now)?.toVec3d()
-        digs += DugMob(mob, now, fromCocoon) to (digPos ?: player.position())
+        digs += DugMob(mob, digPos ?: player.position(), now, fromCocoon)
     }
 
     @SboEvent
@@ -94,17 +93,13 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
     }
 
     private fun findOwn(mobs: List<DianaMobDetect.LiveMob>, now: Long) {
-        for ((dug, pos) in digs) {
-            for (mob in mobs) {
-                val distance = mob.loadPos.distanceTo(pos)
-                if (mob.stand.uuid in own || !dug.canMatch(mob.name, mob.loadTimeNs, distance)) continue
-                dug.observeCandidate(mob.stand.uuid, distance, mob.loadTimeNs, now)
-            }
-            val matches = dug.takeMatches(now, own)
+        for (dig in digs) {
+            for (mob in mobs) if (mob.stand.uuid !in own) dig.observe(mob.stand.uuid, mob.name, mob.loadPos, mob.loadTimeNs, now)
+            val matches = dig.takeMatches(now, own)
             // One that already died would never be removed again
             mobs.mapNotNullTo(own) { mob -> mob.stand.uuid.takeIf { it in matches } }
         }
-        digs.removeIf { (dug, _) -> dug.isOver(now) }
+        digs.removeIf { it.isOver(now) }
     }
 
     /** By the id of the name stand. Looked up again every tick, the right mob can load after a wrong one. */

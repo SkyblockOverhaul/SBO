@@ -37,7 +37,6 @@ import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import net.sbo.mod.utils.Player as SboPlayer
 import net.sbo.mod.utils.TextUtil
@@ -58,11 +57,6 @@ object DianaMobDetect {
     private val SPHINX_SPAWN_WINDOW_NS = TimeUnit.MINUTES.toNanos(2L)
     internal val COCOON_HATCH_WINDOW_NS = TimeUnit.SECONDS.toNanos(20L)
     private const val OWN_SPAWN_DISTANCE = 20.0
-    internal const val CLOSE_SPAWN_DISTANCE = 6.0
-    internal const val SPAWN_DISTANCE_MARGIN = 2.0
-    internal val COLLECT_CANDIDATES_NS = TimeUnit.MILLISECONDS.toNanos(500L)
-    internal val CLOSE_SPAWN_TIME_NS = TimeUnit.MILLISECONDS.toNanos(500L)
-    internal val SPAWN_TIME_MARGIN_NS = TimeUnit.MILLISECONDS.toNanos(250L)
 
     private data class UnconfirmedMob(val entity: ArmorStand, val spawnTimeNs: Long, val loadPos: Vec3)
     private class TrackedMob(
@@ -87,8 +81,6 @@ object DianaMobDetect {
     }
 
     internal class OwnSpawn(val type: RareMob, val pos: SboVec, val timeNs: Long, private val fromCocoon: Boolean = false) {
-        private data class Candidate(val uuid: UUID, val distance: Double, val delayNs: Long)
-
         val matchWindowNs = when {
             type == RareMob.SPHINX -> SPHINX_SPAWN_WINDOW_NS
             fromCocoon -> COCOON_HATCH_WINDOW_NS
@@ -96,9 +88,9 @@ object DianaMobDetect {
         }
         var standUuid: UUID? = null
         var share: RareMobShare? = null
-        private val candidates = mutableMapOf<UUID, Candidate>()
-        private var firstCandidateAtNs: Long? = null
-        val candidateUuids: Set<UUID> get() = candidates.keys
+        // The Sphinx question and cocoon hatch can delay the combat stand well after the spawn chat.
+        private val candidates = SpawnCandidates(timeNs, useLoadTime = !fromCocoon && type != RareMob.SPHINX)
+        val candidateUuids: Set<UUID> get() = candidates.uuids
 
         fun distanceTo(loadPos: Vec3): Double = pos.distanceTo(loadPos.x, loadPos.y, loadPos.z)
 
@@ -108,32 +100,11 @@ object DianaMobDetect {
             now - timeNs <= matchWindowNs && confirmedAtNs - timeNs >= 0 &&
                 loadTimeNs - timeNs >= if (fromCocoon) 0L else -NAME_CHECK_TIMEOUT_NS
 
-        fun observeCandidate(uuid: UUID, distance: Double, loadTimeNs: Long, now: Long) {
-            if (uuid in candidates) return
-            if (firstCandidateAtNs == null) firstCandidateAtNs = now
-            candidates[uuid] = Candidate(uuid, distance, abs(loadTimeNs - timeNs))
-        }
+        fun observeCandidate(uuid: UUID, distance: Double, loadTimeNs: Long, now: Long) =
+            candidates.observe(uuid, distance, loadTimeNs, now)
 
-        fun findMatch(now: Long, owned: Set<UUID>): UUID? {
-            val firstSeen = firstCandidateAtNs ?: return null
-            if (now - firstSeen < COLLECT_CANDIDATES_NS && now - timeNs <= matchWindowNs) return null
-
-            // Keep candidates that died or unloaded in the comparison. Their absence is not evidence of ownership.
-            val unclaimed = candidates.values.filter { it.uuid !in owned }
-            val nearest = unclaimed.minByOrNull { it.distance } ?: return null
-            if (unclaimed.size == 1) return nearest.uuid
-            if (nearest.distance <= CLOSE_SPAWN_DISTANCE &&
-                unclaimed.all { it === nearest || it.distance - nearest.distance >= SPAWN_DISTANCE_MARGIN }
-            ) return nearest.uuid
-
-            // The Sphinx question and cocoon hatch can delay the combat stand well after the spawn chat.
-            if (fromCocoon || type == RareMob.SPHINX) return null
-            val timely = unclaimed.minBy { it.delayNs }
-            return timely.uuid.takeIf {
-                timely.distance <= CLOSE_SPAWN_DISTANCE && timely.distance - nearest.distance < SPAWN_DISTANCE_MARGIN &&
-                    timely.delayNs <= CLOSE_SPAWN_TIME_NS && unclaimed.all { it === timely || it.delayNs - timely.delayNs >= SPAWN_TIME_MARGIN_NS }
-            }
-        }
+        fun findMatch(now: Long, owned: Set<UUID>): UUID? =
+            candidates.findMatches(now, owned, lastChance = now - timeNs > matchWindowNs).firstOrNull()
     }
 
     private val unconfirmed = Int2ObjectOpenHashMap<UnconfirmedMob>()
