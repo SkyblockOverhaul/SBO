@@ -1,8 +1,8 @@
 package net.sbo.mod.guis.look
 
-import net.sbo.guilib.core.dom.Element
-import net.sbo.guilib.core.dom.Ref
-import net.sbo.guilib.core.dsl.ComponentScope
+import net.sbo.weaveui.core.dom.Element
+import net.sbo.weaveui.core.dom.Ref
+import net.sbo.weaveui.core.dsl.ComponentScope
 import kotlin.math.abs
 
 class Fit(val ref: Ref<Element?>, val style: String?)

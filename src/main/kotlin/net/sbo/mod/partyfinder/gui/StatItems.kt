@@ -2,8 +2,8 @@ package net.sbo.mod.partyfinder.gui
 
 import kotlinx.serialization.Serializable
 import net.minecraft.world.item.ItemStack
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.item
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.item
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.profileviewer.BuiltItem
 import net.sbo.mod.profileviewer.DisplayItemStacks

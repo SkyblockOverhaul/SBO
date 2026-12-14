@@ -3,10 +3,10 @@ package net.sbo.mod.diana.guide.menus
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.inventory.Slot
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.fabric.GuiLibHud
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.fabric.WeaveUIHud
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.guis.GuiContentRenderEvent
 import net.sbo.mod.utils.time.TimeUtil
@@ -94,7 +94,7 @@ internal class RouteProgress {
  * steps with the next one marked. A finished step shows a short note in the hint line. Once the way is complete it says
  * so and that Escape goes back to the guide.
  *
- * It is drawn with GuiLib like the shard panel of [net.sbo.mod.diana.guide.attributes.AttributeShopping]. It gets no
+ * It is drawn with WeaveUI like the shard panel of [net.sbo.mod.diana.guide.attributes.AttributeShopping]. It gets no
  * input. It is drawn before the item tooltip so tooltips stay on top.
  */
 internal object MenuGuidePanel {
@@ -105,7 +105,7 @@ internal object MenuGuidePanel {
     private const val PANEL_WIDTH = 150
     private const val NOTE_MS = 1500L
 
-    private var hud: GuiLibHud? = null
+    private var hud: WeaveUIHud? = null
     private var shown: String? = null
     private var doneBefore = -1
     private var note: String? = null
@@ -141,7 +141,7 @@ internal object MenuGuidePanel {
             else -> lines.firstOrNull { !it.done }?.let { "Next: ${it.text}" }.orEmpty()
         }
         val key = "${path.name}|${lines.joinToString { "${it.text}:${it.done}" }}|$hint|${progress.complete}"
-        val hud = hud ?: GuiLibHud(listOf("sbo:ui/dianaguide/menuguide.css")).also { hud = it }
+        val hud = hud ?: WeaveUIHud(listOf("sbo:ui/dianaguide/menuguide.css")).also { hud = it }
         if (key != shown) {
             shown = key
             hud.render { panel(path, lines, hint, progress.complete, noting) }

@@ -22,7 +22,11 @@ class OverlayTextLine(
     var linebreak: Boolean = true,
     var centered: Boolean = false,
     var icon: ItemStack? = null,
-    private var iconSize: Int = ICON_SMALL
+    private var iconSize: Int = ICON_SMALL,
+    /** At least this wide, so lines without a [linebreak] can be the cells of a table. */
+    private val minWidth: Int = 0,
+    /** Puts the text at the right end of [minWidth]. */
+    private val alignRight: Boolean = false
 ) {
     private var orderedText: FormattedCharSequence? = null
     private var orderedTextSource: String? = null
@@ -66,7 +70,7 @@ class OverlayTextLine(
 
     /** The width of the icon and text together. */
     val width: Int
-        get() = prefixWidth + textWidth
+        get() = maxOf(minWidth, prefixWidth + textWidth)
 
     /** The height of the line including the 1px gap below it. */
     val height: Int
@@ -201,7 +205,7 @@ class OverlayTextLine(
         val lineHeight = height
 
         // Everything is centered vertically in the line, which is taller than the text with a large icon
-        var currentX = x
+        var currentX = if (alignRight) x + width - prefixWidth - textWidth else x
         icon?.let { stack ->
             textBatch?.flush()
             drawIcon(drawContext, stack, currentX, y + (lineHeight - 1 - iconSize) / 2)

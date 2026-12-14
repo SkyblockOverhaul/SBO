@@ -4,18 +4,18 @@ import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h2
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.slider
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.useToast
-import net.sbo.guilib.fabric.GuiLib
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h2
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.slider
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.useToast
+import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.SoundHandler
 import net.sbo.mod.utils.data.DataManager
@@ -33,7 +33,7 @@ object SoundsGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Sounds") }
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Sounds") }
     }
 
     fun init() {
@@ -104,10 +104,10 @@ object SoundsGui {
             header(className = "snd-header") {
                 span(className = "snd-title") { +"Sounds" }
                 div(className = "snd-spacer")
-                closeButton("snd-close") { GuiLib.close() }
+                closeButton("snd-close") { WeaveUI.close() }
             }
 
-            scroll(className = "snd-body guilib-autohide") {
+            scroll(className = "snd-body weaveui-autohide") {
                 h2(className = "snd-section") { +"General" }
                 settingRow("Master Volume", "Applies to every sound below.") {
                     slider(

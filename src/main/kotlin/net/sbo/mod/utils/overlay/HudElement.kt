@@ -4,11 +4,12 @@ import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.renderer.RenderPipelines
-import net.sbo.guilib.fabric.image.Images
+import net.sbo.weaveui.fabric.image.Images
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.overlayData
 import net.sbo.mod.utils.data.configs.overlay.OverlayValues
+import net.sbo.mod.utils.game.World
 import java.awt.Color
 import java.util.Locale
 import java.util.function.BooleanSupplier
@@ -27,7 +28,7 @@ internal fun <T : HudElement> T.mustHaveSpade(): T = apply {
 }
 
 /**
- * Something on the HUD that /sboguis can move and scale: an [Overlay] of text lines or a [GuiLibOverlay].
+ * Something on the HUD that /sboguis can move and scale: an [Overlay] of text lines or a [WeaveUIOverlay].
  * Keeps the saved position, keeps it on the screen and runs the render conditions.
  * @property name The name of this HUD element.
  * @property x The horizontal position of this HUD element.
@@ -129,7 +130,7 @@ abstract class HudElement(
         eyeBounds = floatArrayOf(left, top, left + width, top + height)
     }
 
-    // The SVG at [src] [size] GUI px big, rasterized by GuiLib at the screen's real pixel size; [color] is its currentColor
+    // The SVG at [src] [size] GUI px big, rasterized by WeaveUI at the screen's real pixel size; [color] is its currentColor
     private fun drawIcon(drawContext: GuiGraphicsExtractor, src: String, x: Float, y: Float, size: Float, color: Int) {
         val entry = Images.entry(src) ?: return
         val pixels = Images.physical(size)
@@ -166,6 +167,24 @@ abstract class HudElement(
     abstract fun render(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double)
 
     open fun overlayClicked(mouseX: Double, mouseY: Double) {}
+
+    private var scrollAction: ((amount: Double) -> Boolean)? = null
+
+    /**
+     * Runs [action] when the mouse wheel is turned over it in one of the [allowedScreens], up is positive.
+     * It returns whether there was something to scroll, otherwise the screen below gets the wheel.
+     */
+    fun onScroll(action: (amount: Double) -> Boolean) {
+        scrollAction = action
+    }
+
+    /** True when it used the wheel, the screen below gets nothing then. */
+    internal fun overlayScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
+        val action = scrollAction ?: return false
+        if (amount == 0.0 || !World.isInSkyblock() || isCollapsed()) return false
+        if (!allowedScreens.any { it(mc.gui.screen()) } || !isOverOverlay(mouseX, mouseY)) return false
+        return action(amount)
+    }
 
     fun init() {
         loadPosition()

@@ -31,7 +31,7 @@ internal object Counters {
         DianaItemsData::ENCHANTED_ANCIENT_CLAW, DianaItemsData::ANCIENT_CLAW, DianaItemsData::MINOS_RELIC,
         DianaItemsData::ENCHANTED_GOLD, DianaItemsData::HILT_OF_REVELATIONS, DianaItemsData::TOTAL_BURROWS,
         DianaItemsData::KING_MINOS_SHARD, DianaItemsData::SPHINX_SHARD, DianaItemsData::MINOTAUR_SHARD,
-        DianaItemsData::CRETAN_BULL_SHARD, DianaItemsData::HARPY_SHARD, DianaItemsData::MYTHOLOGICAL_DYE,
+        DianaItemsData::CRETAN_BULL_SHARD, DianaItemsData::HARPY_SHARD, DianaItemsData::MINOS_HUNTER_SHARD, DianaItemsData::MYTHOLOGICAL_DYE,
         DianaItemsData::MYTH_THE_FISH, DianaItemsData::FAKE_SHURIKEN,
     ).associateBy { it.name }
     private val coins: Map<String, KMutableProperty1<DianaItemsData, Long>> =

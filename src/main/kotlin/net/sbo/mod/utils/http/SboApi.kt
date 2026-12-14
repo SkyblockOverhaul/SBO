@@ -130,6 +130,9 @@ object SboApi {
 
     fun ahItems(): HttpRequestHandle = get("/ahItems")
 
+    /** Every AH item: `price` is the average lowest BIN of the last 5 hours. Updates every 30 minutes, one request per 30 minutes. */
+    fun ahItemsAll(): HttpRequestHandle = authedGet("/ahItems/all")
+
     /** The Diana guide data. With the version the mod has, an unchanged guide answers only `unchanged`. */
     fun guide(knownVersion: String?): HttpRequestHandle =
         get("/guide" + knownVersion?.let { "?v=${encode(it)}" }.orEmpty())

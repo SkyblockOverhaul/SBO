@@ -2,7 +2,7 @@ package net.sbo.mod.guis.look
 
 import net.sbo.mod.settings.categories.Themes
 
-/** Fonts of all SBO windows. Inter and Minecraft come with GuiLib, the others are declared in themes.css. */
+/** Fonts of all SBO windows. Inter and Minecraft come with WeaveUI, the others are declared in themes.css. */
 object SboFonts {
     const val DEFAULT = "inter"
 

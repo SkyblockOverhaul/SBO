@@ -9,25 +9,25 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.checkbox
-import net.sbo.guilib.core.dsl.chips
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h3
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.multiSelect
-import net.sbo.guilib.core.dsl.numberInput
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.textarea
-import net.sbo.guilib.core.dsl.tooltip
-import net.sbo.guilib.core.dsl.useToast
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.checkbox
+import net.sbo.weaveui.core.dsl.chips
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h3
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.multiSelect
+import net.sbo.weaveui.core.dsl.numberInput
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.textarea
+import net.sbo.weaveui.core.dsl.tooltip
+import net.sbo.weaveui.core.dsl.useToast
 import net.sbo.mod.partyfinder.PartyCategories
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.partyfinder.PartyTarget
@@ -100,7 +100,7 @@ internal val CreatePage = component<CreateProps>("CreatePage") { props ->
         toast.info(if (PartyFinderManager.inQueue) "Updating your party, this can takes a few seconds..." else "Creating your party, this takes a few seconds...")
     }
 
-    scroll(className = "pf-form guilib-autohide") {
+    scroll(className = "pf-form weaveui-autohide") {
         val opensAt = target.opensAt
         if (!target.open && target.createOpen && opensAt != null) {
             div(className = "pf-banner") { +"This event starts in ${until(opensAt)}. You can already list your party." }
@@ -416,7 +416,7 @@ private fun NodeBuilder.roleCountChips(target: PartyTarget, draft: PartyDraft, c
         // Definition order, so every list shows the roles the same way
         wantedRoles = target.roles.asSequence().flatMap { r -> wanted.filter { it == r.id } }.toMutableList()
     }
-    div(className = "guilib-chips") {
+    div(className = "weaveui-chips") {
         target.roles.forEach { role ->
             val mine = if (role.id == draft.ownRole) 1 else 0
             val count = draft.wantedRoles.count { it == role.id }
@@ -426,7 +426,7 @@ private fun NodeBuilder.roleCountChips(target: PartyTarget, draft: PartyDraft, c
                 draft.wantedRoles.sumOf { target.roleWeight(it) } + target.roleWeight(draft.ownRole) + role.weight <= most
             } != false
             div(
-                className = classNames("guilib-chip", "selected" to (count + mine > 0)),
+                className = classNames("weaveui-chip", "selected" to (count + mine > 0)),
                 key = "role:${role.id}",
                 onClick = { setCount(role.id, if (free > 0 && count < limit && fits) count + 1 else 0) },
                 onContextMenu = { if (count > 0) setCount(role.id, count - 1) }

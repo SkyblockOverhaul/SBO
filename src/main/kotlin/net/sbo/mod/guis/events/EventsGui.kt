@@ -4,22 +4,22 @@ import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
-import net.sbo.guilib.core.controls.ToastAction
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.useClipboard
-import net.sbo.guilib.core.dsl.useEscapeBack
-import net.sbo.guilib.core.dsl.useToast
-import net.sbo.guilib.fabric.GuiLib
+import net.sbo.weaveui.core.controls.ToastAction
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.useClipboard
+import net.sbo.weaveui.core.dsl.useEscapeBack
+import net.sbo.weaveui.core.dsl.useToast
+import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.utils.data.DataManager
@@ -42,7 +42,7 @@ object EventsGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Events") }
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Events") }
     }
 
     fun init() {
@@ -156,7 +156,7 @@ object EventsGui {
                 }, className = "ev-scale-select") {
                     UiScale.OWN_CHOICES.forEach { scale -> option(UiScale.id(scale), "Size: ${UiScale.label(scale)}") }
                 }
-                closeButton("ev-close") { GuiLib.close() }
+                closeButton("ev-close") { WeaveUI.close() }
             }
 
             if (detail != null) {
@@ -179,7 +179,7 @@ object EventsGui {
                 }
             }
 
-            scroll(className = "ev-body guilib-autohide", key = "page:$shown:$tab") {
+            scroll(className = "ev-body weaveui-autohide", key = "page:$shown:$tab") {
                 if (detail != null) {
                     eventDetails(detail.data, detail.key == TOTAL, detail.profit, tab, averages.takeIf { detail.key != TOTAL && past.size > 1 }) { summary(detail) }
                     return@scroll

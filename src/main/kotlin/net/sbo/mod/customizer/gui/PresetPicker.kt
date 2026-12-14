@@ -1,13 +1,13 @@
 package net.sbo.mod.customizer.gui
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.input
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.useClipboard
-import net.sbo.guilib.core.dsl.useToast
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.input
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.useClipboard
+import net.sbo.weaveui.core.dsl.useToast
 import net.sbo.mod.customizer.CustomizerPresets
 import net.sbo.mod.customizer.CustomizerSettings
 import net.sbo.mod.customizer.OwnCustomizerResponse

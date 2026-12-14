@@ -200,7 +200,7 @@ Make sure you've opened the project in IntelliJ so Gradle can download Minecraft
 ## Resources
 
 - [Fabric Docs](https://fabricmc.net/wiki/documentation:fabric_mod_json)
-- [GuiLib Docs](https://skyblockoverhaul.github.io/maven/guilib/)
+- [WeaveUI Docs](https://skyblockoverhaul.github.io/maven/weaveui/)
 
 ## License
 

@@ -6,18 +6,18 @@
 
 package net.sbo.mod.config
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.checkbox
-import net.sbo.guilib.core.dsl.details
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.input
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.useClipboard
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.checkbox
+import net.sbo.weaveui.core.dsl.details
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.input
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.useClipboard
 import java.nio.file.FileAlreadyExistsException
 import java.util.Locale
 
@@ -212,7 +212,7 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
         div(className = "cfg-preset-text") {
             +"A preset is a full copy of your settings. The one in use saves every change you make. Load another one to switch."
         }
-        scroll(className = "cfg-preset-list guilib-autohide") { saved.forEach { presetRow(it) } }
+        scroll(className = "cfg-preset-list weaveui-autohide") { saved.forEach { presetRow(it) } }
         if (full) div(className = "cfg-preset-text") { +FULL }
         messages()
         div(className = "cfg-preset-actions") {
@@ -261,7 +261,7 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
             button(className = "cfg-preset-icon", onClick = { onPick(available.mapTo(HashSet()) { it.key }) }) { +"All" }
             button(className = "cfg-preset-icon", onClick = { onPick(emptySet()) }) { +"None" }
         }
-        scroll(className = "cfg-share guilib-autohide") {
+        scroll(className = "cfg-share weaveui-autohide") {
             (listOf<Category>(config) + config.children).forEach { top ->
                 val own = available.filter { topOf(config, it) === top }
                 if (own.isEmpty()) return@forEach
@@ -333,7 +333,7 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
             div(className = "cfg-preset-bulk") {
                 span(className = "cfg-diff-count") { +"${changes.size} ${if (changes.size == 1) "difference" else "differences"}" }
             }
-            scroll(className = "cfg-diff guilib-autohide") {
+            scroll(className = "cfg-diff weaveui-autohide") {
                 changes.groupBy { it.category }.forEach { (category, group) ->
                     val fromPreset = group.count { it !in skipped }
                     details(

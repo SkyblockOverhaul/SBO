@@ -20,6 +20,7 @@ object DataReset {
     enum class Part(val label: String, val description: String, val perProfile: Boolean = false, val inAlphaData: Boolean = perProfile) {
         SETTINGS("Settings", "Every setting in /sbo goes back to its default."),
         TRACKERS("Event and session tracker", "Loot, mobs and time of the current Diana event and of this session. The Total tracker stays.", perProfile = true),
+        ARCHFIEND_HELMET("Archfiend Helmet tracker", "What the Archfiend Helmet doubled and deleted this SkyBlock year and this session. Its Total stays.", perProfile = true),
         PAST_EVENTS("Past events", "The list of your earlier Diana events.", perProfile = true),
         DROP_COUNTERS("Drop counters", "Mobs since Inquisitor, drops in a row and your best Magic Find.", perProfile = true),
         ACHIEVEMENTS("Achievements", "Your unlocked SBO achievements.", inAlphaData = true),

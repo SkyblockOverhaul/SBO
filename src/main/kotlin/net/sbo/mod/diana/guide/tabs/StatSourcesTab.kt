@@ -2,13 +2,13 @@ package net.sbo.mod.diana.guide.tabs
 
 import java.lang.management.ManagementFactory
 import java.util.Locale
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.details
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.tooltip
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.details
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.tooltip
 import net.sbo.mod.diana.guide.DianaGuide
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideApi
