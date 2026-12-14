@@ -14,7 +14,6 @@ import net.sbo.weaveui.fabric.entity.FakePlayer
 import java.util.Base64
 import java.util.UUID
 
-/** The skin Hypixel gives the Minos Inquisitor. */
 private const val INQUISITOR_SKIN = "http://textures.minecraft.net/texture/3e1a601b1ad6409049a5fdf48047cfa52a1a7797a8ac5ee93fb0a2b1bb3bcd32"
 private const val REFRESH_MS = 50L
 

@@ -58,11 +58,11 @@ object DianaMobDetect {
     private val SPHINX_SPAWN_WINDOW_NS = TimeUnit.MINUTES.toNanos(2L)
     internal val COCOON_HATCH_WINDOW_NS = TimeUnit.SECONDS.toNanos(20L)
     private const val OWN_SPAWN_DISTANCE = 20.0
-    private const val CLOSE_SPAWN_DISTANCE = 6.0
-    private const val SPAWN_DISTANCE_MARGIN = 2.0
-    private val COLLECT_CANDIDATES_NS = TimeUnit.MILLISECONDS.toNanos(500L)
-    private val CLOSE_SPAWN_TIME_NS = TimeUnit.MILLISECONDS.toNanos(500L)
-    private val SPAWN_TIME_MARGIN_NS = TimeUnit.MILLISECONDS.toNanos(250L)
+    internal const val CLOSE_SPAWN_DISTANCE = 6.0
+    internal const val SPAWN_DISTANCE_MARGIN = 2.0
+    internal val COLLECT_CANDIDATES_NS = TimeUnit.MILLISECONDS.toNanos(500L)
+    internal val CLOSE_SPAWN_TIME_NS = TimeUnit.MILLISECONDS.toNanos(500L)
+    internal val SPAWN_TIME_MARGIN_NS = TimeUnit.MILLISECONDS.toNanos(250L)
 
     private data class UnconfirmedMob(val entity: ArmorStand, val spawnTimeNs: Long, val loadPos: Vec3)
     private class TrackedMob(
@@ -732,11 +732,13 @@ object DianaMobDetect {
         }
 
     /** [loadTimeNs] and [loadPos] are from when the name stand showed up. */
-    internal class LiveMob(val stand: ArmorStand, val name: String, val loadTimeNs: Long, val loadPos: Vec3)
+    internal class LiveMob(val stand: ArmorStand, val name: String, val rareMob: RareMob?, val loadTimeNs: Long, val loadPos: Vec3)
 
     internal fun getLiveMobs(): List<LiveMob> =
         tracked.values.mapNotNull { mob ->
-            if (mob.entity.id in defeated) null else LiveMob(mob.entity, mob.name, mob.loadTimeNs, mob.loadPos)
+            if (mob.entity.id in defeated) return@mapNotNull null
+            val rareMob = RareMob.fromName(mob.name) ?: if (isKingHitPhase(mob.name)) RareMob.KING else null
+            LiveMob(mob.entity, mob.name, rareMob, mob.loadTimeNs, mob.loadPos)
         }
 
     internal fun getKnownDianaMobEntityIds(): IntOpenHashSet =

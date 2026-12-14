@@ -13,6 +13,6 @@ enum class ExtraHighlightStyle(override val label: String, override val descript
 
 enum class ExtraHighlightTracers(override val label: String, override val description: String = "") : Option {
     @OffOption OFF("Off"),
-    NEAREST("Nearest", "Only to the mob closest to you."),
+    NEAREST("Nearest", "Only to the closest mob that isn't right next to you."),
     ALL("All", "To every mob with a box."),
 }

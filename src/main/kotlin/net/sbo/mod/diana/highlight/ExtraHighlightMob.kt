@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.highlight
 
 import net.sbo.mod.config.Option
+import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.RareMob
 
 enum class ExtraHighlightMob(override val label: String, override val description: String) : Option {
@@ -12,6 +13,9 @@ enum class ExtraHighlightMob(override val label: String, override val descriptio
     companion object {
         /** The plates of a pair don't have to say Siamese Lynxes like the chat does. */
         private val LYNX_NAMES = listOf("Lynx", "Bagheera", "Azrael")
+
+        /** The plate of a King Minos only has his hits for a while, not his name. */
+        internal fun of(mob: DianaMobDetect.LiveMob): ExtraHighlightMob = if (mob.rareMob != null) RARE else of(mob.name)
 
         fun of(name: String): ExtraHighlightMob = when {
             RareMob.fromName(name) != null -> RARE
