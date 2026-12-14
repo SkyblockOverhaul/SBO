@@ -1,5 +1,6 @@
 package net.sbo.mod.utils.game
 
+import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.settings.categories.Debug
 import net.minecraft.world.entity.LivingEntity
@@ -15,7 +16,9 @@ object World {
 
     init {
         Register.onTick {
-            isInSkyblock = Debug.alwaysInSkyblock || ScoreBoard.getTitle().contains("SKYBLOCK")
+            isInSkyblock = Debug.alwaysInSkyblock ||
+                if (HypixelModApi.isOnHypixel) HypixelModApi.isOnSkyblock
+                else ScoreBoard.getTitle().contains("SKYBLOCK")
         }
     }
 
@@ -40,7 +43,8 @@ object World {
 
     /**
      * Checks if the player is currently in Skyblock.
-     * This is determined by checking if the scoreboard title contains "SKYBLOCK".
+     * On Hypixel the location packet decides, the scoreboard title can still say SkyBlock in a lobby.
+     * The title is only used off Hypixel.
      * @return true if the player is in Skyblock, false otherwise.
      */
     fun isInSkyblock(): Boolean = isInSkyblock
