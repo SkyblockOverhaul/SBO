@@ -28,7 +28,6 @@ import net.sbo.mod.diana.RareMob
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.annotations.SboModule
-import net.sbo.mod.utils.time.TimeUtil
 
 @SboModule
 object PartyCommands {
@@ -280,6 +279,11 @@ object PartyCommands {
         return "$label: $count ($percent%)"
     }
 
+    private val commandsWithArgs = setOf(
+        "!since", "!demote", "!promote", "!ptme", "!transfer", "!block", "!unblock",
+        "!stats", "!stat", "!totalstats", "!totalstat", "!sessionstats", "!sessionstat"
+    )
+
     private fun registerPartyChatListeners() {
         DianaStats.registerReplaceStatsMessage()
         Register.onChatMessage(commandRegex) { _, matchResult ->
@@ -291,7 +295,6 @@ object PartyCommands {
             val playerName = getPlayerName(unformattedPlayerName)
             val user = Player.getName() ?: return@onChatMessage
 
-            val commandsWithArgs = setOf("!since", "!demote", "!promote", "!ptme", "!transfer", "!stats", "!totalstats", "!sessionstats", "!sessionstat", "!block", "!unblock")
             if (messageParts.size > 1 && command !in commandsWithArgs) return@onChatMessage
 
             when (command) {
@@ -311,14 +314,17 @@ object PartyCommands {
                 "!q" -> if (PartyFinderManager.isLeader) {
                     sendResponse(if (PartyFinderManager.inQueue) "Party is in queue." else "Party is not in queue.")
                 }
-                "!stats", "!stat" -> if (settings.dianaPartyCommands && secondArg.equals(user, ignoreCase = true)) {
-                    DianaStats.sendPlayerStats()
-                }
-                "!totalstats", "!totalstat" -> if (settings.dianaPartyCommands && secondArg.equals(user, ignoreCase = true)) {
-                    DianaStats.sendPlayerStats(total = true)
-                }
-                "!sessionstats", "!sessionstat" -> if (settings.dianaPartyCommands && secondArg.equals(user, ignoreCase = true)) {
-                    DianaStats.sendPlayerStats(null)
+                "!stats", "!stat",
+                "!totalstats", "!totalstat",
+                "!sessionstats", "!sessionstat" -> {
+                    if (!settings.dianaPartyCommands) return@onChatMessage
+                    if (!isTargetedPlayer(secondArg ?: playerName, user)) return@onChatMessage
+
+                    when (command) {
+                        "!stats", "!stat" -> DianaStats.sendPlayerStats()
+                        "!totalstats", "!totalstat" -> DianaStats.sendPlayerStats(total = true)
+                        "!sessionstats", "!sessionstat" -> DianaStats.sendPlayerStats(null)
+                    }
                 }
                 "!version" -> sendResponse("SBO version: ${SBO.version} | Minecraft version: ${SBO.mcVersion}")
                 "!help" -> if (settings.dianaPartyCommands) {
@@ -332,6 +338,10 @@ object PartyCommands {
                 }
             }
         }
+    }
+
+    private fun isTargetedPlayer(target: String, user: String? = Player.getName()): Boolean {
+        return target.equals(user, ignoreCase = true)
     }
 
     private fun handleSinceCommand(secondArg: String?) {
