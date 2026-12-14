@@ -4,6 +4,7 @@ import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
 import net.sbo.mod.diana.guide.menus.KnownPet
+import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaMobs
 import net.sbo.mod.overlays.DianaStats
@@ -185,6 +186,8 @@ object Tracker {
             DianaLoot.resetSession()
             // The sessions of the other SkyBlock profiles start over as well
             ProfileData.clearOthers(ProfileData.SESSION)
+            ArchfiendTracker.resetSession()
+            ProfileData.clearOtherHelmets("session")
         }
     }
 

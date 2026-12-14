@@ -21,11 +21,12 @@ import net.sbo.mod.config.nextOption
 import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.diana.tracker.ArchfiendHelmet
 import net.sbo.mod.settings.categories.Trackers
+import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.TextUtil.removeFormatting
+import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
-import net.sbo.mod.utils.data.configs.diana.DianaItemsData
-import net.sbo.mod.utils.data.configs.diana.DianaTracker
+import net.sbo.mod.utils.data.configs.diana.HelmetCounts
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.game.ItemPrices
@@ -37,7 +38,7 @@ import kotlin.math.abs
 
 /**
  * What the High Class Archfiend Helmet doubled and deleted and the coins that made or cost, shown while it is worn.
- * Items worth [Trackers.archfiendMinPriceCoins] get their own line, the totals of all drops are at the bottom.
+ * Items worth [Trackers.archfiendMinPriceCoins] get their own line, the totals of all items are at the bottom.
  */
 @SboModule
 object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
@@ -69,8 +70,22 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
     private val resetSession = OverlayUtils.createClickableTextLine(
         text = "${RED}Reset Session",
         hoverText = "$RED${UNDERLINE}Reset Session",
-        onClick = { DianaLoot.askResetSession() }
+        onClick = { askResetSession() }
     )
+
+    private fun askResetSession() {
+        ConfirmGui.confirmReset("Reset the helmet session?", "What the Archfiend Helmet did in this session starts from zero. The Diana trackers stay.") {
+            resetSession()
+            Chat.chat("§6[SBO] §aArchfiend Helmet session has been reset.")
+        }
+    }
+
+    /** Also when the session of the Diana trackers ends with the game. */
+    fun resetSession() {
+        DataManager.archfiendHelmetData.session = HelmetCounts()
+        DataManager.save(DataManager::archfiendHelmetData)
+        updateLines()
+    }
 
     /** A button whose text shows the picked option. */
     private class Button(private val label: () -> String, onClick: () -> Unit) {
@@ -85,11 +100,11 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         }
     }
 
-    private val data: DianaTracker?
+    private val counts: HelmetCounts?
         get() = when (Trackers.archfiendTracker) {
-            Trackers.TrackerMode.TOTAL -> DataManager.dianaTrackerTotalData
-            Trackers.TrackerMode.EVENT -> DataManager.dianaTrackerMayorData
-            Trackers.TrackerMode.SESSION -> DataManager.dianaTrackerSessionData
+            Trackers.TrackerMode.TOTAL -> DataManager.archfiendHelmetData.total
+            Trackers.TrackerMode.EVENT -> DataManager.archfiendHelmetData.event
+            Trackers.TrackerMode.SESSION -> DataManager.archfiendHelmetData.session
             else -> null
         }
 
@@ -124,9 +139,8 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
 
     /** The columns are as wide as the widest item of all, so nothing moves while scrolling. */
     override fun generateLines(): List<OverlayTextLine> {
-        val items = data?.items ?: return emptyList()
-        val total = items.ARCHFIEND_DOUBLED + items.ARCHFIEND_DELETED
-        val profit = items.ARCHFIEND_GAINED - items.ARCHFIEND_LOST
+        val items = items(counts ?: return emptyList())
+        val sum = Sum.of(items)
         val lines = mutableListOf<OverlayTextLine>()
         if (inventoryOpen) {
             changeSellType.refresh()
@@ -135,18 +149,18 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
             if (Trackers.archfiendTracker == Trackers.TrackerMode.SESSION) lines += resetSession
         }
         lines += OverlayTextLine("$YELLOW${BOLD}Archfiend Helmet $GRAY(${Trackers.archfiendTracker.label})")
-        val all = items(items)
+        val all = listed(items)
         val window = window(all)
-        val widths = columnWidths(all.map(::legacyCells))
+        val widths = itemWidths(all.map(::legacyCells))
         window.shown.forEach { item ->
             val cells = legacyCells(item).map { if (item.hidden && it.isNotEmpty()) "$GRAY$STRIKETHROUGH${it.removeFormatting()}" else it }
             lines += tableRow(cells, widths, if (Trackers.archfiendCompactLoot) details(item) else null) { toggleHidden(item.key) }
         }
         position(window, canScroll)?.let { lines += OverlayTextLine("$DARK_GRAY   $it") }
         val totals = listOf(
-            listOf("$GRAY - ${GREEN}Doubled:", "$AQUA${formatNumber(items.ARCHFIEND_DOUBLED, true)}", percent(items.ARCHFIEND_DOUBLED, total), "$GOLD+${formatNumber(items.ARCHFIEND_GAINED)}"),
-            listOf("$GRAY - ${RED}Deleted:", "$AQUA${formatNumber(items.ARCHFIEND_DELETED, true)}", percent(items.ARCHFIEND_DELETED, total), "$RED-${formatNumber(items.ARCHFIEND_LOST)}"),
-            listOf("$GRAY - ${YELLOW}Profit:", "", "", "${if (profit < 0) "$RED" else "$GOLD+"}${formatNumber(profit)}"),
+            listOf("$GRAY - ${GREEN}Doubled:", "$AQUA${formatNumber(sum.doubled, true)}", percent(sum.doubled, sum.amount), "$GOLD+${formatNumber(sum.gained)}"),
+            listOf("$GRAY - ${RED}Deleted:", "$AQUA${formatNumber(sum.deleted, true)}", percent(sum.deleted, sum.amount), "$RED-${formatNumber(sum.lost)}"),
+            listOf("$GRAY - ${YELLOW}Profit:", "", "", "${if (sum.profit < 0) "$RED" else "$GOLD+"}${formatNumber(sum.profit)}"),
         )
         val totalWidths = columnWidths(totals)
         totals.forEach { lines += tableRow(it, totalWidths) }
@@ -187,6 +201,15 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         "${GRAY}Current price: $GOLD${formatNumber(item.price)}",
     ).joinToString("\n")
 
+    /** Keeps the last result: the lines are made again every second, but their texts rarely change. */
+    private class Last<K, V>(private val create: (K) -> V) : (K) -> V {
+        private var last: Pair<K, V>? = null
+        override fun invoke(input: K): V = (last?.takeIf { it.first == input } ?: (input to create(input)).also { last = it }).second
+    }
+
+    private val itemWidths = Last(::columnWidths)
+    private val widestTexts = Last { rows: List<GridRow> -> widest(rows) { mc.font.width(it) } }
+
     /** The width of every column, with a space between them. A column without any text takes none. */
     private fun columnWidths(rows: List<List<String>>): List<Int> {
         if (rows.isEmpty()) return emptyList()
@@ -210,47 +233,60 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         }
     }
 
-    /** What the helmet did to one item, in the color it has in [DianaLoot] or of its rarity. */
-    data class Item(val key: String, val hidden: Boolean, val name: String, val color: ChatFormatting, val doubled: Int, val deleted: Int, val gained: Long, val lost: Long, val price: Long = 0) {
+    /**
+     * How many of one item the helmet doubled and deleted, in the color it has in [DianaLoot] or of its rarity. The coins
+     * are at the current [price], like in Diana Loot.
+     */
+    data class Item(val key: String, val hidden: Boolean, val name: String, val color: ChatFormatting, val doubled: Int, val deleted: Int, val price: Long) {
+        val gained: Long get() = price * doubled
+        val lost: Long get() = price * deleted
         /** What is left of the item after both, with what that made. */
         val net: Int get() = doubled - deleted
         val profit: Long get() = gained - lost
     }
 
-    /** Its own key, so hiding an item here keeps it in Diana Loot. */
-    private fun hideKey(item: String) = "archfiend:${ArchfiendHelmet.itemId(item)}"
+    /** All items added up, also the ones that are not listed. */
+    data class Sum(val doubled: Int, val deleted: Int, val gained: Long, val lost: Long) {
+        val amount: Int get() = doubled + deleted
+        val profit: Long get() = gained - lost
+
+        companion object {
+            fun of(items: List<Item>) = Sum(items.sumOf { it.doubled }, items.sumOf { it.deleted }, items.sumOf { it.gained }, items.sumOf { it.lost })
+        }
+    }
+
+    /** Every item of [counts]. Hiding one has its own key, so it stays in Diana Loot. */
+    private fun items(counts: HelmetCounts): List<Item> = (counts.doubled.keys + counts.deleted.keys).map { name ->
+        val id = ArchfiendHelmet.itemId(name)
+        val key = "archfiend:$id"
+        Item(
+            key, key in DataManager.sboData.hideTrackerLines, ArchfiendHelmet.displayName(name), itemColor(id),
+            counts.doubled[name] ?: 0, counts.deleted[name] ?: 0, ItemPrices.getItemPrice(id),
+        )
+    }
 
     /**
-     * Every item above the minimum price, in the order of [Trackers.archfiendSort]. An amount is the one its line shows.
-     * Hidden ones are only there in the inventory, to show them again.
+     * The items above the minimum price, in the order of [Trackers.archfiendSort]. Hidden ones are only there in the
+     * inventory, to show them again.
      */
-    private fun items(items: DianaItemsData): List<Item> {
-        val minPrice = Trackers.archfiendMinPriceCoins
-        val hidden = DataManager.sboData.hideTrackerLines
+    private fun listed(items: List<Item>): List<Item> {
         val inventory = isCraftingScreenOpen()
-        fun doubled(item: String) = items.ARCHFIEND_DOUBLED_ITEMS[item] ?: 0
-        fun deleted(item: String) = items.ARCHFIEND_DELETED_ITEMS[item] ?: 0
-        fun amount(item: String) = if (Trackers.archfiendCompactLoot) doubled(item) - deleted(item) else doubled(item) + deleted(item)
-        val mostValuable = compareByDescending<Pair<String, Long>> { (_, price) -> price }
-        val order = when (Trackers.archfiendSort) {
+        return items.filter { it.price >= Trackers.archfiendMinPriceCoins && (inventory || !it.hidden) }
+            .sortedWith(order(Trackers.archfiendSort, Trackers.archfiendCompactLoot))
+    }
+
+    /** An amount is the one its line shows. */
+    internal fun order(sort: Trackers.ArchfiendSort, compact: Boolean): Comparator<Item> {
+        fun amount(item: Item) = if (compact) item.net else item.doubled + item.deleted
+        val mostValuable = compareByDescending<Item> { it.price }
+        return when (sort) {
             Trackers.ArchfiendSort.PRICE_DESC -> mostValuable
-            Trackers.ArchfiendSort.PRICE_ASC -> compareBy { (_, price) -> price }
-            Trackers.ArchfiendSort.AMOUNT_DESC -> compareByDescending<Pair<String, Long>> { (item, _) -> amount(item) }.then(mostValuable)
-            Trackers.ArchfiendSort.AMOUNT_ASC -> compareBy<Pair<String, Long>> { (item, _) -> amount(item) }.then(mostValuable)
-            Trackers.ArchfiendSort.DOUBLED -> compareByDescending<Pair<String, Long>> { (item, _) -> doubled(item) }.then(mostValuable)
-            Trackers.ArchfiendSort.DELETED -> compareByDescending<Pair<String, Long>> { (item, _) -> deleted(item) }.then(mostValuable)
+            Trackers.ArchfiendSort.PRICE_ASC -> compareBy { it.price }
+            Trackers.ArchfiendSort.AMOUNT_DESC -> compareByDescending(::amount).then(mostValuable)
+            Trackers.ArchfiendSort.AMOUNT_ASC -> compareBy(::amount).then(mostValuable)
+            Trackers.ArchfiendSort.DOUBLED -> compareByDescending<Item> { it.doubled }.then(mostValuable)
+            Trackers.ArchfiendSort.DELETED -> compareByDescending<Item> { it.deleted }.then(mostValuable)
         }
-        return (items.ARCHFIEND_DOUBLED_ITEMS.keys + items.ARCHFIEND_DELETED_ITEMS.keys).asSequence()
-            .map { it to ItemPrices.getItemPrice(ArchfiendHelmet.itemId(it)) }
-            .filter { (item, price) -> price >= minPrice && (inventory || hideKey(item) !in hidden) }
-            .sortedWith(order)
-            .map { (item, price) ->
-                Item(
-                    hideKey(item), hideKey(item) in hidden,
-                    ArchfiendHelmet.displayName(item), itemColor(ArchfiendHelmet.itemId(item)), doubled(item), deleted(item),
-                    items.ARCHFIEND_GAINED_ITEMS[item] ?: 0, items.ARCHFIEND_LOST_ITEMS[item] ?: 0, price
-                )
-            }.toList()
     }
 
     /** Diana drops keep their Diana Loot color, other items get the color of their rarity. */
@@ -281,10 +317,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         val widest: List<String>,
         val itemCoins: Boolean,
         val compact: Boolean,
-        val doubled: Int,
-        val deleted: Int,
-        val gained: Long,
-        val lost: Long,
+        val sum: Sum,
         val inventory: Boolean
     )
 
@@ -299,8 +332,8 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
 
     override fun view(): View {
         val mode = Trackers.archfiendTracker
-        val items = data?.items ?: DianaItemsData()
-        val all = items(items)
+        val items = items(counts ?: HelmetCounts())
+        val all = listed(items)
         val window = window(all)
         shownItems = window.shown
         return View(
@@ -310,13 +343,10 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
             session = mode == Trackers.TrackerMode.SESSION,
             items = window.shown,
             position = position(window, canScroll),
-            widest = if (window.position == null) emptyList() else widest(all.map { row(it, Trackers.archfiendItemCoins, Trackers.archfiendCompactLoot) }) { mc.font.width(it) },
+            widest = if (window.position == null) emptyList() else widestTexts(all.map { row(it, Trackers.archfiendItemCoins, Trackers.archfiendCompactLoot) }),
             itemCoins = Trackers.archfiendItemCoins,
             compact = Trackers.archfiendCompactLoot,
-            doubled = items.ARCHFIEND_DOUBLED,
-            deleted = items.ARCHFIEND_DELETED,
-            gained = items.ARCHFIEND_GAINED,
-            lost = items.ARCHFIEND_LOST,
+            sum = Sum.of(items),
             inventory = isCraftingScreenOpen()
         )
     }
@@ -334,7 +364,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
             trackerGrid(view.items.map { row(it, view.itemCoins, view.compact) }, view.widest)
             view.position?.let { hint(it) }
             if (view.items.isNotEmpty()) separator()
-            trackerGrid(totals(view.doubled, view.deleted, view.gained, view.lost))
+            trackerGrid(totals(view.sum))
             if (view.inventory) hint("Click an item to hide it, the badges to change them")
         }
     }
@@ -355,15 +385,13 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         item.hidden,
     )
 
-    internal fun totals(doubled: Int, deleted: Int, gained: Long, lost: Long): List<GridRow> {
-        val total = doubled + deleted
-        val profit = gained - lost
+    internal fun totals(sum: Sum): List<GridRow> {
         fun row(name: String, color: ChatFormatting?, count: String, percent: String, coins: String, coinsClass: String) =
             GridRow(null, listOf(GridCell(name, nameClass(color)), GridCell(count, "tracker-value"), GridCell(percent, "tracker-extra"), GridCell(coins, coinsClass)))
         return listOf(
-            row("Doubled", GREEN, formatNumber(doubled, true), "${calcPercentOne(doubled, total)}%", "+${formatNumber(gained)}", "tracker-coins"),
-            row("Deleted", RED, formatNumber(deleted, true), "${calcPercentOne(deleted, total)}%", "-${formatNumber(lost)}", "tracker-coins loss"),
-            row("Profit", null, "", "", (if (profit < 0) "" else "+") + formatNumber(profit), if (profit < 0) "tracker-value loss" else "tracker-value profit"),
+            row("Doubled", GREEN, formatNumber(sum.doubled, true), "${calcPercentOne(sum.doubled, sum.amount)}%", "+${formatNumber(sum.gained)}", "tracker-coins"),
+            row("Deleted", RED, formatNumber(sum.deleted, true), "${calcPercentOne(sum.deleted, sum.amount)}%", "-${formatNumber(sum.lost)}", "tracker-coins loss"),
+            row("Profit", null, "", "", (if (sum.profit < 0) "" else "+") + formatNumber(sum.profit), if (sum.profit < 0) "tracker-value loss" else "tracker-value profit"),
         )
     }
 
@@ -381,7 +409,7 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
                 DianaLoot.updateLines()
             }
             "sort" -> Trackers.archfiendSort = Trackers.archfiendSort.nextOption()
-            "reset" -> DianaLoot.askResetSession()
+            "reset" -> askResetSession()
             else -> {
                 rowId(id)?.let(::toggleHidden)
                 return

@@ -70,7 +70,7 @@ internal object Counters {
         ?: mobs[id]?.get(dianaTrackerTotalData.mobs)
         ?: 0
 
-    /** No mob or item counter is above 0 and the Archfiend Helmet did nothing, coins and times don't count. */
+    /** No mob or item counter is above 0, coins and times don't count. */
     fun isEmpty(tracker: DianaTracker): Boolean =
-        tracker.items.ARCHFIEND_DOUBLED == 0 && tracker.items.ARCHFIEND_DELETED == 0 && mobs.values.all { it.get(tracker.mobs) == 0 } && items.values.all { it.get(tracker.items) == 0 }
+        mobs.values.all { it.get(tracker.mobs) == 0 } && items.values.all { it.get(tracker.items) == 0 }
 }

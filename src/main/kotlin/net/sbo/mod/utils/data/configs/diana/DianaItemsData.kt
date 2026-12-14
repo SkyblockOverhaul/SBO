@@ -3,17 +3,6 @@ package net.sbo.mod.utils.data.configs.diana
 import com.google.gson.annotations.SerializedName
 import kotlin.reflect.full.memberProperties
 
-internal const val ARCHFIEND_DOUBLED_KEY = "Archfiend Doubled"
-internal const val ARCHFIEND_DELETED_KEY = "Archfiend Deleted"
-internal const val ARCHFIEND_GAINED_KEY = "Archfiend Gained Coins"
-internal const val ARCHFIEND_LOST_KEY = "Archfiend Lost Coins"
-internal const val ARCHFIEND_DOUBLED_ITEMS_KEY = "Archfiend Doubled Items"
-internal const val ARCHFIEND_DELETED_ITEMS_KEY = "Archfiend Deleted Items"
-internal const val ARCHFIEND_GAINED_ITEMS_KEY = "Archfiend Gained Coins Per Item"
-internal const val ARCHFIEND_LOST_ITEMS_KEY = "Archfiend Lost Coins Per Item"
-internal const val ARCHFIEND_DOUBLED_UNPRICED_KEY = "Archfiend Doubled Without Price"
-internal const val ARCHFIEND_DELETED_UNPRICED_KEY = "Archfiend Deleted Without Price"
-
 @Suppress("PropertyName")
 data class DianaItemsData(
     @SerializedName("coins") var COINS: Long = 0,
@@ -61,19 +50,6 @@ data class DianaItemsData(
     @SerializedName("CoA Time") var COA_TIME: Long = -1,
     @SerializedName("CoA Maxed") var COA_MAXED: Int = 0,
     @SerializedName("Shuriken") var FAKE_SHURIKEN: Int = 0,
-    @SerializedName(ARCHFIEND_DOUBLED_KEY) var ARCHFIEND_DOUBLED: Int = 0,
-    @SerializedName(ARCHFIEND_DELETED_KEY) var ARCHFIEND_DELETED: Int = 0,
-    @SerializedName(ARCHFIEND_GAINED_KEY) var ARCHFIEND_GAINED: Long = 0,
-    @SerializedName(ARCHFIEND_LOST_KEY) var ARCHFIEND_LOST: Long = 0,
-    /** How often the Archfiend Helmet doubled and deleted each item, by the name in its message. */
-    @SerializedName(ARCHFIEND_DOUBLED_ITEMS_KEY) var ARCHFIEND_DOUBLED_ITEMS: MutableMap<String, Int> = mutableMapOf(),
-    @SerializedName(ARCHFIEND_DELETED_ITEMS_KEY) var ARCHFIEND_DELETED_ITEMS: MutableMap<String, Int> = mutableMapOf(),
-    /** The coins that made and cost, by item. */
-    @SerializedName(ARCHFIEND_GAINED_ITEMS_KEY) var ARCHFIEND_GAINED_ITEMS: MutableMap<String, Long> = mutableMapOf(),
-    @SerializedName(ARCHFIEND_LOST_ITEMS_KEY) var ARCHFIEND_LOST_ITEMS: MutableMap<String, Long> = mutableMapOf(),
-    /** How many of an item still have to be added to those coins, its price was not loaded yet when it dropped. */
-    @SerializedName(ARCHFIEND_DOUBLED_UNPRICED_KEY) var ARCHFIEND_DOUBLED_UNPRICED: MutableMap<String, Int> = mutableMapOf(),
-    @SerializedName(ARCHFIEND_DELETED_UNPRICED_KEY) var ARCHFIEND_DELETED_UNPRICED: MutableMap<String, Int> = mutableMapOf(),
 ) {
     /** The CoA tracker's playtime, the Diana playtime for data from before it had its own (COA_TIME -1). */
     var coaTime: Long
@@ -98,7 +74,7 @@ internal val ITEM_COUNT_GETTERS: Map<String, (DianaItemsData) -> Int> = mapOf(
     "HILT_OF_REVELATIONS" to { it.HILT_OF_REVELATIONS }, "KING_MINOS_SHARD" to { it.KING_MINOS_SHARD },
     "SPHINX_SHARD" to { it.SPHINX_SHARD }, "MINOTAUR_SHARD" to { it.MINOTAUR_SHARD },
     "CRETAN_BULL_SHARD" to { it.CRETAN_BULL_SHARD }, "HARPY_SHARD" to { it.HARPY_SHARD },
-	"MINOS_HUNTER_SHARD" to { it.MINOS_HUNTER_SHARD },
+    "MINOS_HUNTER_SHARD" to { it.MINOS_HUNTER_SHARD },
     "MYTHOLOGICAL_DYE" to { it.MYTHOLOGICAL_DYE }, "MYTH_THE_FISH" to { it.MYTH_THE_FISH },
     "FAKE_SHURIKEN" to { it.FAKE_SHURIKEN }, "TOTAL_BURROWS" to { it.TOTAL_BURROWS }
 )

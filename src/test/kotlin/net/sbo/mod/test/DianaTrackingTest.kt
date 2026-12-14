@@ -1,16 +1,28 @@
 package net.sbo.mod.test
 
+import com.google.gson.Gson
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.DianaRates
 import net.sbo.mod.diana.LootshareDisplay
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.guide.menus.KnownPet
+import net.sbo.mod.diana.tracker.ArchfiendHelmet
 import net.sbo.mod.diana.tracker.RareMobs
 import net.sbo.mod.diana.tracker.Tracker
+import net.sbo.mod.diana.tracker.WaitingDrops
 import net.sbo.mod.overlays.DianaLoot
+import net.sbo.mod.utils.OnDemandData
+import net.sbo.mod.utils.data.AhItemsAllResponse
+import net.sbo.mod.utils.data.TrackerLock
+import net.sbo.mod.utils.data.configs.diana.ArchfiendHelmetData
 import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.data.configs.diana.DianaTrackerSessionData
+import net.sbo.mod.utils.data.configs.diana.HelmetCounts
+import net.sbo.mod.utils.game.ItemPrices
+import net.sbo.mod.utils.http.HttpRequestHandle
+import net.sbo.mod.utils.http.HttpResponse
+import net.sbo.mod.utils.http.ResponseBody
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
 import net.sbo.mod.utils.waypoint.WaypointManager
@@ -190,5 +202,167 @@ class DianaTrackingTest {
         assertEquals(0.0, DianaLoot.profitPerHour(tracker, 900))
         tracker.items.TIME = 5_400_000
         assertEquals(600.0, DianaLoot.profitPerHour(tracker, 900))
+    }
+
+    @Test
+    fun dyeOnlyCountsForThePlayerItNames() {
+        fun player(message: String) = ArchfiendHelmet.dyeDrop.matcher(message).also { assertTrue(it.find()) }.group(1)
+        val alice = player("WOW! [MVP+] Alice found a Celeste Dye!")
+        assertTrue(ArchfiendHelmet.isDyeOf(alice, "Alice"))
+        assertTrue(ArchfiendHelmet.isDyeOf(alice, "alice"))
+        assertTrue(ArchfiendHelmet.isDyeOf(player("WOW! Alice found a Celeste Dye!"), "Alice"))
+        assertFalse(ArchfiendHelmet.isDyeOf(player("WOW! [MVP+] Malice found a Celeste Dye!"), "Alice"))
+        assertFalse(ArchfiendHelmet.isDyeOf(player("WOW! [VIP] Bob found a Celeste Dye!"), "Alice"))
+        assertFalse(ArchfiendHelmet.isDyeOf(alice, null))
+        assertFalse(ArchfiendHelmet.isDyeOf(alice, " "))
+    }
+
+    @Test
+    fun dyeMessageCanHaveMoreBehindTheDye() {
+        fun dye(message: String) = ArchfiendHelmet.dyeDrop.matcher(message).takeIf { it.find() }?.group(2)
+        assertEquals("Mythological Dye", dye("WOW! [MVP+] Alice found a Mythological Dye!"))
+        assertEquals("Mythological Dye", dye("RARE WOW! Alice lootshared a Mythological Dye #12!"))
+        assertEquals("Mythological Dye", dye("WOW! Alice found a Mythological Dye"))
+        assertEquals("Aquamarine Dye", dye("WOW! Alice found an Aquamarine Dye! #2"))
+        assertNull(dye("Guild > Alice: WOW! Alice found a Mythological Dye!"))
+        assertNull(dye("WOW! Alice found a Dyed Cape!"))
+    }
+
+    @Test
+    fun helmetCountsItemsAndStartsANewEvent() {
+        val data = ArchfiendHelmetData()
+        data.count("A", 3, doubled = true, year = 530, now = 1)
+        data.count("A", 1, doubled = false, year = 530, now = 2)
+        assertEquals(HelmetCounts(mutableMapOf("A" to 3), mutableMapOf("A" to 1)), data.total)
+        assertEquals(data.total, data.event)
+        assertEquals(data.total, data.session)
+        // The next election: only the event starts over
+        data.count("B", 2, doubled = true, year = 531, now = 3)
+        assertEquals(HelmetCounts(mutableMapOf("B" to 2)), data.event)
+        assertEquals(mapOf("A" to 3, "B" to 2), data.total.doubled)
+        assertEquals(data.total, data.session)
+        assertEquals(3, data.lastTrackedAt)
+        // The time was ahead before
+        data.count("B", 1, doubled = true, year = 530, now = 2)
+        assertEquals(mapOf("B" to 3), data.event.doubled)
+        assertEquals(530, data.eventYear)
+    }
+
+    @Test
+    fun savingWhileTheHelmetCountsIsSafe() {
+        val gson = Gson()
+        val data = ArchfiendHelmetData()
+        val counting = Thread {
+            repeat(2_000) { TrackerLock.change { data.count("Item $it", 1, doubled = true, year = 530, now = 1) } }
+        }
+        counting.start()
+        do {
+            val tree = TrackerLock.toJson(gson, data).asJsonObject
+            assertEquals(tree.get("total"), tree.get("session"))
+        } while (counting.isAlive)
+        assertEquals(data, gson.fromJson(gson.toJson(data), ArchfiendHelmetData::class.java))
+        assertEquals(ArchfiendHelmetData(), gson.fromJson("{}", ArchfiendHelmetData::class.java))
+    }
+
+    @Test
+    fun shardAndDyeIdsOfTheApi() {
+        val ids = setOf("SHARD_SPHINX", "SHARD_CINDER_BAT", "PRISMARINE_SHARD", "DYE_NECRON")
+        assertEquals("SHARD_SPHINX", ItemPrices.shardOrDyeId("SPHINX_SHARD", ids))
+        assertEquals("SHARD_CINDER_BAT", ItemPrices.shardOrDyeId("CINDERBAT_SHARD", ids))
+        assertEquals("PRISMARINE_SHARD", ItemPrices.shardOrDyeId("PRISMARINE_SHARD", ids))
+        assertEquals("DYE_NECRON", ItemPrices.shardOrDyeId("NECRON_DYE", ids))
+        assertEquals("SHARD_NEW", ItemPrices.shardOrDyeId("NEW_SHARD", ids))
+    }
+
+    @Test
+    fun helmetItemIds() {
+        assertEquals("CHIMERA", ArchfiendHelmet.itemId("Enchanted Book (Chimera I)"))
+        assertEquals("LOOTING_7", ArchfiendHelmet.itemId("Enchanted Book (Looting VII)"))
+        assertEquals("ENCHANTMENT_ULTIMATE_WISE_5", ArchfiendHelmet.itemId("Enchanted Book (Ultimate Wise V)"))
+        assertEquals("ENCHANTMENT_SMITE_9", ArchfiendHelmet.itemId("Enchanted Book (Smite IX)"))
+        assertEquals("ENCHANTED_GOLD", ArchfiendHelmet.itemId("Enchanted Gold Ingot"))
+        assertEquals("SPHINX_SHARD", ArchfiendHelmet.itemId("Sphinx Shard"))
+        assertEquals("Chimera I", ArchfiendHelmet.displayName("Enchanted Book (Chimera I)"))
+    }
+
+    @Test
+    fun ahErrorAnswerIsNoEmptyPriceList() {
+        fun answer(body: String): String {
+            var result = "nothing"
+            HttpRequestHandle().toJson<AhItemsAllResponse>(true) { result = "${it.items.size} items" }.error { result = "error" }
+                .complete(HttpResponse(200, "OK", ResponseBody(body.byteInputStream())))
+            return result
+        }
+        assertEquals("error", answer("""{"success":false,"error":{"code":"INVALID_KEY","message":"no"},"Success":false}"""))
+        assertEquals("0 items", answer("""{"items":{}}"""))
+    }
+
+    @Test
+    fun helmetPricesAreOnlyLoadedWhileNeeded() {
+        val answers = mutableListOf<(String) -> Unit>()
+        val data = OnDemandData<String>(refreshNanos = 30, retryNanos = 5, graceNanos = 30) { answers += it }
+        data.update(false, 0)
+        assertEquals(0, answers.size)
+
+        // No answer: again after the retry time, and the old answer is too late then
+        data.update(true, 1)
+        data.update(true, 5)
+        assertEquals(1, answers.size)
+        data.update(true, 6)
+        answers[0]("late")
+        assertNull(data.value)
+        answers[1]("first")
+        assertEquals("first", data.value)
+
+        // Taken off and on again within the grace period
+        data.update(false, 20)
+        data.update(true, 30)
+        assertEquals(2, answers.size)
+        data.update(true, 36)
+        assertEquals(3, answers.size)
+
+        // Let go, an answer on its way does not bring it back
+        data.update(false, 65)
+        assertEquals("first", data.value)
+        data.update(false, 66)
+        assertNull(data.value)
+        answers[2]("late")
+        assertNull(data.value)
+        data.update(true, 67)
+        assertEquals(4, answers.size)
+    }
+
+    @Test
+    fun waitingHelmetDropStaysOnItsProfile() {
+        var profile = "p1"
+        val results = mutableListOf<String>()
+        val waiting = WaitingDrops { profile }
+        fun add(name: String) = waiting.add(name) { results += "$name x$it" }
+
+        // Same profile: the helmet's message or the timeout ends it, only once
+        val first = add("Mythological Dye")
+        assertTrue(waiting.isCurrent(waiting.finish(2) { it.endsWith(" Dye") }!!))
+        waiting.timeOut(first)
+        val second = add("Minos Relic")
+        waiting.timeOut(second)
+        assertNull(waiting.finish(2) { "Relic" in it })
+        assertEquals(listOf("Mythological Dye x2", "Minos Relic x1"), results)
+        results.clear()
+
+        // Another profile by then: neither of them counts
+        val late = add("Celeste Dye")
+        val lateToo = add("Daedalus Stick")
+        profile = "p2"
+        assertFalse(waiting.isCurrent(waiting.finish(2) { it.endsWith(" Dye") }!!))
+        waiting.timeOut(late)
+        waiting.timeOut(lateToo)
+        assertEquals(emptyList<String>(), results)
+
+        // A drop of this profile goes before one that is left from the other
+        add("Jade Dye")
+        profile = "p3"
+        add("Carmine Dye")
+        assertEquals("Carmine Dye", waiting.finish(0) { it.endsWith(" Dye") }?.name)
+        assertEquals(listOf("Carmine Dye x0"), results)
     }
 }

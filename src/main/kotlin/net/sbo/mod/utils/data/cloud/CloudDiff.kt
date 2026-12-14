@@ -1,15 +1,5 @@
 package net.sbo.mod.utils.data.cloud
 
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DELETED_ITEMS_KEY
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DELETED_KEY
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DELETED_UNPRICED_KEY
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DOUBLED_ITEMS_KEY
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DOUBLED_KEY
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_DOUBLED_UNPRICED_KEY
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_GAINED_ITEMS_KEY
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_GAINED_KEY
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_LOST_ITEMS_KEY
-import net.sbo.mod.utils.data.configs.diana.ARCHFIEND_LOST_KEY
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
@@ -88,6 +78,8 @@ object CloudDiff {
     private const val TRACKER_MAYOR = "dianaTrackerMayor.json"
     private const val TRACKER_SESSION = "dianaTrackerSession.json"
     private val TRACKER_FILES = setOf(TRACKER_TOTAL, TRACKER_MAYOR, TRACKER_SESSION)
+    /** What the Archfiend Helmet did, merged by [CloudHelmet]. A last sync from before this file counts as an empty one. */
+    private const val HELMET = "archfiendHelmet.json"
     private const val COA_UUID = "currentCoaUuid"
     private const val COA_START = "COA Start Coins"
     private const val COA_TIME = "CoA Time"
@@ -115,6 +107,7 @@ object CloudDiff {
         STATS to AreaDef("Diana Stats", listOf(STATS)),
         "soundSettingsData.json" to AreaDef("Sounds", listOf("soundSettingsData.json")),
         TRACKERS to AreaDef("Diana Tracker", listOf(TRACKER_TOTAL, TRACKER_MAYOR, TRACKER_SESSION)),
+        HELMET to AreaDef("Archfiend Helmet", listOf(HELMET)),
         ACHIEVEMENTS to AreaDef("Achievements", listOf(ACHIEVEMENTS)),
         PAST_EVENTS to AreaDef("Past Diana Events", listOf(PAST_EVENTS)),
         "partyFinderConfigState.json" to AreaDef("Party Finder", listOf("partyFinderConfigState.json")),
@@ -135,8 +128,6 @@ object CloudDiff {
         val cloud: JsonElement?,
         val base: JsonElement?,
         val hasBase: Boolean,
-        /** The last sync has the object this value is in, so a value missing in there did not exist yet. */
-        val parentInBase: Boolean = false,
     ) {
         val pcChanged get() = hasBase && pc != base
         val cloudChanged get() = hasBase && cloud != base
@@ -202,8 +193,14 @@ object CloudDiff {
                     ASK -> return@flatMap changes.also { if (!decide) wouldKeep[file] = null }
                     else -> return@flatMap whole(tracker.value as? JsonObject)
                 }
+                if (file == HELMET) {
+                    val merged = CloudHelmet.merge(pcJson, cloudJson, baseJson ?: JsonObject().takeIf { base != null })
+                    if (decide) auto += merged.entrySet().map { (part, value) -> CloudAuto(file, listOf(part), value) }
+                    else changes.forEach { change -> wouldPick[change] = if (merged.has(change.path[0])) Decided(get(merged, change.path)) else null }
+                    return@flatMap if (decide) changes.filter { !merged.has(it.path[0]) } else changes
+                }
                 changes.filter { change ->
-                    val decided = resolve(change, pcJson, cloudJson, baseJson, times)
+                    val decided = resolve(change, pcJson, cloudJson, times)
                     if (!decide) {
                         wouldPick[change] = decided
                         return@filter true
@@ -211,7 +208,7 @@ object CloudDiff {
                     if (decided == null) return@filter true
                     auto += CloudAuto(file, change.path, decided.value)
                     false
-                }.also { if (decide) auto += equalHelmetCounts(file, pcJson, cloudJson, baseJson) }
+                }
             }
             if (conflicts.isEmpty()) return@mapNotNull null
 
@@ -377,38 +374,6 @@ object CloudDiff {
         return files + (PAST_EVENTS to past.toString())
     }
 
-    /** The totals of the Archfiend Helmet and the counts per item they are the sum of, inside the items of a tracker. */
-    private val ITEM_TOTALS = mapOf(
-        ARCHFIEND_DOUBLED_KEY to ARCHFIEND_DOUBLED_ITEMS_KEY, ARCHFIEND_DELETED_KEY to ARCHFIEND_DELETED_ITEMS_KEY,
-        ARCHFIEND_GAINED_KEY to ARCHFIEND_GAINED_ITEMS_KEY, ARCHFIEND_LOST_KEY to ARCHFIEND_LOST_ITEMS_KEY,
-    )
-    /** The drops per item, their coins, and how many still wait for their price. */
-    private val HELMET_MAPS = listOf(
-        Triple(ARCHFIEND_DOUBLED_ITEMS_KEY, ARCHFIEND_GAINED_ITEMS_KEY, ARCHFIEND_DOUBLED_UNPRICED_KEY),
-        Triple(ARCHFIEND_DELETED_ITEMS_KEY, ARCHFIEND_LOST_ITEMS_KEY, ARCHFIEND_DELETED_UNPRICED_KEY),
-    )
-    /** All of the [HELMET_MAPS]. A last sync from before them counts as having nothing in them, see [diff]. */
-    private val ITEM_MAPS = HELMET_MAPS.flatMap { it.toList() }.toSet()
-
-    /** Both sides can have counted other items, so the totals come from the merged counts per item. */
-    private fun sumUpItems(tracker: JsonObject) {
-        val items = tracker.getAsJsonObjectOrNull("items") ?: return
-        ITEM_TOTALS.forEach { (total, map) ->
-            val counts = items.getAsJsonObjectOrNull(map) ?: return@forEach
-            if (counts.size() > 0) items.addProperty(total, counts.entrySet().sumOf { (_, count) -> longOf(count) ?: 0L })
-        }
-    }
-
-    /** [sumUpItems] for every tracker in the file that the merge changed. */
-    private fun sumUpChanged(file: String, merged: JsonObject, pc: JsonObject) {
-        if (file in TRACKER_FILES && merged != pc) sumUpItems(merged)
-        if (file != PAST_EVENTS) return
-        val before = pc.getAsJsonObjectOrNull("events")
-        merged.getAsJsonObjectOrNull("events")?.entrySet()?.forEach { (year, event) ->
-            if (event is JsonObject && event != before?.get(year)) sumUpItems(event)
-        }
-    }
-
     // A mayor tracker of the given year that has not counted anything yet
     private fun emptied(mayor: JsonObject, year: Int): JsonObject = mayor.deepCopy().apply {
         for (group in listOf("items", "mobs")) {
@@ -416,16 +381,14 @@ object CloudDiff {
                 counts.keySet().toList().forEach { key -> if (key != COA_START && isNumber(counts.get(key))) counts.addProperty(key, 0) }
             }
         }
-        ITEM_MAPS.forEach { getAsJsonObjectOrNull("items")?.remove(it) }
         addProperty("year", year)
         addProperty("lastTrackedAt", 0)
     }
 
     // null if SBO cannot decide it safely
-    private fun resolve(change: Change, pcFile: JsonObject, cloudFile: JsonObject, baseFile: JsonObject?, times: CloudTimes): Decided? {
+    private fun resolve(change: Change, pcFile: JsonObject, cloudFile: JsonObject, times: CloudTimes): Decided? {
         val pc = change.pc
         val cloud = change.cloud
-        helmetRule(change, pcFile, cloudFile, baseFile)?.let { return it.takeIf { rule -> rule !== ASK } }
         // Changed on one side only since the last sync: that side is right, also after a reset
         if (change.hasBase && pc == change.base) return Decided(cloud)
         if (change.hasBase && cloud == change.base) return Decided(pc)
@@ -471,132 +434,17 @@ object CloudDiff {
     // Drop, mob and achievement counters: what both sides counted since the last sync is added up
     private fun isCount(change: Change): Boolean {
         val tracker = trackerPath(change.file, change.path)
-        val counter = if (tracker != null) tracker.size == 2 && tracker[0] in setOf("items", "mobs") && tracker[1] != COA_START ||
-                tracker.size == 3 && tracker[0] == "items" && tracker[1] in ITEM_MAPS
+        val counter = if (tracker != null) tracker.size == 2 && tracker[0] in setOf("items", "mobs") && tracker[1] != COA_START
             else change.file == ACHIEVEMENTS && change.path.firstOrNull() == "totalAchievements"
         return counter && isNumber(change.pc) && isNumber(change.cloud)
     }
-
-    /** What one tracker has of an item the Archfiend Helmet doubled or deleted: its drops, their coins and what waits for a price. */
-    private data class HelmetItem(val drops: Long, val coins: Long, val waiting: Long) {
-        /** New coins mean the prices were loaded, and then everything that waited got its price too. */
-        fun pricedSince(base: HelmetItem) = waiting < base.waiting || coins > base.coins
-        fun newPricedDrops(base: HelmetItem) = (drops - base.drops - waiting).coerceAtLeast(0L)
-        fun isBelow(base: HelmetItem) = drops < base.drops || coins < base.coins
-    }
-
-    /** [name] in the [maps] of a tracker, one of [HELMET_MAPS]. null without a tracker. */
-    private fun helmetItem(tracker: JsonObject?, maps: Triple<String, String, String>, name: String): HelmetItem? {
-        val items = tracker?.getAsJsonObjectOrNull("items") ?: return null
-        fun count(map: String) = longOf(items.getAsJsonObjectOrNull(map)?.get(name)) ?: 0L
-        return HelmetItem(count(maps.first), count(maps.second), count(maps.third))
-    }
-
-    /**
-     * What the last sync had of an item plus what each side got since. Both PCs can have given the same waiting drop
-     * its price, its coins count once. null if a side went below the last sync.
-     *
-     * The coins to leave out are exact when one side got no other drop of it since, otherwise they are its share, one
-     * item per drop. They come from the same side on both PCs, so both end up with the same coins.
-     */
-    private fun mergeHelmetItem(pc: HelmetItem, cloud: HelmetItem, base: HelmetItem): HelmetItem? {
-        if (pc.isBelow(base) || cloud.isBelow(base)) return null
-        val bothPriced = bothPriced(pc, cloud, base)
-        val side = listOf(pc, cloud).minWith(compareBy({ it.newPricedDrops(base) }, { it.coins }))
-        val twice = if (bothPriced) (side.coins - base.coins) * base.waiting / (base.waiting + side.newPricedDrops(base)) else 0L
-        return HelmetItem(
-            drops = pc.drops + cloud.drops - base.drops,
-            coins = pc.coins + cloud.coins - base.coins - twice,
-            waiting = stillWaiting(pc, cloud, base),
-        )
-    }
-
-    private fun bothPriced(pc: HelmetItem, cloud: HelmetItem, base: HelmetItem) = base.waiting > 0 && pc.pricedSince(base) && cloud.pricedSince(base)
-
-    private fun stillWaiting(pc: HelmetItem, cloud: HelmetItem, base: HelmetItem): Long =
-        pc.waiting + cloud.waiting - if (bothPriced(pc, cloud, base)) 0L else base.waiting
-
-    /**
-     * The Archfiend Helmet's counts that are equal on both sides, but only because both got as much since the last
-     * sync: 4 drops became 5 here and 5 there, that makes 6. [diff] only finds values that differ. Like in [addCounts]
-     * both sides counted on their own once their trackers differ. Trackers with the [sameCounts] are one save, they stay.
-     */
-    private fun equalHelmetCounts(file: String, pcFile: JsonObject, cloudFile: JsonObject, baseFile: JsonObject?): List<CloudAuto> {
-        if (baseFile == null) return emptyList()
-        val trackers = when (file) {
-            in TRACKER_FILES -> listOf(emptyList())
-            PAST_EVENTS -> pcFile.getAsJsonObjectOrNull("events")?.keySet().orEmpty().map { listOf("events", it) }
-            else -> return emptyList()
-        }
-        return trackers.flatMap { path ->
-            val pc = get(pcFile, path) as? JsonObject ?: return@flatMap emptyList()
-            val cloud = get(cloudFile, path) as? JsonObject ?: return@flatMap emptyList()
-            val base = get(baseFile, path) as? JsonObject ?: return@flatMap emptyList()
-            if (sameCounts(pc, cloud)) return@flatMap emptyList()
-            HELMET_MAPS.flatMap { maps ->
-                helmetNames(pc, maps).flatMap names@{ name ->
-                    val here = helmetItem(pc, maps, name) ?: return@names emptyList()
-                    val there = helmetItem(cloud, maps, name) ?: return@names emptyList()
-                    val merged = helmetItem(base, maps, name)?.let { mergeHelmetItem(here, there, it) } ?: return@names emptyList()
-                    fun added(map: String, count: (HelmetItem) -> Long): CloudAuto? {
-                        if (count(here) != count(there) || count(merged) == count(here)) return null
-                        return CloudAuto(file, path + listOf("items", map, name), JsonPrimitive(count(merged)))
-                    }
-                    listOfNotNull(added(maps.first) { it.drops }, added(maps.second) { it.coins }, added(maps.third) { it.waiting })
-                }
-            }
-        }
-    }
-
-    /** Every item in the [maps] of a tracker. */
-    private fun helmetNames(tracker: JsonObject, maps: Triple<String, String, String>): Set<String> {
-        val items = tracker.getAsJsonObjectOrNull("items") ?: return emptySet()
-        return maps.toList().flatMap { items.getAsJsonObjectOrNull(it)?.keySet().orEmpty() }.toSet()
-    }
-
-    /** Whether two trackers counted exactly the same. Other values, like the start coins of the CoA, can differ. */
-    private fun sameCounts(pc: JsonObject, cloud: JsonObject): Boolean =
-        counts(pc) == counts(cloud) && HELMET_MAPS.all { maps ->
-            (helmetNames(pc, maps) + helmetNames(cloud, maps)).all { name -> helmetItem(pc, maps, name) == helmetItem(cloud, maps, name) }
-        }
-
-    /**
-     * The drops, coins and waiting drops of an item belong together, see [mergeHelmetItem]. null: not such a value, or
-     * the usual rules are right for it. Without the last sync, coins that differ need a choice, and what waits has to come
-     * from the same side ([ASK]).
-     */
-    private fun helmetRule(change: Change, pcFile: JsonObject, cloudFile: JsonObject, baseFile: JsonObject?): Decided? {
-        val path = trackerPath(change.file, change.path) ?: return null
-        if (path.size != 3 || path[0] != "items") return null
-        val maps = HELMET_MAPS.firstOrNull { path[1] in it.toList() } ?: return null
-        fun itemIn(file: JsonObject?): HelmetItem? = helmetItem(file?.let { get(it, change.path.dropLast(3)) } as? JsonObject, maps, path[2])
-        val pc = itemIn(pcFile) ?: return null
-        val cloud = itemIn(cloudFile) ?: return null
-        val base = itemIn(baseFile)
-        val forWaiting = path[1] == maps.third
-        fun waiting(count: Long) = Decided(if (count > 0) JsonPrimitive(count) else null)
-
-        if (base == null) {
-            if (!forWaiting) return null
-            if (pc.coins > 0 && cloud.coins > 0 && pc.coins != cloud.coins) return ASK
-            val (fewer, more) = if (pc.waiting < cloud.waiting) pc to cloud else cloud to pc
-            return waiting(if (fewer.drops >= more.drops) fewer.waiting else more.waiting)
-        }
-        if (forWaiting) return waiting(stillWaiting(pc, cloud, base))
-        val merged = mergeHelmetItem(pc, cloud, base) ?: return null
-        return Decided(JsonPrimitive(if (path[1] == maps.first) merged.drops else merged.coins))
-    }
-
-    /** A counter of the Archfiend Helmet that the last sync did not have yet, though it had its tracker: it starts at 0. */
-    private fun isNewHelmetCount(change: Change): Boolean =
-        change.base == null && change.parentInBase && trackerPath(change.file, change.path)?.getOrNull(1).let { it in ITEM_MAPS || it in ITEM_TOTALS }
 
     // The count of the last sync plus what each side counted since. null without the last sync or if a side went below it.
     // A counter the last sync did not have yet, like an event that ended on both PCs since, may hold counts from before it.
     private fun addCounts(change: Change): Decided? {
         val base = change.base
-        if (!change.hasBase || !isNumber(base) && !isNewHelmetCount(change)) return null
-        val start = (longOf(base) ?: 0L).coerceAtLeast(0L)
+        if (!change.hasBase || !isNumber(base)) return null
+        val start = base!!.asLong.coerceAtLeast(0L)
         val pc = change.pc!!.asLong
         val cloud = change.cloud!!.asLong
         if (pc < start || cloud < start) return null
@@ -662,7 +510,6 @@ object CloudDiff {
 
         val merged = pc.toMutableMap()
         working.forEach { (file, json) ->
-            sumUpChanged(file, json, read(file, pc[file] ?: "{}"))
             // Unchanged files keep their text, the config keeps its comments
             if (pc[file] == null || json != read(file, pc.getValue(file))) merged[file] = restore(file, json).toString()
         }
@@ -802,10 +649,9 @@ object CloudDiff {
             val path = prefix + key
             val before = base?.get(key)
             if (depth > 1 && a is JsonObject && b is JsonObject) {
-                val inner = before as? JsonObject ?: JsonObject().takeIf { base != null && key in ITEM_MAPS }
-                return@flatMap diff(file, a, b, inner, hasBase, depth - 1, path)
+                return@flatMap diff(file, a, b, before as? JsonObject, hasBase, depth - 1, path)
             }
-            listOf(Change(file, path, a, b, before, hasBase, parentInBase = base != null))
+            listOf(Change(file, path, a, b, before, hasBase))
         }
     }
 
@@ -846,6 +692,7 @@ object CloudDiff {
                 ?: by(TRACKER_MAYOR) { number(it, "lastTrackedAt") }
                 ?: by(TRACKER_MAYOR, ::trackerCount)
                 ?: by(TRACKER_SESSION, ::trackerCount)
+            HELMET -> by(HELMET) { number(it, "lastTrackedAt") }
             ACHIEVEMENTS -> by(ACHIEVEMENTS) { number(it, "lastEventYear") }
                 ?: by(ACHIEVEMENTS) { (it.getAsJsonObject("achievements")?.size() ?: 0) + sum(it.get("totalAchievements")) }
             PAST_EVENTS -> by(PAST_EVENTS) { (it.getAsJsonArray("events")?.size() ?: 0).toDouble() }

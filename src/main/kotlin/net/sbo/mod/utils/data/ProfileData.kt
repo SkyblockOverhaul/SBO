@@ -12,14 +12,16 @@ import kotlin.math.floor
 /**
  * Diana data per SkyBlock profile, inside the same files as before.
  *
- * Per profile: the three trackers, the past events and the drop counters (mobs since Inquisitor, best Magic Find...).
+ * Per profile: the three trackers, the past events, the drop counters (mobs since Inquisitor, best Magic Find...) and
+ * what the Archfiend Helmet did.
  * Everything else in the account folder (settings, achievements, overlays, party finder...) is the same on every
  * profile, see SboFolder.
  *
  * ```
- * dianaTrackerTotal.json, dianaTrackerMayor.json, dianaTrackerSession.json, pastDianaEvents.json, dianaStats.json:
+ * dianaTrackerTotal.json, dianaTrackerMayor.json, dianaTrackerSession.json, pastDianaEvents.json, dianaStats.json,
+ * archfiendHelmet.json:
  * {
- *   "profiles": { "<profile id>": { ...that profile's tracker, past events or drop counters... } }
+ *   "profiles": { "<profile id>": { ...that profile's tracker, past events, drop counters... } }
  * }
  * ```
  *
@@ -45,7 +47,8 @@ internal object ProfileData {
     const val SESSION = "dianaTrackerSession.json"
     const val PAST_EVENTS = "pastDianaEvents.json"
     const val STATS = "dianaStats.json"
-    val FILES = setOf(TOTAL, MAYOR, SESSION, PAST_EVENTS, STATS)
+    const val HELMET = "archfiendHelmet.json"
+    val FILES = setOf(TOTAL, MAYOR, SESSION, PAST_EVENTS, STATS, HELMET)
 
     /** The profile whose data the DataManager fields hold. Changed only on the data saver thread, see DataManager. */
     @Volatile var current: String = UNASSIGNED
@@ -76,6 +79,10 @@ internal object ProfileData {
 
     /** Forgets the other profiles of a file, e.g. all sessions when the game restarts. */
     fun clearOthers(fileName: String) = othersOf(fileName).clear()
+
+    /** Forgets [parts] of what the Archfiend Helmet did on the other profiles, "event" or "session". The total stays. */
+    fun clearOtherHelmets(vararg parts: String) =
+        othersOf(HELMET).replaceAll { _, tree -> tree.deepCopy().apply { parts.forEach(::remove) } }
 
     // === PURE PARTS, also used by Cloud Sync and the tests ===
 
@@ -142,6 +149,7 @@ internal object ProfileData {
         if (isEmpty(name, own)) return old.deepCopy()
         return when (name) {
             PAST_EVENTS -> summary(name, listOf(old, own))
+            HELMET -> addHelmets(own, old)
             STATS -> JsonObject().apply {
                 (own.keySet() + old.keySet()).forEach { key ->
                     val mine = own.get(key)
@@ -160,8 +168,27 @@ internal object ProfileData {
         }
     }
 
+    /** Everything the Archfiend Helmet did on two profiles, of the events only the newer one if they are not the same. */
+    private fun addHelmets(own: JsonObject, old: JsonObject): JsonObject {
+        val year = maxOf(number(own, "eventYear"), number(old, "eventYear"))
+        val lastTrackedAt = maxOf(number(own, "lastTrackedAt"), number(old, "lastTrackedAt"))
+        val counted = listOf(own, old).map { if (number(it, "eventYear") < year) it.deepCopy().apply { remove("event") } else it }
+        return addUp(counted).apply {
+            addProperty("eventYear", year.toInt())
+            addProperty("lastTrackedAt", lastTrackedAt.toLong())
+        }
+    }
+
+    /** How many items the Archfiend Helmet doubled and deleted, all parts added up. */
+    internal fun helmetItems(tree: JsonObject): Double = listOf("total", "event", "session").sumOf { part ->
+        (tree.get(part) as? JsonObject)?.entrySet()?.sumOf { (_, items) ->
+            (items as? JsonObject)?.entrySet()?.sumOf { (_, count) -> numberOf(count) } ?: 0.0
+        } ?: 0.0
+    }
+
     /**
-     * Counters are added up, also the ones per item inside the Archfiend Helmet's maps. -1 means "not set" (the CoA time of old data), it only stays when no profile has a value.
+     * Counters are added up, also the ones in objects inside. -1 means "not set" (the CoA time of old data), it only
+     * stays when no profile has a value.
      */
     private fun addUp(objects: List<JsonObject>): JsonObject {
         val out = JsonObject()
@@ -192,10 +219,11 @@ internal object ProfileData {
     private fun numberOf(element: JsonElement): Double =
         runCatching { if (element.isJsonPrimitive && element.asJsonPrimitive.isNumber) element.asDouble else 0.0 }.getOrDefault(0.0)
 
-    /** True when a tracker, past events or drop counters tree counted nothing. */
+    /** True when a tree of any of the [FILES] counted nothing. */
     internal fun isEmpty(fileName: String, tree: JsonObject): Boolean {
         if (baseName(fileName) == PAST_EVENTS) return (tree.get("events") as? JsonArray)?.isEmpty != false
         if (baseName(fileName) == STATS) return tree.entrySet().all { (_, value) -> isUnset(value) }
+        if (baseName(fileName) == HELMET) return helmetItems(tree) <= 0
         return listOf("items", "mobs").all { part ->
             (tree.get(part) as? JsonObject)?.entrySet()?.all { (key, value) -> key in COA_MARKS || numberOf(value) <= 0 } != false
         }
@@ -204,8 +232,9 @@ internal object ProfileData {
     /**
      * Whether data in this file makes a profile one with Diana data of its own. The drop counters alone don't, they also
      * count on a profile that never tracked anything and would keep it from taking over the data from before the profiles.
+     * Neither does the Archfiend Helmet, it works on every drop in the game.
      */
-    internal fun countsAsOwnData(fileName: String) = baseName(fileName) != STATS
+    internal fun countsAsOwnData(fileName: String) = baseName(fileName) !in setOf(STATS, HELMET)
 
     /** What the Crown of Avarice overlay notes as soon as the crown is worn, also on a profile without any Diana data. */
     private val COA_MARKS = setOf("COA Start Coins", "CoA Time")

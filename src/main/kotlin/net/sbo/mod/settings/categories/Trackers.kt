@@ -40,10 +40,10 @@ object Trackers : Category("Trackers") {
     enum class ArchfiendSort(override val label: String, override val description: String = "") : Option {
         PRICE_DESC("Price ↓", "Most valuable item first."),
         PRICE_ASC("Price ↑", "Cheapest item first."),
-        AMOUNT_DESC("Amount ↓", "Most often doubled and deleted first."),
-        AMOUNT_ASC("Amount ↑", "Least often doubled and deleted first."),
-        DOUBLED("Doubled ↓", "Most often doubled first."),
-        DELETED("Deleted ↓", "Most often deleted first."),
+        AMOUNT_DESC("Amount ↓", "Most doubled and deleted items first."),
+        AMOUNT_ASC("Amount ↑", "Fewest doubled and deleted items first."),
+        DOUBLED("Doubled ↓", "Most doubled items first."),
+        DELETED("Deleted ↓", "Most deleted items first."),
     }
 
     // Order of the mob and stats tracker lines
@@ -167,7 +167,7 @@ object Trackers : Category("Trackers") {
             this.name = literal("Archfiend Helmet Tracker")
             this.since = "0.8.1"
             this.description = literal(
-                "Shows how many drops your High Class Archfiend Helmet doubled and deleted, and the coins that made or cost you. Counts every drop, not only Diana loot, priced from the bazaar or the AH. Only shown while you wear it. \n" +
+                "Shows how many items your High Class Archfiend Helmet doubled and deleted, and the coins that made or cost you at current prices. Counts every drop, not only Diana loot, apart from the Diana trackers. Only shown while you wear it. \n" +
                     "/sboguis to move the overlay.\n"
             )
         }
@@ -182,7 +182,7 @@ object Trackers : Category("Trackers") {
             this.name = literal("Minimum Item Price")
             this.since = "0.8.1"
             depends(notOff(::archfiendTracker))
-            this.description = literal("The Archfiend Helmet Tracker lists every item worth at least this many coins, with how often it was doubled and deleted. 250000 is 250k and 0 lists all items. The totals below always count every drop.")
+            this.description = literal("The Archfiend Helmet Tracker lists every item worth at least this many coins, with how many were doubled and deleted. 250000 is 250k and 0 lists all items. The totals below always count every item.")
         }
     ) { old, new ->
         if (old != new) ArchfiendTracker.updateLines()
@@ -216,7 +216,7 @@ object Trackers : Category("Trackers") {
             this.name = literal("Item Coins")
             this.since = "0.8.1"
             depends(notOff(::archfiendTracker))
-            this.description = literal("Shows in brackets how many coins the doubled and deleted drops of each item in the Archfiend Helmet Tracker are worth.")
+            this.description = literal("Shows in brackets how many coins the doubled and deleted items in the Archfiend Helmet Tracker are worth.")
         }
     ) { old, new ->
         if (old != new) ArchfiendTracker.updateLines()

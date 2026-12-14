@@ -140,9 +140,6 @@ object ItemPrices {
     /** The id of an item by its name as SkyBlock shows it, like "Enchanted Gold Ingot". Null while unknown or not loaded. */
     fun idByName(name: String): String? = itemList.value?.idsByName?.get(normalizeName(name))
 
-    /** Whether [idByName] can answer. */
-    val itemListLoaded: Boolean get() = itemList.value != null
-
     /** The rarity of an item, like LEGENDARY. Null while unknown or not loaded. */
     fun tier(id: String): String? = itemList.value?.tiersById?.get(id)
 
@@ -181,16 +178,6 @@ object ItemPrices {
     private fun ahPrice(sbId: String): Long? {
         fun of(prices: Map<String, Long>) = prices[if (sbId.endsWith("_DYE")) shardOrDyeId(sbId, prices.keys) else bazaarId(sbId)]
         return of(priceDataAh) ?: allAhPrices.value?.let(::of)
-    }
-
-    /**
-     * Whether everything [getItemPrice] needs for this item is loaded, so a price of 0 means that it is worth nothing.
-     * Something on the bazaar can't be on the AH.
-     */
-    fun isPriceLoaded(sbId: String): Boolean {
-        if (Trackers.npcOnlyPrices) return true
-        if (priceDataBazaar == null) return false
-        return allAhPrices.value != null || onBazaar(bazaarId(sbId)) || sbId == "LOOTING_7" || ahPrice(sbId) != null
     }
 
     fun getItemPrice(sbId: String, amount: Int = 1): Long {
