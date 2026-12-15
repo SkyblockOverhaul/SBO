@@ -1,20 +1,27 @@
 package net.sbo.mod.partyfinder
 
+import java.util.regex.Pattern
+import net.minecraft.network.chat.Component
 import net.sbo.mod.SBO.logger
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.ProfileBody
+import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboKey
 import net.sbo.mod.utils.TextUtil.removeFormatting
+import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.chat.ChatUtils.formattedString
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.ProfileData
 import net.sbo.mod.utils.data.cloud.CloudSync
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.ScoreBoard
 import net.sbo.mod.utils.game.TabList
+import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 
 /** The player's own stats per party target, for "can I join?". They come from PlayerStatsCache, every category in one request. */
 @SboModule
@@ -28,6 +35,19 @@ object OwnStats {
     private val sideProfileMark = Regex("[Ⓑ☀]")
     /** How long SBO waits for the tab list to name the profile before it goes by the sidebar title. */
     private const val PROFILE_KIND_WAIT_TICKS = 20 * 10
+    /** How long SBO waits after a server change for the location packet that says it is on SkyBlock. */
+    private const val SKYBLOCK_WAIT_TICKS = 20 * 10
+    /** Hypixel needs a moment after a server change before it answers /profileid. */
+    private const val MIN_DELAY_TICKS = 20 * 3
+    /** The most SBO waits for the answer to its own /profileid. It is hidden until its last line came, or until then. */
+    private const val HIDE_ANSWER_NANOS = 10_000_000_000L
+    /**
+     * A "Profile ID" line came since SBO last saw the player outside SkyBlock. Players with more than one profile get
+     * Hypixel's gray line on every join, players with one profile never do, so only then SBO asks with /profileid.
+     */
+    private var profileIDRecieved = false
+    /** Counts the server changes, so only the check of the newest one still runs. */
+    private var checkToken = 0
 
     // The profile Hypixel named after the last join or switch, null before the first one
     private var profileId: String? = null
@@ -45,8 +65,48 @@ object OwnStats {
         Register.onChatMessage(profileNameRegex, noFormatting = true) { _, match ->
             profileName = match.groupValues[1]
         }
-        Register.onChatMessage(profileIdRegex, noFormatting = true) { _, match ->
-            onProfileId(match.groupValues[1])
+        // The ID is read from every "Profile ID" line. The yellow answer to SBO's own /profileid and its two
+        // "CLICK THIS TO SUGGEST IT IN CHAT" lines are hidden, so the player does not notice the request.
+        Register.onChatMessageCancelable(profileIdRegex.toPattern(), noFormatting = true) { message, matcher ->
+            onProfileId(matcher.group(1))   // always read, whatever its colour
+            !isOwnAnswer(message)
+        }
+        Register.onChatMessageCancelable(Pattern.compile("^CLICK THIS TO SUGGEST IT IN CHAT.*$"), noFormatting = true) { message, _ ->
+            val hide = isOwnAnswer(message)
+            // The [NO DASHES] line is the last one of the answer, from here on nothing is hidden any more
+            if (hide && message.string.contains("NO DASHES")) requestedAt = null
+            !hide
+        }
+    }
+
+    /** The yellow lines Hypixel answers SBO's /profileid with. Its own gray join message does not start with §e. */
+    private fun isOwnAnswer(message: Component): Boolean {
+        val sentAt = requestedAt ?: return false
+        return System.nanoTime() - sentAt < HIDE_ANSWER_NANOS && message.formattedString().startsWith("§e")
+    }
+
+    /** After every server change: once on SkyBlock, ask for the profile ID. The handlers in [init] read and hide the answer. */
+    @SboEvent
+    fun onWorldChange(event: WorldChangeEvent) {
+        // Several world changes can follow each other (island warp, lobby swap). A newer one replaces the waiting
+        // request, so /profileid goes out once per server change and not once per world change.
+        val token = ++requestToken
+        var waited = 0
+        Register.onTick(5) { unregister ->
+            if (token != requestToken) {
+                unregister()
+                return@onTick
+            }
+            waited += 5
+            when {
+                waited < MIN_DELAY_TICKS -> Unit
+                HypixelModApi.isOnSkyblock -> {
+                    requestedAt = System.nanoTime()
+                    Chat.command("profileid")
+                    unregister()
+                }
+                waited >= SKYBLOCK_WAIT_TICKS -> unregister()
+            }
         }
     }
 
