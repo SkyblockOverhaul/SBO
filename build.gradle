@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 import java.lang.module.ModuleDescriptor.Version
+import java.time.Duration
 
 plugins {
     id("net.sbo.build-logic")
@@ -321,7 +322,14 @@ tasks.withType(Test).configureEach {
     // JUnit already runs tests concurrently within the worker JVM.
     maxParallelForks = 1
     failFast = true
+    // A hung test fails after this instead of holding the CI runner until the job limit.
+    timeout = Duration.ofMinutes(10)
+    // Each test also has its own limit. It runs on a separate thread so a test that ignores interrupts still fails.
+    systemProperty("junit.jupiter.execution.timeout.default", "2 m")
+    systemProperty("junit.jupiter.execution.timeout.thread.mode.default", "SEPARATE_THREAD")
     testLogging {
+        // A test that starts without a result line is the one that hangs.
+        events("started", "passed", "skipped", "failed")
         showStackTraces = true
         // showStandardStreams = true // Enable for troubleshooting.
         exceptionFormat = TestExceptionFormat.FULL

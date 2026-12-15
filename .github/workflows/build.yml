@@ -12,6 +12,7 @@ jobs:
       contents: read
       security-events: write
     runs-on: ubuntu-26.04
+    timeout-minutes: 30
     steps:
       - name: checkout repository
         uses: actions/checkout@v7
@@ -52,6 +53,7 @@ jobs:
       contents: read
       security-events: write
     runs-on: ubuntu-26.04
+    timeout-minutes: 30
     steps:
       - name: checkout repository
         uses: actions/checkout@v7
@@ -92,6 +94,7 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-26.04
+    timeout-minutes: 30
     env:
       PROJECT_ID: 9lBqVbQF
       MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
