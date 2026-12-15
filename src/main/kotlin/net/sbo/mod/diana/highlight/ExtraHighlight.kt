@@ -24,6 +24,7 @@ import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.render.RenderUtils3D
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /**
  * Draws a box around Diana mobs and tracers to them. Of the common mobs only your own get one, in a party everything
@@ -37,14 +38,28 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
     private const val BOTTOM_MARGIN = 0.02
     /** How close to the line of sight another player counts as in front of the mob. */
     private const val PLAYER_MARGIN = 0.4
+    /** How many ticks the bodies are kept before they are looked up again. */
+    private const val BODY_REFRESH_TICKS = 5
+    /** How long an own mob is kept while it is not loaded. It comes back with the same uuid when you return. */
+    private val OWN_FORGET_NS = TimeUnit.MINUTES.toNanos(5L)
 
-    private class Shown(val stand: ArmorStand, val body: LivingEntity?)
+    /**
+     * [seen] and [overPlayers] are from the last tick. They need block raycasts, which are too slow for every frame.
+     * @property seen Whether blocks leave a part of the mob in sight. Only these get a tracer.
+     * @property overPlayers Whether another player is in front of the mob and no block covers any part of it. The box
+     * is then drawn over everything.
+     */
+    private class Shown(val stand: ArmorStand, val body: LivingEntity?, val seen: Boolean, val overPlayers: Boolean)
 
     private class Drawn(val mob: Shown, val box: AABB)
 
     private val digs = mutableListOf<DugMob>()
-    private val own = mutableSetOf<UUID>()
+    /** The stands of your own common mobs and when each was last loaded. */
+    private val own = mutableMapOf<UUID, Long>()
     private var tracked: List<Shown> = emptyList()
+    /** From [findBodies], by the id of the name stand. */
+    private var bodies: Map<Int, LivingEntity> = emptyMap()
+    private var bodiesAge = 0
 
     fun init() {
         Register.onTick { update() }
@@ -71,6 +86,8 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
         if (digs.isNotEmpty()) digs.clear()
         if (own.isNotEmpty()) own.clear()
         if (tracked.isNotEmpty()) tracked = emptyList()
+        if (bodies.isNotEmpty()) bodies = emptyMap()
+        bodiesAge = 0
     }
 
     private fun update() {
@@ -78,7 +95,9 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
 
         val groups = RareMobs.extraHighlightMobs
         val mobs = DianaMobDetect.getLiveMobs()
-        if (digs.isNotEmpty()) findOwn(mobs, System.nanoTime())
+        val now = System.nanoTime()
+        if (own.isNotEmpty()) forgetGone(mobs, now)
+        if (digs.isNotEmpty()) findOwn(mobs, now)
 
         val wanted = mobs.filter { mob ->
             val group = ExtraHighlightMob.of(mob)
@@ -88,21 +107,45 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
             tracked = emptyList()
             return
         }
-        val bodies = findBodies(mobs)
-        tracked = wanted.map { Shown(it.stand, bodies[it.stand.id]) }
+        refreshBodies(mobs, wanted)
+        val camera = mc.gameRenderer.mainCamera().position()
+        val tracers = RareMobs.extraHighlightTracers != ExtraHighlightTracers.OFF
+        tracked = wanted.map { mob ->
+            val body = bodies[mob.stand.id]
+            val box = boxOf(mob.stand, body, 1f)
+            val overPlayers = isBehindPlayer(camera, body, box) && sightPoints(box).all { canSee(camera, it) }
+            val seen = overPlayers || tracers && sightPoints(box).any { canSee(camera, it) }
+            Shown(mob.stand, body, seen, overPlayers)
+        }
+    }
+
+    /** Keeps the time of the own mobs that are loaded and drops the ones gone for [OWN_FORGET_NS]. */
+    private fun forgetGone(mobs: List<DianaMobDetect.LiveMob>, now: Long) {
+        for (mob in mobs) own.computeIfPresent(mob.stand.uuid) { _, _ -> now }
+        own.values.removeIf { now - it > OWN_FORGET_NS }
     }
 
     private fun findOwn(mobs: List<DianaMobDetect.LiveMob>, now: Long) {
         for (dig in digs) {
             for (mob in mobs) if (mob.stand.uuid !in own) dig.observe(mob.stand.uuid, mob.name, mob.loadPos, mob.loadTimeNs, now)
-            val matches = dig.takeMatches(now, own)
+            val matches = dig.takeMatches(now, own.keys)
             // One that already died would never be removed again
-            mobs.mapNotNullTo(own) { mob -> mob.stand.uuid.takeIf { it in matches } }
+            for (mob in mobs) if (mob.stand.uuid in matches) own[mob.stand.uuid] = now
         }
         digs.removeIf { it.isOver(now) }
     }
 
-    /** By the id of the name stand. Looked up again every tick, the right mob can load after a wrong one. */
+    /** Looks the bodies up again every [BODY_REFRESH_TICKS] ticks, for a new mob and when a body is gone. */
+    private fun refreshBodies(mobs: List<DianaMobDetect.LiveMob>, wanted: List<DianaMobDetect.LiveMob>) {
+        val isStale = ++bodiesAge >= BODY_REFRESH_TICKS ||
+            wanted.any { mob -> tracked.none { it.stand === mob.stand } } ||
+            bodies.values.any { it.isRemoved || it.isDeadOrDying }
+        if (!isStale) return
+        bodies = findBodies(mobs)
+        bodiesAge = 0
+    }
+
+    /** By the id of the name stand. Looked up again every few ticks, the right mob can load after a wrong one. */
     private fun findBodies(mobs: List<DianaMobDetect.LiveMob>): Map<Int, LivingEntity> {
         val level = mc.level ?: return emptyMap()
         val entities = mutableMapOf<Int, LivingEntity>()
@@ -127,8 +170,7 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
         if (tracked.isEmpty()) return
         val player = mc.player ?: return
         val partialTick = mc.deltaTracker.getGameTimeDeltaPartialTick(true)
-        val camera = mc.gameRenderer.mainCamera().position()
-        val boxes = tracked.filter { !it.stand.isRemoved }.map { Drawn(it, boxOf(it, partialTick)) }
+        val boxes = tracked.filter { !it.stand.isRemoved }.map { Drawn(it, boxOf(it.stand, it.body, partialTick)) }
 
         val style = RareMobs.extraHighlightStyle
         val rgb = RareMobs.ExtraHighlightColor
@@ -136,8 +178,7 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
         val outline = if (style.outlined) RareMobs.extraHighlightLineWidth.toFloat() else 0f
         for (drawn in boxes) {
             // Also draws over walls, so only when none covers a part of the mob
-            val overPlayers = isBehindPlayer(camera, drawn) && sightPoints(drawn.box).all { canSee(camera, it) }
-            RenderUtils3D.drawEntityBox(context, drawn.box, rgb, fill, outline, style.edgePart, throughWalls = overPlayers)
+            RenderUtils3D.drawEntityBox(context, drawn.box, rgb, fill, outline, style.edgePart, throughWalls = drawn.mob.overPlayers)
         }
 
         val lines = when (RareMobs.extraHighlightTracers) {
@@ -147,23 +188,22 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
         }
         // Not from the camera, third person would pick another mob
         val eyes = player.getEyePosition(partialTick)
-        boxes.map { it.box to it.box.center.distanceToSqr(eyes) }
+        boxes.filter { it.mob.seen }
+            .map { it.box to it.box.center.distanceToSqr(eyes) }
             .filter { (_, distance) -> distance > LINE_MIN_DISTANCE * LINE_MIN_DISTANCE }
             .sortedBy { (_, distance) -> distance }
-            .asSequence()
-            .filter { (box, _) -> sightPoints(box).any { canSee(camera, it) } }
             .take(lines)
             .forEach { (box, _) ->
                 RenderUtils3D.drawLineFromCrosshair(context, box.center, ARGB.opaque(rgb), RareMobs.extraHighlightTracerWidth.toFloat())
             }
     }
 
-    private fun isBehindPlayer(camera: Vec3, drawn: Drawn): Boolean {
+    private fun isBehindPlayer(camera: Vec3, body: LivingEntity?, box: AABB): Boolean {
         val level = mc.level ?: return false
-        val center = drawn.box.center
+        val center = box.center
         return level.players().any { player ->
-            player !== mc.player && player !== drawn.mob.body && !player.isInvisible &&
-                player.boundingBox.inflate(PLAYER_MARGIN).let { it.intersects(drawn.box) || it.clip(camera, center).isPresent }
+            player !== mc.player && player !== body && !player.isInvisible &&
+                player.boundingBox.inflate(PLAYER_MARGIN).let { it.intersects(box) || it.clip(camera, center).isPresent }
         }
     }
 
@@ -184,10 +224,9 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
         return level.clip(ClipContext(camera, point, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player)).type == HitResult.Type.MISS
     }
 
-    private fun boxOf(mob: Shown, partialTick: Float): AABB {
-        val body = mob.body
+    private fun boxOf(stand: ArmorStand, body: LivingEntity?, partialTick: Float): AABB {
         if (body == null || body.isRemoved) {
-            val top = mob.stand.getPosition(partialTick)
+            val top = stand.getPosition(partialTick)
             return AABB(top.x - 0.4, top.y - 2.0, top.z - 0.4, top.x + 0.4, top.y, top.z + 0.4)
         }
         val box = body.boundingBox.move(body.getPosition(partialTick).subtract(body.position()))
