@@ -49,7 +49,11 @@ object WaypointStore {
 
     private val json = Json { ignoreUnknownKeys = true }
     private val store by lazy { LocalStore("waypoints.json") }
-    private var hasSaved = false
+    /**
+     * What the file holds, with the expiry times in whole seconds. The file only needs a new write when this differs,
+     * and not every 10 seconds.
+     */
+    private var lastSaved = State()
 
     fun init() {
         load()
@@ -61,19 +65,31 @@ object WaypointStore {
 
     private fun load() {
         val text = store[Player.accountUuid()] ?: return
-        hasSaved = true
         runCatching { restore(json.decodeFromString(text)) }
+            .onSuccess { lastSaved = inSeconds(capture()) }
             .onFailure { SBO.logger.warn("[WaypointStore] could not restore the waypoints", it) }
     }
 
     private fun save() {
         val state = capture()
-        val isEmpty = state == State()
-        if (isEmpty && !hasSaved) return
-        runCatching { store[Player.accountUuid()] = if (isEmpty) null else json.encodeToString(state) }
-            .onSuccess { hasSaved = !isEmpty }
+        val compared = inSeconds(state)
+        if (compared == lastSaved) return
+        runCatching { store[Player.accountUuid()] = if (state == State()) null else json.encodeToString(state) }
+            .onSuccess { lastSaved = compared }
             .onFailure { SBO.logger.warn("[WaypointStore] could not save the waypoints", it) }
     }
+
+    /**
+     * The [state] with every expiry time in whole seconds. They are worked out again on each capture and can be 1 ms
+     * off, which alone is no reason to write the file again.
+     */
+    private fun inSeconds(state: State) = State(
+        state.burrows.map { it.copy(expiresAt = it.expiresAt / 1000) },
+        state.spadeGuesses.map { it.copy(expiresAt = it.expiresAt / 1000) },
+        state.arrowGuesses.map { it.copy(expiresAt = it.expiresAt / 1000) },
+        state.steps.map { it.copy(expiresAt = it.expiresAt / 1000) },
+        state.chains.map { it / 1000 },
+    )
 
     internal fun capture() = State(
         burrows = WaypointManager.getWaypointsOfType("burrow").map { saved(it, listOf(it.pos)) },
