@@ -51,7 +51,7 @@ object FadedSubmits {
     @JvmStatic
     fun isGlint(type: RenderType): Boolean =
         //#if MC > 26.2
-        //$$ type == RenderTypes.trimmedArmorGlint() || type == RenderTypes.patternedShieldGlint() || type == RenderTypes.glint()
+        //$$ type == RenderTypes.trimmedArmorGlint() || type == RenderTypes.patternedShieldGlint()
         //#else
         type == RenderTypes.armorEntityGlint() || type == RenderTypes.entityGlint() ||
             type == RenderTypes.glint() || type == RenderTypes.glintTranslucent()
