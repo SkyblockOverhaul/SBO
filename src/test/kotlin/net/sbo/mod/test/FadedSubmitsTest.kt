@@ -8,7 +8,11 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.parallel.Execution
+import org.junit.jupiter.api.parallel.ExecutionMode
 
+/** [FadedSubmits] keeps one opacity for the render thread, so these tests must not run at the same time. */
+@Execution(ExecutionMode.SAME_THREAD)
 class FadedSubmitsTest {
     @Test
     fun `tints are faded and get an extra layer for untinted quads`() {
