@@ -29,11 +29,12 @@ object ChainTracker {
     private const val ARROW_ORIGIN_DISTANCE = 8.0
     private val LINK_NANOS = TimeUnit.SECONDS.toNanos(5)
     /** Chains run out after 30 minutes without a dig. */
-    private val EXPIRE_NANOS = TimeUnit.MINUTES.toNanos(30)
+    internal val EXPIRE_NANOS = TimeUnit.MINUTES.toNanos(30)
     private const val PRUNE_TICKS = 20
 
     class Step(val positions: List<SboVec>, val step: Int, val max: Int, val chain: Int, val time: Long) {
         val isChainEnd: Boolean get() = step == max
+        val expiresAtNanos: Long get() = time + EXPIRE_NANOS
 
         fun distanceTo(pos: SboVec): Double = positions.minOf { it.distanceTo(pos) }
     }
@@ -141,6 +142,14 @@ object ChainTracker {
 
     /** The step of the guess at [pos], if known. */
     fun stepAt(pos: SboVec): Step? = nearest(pos)
+
+    internal fun runningSteps(): List<Step> = steps.toList()
+
+    /** Adds the steps from before a restart. */
+    internal fun restore(saved: List<Step>) {
+        steps.addAll(saved)
+        nextChain = maxOf(nextChain, (saved.maxOfOrNull { it.chain } ?: -1) + 1)
+    }
 
     fun clear() {
         steps.clear()

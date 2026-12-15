@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.serializer
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.SBO
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * The last answer of an API on disk, for the next start or for when the API can not answer. One typed value per file
@@ -46,7 +47,7 @@ class LocalCache<T>(
 
     private fun isTooOld(): Boolean {
         val maxAge = maxAgeMillis ?: return false
-        return System.currentTimeMillis() - Files.getLastModifiedTime(file).toMillis() > maxAge
+        return TimeUtil.currentTimeMillis() - Files.getLastModifiedTime(file).toMillis() > maxAge
     }
 
     companion object {

@@ -48,7 +48,7 @@ internal object CloudHelmet {
      * With [sameDrops] counts still differ when one side was reset after them, or when it has the counts of both PCs already.
      */
     private fun mergeCounts(pc: Map<Item, Long>, cloud: Map<Item, Long>, base: Map<Item, Long>?, sameDrops: Boolean): Map<Item, Long>? {
-        fun wasReset(side: Map<Item, Long>) = base.orEmpty().any { (item, count) -> (side[item] ?: 0L) < count }
+        fun wasReset(side: Map<Item, Long>) = base.orEmpty().any { (item, count) -> side[item] ?: 0L < count }
         return when {
             pc == base -> cloud
             cloud == base -> pc

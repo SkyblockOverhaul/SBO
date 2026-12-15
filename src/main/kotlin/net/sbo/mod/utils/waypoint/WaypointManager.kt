@@ -394,28 +394,28 @@ object WaypointManager {
     ): String {
         val mobData = when (mobType) {
             RareMob.INQ -> RareMobData(
-                "§r§6§l<§b§l§kO§6§l> §d§lINQUISITOR! §6§l<§b§l§kO§6§l>",
+                RareMob.INQ.spawnTitle,
                 DataManager.soundSettingsData.inqSound,
                 DataManager.soundSettingsData.inqVolume,
                 "§dInquisitor"
             )
 
             RareMob.KING -> RareMobData(
-                "§r§6§l<§b§l§kO§6§l> §6§lKING MINOS! §6§l<§b§l§kO§6§l>",
+                RareMob.KING.spawnTitle,
                 DataManager.soundSettingsData.kingSound,
                 DataManager.soundSettingsData.kingVolume,
                 "§6King Minos"
             )
 
             RareMob.MANTICORE -> RareMobData(
-                "§r§6§l<§b§l§kO§6§l> §2§lMANTICORE! §6§l<§b§l§kO§6§l>",
+                RareMob.MANTICORE.spawnTitle,
                 DataManager.soundSettingsData.mantiSound,
                 DataManager.soundSettingsData.mantiVolume,
                 "§2Manticore"
             )
 
             RareMob.SPHINX -> RareMobData(
-                "§r§6§l<§b§l§kO§6§l> §9§lSPHINX! §6§l<§b§l§kO§6§l>",
+                RareMob.SPHINX.spawnTitle,
                 DataManager.soundSettingsData.sphinxSound,
                 DataManager.soundSettingsData.sphinxVolume,
                 "§9Sphinx"

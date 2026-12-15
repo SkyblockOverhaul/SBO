@@ -9,6 +9,8 @@ import net.sbo.weaveui.core.dsl.details
 import net.sbo.weaveui.core.dsl.div
 import net.sbo.weaveui.core.dsl.span
 import net.sbo.weaveui.core.dsl.tooltip
+import net.sbo.mod.diana.guide.CakeRead
+import net.sbo.mod.diana.guide.CenturyCakes
 import net.sbo.mod.diana.guide.DianaGuide
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideApi
@@ -30,7 +32,9 @@ import net.sbo.mod.diana.guide.menus.MenuGuide
 import net.sbo.mod.diana.guide.menus.MenuPath
 import net.sbo.mod.diana.guide.menus.StatRead
 import net.sbo.mod.diana.guide.menus.StatsMenuReader
+import net.sbo.mod.partyfinder.OwnStats
 import net.sbo.mod.utils.game.ItemPrices
+import net.sbo.mod.utils.time.TimeUtil
 
 /**
  * Whether the player has a Magic Find source. Partial is a source the player has below its full value like a Pet Score
@@ -63,6 +67,8 @@ private const val SOMETIMES_GROUP = "Only sometimes"
  * @property full the value of the source when it is maxed. Shown on a partial row
  * @property extra the source is on an item but not in the /stats read, like a weapon that was not held. It is added to
  * the /stats total
+ * @property cake when the Century Cake of this row was eaten. Null for other sources and while it is unknown
+ * @property cakeUnknown a Century Cake that SBO did not see being eaten
  */
 internal data class MfRow(
     val name: String,
@@ -78,7 +84,9 @@ internal data class MfRow(
     val priceNote: String? = null,
     val obtain: String? = null,
     val guideValue: Double = 0.0,
-    val full: Double? = null
+    val full: Double? = null,
+    val cake: CakeRead? = null,
+    val cakeUnknown: Boolean = false
 ) {
     val perMf: Double? get() = price?.takeIf { value > 0 }?.let { it / value }
 }
@@ -446,7 +454,7 @@ private fun sorted(rows: List<MfRow>, sort: MfSort, dir: Int): List<MfRow> {
 private fun NodeBuilder.mfRow(row: MfRow, config: StatConfig) {
     val buy = row.buy?.takeIf { GearScan.onSkyblock() }
     div(
-        className = "dg-mf-row" + if (buy != null) " buy" else "",
+        className = "dg-mf-row" + (if (buy != null) " buy" else "") + if (row.cakeUnknown) " cake-unknown" else "",
         key = "${row.group}:${row.name}",
         title = buy?.let { if (it.startsWith("bz ")) "Search it on the bazaar" else "Search it on the auction house" },
         onClick = buy?.let { search -> { MenuGuide.follow(search) { GuideGui.open(config.tab) } } }
@@ -457,12 +465,15 @@ private fun NodeBuilder.mfRow(row: MfRow, config: StatConfig) {
                 className = "dg-mf-scope" + if (row.scope != null) " only" else "",
                 title = if (row.scope != null) "Only counts against ${row.scope} mobs and is not in /stats" else "Counts against every mob"
             ) { +(row.scope ?: "All mobs") }
+            if (row.cakeUnknown) span(className = "dg-hint") { +"Eaten date unknown" }
         }
         span(className = "dg-hint") { +row.from }
         span(className = "dg-value") { +"+${number(row.value)}" }
         span(
             className = "dg-chip ${row.state.name.lowercase()}",
             title = when {
+                row.cakeUnknown -> "SBO does not know when you last ate this cake. Eat it again and SBO reads the date from chat."
+                row.cake != null -> cakeText(row.cake, TimeUtil.currentTimeMillis())
                 row.state == MfState.PARTIAL -> "You have it but not maxed yet"
                 row.state == MfState.UNKNOWN && row.from.startsWith("/") ->
                     "Not read yet. Press the Update button or open ${row.from} before you buy it."
@@ -492,11 +503,23 @@ private fun NodeBuilder.mfRow(row: MfRow, config: StatConfig) {
     }
 }
 
+/** When a Century Cake was eaten and how long it still lasts. */
+private fun cakeText(cake: CakeRead, now: Long): String {
+    val left = cake.endsAt - now
+    val end = when {
+        left <= 0 -> "It ran out ${ago(-left)}."
+        left < 3_600_000 -> "${left / 60_000} min left."
+        else -> "${left / 3_600_000} h left."
+    }
+    return "Eaten ${ago(now - cake.eatenAt)}. $end"
+}
+
 /**
  * The guide sources compared with what was read. A /stats source counts as missing only after the full Flat Bonuses
  * page was read. Before that it is unknown.
  * A slot source counts when the worn or carried item of [scanned] is there. Otherwise the same item from [anywhere]
  * counts, like a Crown of Avarice in the wardrobe. The Loadout passes nothing there so it keeps only what is worn.
+ * A Century Cake goes by when it was eaten, because /stats only shows that it is active.
  */
 internal fun mfRows(
     config: StatConfig,
@@ -513,6 +536,7 @@ internal fun mfRows(
     val attributes = attrRows(guide, AttributeShopping.profileLevels)
     val statsNewer = statsNewer(config.reader)
     val apiTracking = GuideApi.tracking?.takeIf { !statsNewer }
+    val cake = CenturyCakes.find(config.reader.stat)
     val used = HashSet<String>()
     val rows = config.sources(guide).map { source ->
         var value = source.value
@@ -538,7 +562,14 @@ internal fun mfRows(
             }
             else -> null
         }
+        val isCake = source.stats == CenturyCakes.SOURCE
         val (found, from) = when {
+            isCake -> when {
+                cake != null -> if (cake.endsAt > TimeUtil.currentTimeMillis()) MfState.HAVE else MfState.MISSING
+                // The saved cakes can't be read before Hypixel named the profile
+                OwnStats.profileId() == null -> MfState.SOMETIMES
+                else -> MfState.UNKNOWN
+            } to "Chat"
             profileState != null -> {
                 if (profileState == MfState.HAVE && apiValue != null && apiValue > 0) value = apiValue
                 profileState to "Profile"
@@ -621,7 +652,7 @@ internal fun mfRows(
                 if (ItemPrices.onBazaar(id)) "bz $term" else "ahs $term"
             }
         }
-        MfRow(source.name, source.group, from, value, state, price, source.grind, source.scope, extra, buy, source.priceNote, source.obtain, source.value, source.full)
+        MfRow(source.name, source.group, from, value, state, price, source.grind, source.scope, extra, buy, source.priceNote, source.obtain, source.value, source.full, cake.takeIf { isCake }, isCake && state == MfState.UNKNOWN)
     }
     val others = read.orEmpty().filterKeys { it !in used }.map { (name, value) ->
         MfRow(name, OTHER_GROUP, "/stats", value, MfState.HAVE, null, false)

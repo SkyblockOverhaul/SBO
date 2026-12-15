@@ -47,7 +47,8 @@ import net.sbo.mod.guis.look.closeButton
 import net.sbo.mod.guis.ScreenBack
 
 object ConfigGui {
-    private val STYLES = listOf("sbo:ui/config/config.css", SboLook.STYLE)
+    /** tracker.css draws the trackers in the preview of Tracker Look. */
+    private val STYLES = listOf("sbo:ui/config/config.css", "sbo:ui/tracker/tracker.css", SboLook.STYLE)
 
     /**
      * @param onBack run by the back button, no back button when null
@@ -340,6 +341,7 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                 }
 
                 aside(className = "cfg-details") {
+                    shown?.let { previewOf(config, it) }?.invoke(this)
                     scroll(className = "cfg-details-scroll weaveui-autohide") { details(config, shown, revision.value, ui) }
                 }
             }
@@ -884,6 +886,20 @@ private fun NodeBuilder.needs(entry: ConfigEntry<*>, ui: Ui) {
 private fun categoryOf(category: Category, element: ConfigElement): Category? =
     if (element in category.elements) category else category.children.firstNotNullOfOrNull { categoryOf(it, element) }
 
+/** The preview of [element]. An option without one of its own shows the preview of the feature it is under. */
+private fun previewOf(config: Config, element: ConfigElement): (NodeBuilder.() -> Unit)? {
+    ownPreview(element)?.let { return it }
+    if (element !is ConfigEntry<*>) return null
+    val root = categoryOf(config, element)?.let { nesting(it).root(element) }
+    return if (root == null || root === element) null else ownPreview(root)
+}
+
+private fun ownPreview(element: ConfigElement): (NodeBuilder.() -> Unit)? = when (element) {
+    is ConfigEntry<*> -> element.preview
+    is Button -> element.preview
+    is Sub -> null
+}
+
 private fun isWip(element: ConfigElement) = (element as? ConfigEntry<*>)?.wip == true
 
 /** The name of a tile or row in [className]. A work in progress setting gets a small WIP tag right after its name. */
@@ -1172,7 +1188,7 @@ private fun minecraftButton(domButton: Int): Int =
 
 private data class EditorProps(val entry: StringsEntry, val close: () -> Unit)
 
-// Covers the whole window, Escape or Done goes back
+// Covers the whole window, Escape or Done goes back. The preview of the setting shows above the text while typing
 private val StringsEditor = component<EditorProps>("ConfigStringsEditor") { (entry, close) ->
     val refresh = useForceUpdate()
     useEscapeBack { close() }
@@ -1182,6 +1198,7 @@ private val StringsEditor = component<EditorProps>("ConfigStringsEditor") { (ent
             button(className = "cfg-editor-done", onClick = { close() }) { +"Done" }
         }
         if (entry.description.isNotEmpty()) description(entry.description, "cfg-row-description")
+        entry.preview?.invoke(this)
         textarea(className = "cfg-editor-text", value = entry.value.joinToString("\n"), rows = 12, autoFocus = true, onInput = {
             entry.set(it.value.split("\n").toTypedArray())
             refresh()

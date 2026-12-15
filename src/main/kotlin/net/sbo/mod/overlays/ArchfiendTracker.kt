@@ -252,9 +252,16 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
     }
 
     private val itemWidths = Last(::columnWidths)
+    /** Measures each text once per change of the rows. So the String overload of Font.width is enough here. */
+    @Suppress("EfficientTextOverloads")
     private val widestTexts = Last { rows: List<GridRow> -> widest(rows) { mc.font.width(it) } }
 
-    /** The width of every column, with a space between them. A column without any text takes none. */
+    /**
+     * The width of every column, with a space between them. A column without any text takes none.
+     * Only runs when the texts changed because [itemWidths] keeps the last result. So the String overload of Font.width
+     * measures each text once and needs no cached FormattedCharSequence.
+     */
+    @Suppress("EfficientTextOverloads")
     private fun columnWidths(rows: List<List<String>>): List<Int> {
         if (rows.isEmpty()) return emptyList()
         val space = mc.font.width(" ")

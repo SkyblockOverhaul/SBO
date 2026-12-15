@@ -4,6 +4,9 @@ import net.sbo.mod.config.Category
 import net.sbo.mod.config.Option
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.diana.DropMessages
+import net.sbo.mod.settings.previews.MessageKind
+import net.sbo.mod.settings.previews.MessagePreview
+import net.sbo.mod.settings.previews.MessageProps
 
 object Drops : Category("Drops") {
     override val section = "Diana"
@@ -106,40 +109,46 @@ object Drops : Category("Drops") {
         }
     }
 
-    var customChimeraMessage by strings("") {
+    var customChimeraMessage: Array<String> by strings("") {
         this.template = "&6[SBO] &6&lRARE DROP! &dChimera! &b+{mf} ✯ Magic Find &b#{amount}"
         this.name = literal("Chimera")
+        this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customChimeraMessage)) }
         this.description = literal("{since}: inquisitor it took to drop the chim.")
     }
 
-    var customManticoreMessage by strings("") {
+    var customManticoreMessage: Array<String> by strings("") {
         this.template = "&6[SBO] &6&lRARE DROP! &6Manti-Core! &b+{mf} ✯ Magic Find &b#{amount}"
         this.name = literal("Manti-core")
+        this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customManticoreMessage)) }
         this.description = literal("{since}: manti it took to drop the core.")
     }
 
-    var customFatefulStingerMessage by strings("") {
+    var customFatefulStingerMessage: Array<String> by strings("") {
         this.template = "&6[SBO] &6&lRARE DROP! &dFateful Stinger! &b+{mf} ✯ Magic Find &b#{amount}"
         this.name = literal("Fateful Stinger")
+        this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customFatefulStingerMessage)) }
         this.description = literal("{since}: manti it took to drop the stinger.")
     }
 
-    var customBrainFoodMessage by strings("") {
+    var customBrainFoodMessage: Array<String> by strings("") {
         this.template = "&6[SBO] &6&lRARE DROP! &5Brain Food! &b+{mf} ✯ Magic Find &b#{amount}"
         this.name = literal("Brain Food")
+        this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customBrainFoodMessage)) }
         this.description = literal("{since}: sphinx it took to drop the food.")
     }
 
-    var customLootingMessage by strings("") {
+    var customLootingMessage: Array<String> by strings("") {
         this.template = "&6[SBO] &6&lRARE DROP! &dLooting 7! &b+{mf} ✯ Magic Find &b#{amount}"
         this.name = literal("Looting 7")
+        this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customLootingMessage)) }
         this.since = "0.8.0"
         this.description = literal("{since}: sphinx it took to drop the Looting 7 book.")
     }
 
-    var customShimmeringWoolMessage by strings("") {
+    var customShimmeringWoolMessage: Array<String> by strings("") {
         this.template = "&6[SBO] &6&lRARE DROP! &6Shimmering Wool! &b+{mf} ✯ Magic Find &b#{amount}"
         this.name = literal("Shimmering Wool")
+        this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customShimmeringWoolMessage)) }
         this.description = literal("{since}: kings it took to drop the wool.")
     }
 

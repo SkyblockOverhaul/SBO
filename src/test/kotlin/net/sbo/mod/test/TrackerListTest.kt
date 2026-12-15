@@ -57,7 +57,7 @@ class TrackerListTest {
 
     @Test
     fun wheelOnlyStopsHereWhenTheListIsTooLong() {
-        fun list(size: Int) = ScrollList().also { it.window((1..size).toList(), 10, "a") }
+        fun list(size: Int) = ScrollList().apply { window(items = (1..size).toList(), limit = 10, order = "a") }
         for (size in listOf(0, 10)) {
             assertFalse(list(size).scroll(-1.0, 10), "$size items")
             assertFalse(list(size).scroll(0.25, 10), "$size items")

@@ -96,6 +96,7 @@ WeaveUI, HM API and Render Chest are bundled with the SBO jar.
 | **Colors** | Own colors for closest guess, other guesses, sub guesses, start, mob and treasure burrows, rare mobs and other waypoints |
 | **Waypoint Look** | Dynamic or fixed opacity, text opacity, scale and shadow, times dug and a distance cutoff. Look Alike copies the SkyHanni look |
 | **Waypoints From Chat** | Creates waypoints from coordinates in chat (`x: 20, y: 60, z: 80`) |
+| **Kept Over Restarts** | Burrows, guesses and running chains are still there after restarting the game, until their 30 minutes are over |
 | **Hide Own Waypoints** | Hides waypoints from coordinates or rare mobs you sent yourself |
 
 ### Diana Warp
@@ -151,6 +152,8 @@ All trackers move with `/sboguis`.
 | **Receive Rare-Mob** | Creates waypoints when someone shares a rare mob, per mob |
 | **Scan World for Rare-Mob** | Creates waypoints for rare mobs in loaded chunks |
 | **Highlight Rare Mobs** | Glow on King, Manticore, Sphinx and Inquisitor, with a color per mob |
+| **Extra Highlight** | Big solid box and a line for your Harpies, Siamese Lynxes, rare mobs or every mob you dug out. With a preview for color, box, line widths and tracers |
+| **Fade Players Near Rare Mobs** | Makes other players see-through or hides them close to a rare mob |
 | **Lootshare Display** | Shows above rare mobs whether you hit them enough to lootshare |
 | **Lootshare Message** | Party message once you dealt enough damage to lootshare |
 | **Lootshare Party Overlay** | Lists who in your party sent the lootshare message |
@@ -203,6 +206,7 @@ Open it with `/sbopf`. Its settings are inside the party finder window.
 | **Assume Muted** | Sends mod messages only to yourself instead of party chat |
 | **Phoenix Announcer** | On-screen alert when you drop a Phoenix pet |
 | **Fast AOTV** | Uses the Aspect of the Void faster while you hold right click |
+| **Century Cake Reminders** | Chat message and toast on join and every hour while your Magic Find or Tracking cake is missing |
 | **Loadout Keybinds** | Keys to equip loadouts and change pages in the `/loadouts` menu |
 | **Achievements** | SBO achievements with a pause menu button (`/sboachievements`) |
 | **What's New** | New settings are listed at the top of the settings after an update. Disable All New Settings starts them off |

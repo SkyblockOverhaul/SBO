@@ -17,6 +17,7 @@ import java.util.EnumSet
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
 import kotlin.reflect.jvm.isAccessible
+import net.sbo.weaveui.core.dsl.NodeBuilder
 
 sealed interface ConfigElement
 
@@ -92,7 +93,10 @@ class Requirement internal constructor(val conditions: List<Condition>, val any:
     }
 }
 
-/** @property panel only opens its panel with the settings under it, there is nothing to click on its tile */
+/**
+ * @property panel only opens its panel with the settings under it, there is nothing to click on its tile
+ * @property preview drawn above the panel, also for the settings under it
+ */
 class Button(
     val title: String,
     val description: String,
@@ -100,6 +104,7 @@ class Button(
     val condition: () -> Boolean,
     val onClick: () -> Unit,
     val panel: Boolean = false,
+    val preview: (NodeBuilder.() -> Unit)? = null,
 ) : ConfigElement
 
 // The JSON keeps the layout ResourcefulConfig wrote (comments, version key), older files are converted by the config's migration
@@ -141,6 +146,9 @@ sealed class ConfigEntry<T>(
 
     /** From `under` in its builder: the title of the panel in its group it is an option of. */
     var under: String? = null
+        internal set
+
+    var preview: (NodeBuilder.() -> Unit)? = null
         internal set
 
     /** From `depends(...)`, `dependsOff(...)` and `dependsAny(...)` in the entry's builder. */

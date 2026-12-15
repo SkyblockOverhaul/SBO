@@ -25,7 +25,7 @@ fun ComponentScope.useFitScale(key: String): Fit {
     var scale by useStateLazy {
         val last = lastFits[key]
         val unknownScreen = doc.viewportWidth == 0f
-        if (last != null && (unknownScreen || (doc.viewportWidth == last.width && doc.viewportHeight == last.height))) last.scale else 1f
+        if (last != null && (unknownScreen || doc.viewportWidth == last.width && doc.viewportHeight == last.height)) last.scale else 1f
     }
     useInterval(100) {
         val box = ref.current?.box ?: return@useInterval
