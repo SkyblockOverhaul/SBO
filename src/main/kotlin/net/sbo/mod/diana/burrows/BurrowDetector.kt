@@ -57,6 +57,19 @@ object BurrowDetector {
         }
     }
 
+    internal fun chainExpirations(): List<Long> {
+        purgeExpiredChains()
+        return chainExpirations.toList()
+    }
+
+    internal fun restoreChains(expirations: List<Long>) {
+        chainExpirations.addAll(expirations)
+    }
+
+    internal fun restoreBurrow(burrow: Burrow) {
+        burrows[blockKey(burrow.pos)] = burrow
+    }
+
     private fun markRecentlyRemoved(pos: SboVec) {
         val key = blockKey(pos)
         recentlyRemoved[key] = System.nanoTime()
