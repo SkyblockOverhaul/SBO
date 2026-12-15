@@ -27,7 +27,7 @@ private fun currentFrame(): Frame? {
     val fadeOut = RareMobs.rareMobTitleFadeOutTime
     val length = fadeIn + stay + fadeOut + PAUSE_TICKS
     val ticks = System.nanoTime() / TICK_NS
-    val mob = RareMob.entries[((ticks / length) % RareMob.entries.size).toInt()]
+    val mob = RareMob.entries[(ticks / length % RareMob.entries.size).toInt()]
     val tick = (ticks % length).toInt()
     val alpha = when {
         tick < fadeIn -> tick / fadeIn.toFloat()
