@@ -53,8 +53,14 @@ fun ComponentScope.useSboScale(own: Float? = null) = useScreenScale(UiScale.reso
  * Puts the theme and the font on the body, so modals, tooltips and toasts follow them too, and applies the background
  * blur setting. window names the window for players' CSS (`body.sbo-window-<window>`). ownId and ownFont are a theme
  * and a font picked for this window, null uses the global one. Needs `sbo:ui/themes/themes.css` in the window's styles.
+ * showProblems = false leaves out the popup with the mistakes in the player's CSS, for what can't be clicked.
  */
-fun ComponentScope.useSboTheme(window: String, ownId: String? = null, ownFont: String? = null): SboThemes.Theme {
+fun ComponentScope.useSboTheme(
+    window: String,
+    ownId: String? = null,
+    ownFont: String? = null,
+    showProblems: Boolean = true
+): SboThemes.Theme {
     val id = ownId ?: Themes.theme
     val theme = useMemo(id) { SboThemes.find(id) }
     val font = SboFonts.resolve(ownFont)
@@ -63,7 +69,7 @@ fun ComponentScope.useSboTheme(window: String, ownId: String? = null, ownFont: S
     useBodyClass("sbo-window-$window")
     SboThemes.BASES.forEach { base -> useBodyClass("sbo-theme-$base", theme.base == base) }
     SboFonts.ALL.keys.forEach { fontId -> useBodyClass("sbo-font-$fontId", font == fontId) }
-    useThemeCss(theme)
+    useThemeCss(theme, showProblems)
     val document = useDocument()
     useEffect(theme) {
         val body = document.body
@@ -76,7 +82,7 @@ fun ComponentScope.useSboTheme(window: String, ownId: String? = null, ownFont: S
 }
 
 // The theme's CSS file and user.css after SBO's own CSS, user.css last; read again when one of them changes
-private fun ComponentScope.useThemeCss(theme: SboThemes.Theme) {
+private fun ComponentScope.useThemeCss(theme: SboThemes.Theme, showProblems: Boolean) {
     val user = SboThemes.userCss
     fun stamp() = listOfNotNull(theme.css, user).map { it.lastModified() to it.length() }
     val seen = useState(stamp())
@@ -88,7 +94,7 @@ private fun ComponentScope.useThemeCss(theme: SboThemes.Theme) {
     val userCss = useMemo(seen.value) { SboThemes.readCss(user) }
     val themeSheet = useStylesheet(themeCss, theme.css?.name ?: "theme.css")
     val userSheet = useStylesheet(userCss, user.name, order = 1)
-    cssProblems(listOfNotNull(themeSheet, userSheet).flatMap { it.problems }, themeCss to userCss)
+    if (showProblems) cssProblems(listOfNotNull(themeSheet, userSheet).flatMap { it.problems }, themeCss to userCss)
 }
 
 // The CSS whose mistakes were closed, so other windows don't show them again until a file changes

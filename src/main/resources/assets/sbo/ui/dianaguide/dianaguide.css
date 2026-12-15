@@ -388,6 +388,8 @@ body {
 .dg-mf-scope.only { color: var(--title); }
 .dg-mf-row.buy:hover { background-color: var(--card-hover); }
 .dg-mf-row .dg-buy { color: var(--title); }
+.dg-mf-row.cake-unknown .dg-name, .dg-mf-row.cake-unknown .dg-hint { color: var(--bad); }
+.dg-mf-row.cake-unknown .dg-chip { color: var(--bad); border-color: var(--bad-border); }
 
 /* ---- Hover breakdown: where a Magic Find number comes from ---- */
 .dg-bd { min-width: 110px; padding: 4px 6px; border-radius: 3px; background-color: var(--panel); border: 1px solid var(--border-hover); font-size: 7px; }

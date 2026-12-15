@@ -16,8 +16,6 @@ import net.sbo.weaveui.core.dsl.sortableList
 import net.sbo.weaveui.core.dsl.span
 import net.sbo.weaveui.core.dsl.tabs
 import net.sbo.weaveui.core.dsl.useToast
-import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.Component
 import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
@@ -41,6 +39,7 @@ import net.sbo.mod.utils.time.TimeUtil
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.guis.look.closeButton
 import net.sbo.mod.guis.ScreenBack
+import net.sbo.mod.utils.overlay.HudToast
 
 @SboModule
 object PartyFinderGui {
@@ -56,10 +55,7 @@ object PartyFinderGui {
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open() {
         if (!World.isInSkyblock()) {
-            SBO.toast(
-                Component.literal("SBO").withStyle(ChatFormatting.GOLD),
-                Component.literal("Join Skyblock before opening Party Finder!").withStyle(ChatFormatting.RED)
-            )
+            HudToast.show("Join Skyblock before opening Party Finder!", "error")
             return
         }
         ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Party Finder") }

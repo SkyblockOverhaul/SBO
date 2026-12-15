@@ -1,0 +1,24 @@
+/* Toasts in game (utils/overlay/HudToast.kt), same look as in the SBO windows: colors of the SBO Dark theme, themes.css
+   overrides them per theme. */
+body {
+    --popup: #111214;
+    --border: #3f4147;
+    --text: #f2f3f5;
+    --text-soft: #dbdee1;
+    --accent: #006efa;
+    --toast-success: #3ba55d;
+    --toast-warning: #faa61a;
+    --toast-error: #ed4245;
+    --weaveui-surface-3: var(--popup);
+    --weaveui-border-subtle: var(--border);
+    --weaveui-text: var(--text);
+    --weaveui-text-secondary: var(--text-soft);
+    --weaveui-accent: var(--accent);
+    --weaveui-success: var(--toast-success);
+    --weaveui-warning: var(--toast-warning);
+    --weaveui-danger: var(--toast-error);
+    color: var(--text);
+}
+
+/* No mouse input in game */
+.weaveui-toast-close { display: none; }

@@ -5,8 +5,6 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.serialization.json.Json
-import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.Component
 import net.sbo.mod.SBO
 import net.sbo.mod.guis.CloudSyncGui
 import net.sbo.mod.guis.ResetDataGui
@@ -44,6 +42,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.overlay.HudToast
 
 @SboModule
 object CloudSync {
@@ -180,7 +179,7 @@ object CloudSync {
     @Volatile var busy: String? = null
         private set
 
-    // Set by the open window, toasts go there instead of Minecraft's toasts
+    // Set by the open window, toasts go there instead of to HudToast
     @Volatile var toaster: ((kind: String, title: String, message: String) -> Unit)? = null
 
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
@@ -260,18 +259,7 @@ object CloudSync {
 
     private fun notify(kind: String, message: String) {
         toaster?.let { return it(kind, TITLE, message) }
-        val color = when (kind) {
-            "error" -> ChatFormatting.RED
-            "warning" -> ChatFormatting.YELLOW
-            "success" -> ChatFormatting.GREEN
-            else -> ChatFormatting.WHITE
-        }
-        SBO.mc.schedule {
-            SBO.toast(
-                Component.literal("SBO $TITLE").withStyle(ChatFormatting.GOLD),
-                Component.literal(message).withStyle(color)
-            )
-        }
+        HudToast.show(message, kind, "SBO $TITLE")
     }
 
     // Shows the question in the window, outside of it a toast points there
