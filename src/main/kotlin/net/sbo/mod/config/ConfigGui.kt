@@ -340,6 +340,7 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                 }
 
                 aside(className = "cfg-details") {
+                    (shown as? ConfigEntry<*>)?.preview?.let { it() }
                     scroll(className = "cfg-details-scroll weaveui-autohide") { details(config, shown, revision.value, ui) }
                 }
             }

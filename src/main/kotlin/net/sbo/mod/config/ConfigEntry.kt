@@ -17,6 +17,7 @@ import java.util.EnumSet
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
 import kotlin.reflect.jvm.isAccessible
+import net.sbo.weaveui.core.dsl.NodeBuilder
 
 sealed interface ConfigElement
 
@@ -141,6 +142,9 @@ sealed class ConfigEntry<T>(
 
     /** From `under` in its builder: the title of the panel in its group it is an option of. */
     var under: String? = null
+        internal set
+
+    var preview: (NodeBuilder.() -> Unit)? = null
         internal set
 
     /** From `depends(...)`, `dependsOff(...)` and `dependsAny(...)` in the entry's builder. */
