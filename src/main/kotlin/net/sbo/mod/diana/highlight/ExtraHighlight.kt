@@ -188,11 +188,11 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
         }
         // Not from the camera, third person would pick another mob
         val eyes = player.getEyePosition(partialTick)
-        boxes.filter { it.mob.seen }
+        boxes.asSequence().filter { it.mob.seen }
             .map { it.box to it.box.center.distanceToSqr(eyes) }
             .filter { (_, distance) -> distance > LINE_MIN_DISTANCE * LINE_MIN_DISTANCE }
             .sortedBy { (_, distance) -> distance }
-            .take(lines)
+            .take(lines).toList()
             .forEach { (box, _) ->
                 RenderUtils3D.drawLineFromCrosshair(context, box.center, ARGB.opaque(rgb), RareMobs.extraHighlightTracerWidth.toFloat())
             }
