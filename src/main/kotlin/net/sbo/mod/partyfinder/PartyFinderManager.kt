@@ -310,8 +310,9 @@ object PartyFinderManager {
             onHypixelGroupJoin(join.copy(player = TextUtil.getPlayerName(join.player)))
         }
 
+        // The invite is one message with a line break after the dash line, DOTALL lets the name group cross it
         Register.onChatMessageCancelable(
-            Pattern.compile("^§9§m(.*?) §ehas invited you to join their party!(.*?)$")
+            Pattern.compile("^§9§m(.*?) §ehas invited you to join their party!(.*?)$", Pattern.DOTALL)
         ) { _, matchResult ->
             val playername = TextUtil.getPlayerName(matchResult.group(1) ?: "")
             if (TextUtil.isPlayerName(playername) && playersSentRequest.containsKey(playername)) {
