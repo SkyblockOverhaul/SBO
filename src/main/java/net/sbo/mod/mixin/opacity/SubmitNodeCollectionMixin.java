@@ -43,6 +43,7 @@ final class SubmitNodeCollectionMixin {
 
     // Full descriptor, Fabric API adds an overload
     @WrapMethod(
+            require = 0,
             //#if MC > 26.2
             //$$ method = "submitItem(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/item/ItemDisplayContext;III[ILnet/minecraft/client/resources/model/geometry/ItemQuads;Lnet/minecraft/client/renderer/item/ItemStackRenderState$FoilType;)V"
             //#else

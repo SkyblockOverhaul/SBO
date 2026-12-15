@@ -29,10 +29,12 @@ public final class MixinHealth {
             "PlayerTabOverlayMixin", Map.of("sbo$addCustomizer", "Customizers in the tab list"),
             "HiddenPlayerMixin", Map.of("sbo$hidePlayer", "Player opacity near rare mobs"),
             "PlayerOpacityStateMixin", Map.of("sbo$extractOpacity", "Player opacity near rare mobs"),
+            "LivingEntityRendererMixin", Map.of("sbo$fadePlayer", "Player opacity near rare mobs"),
             "SubmitNodeCollectionMixin", Map.of(
                     "sbo$skipFadedGlint", "Player opacity near rare mobs",
                     "sbo$fadeModelType", "Player opacity near rare mobs",
-                    "sbo$fadeModelTint", "Player opacity near rare mobs"));
+                    "sbo$fadeModelTint", "Player opacity near rare mobs",
+                    "sbo$fadeItem", "Player opacity near rare mobs"));
 
     private static final @NonNull List<FailedHook> FAILED = new CopyOnWriteArrayList<>();
 
@@ -69,6 +71,7 @@ public final class MixinHealth {
                 "net.minecraft.client.gui.components.ChatComponent",
                 "net.minecraft.client.renderer.entity.EntityRenderer",
                 "net.minecraft.client.renderer.entity.player.AvatarRenderer",
+                "net.minecraft.client.renderer.entity.LivingEntityRenderer",
                 "net.minecraft.client.gui.components.PlayerTabOverlay",
                 "net.minecraft.client.renderer.SubmitNodeCollection");
     }
