@@ -55,7 +55,7 @@ object Tools : Category("Tools") {
         }
     }
 
-    var cakeReminder by boolean(true) {
+    var cakeReminder by boolean(false) {
         this.name = literal("Century Cake Reminder")
         this.since = "0.8.1"
         this.description = literal("Reminds you in chat and with a toast when your Magic Find or Tracking Century Cake ran out.")
@@ -71,7 +71,7 @@ object Tools : Category("Tools") {
     var cakeReminderHourly by boolean(true) {
         this.name = literal("Hourly")
         depends(::cakeReminder)
-        this.description = literal("Reminds you every hour while the cake has run out.")
+        this.description = literal("Reminds you when a cake runs out and then every hour until you eat a new one.")
     }
 
     init {

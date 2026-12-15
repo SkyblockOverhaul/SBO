@@ -2,6 +2,7 @@ package net.sbo.mod.diana.guide
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
+import net.sbo.mod.partyfinder.OwnStats
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboModule
@@ -32,16 +33,33 @@ internal object CenturyCakes {
 
     private val saved by lazy { ProfileSaved("century-cakes.json", serializer<Map<String, CakeRead>>(), "Century Cakes") }
 
+    /** Cakes eaten before Hypixel named the profile, they are saved once it did. */
+    private var early: Map<String, CakeRead> = emptyMap()
+
     fun init() {
         Register.onChatMessage(EATEN, noFormatting = true) { _, match ->
             if (HypixelModApi.isAlpha) return@onChatMessage
             val (stat, hours) = eaten(match.value) ?: return@onChatMessage
-            saved.set(saved.get().orEmpty() + (stat to CakeRead(TimeUtil.currentTimeMillis(), hours)))
+            val cake = stat to CakeRead(TimeUtil.currentTimeMillis(), hours)
+            if (OwnStats.profileId() != null) return@onChatMessage save(mapOf(cake))
+            if (early.isEmpty()) saveEarlyOnceNamed()
+            early += cake
+        }
+    }
+
+    private fun save(cakes: Map<String, CakeRead>) = saved.set(saved.get().orEmpty() + cakes)
+
+    private fun saveEarlyOnceNamed() {
+        Register.onTick(20) { unregister ->
+            if (OwnStats.profileId() == null) return@onTick
+            save(early)
+            early = emptyMap()
+            unregister()
         }
     }
 
     /** The last cake for a stat like "Magic Find". Null when SBO never saw one being eaten. */
-    fun find(stat: String): CakeRead? = saved.get()?.get(stat)
+    fun find(stat: String): CakeRead? = early[stat] ?: saved.get()?.get(stat)
 
     /** The stat without its symbol and the hours of a cake message without color codes. Null for any other message. */
     internal fun eaten(message: String): Pair<String, Int>? {

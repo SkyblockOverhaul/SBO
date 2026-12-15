@@ -14,21 +14,44 @@ import net.sbo.mod.utils.overlay.HudToast
 import net.sbo.mod.utils.time.TimeUtil
 
 /**
- * When the next cake reminder may come. One on the join and then one per hour, never two close together.
+ * When the next cake reminder may come: on the join, when a cake runs out and then once per hour.
  */
 internal class CakeReminderTimer {
     /** The last reminder. The first join counts too, so an hour passes before the first hourly one. */
     private var hourFrom: Long? = null
     private var shownAt: Long? = null
+    /** Cakes that ended until then had their turn. */
+    private var endsSeenUntil: Long? = null
+    private var profile: String? = null
+
+    /** Every SkyBlock [profile] has its own cakes, so another one starts over. Returns whether it is another one. */
+    fun switchTo(profile: String): Boolean {
+        val switched = this.profile != null && this.profile != profile
+        this.profile = profile
+        if (switched) {
+            hourFrom = null
+            shownAt = null
+            endsSeenUntil = null
+        }
+        return switched
+    }
 
     /**
      * @param join a reminder on the join is wanted now
-     * @param hourly an hourly reminder is wanted now
+     * @param hourly the reminders when a cake runs out and every hour after that are on
+     * @param ends when each known cake ends or ended
      */
-    fun due(now: Long, join: Boolean, hourly: Boolean): Boolean {
+    fun due(now: Long, join: Boolean, hourly: Boolean, ends: List<Long>): Boolean {
         val from = hourFrom ?: now.also { hourFrom = it }
+        val seenUntil = endsSeenUntil ?: now.also { endsSeenUntil = it }
         val shown = shownAt
-        val due = join && (shown == null || now - shown >= REJOIN_GAP_MS) || hourly && now - from >= HOUR_MS
+        val ranOut = ends.any { it <= now }
+        // Cakes eaten one after the other also end one after the other, they get one reminder together
+        val anotherEndsSoon = ends.any { it > now && it - now <= TOGETHER_MS }
+        val justRanOut = !anotherEndsSoon && ends.any { it > seenUntil && it <= now }
+        val due = join && (shown == null || now - shown >= REJOIN_GAP_MS) ||
+            hourly && (justRanOut || ranOut && now - from >= HOUR_MS)
+        if (due || !anotherEndsSoon) endsSeenUntil = now
         if (due) {
             hourFrom = now
             shownAt = now
@@ -40,12 +63,13 @@ internal class CakeReminderTimer {
         private const val HOUR_MS = 3_600_000L
         /** A quick rejoin after a disconnect shows no second reminder. */
         private const val REJOIN_GAP_MS = 10 * 60_000L
+        private const val TOGETHER_MS = 60_000L
     }
 }
 
 /**
  * Reminds the player in chat and with a toast when the Magic Find or Tracking Century Cake ran out: once per connection
- * on the SkyBlock join and then every hour. A cake SBO never saw being eaten is only mentioned on the join, because the player
+ * on the SkyBlock join, when one runs out and then every hour. A cake SBO never saw being eaten is only mentioned on the join, because the player
  * may not use cakes at all. Does nothing on the Alpha Network.
  */
 @SboModule
@@ -69,17 +93,26 @@ object CakeReminder {
         joined = true
     }
 
+    /** While the reminder is off nothing is checked. Turning it on counts like a join. */
     private fun check() {
+        if (!Tools.cakeReminder) {
+            joined = true
+            readyChecks = 0
+            return
+        }
         if (!ready()) {
             readyChecks = 0
             return
         }
         if (++readyChecks < READY_CHECKS) return
+        // Another profile or account counts like a join
+        if (timer.switchTo("${OwnStats.uuid()}:${OwnStats.profileId()}")) joined = true
         val now = TimeUtil.currentTimeMillis()
-        val unknown = STATS.filter { CenturyCakes.find(it) == null }
-        val ranOut = STATS.filter { stat -> CenturyCakes.find(stat)?.let { it.endsAt <= now } == true }
+        val ends = STATS.associateWith { CenturyCakes.find(it)?.endsAt }
+        val unknown = STATS.filter { ends[it] == null }
+        val ranOut = STATS.filter { stat -> ends[stat]?.let { it <= now } == true }
         val missing = unknown.isNotEmpty() || ranOut.isNotEmpty()
-        val due = timer.due(now, joined && missing && Tools.cakeReminderOnJoin, ranOut.isNotEmpty() && Tools.cakeReminderHourly)
+        val due = timer.due(now, joined && missing && Tools.cakeReminderOnJoin, Tools.cakeReminderHourly, ends.values.filterNotNull())
         joined = false
         if (due) remind(ranOut, unknown)
     }

@@ -27,6 +27,7 @@ internal class ToastQueue {
 
     /** The waiting toasts there is room for, oldest first. They count as on screen from [now] on. */
     fun start(now: Long): List<ToastMessage> {
+        if (waiting.isEmpty()) return emptyList()
         shown.removeAll { it.until <= now }
         return List(minOf(waiting.size, MAX_SHOWN - shown.size)) {
             waiting.removeFirst().also { toast -> shown += Shown(toast, now + toast.durationMs) }
@@ -35,6 +36,7 @@ internal class ToastQueue {
 
     /** Toasts that were not on screen for their whole time wait again, before the others. */
     fun hold(now: Long) {
+        if (shown.isEmpty()) return
         waiting.addAll(0, shown.filter { it.until > now }.map { it.toast })
         shown.clear()
     }
@@ -47,7 +49,9 @@ internal class ToastQueue {
 
 /**
  * The toasts of the SBO windows, shown in game: bottom right above the HUD and open menus, in the player's SBO theme,
- * font and window size. SBO's own windows use `useToast`. While Minecraft loads a texture pack the toasts wait.
+ * font and window size. SBO's own windows use `useToast`. While Minecraft loads a texture pack
+ * or the HUD is hidden with F1 the toasts wait, also outside a world, so a player who is AFK on the title screen sees
+ * them after the next join.
  */
 object HudToast {
     /** Like Minecraft's toasts. */
@@ -83,7 +87,7 @@ object HudToast {
     @SboEvent
     fun onRender(event: RenderEvent) {
         val now = now()
-        if (mc.gui.overlay() != null) return hold(now)
+        if (mc.gui.overlay() != null || mc.level == null || mc.gui.hud.isHidden()) return hold(now)
         start(now)
         val hud = hud ?: return
         if (now >= drawUntil) return close()
