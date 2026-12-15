@@ -1,6 +1,5 @@
 package net.sbo.mod.diana.guide.menus
 
-import java.nio.file.Files
 import java.util.regex.Pattern
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -142,7 +141,7 @@ internal object PetReader {
 
     fun register() {
         val sbo = FabricLoader.getInstance().gameDir.resolve(".sbo")
-        OLD_SUMMONED_FILES.forEach { runCatching { Files.deleteIfExists(sbo.resolve(it)) } }
+        OLD_SUMMONED_FILES.forEach { sbo.resolve(it).toFile().delete() }
         Register.onChatMessage(SUMMONED) { _, match -> summoned(match.groupValues[1]) }
         Register.onChatMessageCancelable(AUTOPET) { _, match ->
             summoned(match.group(1))

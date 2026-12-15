@@ -17,11 +17,12 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.ProfileData
 import net.sbo.mod.utils.data.cloud.CloudSync
 import net.sbo.mod.utils.events.Register
-import net.sbo.mod.utils.game.ScoreBoard
-import net.sbo.mod.utils.game.TabList
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
+import net.sbo.mod.utils.game.ScoreBoard
+import net.sbo.mod.utils.game.TabList
 
 /** The player's own stats per party target, for "can I join?". They come from PlayerStatsCache, every category in one request. */
 @SboModule
@@ -35,19 +36,24 @@ object OwnStats {
     private val sideProfileMark = Regex("[Ⓑ☀]")
     /** How long SBO waits for the tab list to name the profile before it goes by the sidebar title. */
     private const val PROFILE_KIND_WAIT_TICKS = 20 * 10
+    /** The two lines after the answer to /profileid. The last one ends with "[NO DASHES]". */
+    private val suggestLineRegex = Pattern.compile("^CLICK THIS TO SUGGEST IT IN CHAT.*$")
+    /** How long SBO waits after a server change or a profile switch for Hypixel to send the gray "Profile ID" line itself. */
+    private const val PROFILE_ID_WAIT_TICKS = 20 * 5
     /** How long SBO waits after a server change for the location packet that says it is on SkyBlock. */
     private const val SKYBLOCK_WAIT_TICKS = 20 * 10
-    /** Hypixel needs a moment after a server change before it answers /profileid. */
-    private const val MIN_DELAY_TICKS = 20 * 3
-    /** The most SBO waits for the answer to its own /profileid. It is hidden until its last line came, or until then. */
+    /** The most SBO waits for the answer to its own /profileid. Until then its yellow lines are hidden. */
     private const val HIDE_ANSWER_NANOS = 10_000_000_000L
     /**
-     * A "Profile ID" line came since SBO last saw the player outside SkyBlock. Players with more than one profile get
-     * Hypixel's gray line on every join, players with one profile never do, so only then SBO asks with /profileid.
+     * A "Profile ID" line came since SBO last saw the player outside SkyBlock or since the last profile switch.
+     * Players with more than one profile get Hypixel's gray line on every server change. Players with one profile
+     * never get it. Only then SBO asks with /profileid.
      */
-    private var profileIDRecieved = false
-    /** Counts the server changes, so only the check of the newest one still runs. */
+    private var profileIdReceived = false
+    /** Counts the checks. Only the newest one may still send /profileid. */
     private var checkToken = 0
+    /** Until when the yellow answer to SBO's own /profileid is hidden. Null while SBO waits for no answer. */
+    private var hideAnswerUntil: Long? = null
 
     // The profile Hypixel named after the last join or switch, null before the first one
     private var profileId: String? = null
@@ -64,50 +70,70 @@ object OwnStats {
         // after a while, so the mod sends the profile ID to the SBO server, which then knows about the switch right away.
         Register.onChatMessage(profileNameRegex, noFormatting = true) { _, match ->
             profileName = match.groupValues[1]
+            if (match.value.startsWith("Your profile was changed to")) {
+                profileIdReceived = false
+                checkProfileId()
+            }
         }
-        // The ID is read from every "Profile ID" line. The yellow answer to SBO's own /profileid and its two
-        // "CLICK THIS TO SUGGEST IT IN CHAT" lines are hidden, so the player does not notice the request.
         Register.onChatMessageCancelable(profileIdRegex.toPattern(), noFormatting = true) { message, matcher ->
-            onProfileId(matcher.group(1))   // always read, whatever its colour
+            profileIdReceived = true
+            onProfileId(matcher.group(1))
             !isOwnAnswer(message)
         }
-        Register.onChatMessageCancelable(Pattern.compile("^CLICK THIS TO SUGGEST IT IN CHAT.*$"), noFormatting = true) { message, _ ->
+        Register.onChatMessageCancelable(suggestLineRegex, noFormatting = true) { message, _ ->
             val hide = isOwnAnswer(message)
-            // The [NO DASHES] line is the last one of the answer, from here on nothing is hidden any more
-            if (hide && message.string.contains("NO DASHES")) requestedAt = null
+            if (hide && message.string.contains("NO DASHES")) hideAnswerUntil = null
             !hide
         }
     }
 
-    /** The yellow lines Hypixel answers SBO's /profileid with. Its own gray join message does not start with §e. */
+    /**
+     * The yellow lines Hypixel answers SBO's own /profileid with. They are read like the gray line and hidden, so the
+     * player does not notice the request. The gray line Hypixel sends by itself is never hidden.
+     */
     private fun isOwnAnswer(message: Component): Boolean {
-        val sentAt = requestedAt ?: return false
-        return System.nanoTime() - sentAt < HIDE_ANSWER_NANOS && message.formattedString().startsWith("§e")
+        val until = hideAnswerUntil ?: return false
+        return System.nanoTime() < until && message.formattedString().replace("§r", "").startsWith("§e")
     }
 
-    /** After every server change: once on SkyBlock, ask for the profile ID. The handlers in [init] read and hide the answer. */
     @SboEvent
-    fun onWorldChange(event: WorldChangeEvent) {
-        // Several world changes can follow each other (island warp, lobby swap). A newer one replaces the waiting
-        // request, so /profileid goes out once per server change and not once per world change.
-        val token = ++requestToken
+    fun onWorldChange(event: WorldChangeEvent) = checkProfileId()
+
+    @SboEvent
+    fun onDisconnect(event: DisconnectEvent) {
+        profileIdReceived = false
+        checkToken++
+        hideAnswerUntil = null
+    }
+
+    /**
+     * Sends /profileid once when Hypixel did not name the profile by itself. It waits a few seconds for the gray line.
+     * Off SkyBlock it sends nothing and forgets the last line, so the next SkyBlock join checks again.
+     * A newer check replaces a waiting one. Island warps and lobby swaps send at most one /profileid.
+     */
+    private fun checkProfileId() {
+        val token = ++checkToken
         var waited = 0
         Register.onTick(5) { unregister ->
-            if (token != requestToken) {
-                unregister()
-                return@onTick
-            }
             waited += 5
             when {
-                waited < MIN_DELAY_TICKS -> Unit
+                token != checkToken -> unregister()
+                waited < PROFILE_ID_WAIT_TICKS -> Unit
                 HypixelModApi.isOnSkyblock -> {
-                    requestedAt = System.nanoTime()
-                    Chat.command("profileid")
+                    if (!profileIdReceived) requestProfileId()
                     unregister()
                 }
-                waited >= SKYBLOCK_WAIT_TICKS -> unregister()
+                waited >= SKYBLOCK_WAIT_TICKS -> {
+                    profileIdReceived = false
+                    unregister()
+                }
             }
         }
+    }
+
+    private fun requestProfileId() {
+        hideAnswerUntil = System.nanoTime() + HIDE_ANSWER_NANOS
+        Chat.command("profileid")
     }
 
     private fun onProfileId(id: String) {
