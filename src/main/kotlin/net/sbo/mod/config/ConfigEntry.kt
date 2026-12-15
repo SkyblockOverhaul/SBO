@@ -93,7 +93,10 @@ class Requirement internal constructor(val conditions: List<Condition>, val any:
     }
 }
 
-/** @property panel only opens its panel with the settings under it, there is nothing to click on its tile */
+/**
+ * @property panel only opens its panel with the settings under it, there is nothing to click on its tile
+ * @property preview drawn above the panel, also for the settings under it
+ */
 class Button(
     val title: String,
     val description: String,
@@ -101,6 +104,7 @@ class Button(
     val condition: () -> Boolean,
     val onClick: () -> Unit,
     val panel: Boolean = false,
+    val preview: (NodeBuilder.() -> Unit)? = null,
 ) : ConfigElement
 
 // The JSON keeps the layout ResourcefulConfig wrote (comments, version key), older files are converted by the config's migration

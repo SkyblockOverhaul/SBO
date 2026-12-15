@@ -15,14 +15,13 @@ import net.sbo.mod.settings.categories.General
 import net.sbo.mod.settings.categories.Performance
 import net.sbo.mod.settings.categories.Privacy
 import net.sbo.mod.settings.categories.RareMobs
-import net.sbo.mod.settings.categories.Spade
 import net.sbo.mod.settings.categories.Tools
 import net.sbo.mod.settings.categories.Trackers
 import java.nio.file.Files
 
 // Moves the values of an older config.jsonc to where the settings are now, before the categories load it
 internal object SettingsMigration {
-    const val VERSION = 8
+    const val VERSION = 9
 
     fun migrate(json: JsonObject) {
         val version = (json.get(Config.VERSION_KEY) as? JsonPrimitive)?.takeIf { it.isNumber }?.asInt ?: 0
@@ -34,6 +33,23 @@ internal object SettingsMigration {
         if (version < 6) toV6(json)
         if (version < 7) toV7(json)
         if (version < 8) toV8(json)
+        if (version < 9) toV9(json)
+    }
+
+    /**
+     * The Spade category is gone, its settings are in Burrows now: Spade Guess and Find Max Chains under Guesses, the
+     * others under Spade. A switched off group of Spade would switch off a whole group of Burrows, so its settings are
+     * switched off one by one instead.
+     */
+    private fun toV9(json: JsonObject) {
+        val disabled = (json.get(SPADE) as? JsonObject)?.get(Category.DISABLED_SUBS_KEY) as? JsonArray
+        move(json, SPADE, Burrows.id, SPADE_SETTINGS)
+        val burrows = json.get(Burrows.id) as? JsonObject ?: JsonObject().also { json.add(Burrows.id, it) }
+        if (disabled != null && JsonPrimitive("Spade Guess") in disabled) {
+            listOf("spadeGuess", "lookForMaxChains", "muteBuggedSpadeSounds").forEach { burrows.addProperty(it, false) }
+        }
+        if (disabled != null && JsonPrimitive("Titles") in disabled) burrows.addProperty("spadeTitles", false)
+        json.remove(SPADE)
     }
 
     /**
@@ -85,7 +101,7 @@ internal object SettingsMigration {
         REMOVED.forEach(json::remove)
         (json.get(Burrows.id) as? JsonObject)?.remove("curveSpadeGuess")
         addSwitch(json, ChatSettings, "partyCommands", COMMANDS)
-        addSwitch(json, Spade, "spadeTitles", listOf("showTitleWhenChainEnds", "showTitleWhenFailure"))
+        addSwitch(json, Burrows, "spadeTitles", listOf("showTitleWhenChainEnds", "showTitleWhenFailure"), at = SPADE)
         addSwitch(json, Drops, "dropAnnouncer", listOf("lootAnnouncerChat", "lootAnnouncerScreen", "lootAnnouncerParty"))
         addSwitch(json, RareMobs, "cocoonAlert", listOf("announceCocoon", "cocoonTitle"))
         addSwitch(json, Burrows, "waypointLines", listOf("guessAndBurrowLine", "inqLine"))
@@ -130,15 +146,21 @@ internal object SettingsMigration {
     /**
      * Sets the new [switch] of [category] on when one of the on/off settings [children] is on, a missing one with its
      * default. Left alone when the category is missing: then every child has its default and so does the switch.
+     * [at] is the id the values are saved under when the settings are no longer in [category] there.
      */
-    private fun addSwitch(json: JsonObject, category: Category, switch: String, children: List<String>) {
-        val values = json.get(category.id) as? JsonObject ?: return
+    private fun addSwitch(json: JsonObject, category: Category, switch: String, children: List<String>, at: String = category.id) {
+        val values = json.get(at) as? JsonObject ?: return
         if (values.has(switch)) return
         val defaults = category.entries.filterIsInstance<BooleanEntry>().associate { it.id to it.default }
         values.addProperty(switch, children.any { values.boolean(it) ?: defaults[it] ?: false })
     }
 
     private const val WAYPOINTS = "Waypoints"
+    private const val SPADE = "Spade"
+    private val SPADE_SETTINGS = listOf(
+        "spadeGuess", "lookForMaxChains", "LookForMaxChainsColor", "muteBuggedSpadeSounds", "spadeTitles",
+        "showTitleWhenChainEnds", "chainEndTitleDistance", "showTitleWhenFailure",
+    )
     private const val KEYBINDS = "Keybinds"
     private const val PARTY_COMMANDS = "Party Commands"
     private val REMOVED = listOf(WAYPOINTS, PARTY_COMMANDS)
@@ -152,10 +174,7 @@ internal object SettingsMigration {
     private data class Move(val from: String, val to: String, val ids: List<String>)
 
     private val MOVES = listOf(
-        Move(Burrows.id, Spade.id, listOf(
-            "spadeGuess", "lookForMaxChains", "LookForMaxChainsColor", "muteBuggedSpadeSounds", "spadeTitles",
-            "showTitleWhenChainEnds", "chainEndTitleDistance", "showTitleWhenFailure",
-        )),
+        Move(Burrows.id, SPADE, SPADE_SETTINGS),
         Move(WAYPOINTS, Burrows.id, listOf(
             "waypointLines", "dianaLineWidth", "guessAndBurrowLine", "inqLine", "drawOptimalOrderLines", "OptimalOrderLineColor",
             "showBeaconBeam", "beamDistance", "lookAlike", "dynamicWaypointOpacity", "waypointOpacity", "waypointText",
@@ -178,8 +197,8 @@ internal object SettingsMigration {
 
     private val GROUP_MOVES = listOf(
         GroupMove(Burrows.id, "Burrow Detection", Burrows.id, "Guesses"),
-        GroupMove(Burrows.id, "Spade", Spade.id, "Spade Guess"),
-        GroupMove(Burrows.id, "Burrow Waypoint Customization", Spade.id, "Titles"),
+        GroupMove(Burrows.id, "Spade", SPADE, "Spade Guess"),
+        GroupMove(Burrows.id, "Burrow Waypoint Customization", SPADE, "Titles"),
         GroupMove(WAYPOINTS, "Lines", Burrows.id, "Waypoints"),
         GroupMove(WAYPOINTS, "Beacon Beam", Burrows.id, "Waypoints"),
         GroupMove(WAYPOINTS, "Waypoint Look", Burrows.id, "Waypoint Look"),

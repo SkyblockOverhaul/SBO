@@ -88,10 +88,10 @@ open class EntriesBuilder {
 
     /**
      * A feature that only opens a panel: a tile with [title] and no control, its panel shows [description] and the
-     * settings with `under` set to [title].
+     * settings with `under` set to [title]. A [preview] is drawn above the panel.
      */
-    fun panel(title: String, description: String) {
-        add(Button(title, description, null, { true }, {}, panel = true))
+    fun panel(title: String, description: String, preview: (NodeBuilder.() -> Unit)? = null) {
+        add(Button(title, description, null, { true }, {}, panel = true, preview = preview))
     }
 
     fun sub(builder: SubBuilder.() -> Unit) {
@@ -169,7 +169,10 @@ open class TypeBuilder(val id: String) {
     /** The title of a [panel] in the same group. The setting is then an option in that panel. */
     var under: String? = null
 
-    /** Drawn in the settings screen above the panel of the setting. */
+    /**
+     * Drawn in the settings screen above the panel of the setting. The options of the setting show it too. Several
+     * settings can share one preview.
+     */
     var preview: (NodeBuilder.() -> Unit)? = null
 
     /**

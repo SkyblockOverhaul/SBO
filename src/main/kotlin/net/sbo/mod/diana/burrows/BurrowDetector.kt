@@ -23,7 +23,6 @@ import java.util.concurrent.TimeUnit
 import net.minecraft.core.particles.ParticleTypes as MCParticleTypes
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.events.annotations.SboModule
-import net.sbo.mod.settings.categories.Spade
 
 @SboModule
 object BurrowDetector {
@@ -164,8 +163,8 @@ object BurrowDetector {
             lastDugOutBurrowPos = DianaEvents.lastWaypointClicked ?: SboVec.ZERO
             refreshBurrows(deathOriginating = false, expectedTimesDug = 2)
 
-            val anyClose = WaypointManager.getAllGuessesAndBurrows().any { it.distanceToPlayer < Spade.chainEndTitleDistance }
-            if (Spade.showTitleWhenChainEnds && !anyClose) requestSpade("chain")
+            val anyClose = WaypointManager.getAllGuessesAndBurrows().any { it.distanceToPlayer < Burrows.chainEndTitleDistance }
+            if (Burrows.showTitleWhenChainEnds && !anyClose) requestSpade("chain")
             true
         }
 
@@ -286,7 +285,7 @@ object BurrowDetector {
         return "Mob" // assume mob if not a known treasure drop
     }
 
-    private fun canShowUseSpade() = Spade.spadeGuess && DianaState.hasSpade && World.isInHub()
+    private fun canShowUseSpade() = Burrows.spadeGuess && DianaState.hasSpade && World.isInHub()
 
     fun requestSpade(reason: String) {
         if (!canShowUseSpade()) return

@@ -2,6 +2,13 @@ package net.sbo.mod.settings.categories
 
 import java.awt.Color
 import net.sbo.mod.config.Category
+import net.sbo.mod.settings.previews.MessageKind
+import net.sbo.mod.settings.previews.MessagePreview
+import net.sbo.mod.settings.previews.MessageProps
+import net.sbo.mod.settings.previews.FadePlayersPreview
+import net.sbo.mod.settings.previews.LynxGlowPreview
+import net.sbo.mod.settings.previews.RareMobGlowPreview
+import net.sbo.mod.settings.previews.SpawnTitlePreview
 import net.sbo.mod.config.Option
 import net.sbo.mod.diana.DropMessages
 import net.sbo.mod.diana.highlight.ExtraHighlightMob
@@ -98,6 +105,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var HighlightRareMobs by boolean(true) {
         this.name = literal("Highlight Rare Mobs")
+        this.preview = { RareMobGlowPreview() }
         this.description = literal("Highlights rare mobs (King, Manti, Sphinx, Inq) with a glowing effect.")
     }
 
@@ -139,6 +147,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var highlightLynx by boolean(true) {
         this.name = literal("Highlight Siamese Lynx")
+        this.preview = { LynxGlowPreview() }
         this.since = "0.8.1"
         this.description = literal("Highlights the Siamese Lynx you can hit right now with a glowing effect. It is the cat with the angry particles, and it changes after every hit.")
     }
@@ -226,6 +235,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var fadePlayersNearRareMobs by boolean(false) {
         this.name = literal("Fade Players Near Rare Mobs")
+        this.preview = { FadePlayersPreview() }
         this.since = "0.8.1"
         this.description = literal("Makes other players see-through while they stand close to a rare mob. (King, Manti, Sphinx, Inq)")
     }
@@ -261,6 +271,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var lootshareMessage by boolean(true) {
         this.name = literal("Lootshare Message")
+        this.preview = { MessagePreview(MessageProps(MessageKind.LOOTSHARE, ::lootshareText)) }
         this.description = literal("Sends a party chat message once you dealt enough damage to lootshare a rare mob.")
     }
 
@@ -270,8 +281,9 @@ object RareMobs : Category("Rare Mobs") {
         this.since = "0.8.1-beta.5"
     }
 
-    var lootshareText by strings(LootshareDisplay.DEFAULT_TEXT) {
+    var lootshareText: Array<String> by strings(LootshareDisplay.DEFAULT_TEXT) {
         this.name = literal("Text")
+        this.preview = { MessagePreview(MessageProps(MessageKind.LOOTSHARE, ::lootshareText)) }
         this.since = "0.7.2-beta.2"
         this.description = literal("The lootshare party message, \"${LootshareDisplay.DEFAULT_TEXT}\" when empty. Use {mob} for the mob's name. Colors can be used with & and a color code (stripped when sending to party). ${LootshareDisplay.MARKER} is added at the end, so SBO users in your party see you lootshared.")
         depends(::lootshareMessage)
@@ -345,6 +357,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var rareMobSpawnTitle by boolean(true) {
         this.name = literal("Spawn Title")
+        this.preview = { SpawnTitlePreview() }
         this.description = literal("Shows a title when a rare mob spawns: yours, or a shared one picked in Receive Rare Mobs. The spawn sound plays either way.")
     }
 
@@ -378,23 +391,27 @@ object RareMobs : Category("Rare Mobs") {
         }
     }
 
-    var announceInqText by strings("") {
+    var announceInqText: Array<String> by strings("") {
         this.name = literal("Inquisitor")
+        this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceInqText)) }
         this.description = literal("Sends a text on Inq spawn.")
     }
 
-    var announceMantiText by strings("") {
+    var announceMantiText: Array<String> by strings("") {
         this.name = literal("Manticore")
+        this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceMantiText)) }
         this.description = literal("Sends a text on Manti spawn.")
     }
 
-    var announceKingText by strings("") {
+    var announceKingText: Array<String> by strings("") {
         this.name = literal("King Minos")
+        this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceKingText)) }
         this.description = literal("Sends a text on King spawn.")
     }
 
-    var announceSphinxText by strings("") {
+    var announceSphinxText: Array<String> by strings("") {
         this.name = literal("Sphinx")
+        this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceSphinxText)) }
         this.description = literal("Sends a text on Sphinx spawn.")
     }
 
