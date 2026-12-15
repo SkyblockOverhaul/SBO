@@ -41,10 +41,13 @@ object OwnStats {
     private const val MIN_DELAY_TICKS = 20 * 3
     /** The most SBO waits for the answer to its own /profileid. It is hidden until its last line came, or until then. */
     private const val HIDE_ANSWER_NANOS = 10_000_000_000L
-    /** When SBO sent its own /profileid, null while no answer is expected. */
-    private var requestedAt: Long? = null
-    /** Counts the server changes, so only the newest one still asks for the profile ID. */
-    private var requestToken = 0
+    /**
+     * A "Profile ID" line came since SBO last saw the player outside SkyBlock. Players with more than one profile get
+     * Hypixel's gray line on every join, players with one profile never do, so only then SBO asks with /profileid.
+     */
+    private var profileIDRecieved = false
+    /** Counts the server changes, so only the check of the newest one still runs. */
+    private var checkToken = 0
 
     // The profile Hypixel named after the last join or switch, null before the first one
     private var profileId: String? = null
