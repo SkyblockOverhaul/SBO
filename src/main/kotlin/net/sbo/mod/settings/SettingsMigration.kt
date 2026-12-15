@@ -39,14 +39,21 @@ internal object SettingsMigration {
     /**
      * The Spade category is gone, its settings are in Burrows now: Spade Guess and Find Max Chains under Guesses, the
      * others under Spade. A switched off group of Spade would switch off a whole group of Burrows, so its settings are
-     * switched off one by one instead.
+     * switched off one by one instead. The other way round works the same. Spade Guess joins the Guesses group of
+     * Burrows. When Guesses was off and Spade Guess was on, Guesses is switched on and its old settings are switched
+     * off one by one.
      */
     private fun toV9(json: JsonObject) {
         val disabled = (json.get(SPADE) as? JsonObject)?.get(Category.DISABLED_SUBS_KEY) as? JsonArray
+        val spadeGuessOff = disabled != null && JsonPrimitive("Spade Guess") in disabled
         move(json, SPADE, Burrows.id, SPADE_SETTINGS)
         val burrows = json.get(Burrows.id) as? JsonObject ?: JsonObject().also { json.add(Burrows.id, it) }
-        if (disabled != null && JsonPrimitive("Spade Guess") in disabled) {
+        if (spadeGuessOff) {
             listOf("spadeGuess", "lookForMaxChains", "muteBuggedSpadeSounds").forEach { burrows.addProperty(it, false) }
+        }
+        val burrowsDisabled = burrows.get(Category.DISABLED_SUBS_KEY) as? JsonArray
+        if (!spadeGuessOff && burrowsDisabled?.remove(JsonPrimitive(GUESSES)) == true) {
+            OLD_GUESSES.forEach { burrows.addProperty(it, false) }
         }
         if (disabled != null && JsonPrimitive("Titles") in disabled) burrows.addProperty("spadeTitles", false)
         json.remove(SPADE)
@@ -160,6 +167,10 @@ internal object SettingsMigration {
     private val SPADE_SETTINGS = listOf(
         "spadeGuess", "lookForMaxChains", "LookForMaxChainsColor", "muteBuggedSpadeSounds", "spadeTitles",
         "showTitleWhenChainEnds", "chainEndTitleDistance", "showTitleWhenFailure",
+    )
+    private const val GUESSES = "Guesses"
+    private val OLD_GUESSES = listOf(
+        "arrowGuess", "showArrowSubGuesses", "showTextOnSubGuess", "closeBurrowDetection", "avoidDeadMobHitbox",
     )
     private const val KEYBINDS = "Keybinds"
     private const val PARTY_COMMANDS = "Party Commands"
