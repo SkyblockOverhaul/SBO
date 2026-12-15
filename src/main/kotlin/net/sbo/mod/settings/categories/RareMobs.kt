@@ -220,6 +220,36 @@ object RareMobs : Category("Rare Mobs") {
 
     init {
         sub {
+            this.title = "Player Opacity"
+        }
+    }
+
+    var fadePlayersNearRareMobs by boolean(false) {
+        this.name = literal("Fade Players Near Rare Mobs")
+        this.since = "0.8.1"
+        this.description = literal("Makes other players see-through while they stand close to a rare mob. (King, Manti, Sphinx, Inq)")
+    }
+
+    var fadedPlayerOpacity by int(30) {
+        this.name = literal("Opacity")
+        this.since = "0.8.1"
+        depends(::fadePlayersNearRareMobs)
+        this.description = literal("Opacity (%) of players close to a rare mob. 0 hides them completely, including their name tag.")
+        this.range = 0..100
+        this.slider = true
+    }
+
+    var fadePlayersRange by int(5) {
+        this.name = literal("Range")
+        this.since = "0.8.1"
+        depends(::fadePlayersNearRareMobs)
+        this.description = literal("How close (blocks) a player has to be to a rare mob to be faded.")
+        this.range = 1..30
+        this.slider = true
+    }
+
+    init {
+        sub {
             this.title = "Lootshare"
         }
     }
