@@ -13,6 +13,8 @@ import net.sbo.mod.utils.game.World
 import java.awt.Color
 import java.util.Locale
 import java.util.function.BooleanSupplier
+import kotlin.math.ceil
+import kotlin.math.floor
 
 internal const val HUD_IN_HUB = 1
 internal const val HUD_HAS_SPADE = 2
@@ -226,6 +228,27 @@ abstract class HudElement(
 
     }
 
+    /**
+     * The outline of the selected element in /sboguis, a pixel outside it so it doesn't cover the text, and its position
+     * above it (below it at the top of the screen). Drawn without the element's scale, so the line stays thin.
+     */
+    fun drawSelection(context: GuiGraphicsExtractor) {
+        val (left, top, bottom) = drawOutline(context, SELECTED_COLOR).let { Triple(it[0], it[1], it[3]) }
+        val font = mc.font
+        val labelY = if (top - font.lineHeight - 1 >= 0) top - font.lineHeight - 1 else bottom + 2
+        drawPositionLabel(context, font, left + 1, labelY)
+    }
+
+    /** An outline a pixel outside where it is drawn (unpushed), returns its left, top, right and bottom. */
+    fun drawOutline(context: GuiGraphicsExtractor, color: Int): IntArray {
+        val left = floor(baseX).toInt() - 1
+        val top = floor(baseY).toInt() - 1
+        val right = ceil(baseX + drawnWidth).toInt() + 1
+        val bottom = ceil(baseY + drawnHeight).toInt() + 1
+        context.outline(left, top, right - left, bottom - top, color)
+        return intArrayOf(left, top, right, bottom)
+    }
+
     protected fun drawPositionLabel(context: GuiGraphicsExtractor, font: Font, x: Int, y: Int) {
         val labelX = renderX.toInt()
         val labelY = renderY.toInt()
@@ -234,7 +257,10 @@ abstract class HudElement(
             positionLabelSource = PositionLabelSource(labelX, labelY, scale)
             positionLabel.text = "X: $labelX Y: $labelY Scale: ${String.format(Locale.ROOT, "%.1f", scale)}"
         }
-        context.text(font, positionLabel.orderedText, x, y, POSITION_LABEL_COLOR, true)
+        // Moved left for an element at the right edge, so the whole label is on the screen
+        val text = positionLabel.orderedText
+        val shownX = x.coerceAtMost(mc.window.guiScaledWidth - font.width(text) - 1).coerceAtLeast(0)
+        context.text(font, text, shownX, y, POSITION_LABEL_COLOR, true)
     }
 
     fun checkCondition(): Boolean = cachedCondition
@@ -275,6 +301,7 @@ abstract class HudElement(
 
     companion object {
         private val POSITION_LABEL_COLOR = Color(255, 255, 255, 200).rgb
+        private val SELECTED_COLOR = Color(255, 0, 0, 170).rgb
         private const val EYE_SIZE = 8f
         private const val COLLAPSED_HEIGHT = 10f
         private const val EYE_OPEN = "sbo:ui/overlay/eye.svg"

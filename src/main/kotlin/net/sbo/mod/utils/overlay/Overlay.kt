@@ -9,6 +9,7 @@ import net.sbo.mod.utils.collection.fastForEach
 import net.sbo.mod.utils.game.World
 import java.awt.Color
 import java.util.function.BooleanSupplier
+import kotlin.math.floor
 
 fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.gui.screen())
 
@@ -144,23 +145,22 @@ class Overlay(
 
         val textRenderer = mc.font
 
-        val scaled = scale != 1.0f
-        if (scaled) {
-            drawContext.pose().pushMatrix()
-            drawContext.pose().scale(scale, scale)
-        }
-
         val totalWidth = contentWidth()
         val totalHeight = contentHeight()
         updateRenderPosition(totalWidth, totalHeight)
 
-        var currentY = renderY / scale
-        var currentX = renderX / scale
+        // The lines are drawn at whole positions in the scaled space. The rest is moved here, so the text is exactly
+        // at its position (and in its outline in /sboguis) at any scale
+        val left = floor(renderX / scale)
+        val top = floor(renderY / scale)
+        val offsetX = renderX / scale - left
+        val offsetY = renderY / scale - top
+        drawContext.pose().pushMatrix()
+        drawContext.pose().scale(scale, scale)
+        drawContext.pose().translate(offsetX, offsetY)
 
-        if (selected) {
-            drawDebugBox(drawContext, currentX.toInt(), currentY.toInt(), totalWidth, totalHeight)
-            drawPositionLabel(drawContext, textRenderer, currentX.toInt(), (currentY - textRenderer.lineHeight - 1).toInt())
-        }
+        var currentY = top
+        var currentX = left
 
         if (inEditingScreen() && isOverOverlay(mouseX, mouseY, totalWidth, totalHeight)) {
             drawContext.fill(currentX.toInt(), currentY.toInt(), (currentX + totalWidth).toInt(), (currentY + totalHeight).toInt(), Color(0, 0, 0, 100).rgb)
@@ -184,7 +184,7 @@ class Overlay(
 
             if (line.linebreak) {
                 currentY += line.height
-                currentX = renderX / scale
+                currentX = left
             } else {
                 currentX += line.width
             }
@@ -198,15 +198,11 @@ class Overlay(
             if (shouldRender) {
                 lineStates.fastForEach { state ->
                     // Renders hover text after all main text, so it appears on top.
-                    state.line.updateMouseInteraction(mouseX, mouseY, state.x * scale, state.y * scale, textRenderer, scale, drawContext)
+                    state.line.updateMouseInteraction(mouseX, mouseY, (state.x + offsetX) * scale, (state.y + offsetY) * scale, textRenderer, scale, drawContext)
                 }
             }
         }
 
-        if (scaled) drawContext.pose().popMatrix()
-    }
-
-    private fun drawDebugBox(drawContext: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int) {
-        drawContext.outline(x, y, width, height, Color(255, 0, 0, 170).rgb)
+        drawContext.pose().popMatrix()
     }
 }

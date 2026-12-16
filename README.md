@@ -325,7 +325,7 @@ Set them in the **Keybinds** category of the SBO settings. All are unbound by de
 - **Account Data**: `config/sbo/<account UUID>/`, trackers and the rest of the data of each Minecraft account
 - **Sounds Folder**: `config/sbo/sounds/`
 - **Old Files**: `config/sbo/migration-backups/`, the files of older SBO versions as a zip, with a README on how to go back
-- **Overlays**: move them with `/sboguis`
+- **Overlays**: move them with `/sboguis`, they snap to the screen center and to each other (S), G shows a grid, B turns the blur of the world behind off, hold Alt to place them freely
 
 All settings are in:
 - `/sbo` or `/sbosettings`
