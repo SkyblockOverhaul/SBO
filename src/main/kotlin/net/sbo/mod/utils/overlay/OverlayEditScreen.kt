@@ -25,6 +25,8 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
     private var controls = controlLines(showHelp)
     // Measured again with every change of [controls], ON and OFF differ in width
     private var controlWidths: List<Int>? = null
+    // The G, S, B or H key that is down, switched when it comes up
+    private var heldToggle: Int? = null
 
     // Blurred like other menus, B turns it off to line the overlays up against the world
     override fun extractBlurredBackground(context: GuiGraphicsExtractor) {
@@ -146,8 +148,11 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
 
     override fun keyPressed(keyInput: KeyEvent): Boolean {
         val keyCode = keyInput.key
-        // Not with Ctrl, which other mods use with these keys
-        if (!keyInput.hasControlDown() && toggle(keyCode)) return true
+        // Not with Ctrl, which other mods use with these keys. Switched when the key comes up: a held key repeats
+        if (!keyInput.hasControlDown() && keyCode in TOGGLE_KEYS) {
+            heldToggle = keyCode
+            return true
+        }
         selectedOverlay?.let {
             val step = scaleStep(keyInput.hasControlDown(), keyInput.hasShiftDown())
 
@@ -167,20 +172,27 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
         return super.keyPressed(keyInput)
     }
 
-    /** G, S and B switch the grid, snapping and blur (saved right away), H the list of controls. False for other keys. */
-    private fun toggle(keyCode: Int): Boolean {
+    // Only a key that went down in this screen, not one still held from the screen before
+    override fun keyReleased(keyInput: KeyEvent): Boolean {
+        if (keyInput.key != heldToggle) return super.keyReleased(keyInput)
+        heldToggle = null
+        toggle(keyInput.key)
+        return true
+    }
+
+    /** G, S and B switch the grid, snapping and blur (saved right away), H the list of controls. */
+    private fun toggle(keyCode: Int) {
         val data = DataManager.sboData
         when (keyCode) {
             InputConstants.KEY_G -> data.hudEditorGrid = !data.hudEditorGrid
             InputConstants.KEY_S -> data.hudEditorSnap = !data.hudEditorSnap
             InputConstants.KEY_B -> data.hudEditorBlur = !data.hudEditorBlur
             InputConstants.KEY_H -> showHelp = !showHelp
-            else -> return false
+            else -> return
         }
         if (keyCode != InputConstants.KEY_H) data.save()
         controls = controlLines(showHelp)
         controlWidths = null
-        return true
     }
 
     override fun removed() {
@@ -195,6 +207,8 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
         const val SHIFT_STEP = 0.01f
         const val CTRL_SHIFT_STEP = 0.05f
 
+        private val TOGGLE_KEYS = setOf(InputConstants.KEY_G, InputConstants.KEY_S, InputConstants.KEY_B, InputConstants.KEY_H)
+
         private val GUIDE_COLOR = Color(85, 255, 255, 220).rgb
         private val GRID_COLOR = Color(255, 255, 255, 20).rgb
         private val CENTER_COLOR = Color(255, 255, 255, 64).rgb
@@ -208,7 +222,7 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
             val toggles = "G grid ${onOff(data.hudEditorGrid)}  S snap ${onOff(data.hudEditorSnap)}  B blur ${onOff(data.hudEditorBlur)}"
             val lines = if (!full) listOf("$toggles  H help") else listOf(
                 "Left click to select, drag to move",
-                "Hold Alt to drag without snapping",
+                "Hold Alt to drag without snapping, or S for snap OFF",
                 "Arrow keys move 1 pixel",
                 "=/- or numpad +/- to resize",
                 "Scroll up to grow, down to shrink",
