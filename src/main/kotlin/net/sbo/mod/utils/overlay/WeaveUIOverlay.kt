@@ -106,10 +106,6 @@ class WeaveUIOverlay(
         val left = renderX.toInt()
         val top = renderY.toInt()
         if (isOverOverlay(mouseX, mouseY)) drawContext.fill(left, top, left + width, top + height, Color(0, 0, 0, 100).rgb)
-        if (selected) {
-            drawContext.outline(left, top, width, height, Color(255, 0, 0, 170).rgb)
-            drawPositionLabel(drawContext, mc.font, left, top - mc.font.lineHeight - 1)
-        }
     }
 
     private fun drawTooltip(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {

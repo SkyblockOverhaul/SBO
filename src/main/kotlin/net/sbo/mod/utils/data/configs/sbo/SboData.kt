@@ -17,6 +17,9 @@ data class SboData(
     var downloadMsg: Boolean = false,
     var hideTrackerLines: MutableSet<String> = mutableSetOf(),
     var collapsedOverlays: MutableSet<String> = mutableSetOf(), // overlay names collapsed with their eye, only in the inventory
+    var hudEditorGrid: Boolean = false, // /sboguis: grid lines, overlays dragged onto them
+    var hudEditorSnap: Boolean = true, // /sboguis: dragged overlays snap to the screen center and edges and to other overlays
+    var hudEditorBlur: Boolean = true, // /sboguis: blur the world behind like other menus, B turns it off
     var trackerOrder: MutableMap<String, MutableList<String>> = mutableMapOf(), // "loot"/"mobs"/"stats" -> line keys for the "Custom" sort, missing lines go last
     var suppressedMessages: MutableSet<String> = mutableSetOf(),
     var partyBlacklist: List<String> = emptyList(),
