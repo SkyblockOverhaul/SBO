@@ -132,6 +132,10 @@ sealed class ConfigEntry<T>(
     var warning: String? = null
         internal set
 
+    /** From `risk` in its builder, replaces the ban line of the [warning] popup. */
+    var risk: String? = null
+        internal set
+
     /** From `caution` in its builder, shown in orange below the description. */
     var caution: String? = null
         internal set

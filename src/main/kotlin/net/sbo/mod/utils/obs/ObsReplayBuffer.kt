@@ -1,0 +1,332 @@
+package net.sbo.mod.utils.obs
+
+import net.minecraft.network.chat.Component
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.achievements.Achievement
+import net.sbo.mod.openPath
+import net.sbo.mod.settings.categories.Drops
+import net.sbo.mod.utils.SboTimerManager
+import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.clips.AchievementClipRule
+import net.sbo.mod.utils.clips.ClipMoment
+import net.sbo.mod.utils.clips.ClipPart
+import net.sbo.mod.utils.data.LocalStore
+import net.sbo.mod.utils.events.ClickActionManager
+import net.sbo.mod.utils.events.Register
+import net.sbo.mod.utils.events.annotations.SboEvent
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.events.impl.game.DisconnectEvent
+import net.sbo.mod.utils.obs.ObsWebSocket.ObsException
+import net.sbo.mod.utils.obs.ObsWebSocket.Reason
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+private val CLIP_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm-ss")
+
+/** The file name of a clip of [what] without the extension: no color codes or characters a file name can't have. */
+internal fun clipName(what: String, time: LocalDateTime): String {
+    val clean = what.replace(Regex("§."), "").replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "").trim().ifEmpty { "Clip" }
+    return "$clean ${CLIP_TIME.format(time)}"
+}
+
+/**
+ * Saves the OBS replay buffer on Diana drops and achievements (like the Medal clips), and can run it while the Diana
+ * tracker runs. The password is kept in <game dir>/.sbo/obs.json, out of the settings that are shared and synced.
+ */
+@SboModule
+object ObsReplayBuffer {
+    private const val PASSWORD_KEY = "password"
+    private val store = LocalStore("obs.json")
+
+    private const val CLIP_WAIT_MS = 15_000L
+    private const val CLIP_POLL_MS = 500L
+    // Like Medal: achievements unlock a moment after their drop, so even a Save Delay of 0 waits for them
+    private const val MIN_MERGE_MS = 2_000L
+    // Run With Diana Tracker tries again this long after OBS could not start the replay buffer
+    private const val START_RETRY_MS = 30_000L
+
+    private const val START_BUTTON = "§b[Start it now]"
+    private const val START_HOVER = "Starts the replay buffer in OBS"
+
+    // One thread: requests go out in order, and a save waits there for its delay
+    private val executor = Executors.newSingleThreadScheduledExecutor { Thread(it, "SBO OBS").apply { isDaemon = true } }
+
+    private val moment = ClipMoment<ClipPart>()
+
+    // SBO handled this run of the Diana tracker: started the replay buffer, or found it already running
+    private var following = false
+    // SBO started the replay buffer, so SBO may stop it. Only on the OBS thread
+    private var startedBySbo = false
+    private var lastTrackerRunAt = 0L
+    // After a failed start: when Run With Diana Tracker tries again, and that the player was told already
+    private var retryStartAt = 0L
+    private var startFailureShown = false
+
+    fun init() {
+        Register.command("sbotestobsclip", "sboobstest") { test() }
+        Register.command("sboobspassword", argName = "password") { args ->
+            val password = args.joinToString(" ")
+            store[PASSWORD_KEY] = password.ifEmpty { null }
+            Chat.chat(if (password.isEmpty()) "§6[SBO] §aOBS password removed." else "§6[SBO] §aOBS password saved. Test it with /sbotestobsclip.")
+        }
+        Register.onTick(20) { followTracker() }
+    }
+
+    fun onDrop(drop: Drops.MedalDrop, part: ClipPart) {
+        if (Drops.obsEnabled && drop in Drops.obsClips) save(part)
+    }
+
+    fun onAchievement(achievement: Achievement) {
+        if (!Drops.obsEnabled || !Drops.obsAchievementClips || !SboTimerManager.timerMayor.isRunning()) return
+        if (AchievementClipRule.clips(achievement)) save(ClipPart.achievement(achievement.name))
+    }
+
+    // [Start it now] after /sbotestobsclip: the player's replay buffer, so Run With Diana Tracker doesn't stop it
+    private fun startByPlayer() {
+        try {
+            ObsWebSocket.session(Drops.obsAddress.trim(), store[PASSWORD_KEY]) { session ->
+                val started = session.request("StartReplayBuffer")
+                if (started.ok || started.code == ObsWebSocket.OUTPUT_RUNNING) {
+                    startedBySbo = false
+                    Chat.chat("§6[SBO] §aThe OBS replay buffer runs.")
+                } else failed("start", started, true)
+            }
+        } catch (e: ObsException) {
+            report(e, true)
+        } catch (e: Exception) {
+            SBO.logger.warn("OBS replay buffer start failed", e)
+        }
+    }
+
+    private fun save(part: ClipPart) {
+        if (!moment.add(part)) return
+        val delay = maxOf(TimeUnit.SECONDS.toMillis(Drops.obsSaveDelaySeconds.toLong()), MIN_MERGE_MS)
+        executor.schedule({ runSave(ClipPart.title(moment.take()), fromTest = false) }, delay, TimeUnit.MILLISECONDS)
+    }
+
+    private fun test() {
+        if (!Drops.obsEnabled) return Chat.chat("§6[SBO] §cThe OBS Replay Buffer is disabled. Enable it in /sbo > Drops before testing.")
+        executor.execute { runSave("Test", fromTest = true) }
+    }
+
+    private fun runSave(what: String, fromTest: Boolean) {
+        try {
+            ObsWebSocket.session(Drops.obsAddress.trim(), store[PASSWORD_KEY]) { session -> saveIn(session, what, fromTest) }
+        } catch (e: ObsException) {
+            report(e, fromTest)
+        } catch (e: Exception) {
+            SBO.logger.warn("OBS replay buffer save failed", e)
+        }
+    }
+
+    private fun saveIn(session: ObsWebSocket.Session, what: String, fromTest: Boolean) {
+        val status = session.request("GetReplayBufferStatus")
+        if (status.replayBufferOff) return failed("save", status, fromTest)
+        if (status.data?.get("outputActive")?.asBoolean == false) return notRunning(what, fromTest)
+        val local = ObsClipGuard.isLocal(Drops.obsAddress)
+        val controls = Drops.obsChatControls && local
+        if (Drops.obsChatControls && !local && fromTest) Chat.chat("§6[SBO] §eClip Controls in Chat only work with OBS on this PC (ws://localhost).")
+        // The last clip before this one, to know when OBS has written the new one
+        val before = if (controls) session.request("GetLastReplayBufferReplay").string("savedReplayPath") else null
+        val saved = session.request("SaveReplayBuffer")
+        when {
+            saved.code == ObsWebSocket.OUTPUT_NOT_RUNNING -> notRunning(what, fromTest)
+            !saved.ok -> failed("save", saved, fromTest)
+            controls -> withControls(session, what, before, fromTest)
+            fromTest -> Chat.chat("§6[SBO] §aOBS saved the replay buffer.")
+        }
+    }
+
+    // Only touches the file if ObsClipGuard is sure it is the new clip
+    private fun withControls(session: ObsWebSocket.Session, what: String, before: String?, fromTest: Boolean) {
+        val clip = waitForClip(session, before)
+        val recordDirectory = session.request("GetRecordDirectory").string("recordDirectory")
+        val problem = if (clip == null) "OBS did not name the new clip in time" else ObsClipGuard.problem(clip, recordDirectory)
+        if (clip == null || problem != null) {
+            SBO.logger.warn("Clip Controls in Chat left the clip alone: $problem")
+            if (fromTest) Chat.chat("§6[SBO] §aOBS saved the replay buffer. §eNo clip controls: $problem.")
+            else Chat.chat("§6[SBO] §aClipped $what.")
+            return
+        }
+        val renamed = rename(clip, what)
+        val fingerprint = ObsClipGuard.fingerprint(renamed)
+        if (fingerprint == null) Chat.chat("§6[SBO] §aClipped $what.") else announce(what, renamed, fingerprint)
+    }
+
+    // A test offers to start it; for a real drop it stays one line the player can hide
+    private fun notRunning(what: String, fromTest: Boolean) {
+        val message = "§6[SBO] §cOBS replay buffer is not running, $what was not clipped. Start it in OBS or turn on Run With Diana Tracker."
+        if (fromTest) post("$message ", START_BUTTON, START_HOVER) { executor.execute(::startByPlayer) }
+        else Chat.chat(message, true)
+    }
+
+    private fun waitForClip(session: ObsWebSocket.Session, before: String?): Path? {
+        val until = System.currentTimeMillis() + CLIP_WAIT_MS
+        while (System.currentTimeMillis() < until) {
+            Thread.sleep(CLIP_POLL_MS)
+            val path = session.request("GetLastReplayBufferReplay").string("savedReplayPath")
+            if (path != null && path != before) return Path.of(path)
+        }
+        return null
+    }
+
+    // "Replay 2026-12-16 20-12-31.mp4" -> "Daedalus Stick 2026-12-16 20-12-31.mp4"; the old path if the file can't be moved
+    private fun rename(clip: Path, what: String): Path {
+        val extension = clip.fileName.toString().substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
+        val name = clipName(what, LocalDateTime.now())
+        var target = clip.resolveSibling("$name$extension")
+        var n = 2
+        while (Files.exists(target)) target = clip.resolveSibling("$name ($n)$extension").also { n++ }
+        return runCatching { Files.move(clip, target) }.onFailure { SBO.logger.warn("Could not rename the OBS clip $clip", it) }.getOrDefault(clip)
+    }
+
+    private fun announce(what: String, clip: Path, fingerprint: ObsClipGuard.Fingerprint) = mc.execute {
+        Chat.chat(
+            Component.literal("§6[SBO] §aClipped $what. "),
+            action("§b[Open]", "Opens ${clip.fileName}") { openPath(clip) },
+            Component.literal(" "),
+            action("§b[Folder]", "Opens ${clip.parent}") { clip.parent?.let(::openPath) },
+            Component.literal(" "),
+            action("§c[Delete]", "Deletes $clip for good, asks first") { confirmDelete(clip, fingerprint) },
+        )
+    }
+
+    // Minecraft runs AWT headless, so there is no recycle bin: ask once more before the clip is gone for good
+    private fun confirmDelete(clip: Path, fingerprint: ObsClipGuard.Fingerprint) {
+        if (!stillTheClip(clip, fingerprint)) return
+        val id = ClickActionManager.registerAction { delete(clip, fingerprint) }
+        Chat.chat(
+            Component.literal("§6[SBO] §eDelete §f$clip§e? It does not go to the recycle bin, it is gone for good. "),
+            Chat.textComponent("§c[Yes, delete it]", "Deletes $clip, this can't be undone", "/__sbo_run_clickable_action $id"),
+        )
+    }
+
+    private fun stillTheClip(clip: Path, fingerprint: ObsClipGuard.Fingerprint): Boolean {
+        val now = ObsClipGuard.fingerprint(clip)
+        val message = when {
+            now == null -> "§6[SBO] §c${clip.fileName} is already gone."
+            now != fingerprint || !ObsClipGuard.isVideo(clip) -> "§6[SBO] §c${clip.fileName} changed since SBO clipped it, SBO won't delete it."
+            else -> return true
+        }
+        Chat.chat(message)
+        return false
+    }
+
+    private fun delete(clip: Path, fingerprint: ObsClipGuard.Fingerprint) {
+        if (!stillTheClip(clip, fingerprint)) return
+        runCatching { Files.deleteIfExists(clip) }
+            .onSuccess { deleted -> Chat.chat(if (deleted) "§6[SBO] §aDeleted ${clip.fileName}." else "§6[SBO] §c${clip.fileName} is already gone.") }
+            .onFailure {
+                SBO.logger.warn("Could not delete the OBS clip $clip", it)
+                Chat.chat("§6[SBO] §cCould not delete ${clip.fileName}: ${it.message}")
+            }
+    }
+
+    private fun post(message: String, button: String, hover: String, onClick: () -> Unit) = mc.execute {
+        Chat.chat(Component.literal(message), action(button, hover, onClick))
+    }
+
+    // Only on the game thread, ClickActionManager isn't thread safe
+    private fun action(text: String, hover: String, onClick: () -> Unit): Component {
+        val id = ClickActionManager.registerRepeatableAction(onClick)
+        return Chat.textComponent(text, hover, "/__sbo_run_clickable_action $id")
+    }
+
+    // Starts the replay buffer when the Diana tracker runs, stops it after a while without (only if SBO started it)
+    private fun followTracker() {
+        val now = System.currentTimeMillis()
+        val running = SboTimerManager.timerMayor.isRunning()
+        if (running) lastTrackerRunAt = now
+        val follow = Drops.obsEnabled && Drops.obsFollowTracker
+        if (!follow) startFailureShown = false
+        if (follow && running && !following && now >= retryStartAt) {
+            following = true
+            val quiet = startFailureShown
+            executor.execute {
+                val started = start(quiet)
+                mc.execute { onStartResult(started) }
+            }
+        } else if (following && (!follow || now - lastTrackerRunAt > TimeUnit.MINUTES.toMillis(Drops.obsStopAfterMinutes.toLong()))) {
+            following = false
+            executor.execute(::stop)
+        }
+    }
+
+    // A failed start is tried again later (OBS may open after the tracker started), and only the first failure is posted
+    private fun onStartResult(started: Boolean) {
+        startFailureShown = !started
+        if (started) return
+        following = false
+        retryStartAt = System.currentTimeMillis() + START_RETRY_MS
+    }
+
+    @SboEvent
+    fun onDisconnect(event: DisconnectEvent) {
+        startFailureShown = false
+        retryStartAt = 0L
+        if (!following) return
+        following = false
+        executor.execute(::stop)
+    }
+
+    /** True if the replay buffer runs now. [quiet]: only logs a failure, the player was told about the first one. */
+    private fun start(quiet: Boolean): Boolean {
+        try {
+            return ObsWebSocket.session(Drops.obsAddress.trim(), store[PASSWORD_KEY]) { session ->
+                val status = session.request("GetReplayBufferStatus")
+                // Started by the player: theirs to stop
+                if (status.data?.get("outputActive")?.asBoolean == true) return@session true
+                val started = session.request("StartReplayBuffer")
+                when {
+                    started.ok -> startedBySbo = true
+                    started.code == ObsWebSocket.OUTPUT_RUNNING -> {}
+                    quiet -> SBO.logger.warn("OBS could not start the replay buffer: ${started.code} ${started.comment}")
+                    else -> failed("start", started, false)
+                }
+                started.ok || started.code == ObsWebSocket.OUTPUT_RUNNING
+            }
+        } catch (e: ObsException) {
+            if (quiet) SBO.logger.warn("OBS request failed: ${e.reason} ${e.message}") else report(e, false)
+        } catch (e: Exception) {
+            SBO.logger.warn("OBS replay buffer start failed", e)
+        }
+        return false
+    }
+
+    private fun stop() {
+        if (!startedBySbo) return
+        startedBySbo = false
+        try {
+            val stopped = request("StopReplayBuffer").single()
+            if (!stopped.ok && stopped.code != ObsWebSocket.OUTPUT_NOT_RUNNING) failed("stop", stopped, false)
+        } catch (e: Exception) {
+            SBO.logger.warn("OBS replay buffer stop failed", e)
+        }
+    }
+
+    private fun request(vararg requests: String): List<ObsWebSocket.Response> =
+        ObsWebSocket.send(Drops.obsAddress.trim(), store[PASSWORD_KEY], *requests)
+
+    private fun failed(action: String, response: ObsWebSocket.Response, fromTest: Boolean) {
+        SBO.logger.warn("OBS could not $action the replay buffer: ${response.code} ${response.comment}")
+        val message = if (response.replayBufferOff) "The replay buffer is off in OBS. Turn on Settings > Output > Replay Buffer > Enable Replay Buffer in OBS."
+        else "OBS could not $action the replay buffer (${response.comment ?: response.code})."
+        Chat.chat("§6[SBO] §c$message", !fromTest)
+    }
+
+    private fun report(e: ObsException, fromTest: Boolean) {
+        SBO.logger.warn("OBS request failed: ${e.reason} ${e.message}")
+        val message = when (e.reason) {
+            Reason.NOT_REACHABLE -> "Could not reach OBS at ${Drops.obsAddress}. Open OBS and turn on Tools > WebSocket Server Settings > Enable WebSocket server."
+            Reason.NEEDS_PASSWORD -> "OBS wants a password. In OBS copy it from Tools > WebSocket Server Settings > Show Connect Info, then run /sboobspassword <password>."
+            Reason.WRONG_PASSWORD -> "OBS did not take the password. In OBS copy it again from Tools > WebSocket Server Settings > Show Connect Info, then run /sboobspassword <password>."
+            Reason.TIMEOUT -> "OBS did not answer in time."
+        }
+        Chat.chat("§6[SBO] §c$message", !fromTest)
+    }
+}

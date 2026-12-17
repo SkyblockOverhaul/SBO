@@ -1,16 +1,44 @@
 package net.sbo.mod.utils.medal
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import net.sbo.mod.SBO
+import net.sbo.mod.diana.achievements.Achievement
 import net.sbo.mod.settings.categories.Drops
+import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.clips.AchievementClipRule
+import net.sbo.mod.utils.clips.ClipMoment
+import net.sbo.mod.utils.clips.ClipPart
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.game.Mayor.mayorElectedYear
 import net.sbo.mod.utils.http.createRefreshingHttpClient
+import net.sbo.mod.utils.obs.ObsReplayBuffer
 import java.net.URI
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/**
+ * Why Medal did not clip, null if it did. Medal answers HTTP 200 also when it refuses, with an errorCode like
+ * INACTIVE_GAME when Minecraft isn't the game it records.
+ */
+internal fun medalRefusal(statusCode: Int, body: String?): String? {
+    if (statusCode != 200) return "Medal may not be running (HTTP $statusCode)."
+    val json = runCatching { JsonParser.parseString(body.orEmpty()).asJsonObject }.getOrNull() ?: return null
+    // A JSON null counts as missing, asString would throw on it
+    fun value(key: String) = json.get(key)?.takeUnless { it.isJsonNull }
+    val code = value("errorCode")?.asString
+    if (value("success")?.asBoolean != false && code == null) return null
+    return when (code) {
+        "INACTIVE_GAME" -> "Medal doesn't see Minecraft as the game it records. Is Minecraft open and detected in Medal?"
+        else -> value("message")?.asString ?: code ?: "Medal refused it."
+    }
+}
 
 object MedalIntegration {
 
@@ -21,10 +49,18 @@ object MedalIntegration {
         connectTimeout(Duration.ofSeconds(2))
     }
 
+    // A drop and the achievements it unlocks come within a few ticks, so at least this long even without a capture delay
+    private const val MIN_MERGE_MS = 2000
+    private val moment = ClipMoment<MedalEvent>()
+    private val merger = Executors.newSingleThreadScheduledExecutor { Thread(it, "SBO Medal").apply { isDaemon = true } }
+
     private data class MedalEvent(
         val eventId: String,
         val eventName: String,
         val displayName: String,
+        /** The drop it is for, null for an achievement. */
+        val drop: Drops.MedalDrop?,
+        val part: ClipPart,
         val enabled: Boolean,
         val durationSeconds: Int,
         val captureDelayMs: Int
@@ -35,7 +71,7 @@ object MedalIntegration {
             eventId = "1",
             dropName = "Chimera Drop",
             dropNumber = dianaTrackerMayorData.items.CHIMERA + dianaTrackerMayorData.items.CHIMERA_LS + 1,
-            enabled = Drops.MedalDrop.CHIMERA in Drops.medalClips
+            drop = Drops.MedalDrop.CHIMERA
         )
 
     private val woolEvent: MedalEvent
@@ -43,7 +79,7 @@ object MedalIntegration {
             eventId = "2",
             dropName = "Shimmering Wool Drop",
             dropNumber = dianaTrackerMayorData.items.SHIMMERING_WOOL + dianaTrackerMayorData.items.SHIMMERING_WOOL_LS + 1,
-            enabled = Drops.MedalDrop.SHIMMERING_WOOL in Drops.medalClips
+            drop = Drops.MedalDrop.SHIMMERING_WOOL
         )
 
     private val brainFoodEvent: MedalEvent
@@ -51,7 +87,7 @@ object MedalIntegration {
             eventId = "3",
             dropName = "Brainfood Drop",
             dropNumber = dianaTrackerMayorData.items.BRAIN_FOOD + dianaTrackerMayorData.items.BRAIN_FOOD_LS + 1,
-            enabled = Drops.MedalDrop.BRAIN_FOOD in Drops.medalClips
+            drop = Drops.MedalDrop.BRAIN_FOOD
         )
 
     private val minosRelicEvent: MedalEvent
@@ -59,7 +95,7 @@ object MedalIntegration {
             eventId = "4",
             dropName = "Minos Relic Drop",
             dropNumber = dianaTrackerMayorData.items.MINOS_RELIC + 1,
-            enabled = Drops.MedalDrop.MINOS_RELIC in Drops.medalClips
+            drop = Drops.MedalDrop.MINOS_RELIC
         )
 
     private val mantiCoreEvent: MedalEvent
@@ -67,7 +103,7 @@ object MedalIntegration {
             eventId = "5",
             dropName = "Manti-core Drop",
             dropNumber = dianaTrackerMayorData.items.MANTI_CORE + dianaTrackerMayorData.items.MANTI_CORE_LS + 1,
-            enabled = Drops.MedalDrop.MANTI_CORE in Drops.medalClips
+            drop = Drops.MedalDrop.MANTI_CORE
         )
 
     private val fatefulStingerEvent: MedalEvent
@@ -75,7 +111,7 @@ object MedalIntegration {
             eventId = "6",
             dropName = "Fateful Stinger Drop",
             dropNumber = dianaTrackerMayorData.items.FATEFUL_STINGER + dianaTrackerMayorData.items.FATEFUL_STINGER_LS + 1,
-            enabled = Drops.MedalDrop.FATEFUL_STINGER in Drops.medalClips
+            drop = Drops.MedalDrop.FATEFUL_STINGER
         )
 
     private val daedalusStickEvent: MedalEvent
@@ -83,7 +119,7 @@ object MedalIntegration {
             eventId = "7",
             dropName = "Daedalus Stick Drop",
             dropNumber = dianaTrackerMayorData.items.DAEDALUS_STICK + 1,
-            enabled = Drops.MedalDrop.DAEDALUS_STICK in Drops.medalClips
+            drop = Drops.MedalDrop.DAEDALUS_STICK
         )
 
     private val braidedFeatherEvent: MedalEvent
@@ -91,7 +127,7 @@ object MedalIntegration {
             eventId = "8",
             dropName = "Braided Griffin Feather Drop",
             dropNumber = dianaTrackerMayorData.items.BRAIDED_GRIFFIN_FEATHER + 1,
-            enabled = Drops.MedalDrop.BRAIDED_GRIFFIN_FEATHER in Drops.medalClips
+            drop = Drops.MedalDrop.BRAIDED_GRIFFIN_FEATHER
         )
 
     private val mythologicalDyeEvent: MedalEvent
@@ -99,7 +135,7 @@ object MedalIntegration {
             eventId = "9",
             dropName = "Mythological Dye Drop",
             dropNumber = dianaTrackerMayorData.items.MYTHOLOGICAL_DYE + 1,
-            enabled = Drops.MedalDrop.MYTHOLOGICAL_DYE in Drops.medalClips
+            drop = Drops.MedalDrop.MYTHOLOGICAL_DYE
         )
 
     private val mythTheFishEvent: MedalEvent
@@ -107,7 +143,7 @@ object MedalIntegration {
             eventId = "10",
             dropName = "Myth the Fish Drop",
             dropNumber = dianaTrackerMayorData.items.MYTH_THE_FISH + 1,
-            enabled = Drops.MedalDrop.MYTH_THE_FISH in Drops.medalClips
+            drop = Drops.MedalDrop.MYTH_THE_FISH
         )
 
     private val crownOfGreedEvent: MedalEvent
@@ -115,7 +151,7 @@ object MedalIntegration {
             eventId = "11",
             dropName = "Crown of Greed Drop",
             dropNumber = dianaTrackerMayorData.items.CROWN_OF_GREED + 1,
-            enabled = Drops.MedalDrop.CROWN_OF_GREED in Drops.medalClips
+            drop = Drops.MedalDrop.CROWN_OF_GREED
         )
 
     private val hiltOfRevelationsEvent: MedalEvent
@@ -123,7 +159,7 @@ object MedalIntegration {
             eventId = "12",
             dropName = "Hilt of Revelations Drop",
             dropNumber = dianaTrackerMayorData.items.HILT_OF_REVELATIONS + 1,
-            enabled = Drops.MedalDrop.HILT_OF_REVELATIONS in Drops.medalClips
+            drop = Drops.MedalDrop.HILT_OF_REVELATIONS
         )
 
     private val washedUpSouvenirEvent: MedalEvent
@@ -131,7 +167,7 @@ object MedalIntegration {
             eventId = "13",
             dropName = "Washed-up Souvenir Drop",
             dropNumber = dianaTrackerMayorData.items.WASHED_UP_SOUVENIR + 1,
-            enabled = Drops.MedalDrop.WASHED_UP_SOUVENIR in Drops.medalClips
+            drop = Drops.MedalDrop.WASHED_UP_SOUVENIR
         )
 
     private val dwarfTurtleShelmetEvent: MedalEvent
@@ -139,7 +175,7 @@ object MedalIntegration {
             eventId = "14",
             dropName = "Dwarf Turtle Shelmet Drop",
             dropNumber = dianaTrackerMayorData.items.DWARF_TURTLE_SHELMET + 1,
-            enabled = Drops.MedalDrop.DWARF_TURTLE_SHELMET in Drops.medalClips
+            drop = Drops.MedalDrop.DWARF_TURTLE_SHELMET
         )
 
     private val crochetTigerPlushieEvent: MedalEvent
@@ -147,7 +183,7 @@ object MedalIntegration {
             eventId = "15",
             dropName = "Crochet Tiger Plushie Drop",
             dropNumber = dianaTrackerMayorData.items.CROCHET_TIGER_PLUSHIE + 1,
-            enabled = Drops.MedalDrop.CROCHET_TIGER_PLUSHIE in Drops.medalClips
+            drop = Drops.MedalDrop.CROCHET_TIGER_PLUSHIE
         )
 
     private val antiqueRemediesEvent: MedalEvent
@@ -155,7 +191,7 @@ object MedalIntegration {
             eventId = "16",
             dropName = "Antique Remedies Drop",
             dropNumber = dianaTrackerMayorData.items.ANTIQUE_REMEDIES + 1,
-            enabled = Drops.MedalDrop.ANTIQUE_REMEDIES in Drops.medalClips
+            drop = Drops.MedalDrop.ANTIQUE_REMEDIES
         )
 
     private val cretanUrnEvent: MedalEvent
@@ -163,7 +199,7 @@ object MedalIntegration {
             eventId = "17",
             dropName = "Cretan Urn Drop",
             dropNumber = dianaTrackerMayorData.items.CRETAN_URN + 1,
-            enabled = Drops.MedalDrop.CRETAN_URN in Drops.medalClips
+            drop = Drops.MedalDrop.CRETAN_URN
         )
 
     private val lootingEvent: MedalEvent
@@ -171,7 +207,7 @@ object MedalIntegration {
             eventId = "18",
             dropName = "Looting 7 Drop",
             dropNumber = dianaTrackerMayorData.items.LOOTING_7 + dianaTrackerMayorData.items.LOOTING_7_LS + 1,
-            enabled = Drops.MedalDrop.LOOTING_7 in Drops.medalClips
+            drop = Drops.MedalDrop.LOOTING_7
         )
 
     private val allEvents: List<MedalEvent>
@@ -232,17 +268,38 @@ object MedalIntegration {
 
     fun saveLootingClip() = triggerEvent(lootingEvent)
 
+    /** A clip of [achievement] if it is rare enough, only while the Diana tracker runs (not for older drops). */
+    fun saveAchievementClip(achievement: Achievement) {
+        ObsReplayBuffer.onAchievement(achievement)
+        if (!Drops.medalEnabled || !Drops.medalAchievementClips || !SboTimerManager.timerMayor.isRunning()) return
+        if (!AchievementClipRule.clips(achievement)) return
+        triggerEvent(
+            MedalEvent(
+                eventId = "19",
+                eventName = "[YEAR $mayorElectedYear] Achievement ${achievement.name}",
+                displayName = "Achievement ${achievement.name}",
+                drop = null,
+                part = ClipPart.achievement(achievement.name),
+                enabled = true,
+                durationSeconds = Drops.medalClipDurationSeconds,
+                captureDelayMs = Drops.medalCaptureDelayMs
+            )
+        )
+    }
+
     private fun event(
         eventId: String,
         dropName: String,
         dropNumber: Int,
-        enabled: Boolean
+        drop: Drops.MedalDrop
     ): MedalEvent {
         return MedalEvent(
             eventId = eventId,
             eventName = clipTitle(dropName, dropNumber),
             displayName = displayTitle(dropName, dropNumber),
-            enabled = enabled,
+            drop = drop,
+            part = ClipPart.drop(dropName, dropNumber),
+            enabled = drop in Drops.medalClips,
             durationSeconds = Drops.medalClipDurationSeconds,
             captureDelayMs = Drops.medalCaptureDelayMs
         )
@@ -295,13 +352,35 @@ object MedalIntegration {
     }
 
     private fun triggerEvent(event: MedalEvent, showSuccess: Boolean = false) {
+        // Not for /sbotestmedalclip, /sbotestobsclip tests OBS
+        if (!showSuccess && event.drop != null) ObsReplayBuffer.onDrop(event.drop, event.part)
         if (!Drops.medalEnabled) return
         if (!event.enabled) return
+        if (showSuccess) return send(event, showSuccess = true)
 
+        // Everything until Medal would capture makes one clip, sent then without a delay so it ends at the same time
+        if (!moment.add(event)) return
+        val window = maxOf(event.captureDelayMs, MIN_MERGE_MS)
+        merger.schedule({ send(merged(moment.take()), showSuccess = false) }, window.toLong(), TimeUnit.MILLISECONDS)
+    }
 
-        val body = """
-            {"eventId":"${event.eventId}","eventName":"${event.eventName}","triggerActions":["SaveClip"],"clipOptions":{"duration":${event.durationSeconds},"captureDelayMs":${event.captureDelayMs}}}
-        """.trimIndent()
+    // Named and filed after the first drop, see ClipPart.title
+    private fun merged(events: List<MedalEvent>): MedalEvent {
+        val lead = events.firstOrNull { it.drop != null } ?: events.first()
+        val title = ClipPart.title(events.map { it.part })
+        return lead.copy(eventName = "[YEAR $mayorElectedYear] $title", displayName = title, captureDelayMs = 0)
+    }
+
+    private fun send(event: MedalEvent, showSuccess: Boolean) {
+        val body = JsonObject().apply {
+            addProperty("eventId", event.eventId)
+            addProperty("eventName", event.eventName)
+            add("triggerActions", JsonArray().apply { add("SaveClip") })
+            add("clipOptions", JsonObject().apply {
+                addProperty("duration", event.durationSeconds)
+                addProperty("captureDelayMs", event.captureDelayMs)
+            })
+        }.toString()
 
         CompletableFuture.runAsync {
             try {
@@ -314,13 +393,14 @@ object MedalIntegration {
                     .build()
 
                 val response = client.useClient {
-                    it.send(request, HttpResponse.BodyHandlers.discarding())
+                    it.send(request, HttpResponse.BodyHandlers.ofString())
                 }
-                if (response.statusCode() == 200) {
+                val refusal = medalRefusal(response.statusCode(), response.body())
+                if (refusal == null) {
                     if (showSuccess) Chat.chat("§6[SBO] §aClipping ${event.displayName}.")
                 } else {
-                    SBO.logger.warn("Medal clip failed for ${event.eventName}: HTTP ${response.statusCode()}")
-                    Chat.chat("§6[SBO] §cFailed to clip. Medal may not be running.", true)
+                    SBO.logger.warn("Medal clip failed for ${event.eventName}: HTTP ${response.statusCode()} ${response.body()}")
+                    Chat.chat("§6[SBO] §cMedal did not clip ${event.displayName}: $refusal", !showSuccess)
                 }
             } catch (error: Exception) {
                 SBO.logger.warn("Medal clip failed for ${event.eventName}", error)
