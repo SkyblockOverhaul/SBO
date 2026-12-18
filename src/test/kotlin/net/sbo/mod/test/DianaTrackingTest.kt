@@ -67,7 +67,7 @@ class DianaTrackingTest {
                 champsSinceRelic = 5, kingSinceWool = 3,
             )
             val before = stats.copy()
-            RareMobs.countMob(stats, pet)
+            if (pet == null) RareMobs.countMob(stats) else RareMobs.countMob(stats, pet)
             assertEquals(
                 before.copy(
                     mobsSinceInq = 2, mobsSinceSphinx = 2, mobsSinceManti = 2, mobsSinceKing = 2,
