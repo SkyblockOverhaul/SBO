@@ -15,7 +15,10 @@ pluginManagement {
     }
 
     repositories {
+        // Check the mirror before Portal redirects, but let Portal-only plugins skip Central.
+        maven { url = uri(providers.gradleProperty("mavenCentralMirror").get()) }
         gradlePluginPortal()
+        mavenCentral()
 
         exclusiveContent {
             forRepository {

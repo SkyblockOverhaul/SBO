@@ -219,6 +219,12 @@ if (providers.gradleProperty("disableTests").map { "true".equalsIgnoreCase(it) }
 }
 
 repositories {
+    // Keep Loom's local, Fabric and Mojang repositories ahead of both Central endpoints.
+    def central = getByName(ArtifactRepositoryContainer.DEFAULT_MAVEN_CENTRAL_REPO_NAME)
+    remove(central)
+    maven { url = uri(providers.gradleProperty("mavenCentralMirror").get()) }
+    add(central)
+
     exclusiveContent {
         forRepository {
             maven { url = uri("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1") }
@@ -239,11 +245,12 @@ repositories {
         }
     }
 
+    def sboRepositories = []
+    if (gradle.ext.has("weaveUiMavenLocalVersion")) sboRepositories.add(mavenLocal())
+    sboRepositories.add(maven { url = uri("https://skyblockoverhaul.github.io/maven") })
+
     exclusiveContent {
-        forRepository {
-            if (gradle.ext.has("weaveUiMavenLocalVersion")) mavenLocal()
-            maven { url = uri("https://skyblockoverhaul.github.io/maven") }
-        }
+        forRepositories(*sboRepositories)
 
         filter {
             includeGroup("net.sbo")
@@ -479,3 +486,11 @@ dependencies {
         add("errorprone", "com.google.errorprone:error_prone_core:${project.property('errorprone.version')}")
     }
 }
+
+java {
+    consistentResolution {
+        useCompileClasspathVersions()
+    }
+}
+
+mixinTestRuntime.shouldResolveConsistentlyWith(configurations.getByName("testRuntimeClasspath"))

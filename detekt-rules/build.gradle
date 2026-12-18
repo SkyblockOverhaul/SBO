@@ -13,6 +13,7 @@ def rootProperties = new Properties()
 file('../gradle.properties').withInputStream { rootProperties.load(it) }
 
 repositories {
+    maven { url = uri(rootProperties.getProperty('mavenCentralMirror')) }
     mavenCentral()
 }
 
