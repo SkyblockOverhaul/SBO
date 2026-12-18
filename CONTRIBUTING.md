@@ -84,7 +84,7 @@ SBO-Kotlin/
 ├── versions/                              # One project per Minecraft version, plus common/
 ├── event-processor/                       # KSP processor for @SboEvent and @SboModule
 ├── detekt-rules/                          # Own detekt rules
-├── build.gradle.kts                       # Build configuration
+├── build.gradle                           # Build configuration
 └── gradle.properties                      # Version and dependency versions
 ```
 
@@ -200,7 +200,7 @@ Make sure you've opened the project in IntelliJ so Gradle can download Minecraft
 ## Resources
 
 - [Fabric Docs](https://fabricmc.net/wiki/documentation:fabric_mod_json)
-- [GuiLib Docs](https://skyblockoverhaul.github.io/maven/guilib/)
+- [WeaveUI Docs](https://skyblockoverhaul.github.io/maven/weaveui/)
 
 ## License
 

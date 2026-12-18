@@ -40,6 +40,7 @@ internal object BestiaryReader {
     private const val MENU_ITEMS_DELAY_MS = 500L
     private const val MENU_TITLE = "Mythological Creatur"
     private val TIER = Regex("\\s([IVXLC]+)$")
+    private val LEVELED = Regex("^\\[Lv\\d+]")
     private val MAGIC_FIND = Regex("""^\+([0-9][0-9.,]*)\s+\S\s+Magic Find$""")
     private val CAP = Regex("Capped at Tier (\\d+)")
     private const val TYPES = "Mob Types:"
@@ -48,8 +49,11 @@ internal object BestiaryReader {
 
     private val saved = ProfileSaved("bestiary.json", serializer<BestiaryState>(), "Bestiary")
 
-    /** Mob name to what the Bestiary showed. Null until the page was read. */
-    val mobs: Map<String, BestiaryMob>? get() = saved.get()?.mobs
+    /**
+     * Mob name to what the Bestiary showed. Null until the page was read. Leveled variants like "[Lv315] Exalted Sphinx"
+     * come from the page of one mob. They have no Bestiary Magic Find of their own and older reads saved them.
+     */
+    val mobs: Map<String, BestiaryMob>? get() = saved.get()?.mobs?.filterKeys { !LEVELED.containsMatchIn(it) }
 
     val readAt: Long? get() = saved.get()?.readAt
 
@@ -67,6 +71,7 @@ internal object BestiaryReader {
             val lore = ItemLookup(slot.item).cleanLoreList.map(String::trim)
             val types = lore.firstOrNull { it.startsWith(TYPES) } ?: return@mapNotNull null
             val name = slot.item.hoverName.string.removeFormatting().trim()
+            if (LEVELED.containsMatchIn(name)) return@mapNotNull null
             val tier = TIER.find(name)?.groupValues?.get(1)?.let(::roman) ?: 0
             val magicFind = lore.firstNotNullOfOrNull { MAGIC_FIND.find(it)?.groupValues?.get(1) }
                 ?.replace(",", "")?.toDoubleOrNull() ?: 0.0

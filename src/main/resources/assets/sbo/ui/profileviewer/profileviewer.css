@@ -1,4 +1,4 @@
-/* SBO profile viewer (GuiLib). Builds on partyfinder.css, so colors, sidebar and header come from there. */
+/* SBO profile viewer (WeaveUI). Builds on partyfinder.css, so colors, sidebar and header come from there. */
 
 /* Same font, padding and border, so text box and button are equally high */
 .pv-searchbox { display: flex; align-items: stretch; margin-bottom: 3px; }
@@ -6,11 +6,11 @@
 .pv-search-button {
     padding: 2px 6px;
     font-size: 7px;
-    border-color: var(--guilib-border);
+    border-color: var(--weaveui-border);
     border-left-width: 0;
     border-radius: 0 3px 3px 0;
 }
-.pv-search-button:hover { border-color: var(--guilib-border-hover); }
+.pv-search-button:hover { border-color: var(--weaveui-border-hover); }
 
 /* ---- player row under the header ---- */
 .pv-profile {
@@ -50,7 +50,7 @@
 .pv-tile-label { display: flex; align-items: center; color: var(--muted); font-size: 6px; white-space: nowrap; }
 .pv-tile-value { color: var(--text-strong); white-space: nowrap; }
 /* Tiles and party lines with their tooltip around them keep their full width */
-.pv-tiles > .guilib-tooltip-anchor, .pv-party-card > .guilib-tooltip-anchor { display: block; }
+.pv-tiles > .weaveui-tooltip-anchor, .pv-party-card > .weaveui-tooltip-anchor { display: block; }
 .pv-networth-part { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
 .pv-networth-sum { margin-top: 2px; }
 .pv-levels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 2px 3px; }
@@ -141,9 +141,9 @@
 .pv-slot.pv-openable:hover { border-color: var(--border-hover); }
 .pv-item { width: 20px; height: 20px; }
 .pv-storage-label { margin: 1px 0 1px 1px; color: var(--muted); font-size: 6px; }
-.pv-slots > .guilib-tooltip-anchor { display: block; }
+.pv-slots > .weaveui-tooltip-anchor { display: block; }
 /* The storage preview on hover has smaller slots, as big as in game, so a whole page fits the tooltip */
-.guilib-tooltip.pv-preview { max-width: none; }
+.weaveui-tooltip.pv-preview { max-width: none; }
 .pv-preview .pv-slots { grid-template-columns: 18px 18px 18px 18px 18px 18px 18px 18px 18px; grid-auto-rows: 18px; }
 .pv-preview .pv-slot { width: 18px; height: 18px; }
 .pv-preview .pv-item { width: 16px; height: 16px; }
@@ -247,3 +247,17 @@
     .pv-party-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
     .pv-levels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); }
 }
+
+/* Profile list in the profile bar with a symbol after the names of Ironman, Stranded and Bingo profiles */
+.pv-profile-pick { display: flex; flex-shrink: 0; }
+/* As high as the refresh button in the same bar */
+.pv-profile-select { min-width: 70px; height: 14px; font-size: 7px; }
+.pv-mode-ironman, .pv-mode-island, .pv-mode-bingo {
+    padding-right: 11px;
+    background-repeat: no-repeat;
+    background-size: 7px 7px;
+    background-position: right 2px center;
+}
+.pv-mode-ironman { background-image: url("sbo:ui/profileviewer/mode-ironman.svg"); }
+.pv-mode-island { background-image: url("sbo:ui/profileviewer/mode-island.svg"); }
+.pv-mode-bingo { background-image: url("sbo:ui/profileviewer/mode-bingo.svg"); }

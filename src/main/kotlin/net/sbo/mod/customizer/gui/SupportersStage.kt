@@ -1,10 +1,10 @@
 package net.sbo.mod.customizer.gui
 
 import com.mojang.authlib.GameProfile
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.entity
-import net.sbo.guilib.fabric.entity.FakePlayer
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.entity
+import net.sbo.weaveui.fabric.entity.FakePlayer
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.customizer.CustomizerColors
 import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis

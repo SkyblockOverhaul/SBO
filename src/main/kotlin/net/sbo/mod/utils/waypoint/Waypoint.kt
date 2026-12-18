@@ -22,7 +22,6 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.chat.Chat
-import net.sbo.mod.settings.categories.Spade
 import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.settings.categories.RareMobs
 
@@ -271,7 +270,7 @@ class Waypoint(
             "rareMob" -> RareMobs.RareMobColor
             "world" -> ChatSettings.OtherWaypointColor
             "subGuess" -> Burrows.SubGuessColor
-            "spadeSpot" -> Spade.LookForMaxChainsColor
+            "spadeSpot" -> Burrows.LookForMaxChainsColor
             else -> 0xFFFFFF
         }
     }

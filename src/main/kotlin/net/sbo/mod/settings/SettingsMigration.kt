@@ -13,14 +13,15 @@ import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.settings.categories.Performance
+import net.sbo.mod.settings.categories.Privacy
 import net.sbo.mod.settings.categories.RareMobs
-import net.sbo.mod.settings.categories.Spade
 import net.sbo.mod.settings.categories.Tools
+import net.sbo.mod.settings.categories.Trackers
 import java.nio.file.Files
 
 // Moves the values of an older config.jsonc to where the settings are now, before the categories load it
 internal object SettingsMigration {
-    const val VERSION = 4
+    const val VERSION = 9
 
     fun migrate(json: JsonObject) {
         val version = (json.get(Config.VERSION_KEY) as? JsonPrimitive)?.takeIf { it.isNumber }?.asInt ?: 0
@@ -28,6 +29,68 @@ internal object SettingsMigration {
         if (version < 2) toV2(json)
         if (version < 3) toV3(json)
         if (version < 4) toV4(json)
+        if (version < 5) toV5(json)
+        if (version < 6) toV6(json)
+        if (version < 7) toV7(json)
+        if (version < 8) toV8(json)
+        if (version < 9) toV9(json)
+    }
+
+    /**
+     * The Spade category is gone, its settings are in Burrows now: Spade Guess and Find Max Chains under Guesses, the
+     * others under Spade. A switched off group of Spade would switch off a whole group of Burrows, so its settings are
+     * switched off one by one instead. The other way round works the same. Spade Guess joins the Guesses group of
+     * Burrows. When Guesses was off and Spade Guess was on, Guesses is switched on and its old settings are switched
+     * off one by one.
+     */
+    private fun toV9(json: JsonObject) {
+        val disabled = (json.get(SPADE) as? JsonObject)?.get(Category.DISABLED_SUBS_KEY) as? JsonArray
+        val spadeGuessOff = disabled != null && JsonPrimitive("Spade Guess") in disabled
+        move(json, SPADE, Burrows.id, SPADE_SETTINGS)
+        val burrows = json.get(Burrows.id) as? JsonObject ?: JsonObject().also { json.add(Burrows.id, it) }
+        if (spadeGuessOff) {
+            listOf("spadeGuess", "lookForMaxChains", "muteBuggedSpadeSounds").forEach { burrows.addProperty(it, false) }
+        }
+        val burrowsDisabled = burrows.get(Category.DISABLED_SUBS_KEY) as? JsonArray
+        if (!spadeGuessOff && burrowsDisabled?.remove(JsonPrimitive(GUESSES)) == true) {
+            OLD_GUESSES.forEach { burrows.addProperty(it, false) }
+        }
+        if (disabled != null && JsonPrimitive("Titles") in disabled) burrows.addProperty("spadeTitles", false)
+        json.remove(SPADE)
+    }
+
+    /**
+     * The Archfiend Helmet tracker got the tracker look settings. Who had every tracker in Legacy Look or with a
+     * Background gets this one there too.
+     */
+    private fun toV8(json: JsonObject) {
+        val trackers = json.get(Trackers.id) as? JsonObject ?: return
+        val old = listOf("loot", "mobs", "stats", "coa", "chains", "lootshare").map(::JsonPrimitive)
+        for (setting in listOf("legacyTrackers", "trackerBackground")) {
+            val looks = trackers.get(setting) as? JsonArray ?: continue
+            val added = JsonPrimitive("archfiend")
+            if (old.all { it in looks } && added !in looks) looks.add(added)
+        }
+    }
+
+    /**
+     * Kill Time Message was split in two. It stays the party message. The chat line is now Kill Time Message of its own.
+     * Who had it off does not get the chat line either.
+     */
+    private fun toV7(json: JsonObject) {
+        val rareMobs = json.get(RareMobs.id) as? JsonObject ?: return
+        if (rareMobs.boolean("sendKillTimeMessage") == false) rareMobs.addProperty("showKillTimeMessage", false)
+    }
+
+    /** Diana spam in Hide Messages became four groups. Who hid it before keeps every message hidden. */
+    private fun toV6(json: JsonObject) {
+        val hidden = (json.get(ChatSettings.id) as? JsonObject)?.get("hideMessages") as? JsonArray ?: return
+        if (hidden.remove(JsonPrimitive("diana"))) DIANA_GROUPS.forEach(hidden::add)
+    }
+
+    /** Burrows per Hour moved from General to Privacy. */
+    private fun toV5(json: JsonObject) {
+        move(json, General.id, Privacy.id, listOf("bphSharing"))
     }
 
     /**
@@ -45,7 +108,7 @@ internal object SettingsMigration {
         REMOVED.forEach(json::remove)
         (json.get(Burrows.id) as? JsonObject)?.remove("curveSpadeGuess")
         addSwitch(json, ChatSettings, "partyCommands", COMMANDS)
-        addSwitch(json, Spade, "spadeTitles", listOf("showTitleWhenChainEnds", "showTitleWhenFailure"))
+        addSwitch(json, Burrows, "spadeTitles", listOf("showTitleWhenChainEnds", "showTitleWhenFailure"), at = SPADE)
         addSwitch(json, Drops, "dropAnnouncer", listOf("lootAnnouncerChat", "lootAnnouncerScreen", "lootAnnouncerParty"))
         addSwitch(json, RareMobs, "cocoonAlert", listOf("announceCocoon", "cocoonTitle"))
         addSwitch(json, Burrows, "waypointLines", listOf("guessAndBurrowLine", "inqLine"))
@@ -90,15 +153,25 @@ internal object SettingsMigration {
     /**
      * Sets the new [switch] of [category] on when one of the on/off settings [children] is on, a missing one with its
      * default. Left alone when the category is missing: then every child has its default and so does the switch.
+     * [at] is the id the values are saved under when the settings are no longer in [category] there.
      */
-    private fun addSwitch(json: JsonObject, category: Category, switch: String, children: List<String>) {
-        val values = json.get(category.id) as? JsonObject ?: return
+    private fun addSwitch(json: JsonObject, category: Category, switch: String, children: List<String>, at: String = category.id) {
+        val values = json.get(at) as? JsonObject ?: return
         if (values.has(switch)) return
         val defaults = category.entries.filterIsInstance<BooleanEntry>().associate { it.id to it.default }
         values.addProperty(switch, children.any { values.boolean(it) ?: defaults[it] ?: false })
     }
 
     private const val WAYPOINTS = "Waypoints"
+    private const val SPADE = "Spade"
+    private val SPADE_SETTINGS = listOf(
+        "spadeGuess", "lookForMaxChains", "LookForMaxChainsColor", "muteBuggedSpadeSounds", "spadeTitles",
+        "showTitleWhenChainEnds", "chainEndTitleDistance", "showTitleWhenFailure",
+    )
+    private const val GUESSES = "Guesses"
+    private val OLD_GUESSES = listOf(
+        "arrowGuess", "showArrowSubGuesses", "showTextOnSubGuess", "closeBurrowDetection", "avoidDeadMobHitbox",
+    )
     private const val KEYBINDS = "Keybinds"
     private const val PARTY_COMMANDS = "Party Commands"
     private val REMOVED = listOf(WAYPOINTS, PARTY_COMMANDS)
@@ -112,10 +185,7 @@ internal object SettingsMigration {
     private data class Move(val from: String, val to: String, val ids: List<String>)
 
     private val MOVES = listOf(
-        Move(Burrows.id, Spade.id, listOf(
-            "spadeGuess", "lookForMaxChains", "LookForMaxChainsColor", "muteBuggedSpadeSounds", "spadeTitles",
-            "showTitleWhenChainEnds", "chainEndTitleDistance", "showTitleWhenFailure",
-        )),
+        Move(Burrows.id, SPADE, SPADE_SETTINGS),
         Move(WAYPOINTS, Burrows.id, listOf(
             "waypointLines", "dianaLineWidth", "guessAndBurrowLine", "inqLine", "drawOptimalOrderLines", "OptimalOrderLineColor",
             "showBeaconBeam", "beamDistance", "lookAlike", "dynamicWaypointOpacity", "waypointOpacity", "waypointText",
@@ -138,8 +208,8 @@ internal object SettingsMigration {
 
     private val GROUP_MOVES = listOf(
         GroupMove(Burrows.id, "Burrow Detection", Burrows.id, "Guesses"),
-        GroupMove(Burrows.id, "Spade", Spade.id, "Spade Guess"),
-        GroupMove(Burrows.id, "Burrow Waypoint Customization", Spade.id, "Titles"),
+        GroupMove(Burrows.id, "Spade", SPADE, "Spade Guess"),
+        GroupMove(Burrows.id, "Burrow Waypoint Customization", SPADE, "Titles"),
         GroupMove(WAYPOINTS, "Lines", Burrows.id, "Waypoints"),
         GroupMove(WAYPOINTS, "Beacon Beam", Burrows.id, "Waypoints"),
         GroupMove(WAYPOINTS, "Waypoint Look", Burrows.id, "Waypoint Look"),
@@ -270,6 +340,9 @@ internal object SettingsMigration {
         "lootTracker", "mobTracker", "coaTracker", "lootSort", "mobSort", "statsSort", "trackerFont", "bazaarSettingDiana",
         "legacyTrackers", "trackerBackground", "allowedWarps", "ShareMobs", "ReceiveMobs", "NoShurikenMobs", "hideOwnWaypoints",
     )
+
+    /** What Diana spam in Hide Messages became. */
+    private val DIANA_GROUPS = listOf("spade", "warping", "burrows", "burrow_loot")
 
     // Old switch to the option of the setting that replaced it
     private val HIDDEN_MESSAGES = mapOf(

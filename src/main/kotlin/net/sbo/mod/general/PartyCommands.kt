@@ -76,9 +76,11 @@ object PartyCommands {
 
     private val helpCommands = listOf(
         "!chim", "!chimls", "!stick", "!relic", "!dye", "!feathers",
+        "!shelmet", "!remedies", "!plushie", "!claws", "!crown", "!souvenir", "!myth",
+        "!kingshard", "!sphinxshard", "!minotaurshard", "!cretanshard", "!harpyshard",
         "!profit", "!playtime", "!mobs", "!burrows", "!mf",
         "!stats <playername>",
-        "!since (chim, chimls, relic, stick, inq, king, manti, core, corels, wool, woolls)"
+        "!since (chim, chimls, relic, stick, inq, king, manti, core, corels, stinger, stingerls, wool, woolls, sphinx, food, foodls, looting, lootingls)"
     )
 
     private fun help() {
@@ -176,11 +178,38 @@ object PartyCommands {
         PartyCommand(listOf("!sphinxshard", "!sphinxshards"), { settings.dianaPartyCommands }) {
             fmt("Sphinx Shards", dianaTrackerMayorData.items.SPHINX_SHARD, dianaTrackerMayorData.mobs.SPHINX)
         },
-        PartyCommand(listOf("!minotaurshard", "!minotaurshards"), { settings.dianaPartyCommands }) {
+        PartyCommand(listOf("!minotaurshard", "!minotaurshards", "!mtshard", "!mtshards"), { settings.dianaPartyCommands }) {
             fmt("Minotaur Shards", dianaTrackerMayorData.items.MINOTAUR_SHARD, dianaTrackerMayorData.mobs.MINOTAUR)
         },
-        PartyCommand(listOf("!certanshard", "!certanshards"), { settings.dianaPartyCommands }) {
-            fmt("Certan Shards", dianaTrackerMayorData.items.CRETAN_BULL_SHARD, dianaTrackerMayorData.mobs.CRETAN_BULL)
+        PartyCommand(listOf("!cretanshard", "!cretanshards", "!certanshard", "!certanshards", "!bullshard", "!bullshards"), { settings.dianaPartyCommands }) {
+            fmt("Cretan Shards", dianaTrackerMayorData.items.CRETAN_BULL_SHARD, dianaTrackerMayorData.mobs.CRETAN_BULL)
+        },
+        PartyCommand(listOf("!harpyshard", "!harpyshards"), { settings.dianaPartyCommands }) {
+            fmt("Harpy Shards", dianaTrackerMayorData.items.HARPY_SHARD, dianaTrackerMayorData.mobs.HARPY)
+        },
+        PartyCommand(listOf("!shelmet", "!shelmets", "!dwarf", "!turtle", "!dwarfturtleshelmet"), { settings.dianaPartyCommands }) {
+            "Shelmets: ${dianaTrackerMayorData.items.DWARF_TURTLE_SHELMET}"
+        },
+        PartyCommand(listOf("!remedies", "!remedy", "!antiqueremedies"), { settings.dianaPartyCommands }) {
+            "Antique Remedies: ${dianaTrackerMayorData.items.ANTIQUE_REMEDIES}"
+        },
+        PartyCommand(listOf("!plushie", "!plushies", "!tiger", "!crochettigerplushie"), { settings.dianaPartyCommands }) {
+            "Tiger Plushies: ${dianaTrackerMayorData.items.CROCHET_TIGER_PLUSHIE}"
+        },
+        PartyCommand(listOf("!claws", "!claw", "!ancientclaw", "!ancientclaws"), { settings.dianaPartyCommands }) {
+            "Ancient Claws: ${dianaTrackerMayorData.items.ANCIENT_CLAW} | Enchanted: ${dianaTrackerMayorData.items.ENCHANTED_ANCIENT_CLAW}"
+        },
+        PartyCommand(listOf("!egold", "!enchantedgold"), { settings.dianaPartyCommands }) {
+            "Enchanted Gold: ${dianaTrackerMayorData.items.ENCHANTED_GOLD}"
+        },
+        PartyCommand(listOf("!crown", "!crowns", "!crownofgreed"), { settings.dianaPartyCommands }) {
+            "Crowns of Greed: ${dianaTrackerMayorData.items.CROWN_OF_GREED}"
+        },
+        PartyCommand(listOf("!souvenir", "!souvenirs", "!washedupsouvenir"), { settings.dianaPartyCommands }) {
+            "Washed-up Souvenirs: ${dianaTrackerMayorData.items.WASHED_UP_SOUVENIR}"
+        },
+        PartyCommand(listOf("!myth", "!mythfish", "!myththefish"), { settings.dianaPartyCommands }) {
+            fmt("Myth the Fish", dianaTrackerMayorData.items.MYTH_THE_FISH, dianaTrackerMayorData.mobs.SPHINX)
         },
         PartyCommand(listOf("!mythofrag", "!frags"), { settings.dianaPartyCommands }) {
             "Mytho Frags: ${dianaTrackerMayorData.items.MYTHOS_FRAGMENT}"
@@ -310,6 +339,11 @@ object PartyCommands {
             "woolls", "lswool" -> "Kings since lootshare wool: ${dianaStatsData.kingSinceLsWool}"
             "looting", "looting7", "loot7" -> "Sphinx since looting 7: ${dianaStatsData.sphinxSinceLooting}"
             "lootingls", "lslooting", "looting7ls" -> "Sphinx since lootshare looting 7: ${dianaStatsData.sphinxSinceLsLooting}"
+            "sphinx", "sphinxs" -> "Mobs since sphinx: ${dianaStatsData.mobsSinceSphinx}"
+            "food", "brainfood", "brain" -> "Sphinx since brain food: ${dianaStatsData.sphinxSinceFood}"
+            "foodls", "brainfoodls", "lsfood", "lsbrainfood", "lsbrain" -> "Sphinx since lootshare brain food: ${dianaStatsData.sphinxSinceLsFood}"
+            "stinger", "stingers", "fatefulstinger" -> "Mantis since stinger: ${dianaStatsData.mantiSinceStinger}"
+            "stingerls", "lsstinger", "fatefulstingerls", "lsfatefulstinger" -> "Mantis since lootshare stinger: ${dianaStatsData.mantiSinceLsStinger}"
             else -> return
         }
         sendResponse(response)

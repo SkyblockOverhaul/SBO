@@ -21,8 +21,9 @@ object Chat {
      * and/or possibly copy and share the message in another platform such as Discord.
      *
      * @param text The text to send to party chat if possible or otherwise locally.
+     * @param retry The text of each retry when Hypixel refuses the message as the same message twice, see [RetryTag].
      */
-    fun pc(text: String, sendIf: () -> Boolean = { true }, onSent: () -> Unit = {}) {
+    fun pc(text: String, sendIf: () -> Boolean = { true }, retry: ((Int) -> String)? = null, onSent: () -> Unit = {}) {
         if (!sendIf()) return
         if (ChatSettings.assumeMuted) {
             // User is muted (or we assume it bc of the opt-in setting that's false by default)
@@ -36,13 +37,16 @@ object Chat {
             ChatMessageQueue.queue("/pchat $text", sendIf = {
                 mc.connection === connection && PartyFinderManager.isInParty &&
                     PartyFinderManager.partyChatSession == partySession && sendIf()
-            }, onSent = onSent)
+            }, onSent = onSent, retry = retry?.let { { attempt -> "/pchat ${it(attempt)}" } })
         }
     }
 
-    /** Sends a message to public chat via Hypixel's /achat command. */
-    fun allChat(text: String, sendIf: () -> Boolean = { true }, onSent: () -> Unit = {}) {
-        ChatMessageQueue.queue("/achat $text", sendIf, onSent)
+    /**
+     * Sends a message to public chat via Hypixel's /achat command.
+     * @param retry The text of each retry when Hypixel refuses the message as the same message twice, see [RetryTag].
+     */
+    fun allChat(text: String, sendIf: () -> Boolean = { true }, retry: ((Int) -> String)? = null, onSent: () -> Unit = {}) {
+        ChatMessageQueue.queue("/achat $text", sendIf, onSent, retry?.let { { attempt -> "/achat ${it(attempt)}" } })
     }
 
     /**
@@ -58,9 +62,23 @@ object Chat {
         }
     }
 
+    /**
+     * True while SBO shows one of its own local messages.
+     * Minecraft passes these through the same chat event as the messages from the server.
+     * Handlers for Hypixel messages check it so a custom SBO message never counts as a Hypixel message.
+     */
+    var isOwnMessage: Boolean = false
+        private set
+
     private fun sendClientMessage(message: Component) {
         mc.execute {
-            mc.player?.sendSystemMessage(message)
+            val player = mc.player ?: return@execute
+            isOwnMessage = true
+            try {
+                player.sendSystemMessage(message)
+            } finally {
+                isOwnMessage = false
+            }
         }
     }
 
@@ -129,9 +147,10 @@ object Chat {
     /**
      * Sends a message to the server chat.
      * @param message The message to send.
+     * @param retry The text of each retry when Hypixel refuses the message as the same message twice, see [RetryTag].
      */
-    fun say(message: String) {
-        ChatMessageQueue.queue(message)
+    fun say(message: String, retry: ((Int) -> String)? = null) {
+        ChatMessageQueue.queue(message, retry = retry)
     }
 
     /**

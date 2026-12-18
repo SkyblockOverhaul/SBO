@@ -58,7 +58,7 @@
     "fabric-language-kotlin": ">=${fabric_language_kotlin_constraint}",
     "hm-api": ">=${hm_api_version}",
     "render-chest": ">=${render_chest_version}",
-    "guilib": ">=${guilib_version}"
+    "weaveui": ">=${weaveui_version}"
   },
   "suggests": {
     "modmenu": ">=${modmenu_version}"

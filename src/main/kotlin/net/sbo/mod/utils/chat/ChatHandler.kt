@@ -95,10 +95,11 @@ object ChatHandler {
 
             if (!result) {
                 allowMessage = false
+            }
 
-                if (unregister) {
-                    iterator.remove()
-                }
+            // A handler may also unregister itself while it lets the message through
+            if (unregister) {
+                iterator.remove()
             }
         }
 

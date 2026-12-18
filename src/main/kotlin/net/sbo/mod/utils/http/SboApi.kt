@@ -1,7 +1,9 @@
 package net.sbo.mod.utils.http
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
@@ -116,9 +118,20 @@ object SboApi {
     fun achievementStats(player: String, readCache: Boolean = true): HttpRequestHandle =
         get("/achievements/stats?player=${encode(player)}" + if (readCache) "" else "&readcache=false")
 
+    /** How many players have each SBO achievement. */
+    fun globalAchievements(): HttpRequestHandle = get("/achievements/global")
+
+    fun shareAchievements(unlocked: Collection<Int>): HttpRequestHandle =
+        authedPost("/achievements/global", buildJsonObject { put("unlocked", JsonArray(unlocked.map { JsonPrimitive(it) })) }.toString())
+
+    fun unshareAchievements(): HttpRequestHandle = authedPost("/achievements/global/delete")
+
     fun activeUsers(): HttpRequestHandle = get("/activeUsers")
 
     fun ahItems(): HttpRequestHandle = get("/ahItems")
+
+    /** Every AH item: `price` is the average lowest BIN of the last 5 hours. Updates every 30 minutes, one request per 30 minutes. */
+    fun ahItemsAll(): HttpRequestHandle = authedGet("/ahItems/all")
 
     /** The Diana guide data. With the version the mod has, an unchanged guide answers only `unchanged`. */
     fun guide(knownVersion: String?): HttpRequestHandle =

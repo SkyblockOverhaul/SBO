@@ -25,7 +25,7 @@ WHICH FILE IS WHICH WINDOW
   customizer.css     SBO Customizer (/sbocustomizer)                      body.sbo-window-customizer
   elements.css       Default look of the plain elements in every window: button, input, select,
                      checkbox, switch, slider, scroll bars, tooltips, menus, dialogs, toasts ...
-                     The classes starting with "guilib-" come from here.
+                     The classes starting with "weaveui-" come from here.
 
 The HUD overlays (trackers, Crown of Avarice) can't be styled, only the windows.
 

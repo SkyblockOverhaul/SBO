@@ -7,11 +7,11 @@ import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.world.inventory.ChestMenu
-import net.sbo.guilib.core.dom.Element
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.fabric.GuiLibHud
+import net.sbo.weaveui.core.dom.Element
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.fabric.WeaveUIHud
 import net.sbo.mod.diana.guide.GuideAttribute
 import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.GuideGui
@@ -31,7 +31,7 @@ import net.sbo.mod.utils.events.impl.guis.GuiMouseClickBefore
  * The panel can show only Must, Should or Can shards and sorts by the coins to max, cheapest first, or by priority.
  * Shards the player has and did not syphon count as had, see [ShardStock].
  *
- * The panel is drawn with GuiLib in the look of the tracker overlays. It gets no input of its own, so the hovered and
+ * The panel is drawn with WeaveUI in the look of the tracker overlays. It gets no input of its own, so the hovered and
  * clicked line is found by the element ids of the last drawn frame.
  */
 internal object AttributeShopping {
@@ -68,8 +68,8 @@ internal object AttributeShopping {
     /** The shard searched last. Its line is marked. */
     private var focus: String? = null
 
-    /** Made on first draw. GuiLib documents can not be made while the game is still starting. */
-    private var hud: GuiLibHud? = null
+    /** Made on first draw. WeaveUI documents can not be made while the game is still starting. */
+    private var hud: WeaveUIHud? = null
     private var shownFor: Screen? = null
     private var rows: List<AttrRow> = emptyList()
     private var page = 0
@@ -172,7 +172,7 @@ internal object AttributeShopping {
             hovered = null
             dirty = true
         }
-        val hud = hud ?: GuiLibHud(listOf("sbo:ui/dianaguide/shopping.css")).also { hud = it }
+        val hud = hud ?: WeaveUIHud(listOf("sbo:ui/dianaguide/shopping.css")).also { hud = it }
         val hover = if (drawnAt != null) idAt(hud, event.mouseX.toDouble() - x, event.mouseY.toDouble() - y) else null
         if (hover != hovered) {
             hovered = hover
@@ -289,7 +289,7 @@ internal object AttributeShopping {
     }
 
     /** The id of the innermost element with one at that point of the panel, from the last drawn frame. */
-    private fun idAt(hud: GuiLibHud, x: Double, y: Double): String? {
+    private fun idAt(hud: WeaveUIHud, x: Double, y: Double): String? {
         if (x < 0 || y < 0 || x > hud.width || y > hud.height) return null
         var element: Element? = hud.root.painter.hitTest(x.toFloat(), y.toFloat())
         while (element != null) {

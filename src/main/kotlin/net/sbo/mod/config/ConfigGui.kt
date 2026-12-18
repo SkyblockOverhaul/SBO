@@ -7,30 +7,31 @@
 package net.sbo.mod.config
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dom.createContext
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.aside
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.colorInput
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h1
-import net.sbo.guilib.core.dsl.h2
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.input
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.multiSelect
-import net.sbo.guilib.core.dsl.numberInput
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.slider
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.switch
-import net.sbo.guilib.core.dsl.textarea
-import net.sbo.guilib.core.dsl.useEscapeBack
-import net.sbo.guilib.fabric.GuiLib
-import net.sbo.guilib.fabric.GuiLibScreen
+import net.sbo.weaveui.core.dom.ComponentType
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dom.createContext
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.aside
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.colorInput
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h1
+import net.sbo.weaveui.core.dsl.h2
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.input
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.multiSelect
+import net.sbo.weaveui.core.dsl.numberInput
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.slider
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.switch
+import net.sbo.weaveui.core.dsl.textarea
+import net.sbo.weaveui.core.dsl.useEscapeBack
+import net.sbo.weaveui.fabric.WeaveUI
+import net.sbo.weaveui.fabric.WeaveUIScreen
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.guis.look.useSboScale
@@ -46,7 +47,8 @@ import net.sbo.mod.guis.look.closeButton
 import net.sbo.mod.guis.ScreenBack
 
 object ConfigGui {
-    private val STYLES = listOf("sbo:ui/config/config.css", SboLook.STYLE)
+    /** tracker.css draws the trackers in the preview of Tracker Look. */
+    private val STYLES = listOf("sbo:ui/config/config.css", "sbo:ui/tracker/tracker.css", SboLook.STYLE)
 
     /**
      * @param onBack run by the back button, no back button when null
@@ -67,7 +69,7 @@ object ConfigGui {
         escapeBack: Boolean = false,
     ) {
         val start = page ?: focus?.let { categoryOf(config, it) }
-        ScreenBack.open { GuiLib.open(app(config, title, onBack, whatsNew, start, query, focus, escapeBack), STYLES, title) }
+        ScreenBack.open { WeaveUI.open(app(config, title, onBack, whatsNew, start, query, focus, escapeBack), STYLES, title) }
     }
 
     /** The setting with the id [id] anywhere in [config]. Null when there is none. */
@@ -75,8 +77,8 @@ object ConfigGui {
         config.elements.firstOrNull { it is ConfigEntry<*> && it.id == id } as ConfigEntry<*>?
             ?: config.children.firstNotNullOfOrNull { find(it, id) }
 
-    fun screen(config: Config, title: String, onBack: (() -> Unit)? = null, whatsNew: WhatsNew? = null): GuiLibScreen =
-        GuiLib.screen(app(config, title, onBack, whatsNew), STYLES, title)
+    fun screen(config: Config, title: String, onBack: (() -> Unit)? = null, whatsNew: WhatsNew? = null): WeaveUIScreen =
+        WeaveUI.screen(app(config, title, onBack, whatsNew), STYLES, title)
 
     private fun app(
         config: Config,
@@ -87,8 +89,9 @@ object ConfigGui {
         query: String = "",
         focus: ConfigElement? = null,
         escapeBack: Boolean = false,
-    ) = LeftAt().let { left ->
-        component(title) { App(AppProps(config, onBack, whatsNew?.takeIf { it.hits.isNotEmpty() }, page, query, focus, escapeBack, left)) }
+    ): ComponentType<Unit> {
+        val left = LeftAt()
+        return component(title) { App(AppProps(config, onBack, whatsNew?.takeIf { it.hits.isNotEmpty() }, page, query, focus, escapeBack, left)) }
     }
 }
 
@@ -271,12 +274,12 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                     span(className = "cfg-saves-label") { +"Preset:" }
                     span(className = "cfg-saves-name") { +configName }
                 }
-                closeButton("cfg-close") { GuiLib.close() }
+                closeButton("cfg-close") { WeaveUI.close() }
             }
 
             div(className = "cfg-main") {
                 aside(className = "cfg-sidebar") {
-                    scroll(className = "cfg-categories guilib-autohide") {
+                    scroll(className = "cfg-categories weaveui-autohide") {
                         if (whatsNew != null) {
                             val classes = listOfNotNull("cfg-category", "home", "whats-new", "active".takeIf { showNew && !searching }).joinToString(" ")
                             button(className = classes, key = "cat:new", onClick = {
@@ -324,7 +327,7 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                 }
 
                 // A click on empty space unpins the panel, tiles and rows stop their clicks before they get here
-                scroll(className = "cfg-body guilib-autohide", ref = body, onClick = { ui.unselect() }) {
+                scroll(className = "cfg-body weaveui-autohide", ref = body, onClick = { ui.unselect() }) {
                     when {
                         searching -> results(query, hits, revision.value)
                         showNew && whatsNew != null -> whatsNewPage(whatsNew, revision.value, ui)
@@ -338,7 +341,8 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                 }
 
                 aside(className = "cfg-details") {
-                    scroll(className = "cfg-details-scroll guilib-autohide") { details(config, shown, revision.value, ui) }
+                    shown?.let { previewOf(config, it) }?.invoke(this)
+                    scroll(className = "cfg-details-scroll weaveui-autohide") { details(config, shown, revision.value, ui) }
                 }
             }
 
@@ -620,6 +624,7 @@ private val Tile = component<TileProps>("ConfigTile") { (element, _, highlighted
         "highlighted".takeIf { highlighted },
         "locked".takeIf { locked },
         "wide".takeIf { wide },
+        "color".takeIf { element is ColorEntry },
     ).joinToString(" ")
     div(
         className = classes,
@@ -633,7 +638,7 @@ private val Tile = component<TileProps>("ConfigTile") { (element, _, highlighted
     ) {
         val recommendedOff = off && element.recommended
         div(className = "cfg-tile-text") {
-            div(className = "cfg-tile-name") { +rowName(element) }
+            nameLine("cfg-tile-name", element)
             if (options > 0 || recommendedOff) {
                 div(className = "cfg-tile-options") {
                     if (recommendedOff) span(className = "cfg-tile-recommended", title = "We recommend turning this on") { +"Recommended" }
@@ -740,7 +745,7 @@ private val Row = component<RowProps>("ConfigRow") { (element, _, highlighted, h
     ) {
         val tip = rowDescription(element).takeIf { inPanel && it.isNotEmpty() }
         div(className = "cfg-row-text", title = tip) {
-            div(className = "cfg-row-name") { +rowName(element) }
+            nameLine("cfg-row-name", element)
             if (off && element.recommended) {
                 div(className = "cfg-row-recommended", title = "We recommend turning this on") { +"Recommended" }
             }
@@ -807,8 +812,9 @@ private fun NodeBuilder.details(config: Config, element: ConfigElement?, revisio
                 div(className = "cfg-row-control") { control(element, ui, {}, !element.requirementsMet(ignoreMasterToggle = true)) }
             }
         }
-        if (entry?.recommended == true || entry?.warning != null) {
+        if (entry?.recommended == true || entry?.warning != null || entry?.wip == true) {
             div(className = "cfg-details-tags") {
+                if (entry.wip) span(className = "cfg-tag wip", title = WIP_NOTE) { +"Work in progress" }
                 if (entry.recommended) span(className = "cfg-tag recommended") { +"Recommended" }
                 if (entry.warning != null) span(className = "cfg-tag risk") { +"Use at your own risk" }
             }
@@ -879,6 +885,34 @@ private fun NodeBuilder.needs(entry: ConfigEntry<*>, ui: Ui) {
 
 private fun categoryOf(category: Category, element: ConfigElement): Category? =
     if (element in category.elements) category else category.children.firstNotNullOfOrNull { categoryOf(it, element) }
+
+/** The preview of [element]. An option without one of its own shows the preview of the feature it is under. */
+private fun previewOf(config: Config, element: ConfigElement): (NodeBuilder.() -> Unit)? {
+    ownPreview(element)?.let { return it }
+    if (element !is ConfigEntry<*>) return null
+    val root = categoryOf(config, element)?.let { nesting(it).root(element) }
+    return if (root == null || root === element) null else ownPreview(root)
+}
+
+private fun ownPreview(element: ConfigElement): (NodeBuilder.() -> Unit)? = when (element) {
+    is ConfigEntry<*> -> element.preview
+    is Button -> element.preview
+    is Sub -> null
+}
+
+private fun isWip(element: ConfigElement) = (element as? ConfigEntry<*>)?.wip == true
+
+/** The name of a tile or row in [className]. A work in progress setting gets a small WIP tag right after its name. */
+private fun NodeBuilder.nameLine(className: String, element: ConfigElement) {
+    if (!isWip(element)) {
+        div(className = className) { +rowName(element) }
+        return
+    }
+    div(className = "$className cfg-name-line") {
+        span { +rowName(element) }
+        span(className = "cfg-wip", title = WIP_NOTE) { +"WIP" }
+    }
+}
 
 private fun rowName(element: ConfigElement) = when (element) {
     is Button -> element.title
@@ -1065,7 +1099,7 @@ private fun NodeBuilder.strings(entry: StringsEntry, ui: Ui, refresh: () -> Unit
 }
 
 /**
- * The props change with the key and its conflicts, GuiLib only draws the control again when they do.
+ * The props change with the key and its conflicts, WeaveUI only draws the control again when they do.
  *
  * @property entry the key setting the control changes
  * @property value the key of [entry]
@@ -1140,7 +1174,7 @@ private val KeybindControl = component<KeybindProps>("ConfigKeybind") { (entry, 
     }
 }
 
-/** GuiLib's [domButton] (0 left, 1 middle, 2 right, like the DOM) as Minecraft's button number (GLFW, SDL from 26.3). */
+/** WeaveUI's [domButton] (0 left, 1 middle, 2 right, like the DOM) as Minecraft's button number (GLFW, SDL from 26.3). */
 private fun minecraftButton(domButton: Int): Int =
     //#if MC >= 26.3
     //$$ domButton + 1
@@ -1154,7 +1188,7 @@ private fun minecraftButton(domButton: Int): Int =
 
 private data class EditorProps(val entry: StringsEntry, val close: () -> Unit)
 
-// Covers the whole window, Escape or Done goes back
+// Covers the whole window, Escape or Done goes back. The preview of the setting shows above the text while typing
 private val StringsEditor = component<EditorProps>("ConfigStringsEditor") { (entry, close) ->
     val refresh = useForceUpdate()
     useEscapeBack { close() }
@@ -1164,6 +1198,7 @@ private val StringsEditor = component<EditorProps>("ConfigStringsEditor") { (ent
             button(className = "cfg-editor-done", onClick = { close() }) { +"Done" }
         }
         if (entry.description.isNotEmpty()) description(entry.description, "cfg-row-description")
+        entry.preview?.invoke(this)
         textarea(className = "cfg-editor-text", value = entry.value.joinToString("\n"), rows = 12, autoFocus = true, onInput = {
             entry.set(it.value.split("\n").toTypedArray())
             refresh()

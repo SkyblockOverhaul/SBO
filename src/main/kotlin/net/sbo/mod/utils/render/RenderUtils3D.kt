@@ -1,6 +1,7 @@
 package net.sbo.mod.utils.render
 
 import com.mojang.blaze3d.vertex.PoseStack
+import com.mojang.blaze3d.vertex.VertexConsumer
 import com.mojang.math.Axis
 //#if MC < 26.3
 import net.fabricmc.fabric.api.client.rendering.v1.SubmitRenderPhases
@@ -15,6 +16,7 @@ import net.minecraft.client.renderer.feature.TextFeatureRenderer
 import net.minecraft.network.chat.Component
 import net.minecraft.util.ARGB
 import net.minecraft.util.FormattedCharSequence
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.Shapes
 import net.sbo.mod.SBO.mc
@@ -114,30 +116,101 @@ object RenderUtils3D {
         context.pushPop {
             translate(blockPos.x - camera.x, blockPos.y - camera.y, blockPos.z - camera.z)
             context.submitNodeCollector().submitCustomGeometry(this, SboRenderLayers.QUADS_THROUGH_WALLS) { pose, consumer ->
-                fun vertex(x: Float, y: Float, z: Float) {
-                    consumer.addVertex(pose, x, y, z).setColor(color)
+                fillBox(pose, consumer, 1f, 1f, 1f, color)
+            }
+        }
+    }
+
+    /** The faces of a box from 0 0 0 to [w] [h] [d]. The fill layer draws both sides. */
+    private fun fillBox(pose: PoseStack.Pose, consumer: VertexConsumer, w: Float, h: Float, d: Float, color: Int) {
+        fun vertex(x: Float, y: Float, z: Float) {
+            consumer.addVertex(pose, x, y, z).setColor(color)
+        }
+
+        // Both faces perpendicular to each axis
+        for (side in 0..1) {
+            val x = side * w
+            vertex(x, 0f, 0f)
+            vertex(x, h, 0f)
+            vertex(x, h, d)
+            vertex(x, 0f, d)
+
+            val y = side * h
+            vertex(0f, y, 0f)
+            vertex(0f, y, d)
+            vertex(w, y, d)
+            vertex(w, y, 0f)
+
+            val z = side * d
+            vertex(0f, 0f, z)
+            vertex(w, 0f, z)
+            vertex(w, h, z)
+            vertex(0f, h, z)
+        }
+    }
+
+    /**
+     * Draws a box for an entity that must not be missed.
+     * @param context The world render context.
+     * @param box The box in the world, usually the hitbox at its interpolated position.
+     * @param rgb The RGB color.
+     * @param fillAlpha How solid the fill is (0.0 to 1.0), 0 for none.
+     * @param outlineWidth The width of the edges, 0 for none.
+     * @param edgePart How much of each edge is drawn from either end, 0.5 and more for all of it.
+     * @param throughWalls Whether it covers everything in front of it, otherwise only the part you can see is drawn.
+     */
+    fun drawEntityBox(
+        context: LevelRenderContext,
+        box: AABB,
+        rgb: Int,
+        fillAlpha: Float,
+        outlineWidth: Float,
+        edgePart: Float = 1f,
+        throughWalls: Boolean = true,
+    ) {
+        val quads = if (throughWalls) SboRenderLayers.QUADS_THROUGH_WALLS else SboRenderLayers.QUADS_DEPTH_TESTED
+        val lines = if (throughWalls) SboRenderLayers.LINES_THROUGH_WALLS else SboRenderLayers.LINES_DEPTH_TESTED
+        val camera = context.getCamera().position()
+        val w = box.xsize.toFloat()
+        val h = box.ysize.toFloat()
+        val d = box.zsize.toFloat()
+        context.pushPop {
+            translate(box.minX - camera.x, box.minY - camera.y, box.minZ - camera.z)
+            if (fillAlpha > 0f) context.submitNodeCollector().submitCustomGeometry(this, quads) { pose, consumer ->
+                fillBox(pose, consumer, w, h, d, ARGB.color(fillAlpha, rgb))
+            }
+            if (outlineWidth > 0f) context.submitNodeCollector().submitCustomGeometry(this, lines) { pose, consumer ->
+                val color = ARGB.opaque(rgb)
+                fun line(x1: Float, y1: Float, z1: Float, x2: Float, y2: Float, z2: Float, nx: Float, ny: Float, nz: Float) {
+                    consumer.addVertex(pose, x1, y1, z1).setNormal(pose, nx, ny, nz).setColor(color).setLineWidth(outlineWidth)
+                    consumer.addVertex(pose, x2, y2, z2).setNormal(pose, nx, ny, nz).setColor(color).setLineWidth(outlineWidth)
                 }
-
-                // Emit both faces perpendicular to each axis. The fill layer draws both sides.
-                for (side in 0..1) {
-                    val s = side.toFloat()
-                    vertex(s, 0f, 0f)
-                    vertex(s, 1f, 0f)
-                    vertex(s, 1f, 1f)
-                    vertex(s, 0f, 1f)
-
-                    vertex(0f, s, 0f)
-                    vertex(0f, s, 1f)
-                    vertex(1f, s, 1f)
-                    vertex(1f, s, 0f)
-
-                    vertex(0f, 0f, s)
-                    vertex(1f, 0f, s)
-                    vertex(1f, 1f, s)
-                    vertex(0f, 1f, s)
+                fun edge(x1: Float, y1: Float, z1: Float, x2: Float, y2: Float, z2: Float, nx: Float, ny: Float, nz: Float) {
+                    if (edgePart >= 0.5f) return line(x1, y1, z1, x2, y2, z2, nx, ny, nz)
+                    val dx = (x2 - x1) * edgePart
+                    val dy = (y2 - y1) * edgePart
+                    val dz = (z2 - z1) * edgePart
+                    line(x1, y1, z1, x1 + dx, y1 + dy, z1 + dz, nx, ny, nz)
+                    line(x2 - dx, y2 - dy, z2 - dz, x2, y2, z2, nx, ny, nz)
+                }
+                for (a in 0..1) for (b in 0..1) {
+                    edge(0f, a * h, b * d, w, a * h, b * d, 1f, 0f, 0f)
+                    edge(a * w, 0f, b * d, a * w, h, b * d, 0f, 1f, 0f)
+                    edge(a * w, b * h, 0f, a * w, b * h, d, 0f, 0f, 1f)
                 }
             }
         }
+    }
+
+    /** Draws a line from the crosshair to [target], also when that is behind the player. See [drawLine]. */
+    fun drawLineFromCrosshair(context: LevelRenderContext, target: Vec3, color: Int, lineWidth: Float) {
+        val camera = context.getCamera()
+
+        // Any point straight ahead lands on the crosshair and gives the same line on screen. A far one makes a line to
+        // a target behind the player reach the screen edge: from 1 block ahead it passes so close to the camera that
+        // [drawLine] cuts it off in the middle of the screen.
+        val start = camera.position().add(Vec3.directionFromRotation(camera.xRot(), camera.yRot()).scale(CURSOR_LINE_START_DISTANCE))
+        drawLine(context, start, target, color, lineWidth)
     }
 
     /**
@@ -291,21 +364,28 @@ object RenderUtils3D {
     }
 
     /**
-     * Draws a camera-facing label like a vanilla name tag, rendering through walls.
+     * Draws a camera-facing label like a vanilla name tag.
      * It keeps the vanilla name tag size up close and grows with distance so it stays readable.
      * @param context The world render context.
      * @param pos The exact world position of the label's bottom edge, usually an interpolated entity position.
      * @param text The text to draw, colors and styles come from the component.
      * @param linesUp How many text lines above [pos] the label is drawn, so it can stack on top of an existing name tag.
+     * @param displayMode Controls depth testing. Defaults to rendering through walls.
      */
-    fun drawLabel(context: LevelRenderContext, pos: Vec3, text: Component, linesUp: Int = 0) {
+    fun drawLabel(
+        context: LevelRenderContext,
+        pos: Vec3,
+        text: Component,
+        linesUp: Int = 0,
+        displayMode: Font.DisplayMode = Font.DisplayMode.SEE_THROUGH,
+    ) {
         context.pushPop {
             val camera = context.getCamera()
             val cameraPos = camera.position()
             val growth = (cameraPos.distanceTo(pos) / LABEL_VANILLA_SIZE_DISTANCE).coerceIn(1.0, LABEL_MAX_GROWTH)
             val labelScale = (VANILLA_NAME_TAG_SCALE * growth).toFloat()
 
-            // Variable names must match the 26.3 replacements in build.gradle.kts
+            // Variable names must match the 26.3 replacements in build.gradle
             val cameraYaw = camera.yRot()
             val cameraPitch = camera.xRot()
 
@@ -316,7 +396,7 @@ object RenderUtils3D {
 
             val visualOrderText = text.visualOrderText
             val yOffset = -(mc.font.lineHeight * (linesUp + 1) + linesUp).toFloat()
-            submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, visualOrderText, -1, true)
+            submitText(context, -mc.font.width(visualOrderText) / 2f, yOffset, visualOrderText, -1, true, displayMode)
         }
     }
 
@@ -329,7 +409,7 @@ object RenderUtils3D {
     private const val LABEL_MAX_GROWTH = 5.0
 
     /**
-     * Submits already transformed text with the current pose of [context]'s pose stack, rendering through walls.
+     * Submits already transformed text with the current pose of [context]'s pose stack.
      */
     private fun submitText(
         context: LevelRenderContext,
@@ -337,9 +417,9 @@ object RenderUtils3D {
         yOffset: Float,
         visualOrderText: FormattedCharSequence,
         color: Int,
-        shadow: Boolean
+        shadow: Boolean,
+        displayMode: Font.DisplayMode = Font.DisplayMode.SEE_THROUGH,
     ) {
-        val layerType = Font.DisplayMode.SEE_THROUGH
         // An outline would override SEE_THROUGH with a depth-tested render layer.
         val outlineColor = 0
         val backgroundColor = 0
@@ -347,7 +427,7 @@ object RenderUtils3D {
         val packedLightCoords = mc.entityRenderDispatcher.getPackedLightCoords(mc.player!!, mc.deltaTracker.getGameTimeDeltaPartialTick(true))
 
         //#if MC > 26.2
-        //$$ context.submitNodeCollector().submitText(context.poseStack(), xOffset, yOffset, visualOrderText, shadow, layerType, packedLightCoords, color, backgroundColor, outlineColor)
+        //$$ context.submitNodeCollector().submitText(context.poseStack(), xOffset, yOffset, visualOrderText, shadow, displayMode, packedLightCoords, color, backgroundColor, outlineColor)
         //#else
         // On 26.2, defer until after terrain as a workaround for https://mojira.dev/MC-298659.
         // Adapted from https://github.com/hannibal002/SkyHanni/pull/6458
@@ -359,7 +439,7 @@ object RenderUtils3D {
                 yOffset,
                 visualOrderText,
                 shadow,
-                layerType,
+                displayMode,
                 packedLightCoords,
                 color,
                 backgroundColor,
@@ -382,25 +462,11 @@ object RenderUtils3D {
         color: Int,
         lineWidth: Float
     ) {
-        val camera = context.getCamera()
-
-        // Any point straight ahead lands on the crosshair and gives the same line on screen. A far one makes a line to
-        // a target behind the player reach the screen edge: from 1 block ahead it passes so close to the camera that
-        // [drawLine] cuts it off in the middle of the screen.
-        val startPos = camera.position()
-            .add(Vec3.directionFromRotation(camera.xRot(), camera.yRot()).scale(CURSOR_LINE_START_DISTANCE))
-
         val endPos = target.center()
             .toVec3d()
             .add(0.0, 0.5, 0.0)
 
-        drawLine(
-            context,
-            startPos,
-            endPos,
-            color,
-            lineWidth
-        )
+        drawLineFromCrosshair(context, endPos, color, lineWidth)
     }
 
     /**
@@ -484,6 +550,11 @@ object RenderUtils3D {
 
         ctx.pushPop {
             translate(vec.x - cam.x, vec.y + 1.0 - cam.y, vec.z - cam.z)
+
+            if (PlainBeam.isNeeded) {
+                PlainBeam.submit(ctx.poseStack(), ctx.submitNodeCollector(), rgb)
+                return@pushPop
+            }
 
             BeaconRenderer.submitBeaconBeam(
                 ctx.poseStack(),

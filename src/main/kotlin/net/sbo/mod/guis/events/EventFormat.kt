@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.guis.events
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 import net.sbo.mod.utils.math.NumberUtil
 import net.sbo.mod.utils.time.TimeUtil
 import java.util.Locale

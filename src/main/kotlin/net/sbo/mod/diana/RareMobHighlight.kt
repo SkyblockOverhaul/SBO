@@ -5,6 +5,7 @@ import net.azureaaron.renderchest.api.CustomGlowCallback
 import net.azureaaron.renderchest.api.GlowConstants
 import net.minecraft.client.player.RemotePlayer
 import net.minecraft.util.ARGB
+import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.Mannequin
 import net.sbo.mod.settings.categories.RareMobs
@@ -28,6 +29,7 @@ object RareMobHighlight {
         Register.onTick(4) { updateTrackedMobs() }
 
         CustomGlowCallback.EVENT.register { entity, _ ->
+            if (LynxHighlight.isHittable(entity)) return@register ARGB.opaque(RareMobs.lynxGlowColor)
             if (!RareMobs.HighlightRareMobs) return@register GlowConstants.NO_GLOW
 
             val rareMob = rareMobs[entity] ?: return@register GlowConstants.NO_GLOW
@@ -36,16 +38,21 @@ object RareMobHighlight {
         }
     }
 
+    private fun isTracking() = RareMobs.HighlightRareMobs || RareMobs.fadePlayersNearRareMobs
+
+    internal fun isRareMobWithin(entity: Entity, range: Double): Boolean =
+        rareMobs.keys.any { it.isValidEntityInHub() && it.distanceToSqr(entity) <= range * range }
+
     @SboEvent
     fun onEntityLoad(event: EntityLoadEvent) {
-        if (!RareMobs.HighlightRareMobs) return
+        if (!isTracking()) return
 
         val mob = event.entity
         val isPlayer = mob is RemotePlayer
 
         if (isPlayer || mob is Mannequin) {
             if (isPlayer && mob.uuid.version() == 4) return
-            if (!mob.isValidEntityInHub(checkInvisibility = false)) return
+            if (!mob.isValidEntityInHub()) return
 
             val rare = RareMob.fromName(mob.name.string)
 
@@ -68,7 +75,7 @@ object RareMobHighlight {
     }
 
     private fun updateTrackedMobs() {
-        if (!RareMobs.HighlightRareMobs) {
+        if (!isTracking()) {
             pendingMobs.clear()
             rareMobs.clear()
             return
@@ -82,7 +89,7 @@ object RareMobHighlight {
             val mob = entry.key
             val spawnTime = entry.longValue
 
-            if (!mob.isValidEntityInHub(checkInvisibility = false)) {
+            if (!mob.isValidEntityInHub()) {
                 pendingIterator.remove()
                 continue
             }
@@ -96,6 +103,6 @@ object RareMobHighlight {
             }
         }
 
-        rareMobs.keys.removeIf { !it.isValidEntityInHub(checkInvisibility = false) }
+        rareMobs.keys.removeIf { !it.isValidEntityInHub() }
     }
 }

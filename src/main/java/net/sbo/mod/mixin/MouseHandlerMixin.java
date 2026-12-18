@@ -3,8 +3,8 @@ package net.sbo.mod.mixin;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
-import net.sbo.guilib.fabric.GuiLib;
-import net.sbo.guilib.fabric.GuiLibScreen;
+import net.sbo.weaveui.fabric.WeaveUI;
+import net.sbo.weaveui.fabric.WeaveUIScreen;
 import org.jspecify.annotations.NonNull;
 import org.lwjgl.glfw.GLFW;
 import org.spongepowered.asm.mixin.Final;
@@ -58,7 +58,7 @@ final class MouseHandlerMixin {
     @Inject(method = "releaseMouse", at = @At("TAIL"))
     private final void sbo$restorePosition(@NonNull final CallbackInfo ci) {
         if (System.nanoTime() - this.sbo$grabbedAt > sbo$RESTORE_WITHIN_NS) return;
-        if (!(GuiLib.INSTANCE.currentScreen() instanceof GuiLibScreen)) return;
+        if (!(WeaveUI.INSTANCE.currentScreen() instanceof WeaveUIScreen)) return;
         this.sbo$grabbedAt = 0L;
         this.xpos = this.sbo$lastX;
         this.ypos = this.sbo$lastY;

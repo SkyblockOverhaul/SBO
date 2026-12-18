@@ -3,7 +3,7 @@ package net.sbo.mod.mixin.hubcache;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.sbo.mod.utils.hubcache.FakeChunkManager;
+import net.sbo.mod.utils.hubcache.ChunkStorageExt;
 import net.sbo.mod.utils.hubcache.HubChunkCache;
 import org.jspecify.annotations.NonNull;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,7 +19,8 @@ final class HubClientLevelMixin {
     @Inject(method = "unload", at = @At("HEAD"))
     private final void sbo$keepFakeChunkInSodium(@NonNull final LevelChunk chunk, @NonNull final CallbackInfo ci) {
         if (!HubChunkCache.sodiumLoaded) return;
-        final var manager = HubChunkCache.managerFor(((ClientLevel) (Object) this).getChunkSource());
+        final var chunkCache = ((ClientLevel) (Object) this).getChunkSource();
+        final var manager = ((ChunkStorageExt) chunkCache).sbo_getFakeChunkManager();
         if (manager == null) return;
         final var pos = chunk.getPos();
         manager.refreshSodium(pos.x(), pos.z());

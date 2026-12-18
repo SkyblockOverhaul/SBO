@@ -5,6 +5,7 @@ import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
 import net.sbo.mod.utils.waypoint.WaypointManager
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Picks the guess or burrow to go to next, the nearest one without [Warps.groupNearbyBurrows] and [Warps.chainEndsLast].
@@ -12,7 +13,8 @@ import kotlin.math.max
  * Group Nearby Burrows: the nearest one if it is within [NEAREST_DISTANCE] blocks, you often warp after it anyway so where
  * you end up matters little. Otherwise, of every order of the next [LOOK_AHEAD] stops, the one that gets to them soonest
  * added up, so burrows close together come before a single one only a little nearer. Each trip is flown or warped,
- * whichever is faster. A burrow that has waited long counts more, so it isn't left behind while new ones keep showing up
+ * whichever is faster. With [Warps.warpByTravelTime] the trips are timed by [TravelTime]. Otherwise they are counted in
+ * blocks flown. A burrow that has waited long counts more, so it isn't left behind while new ones keep showing up
  * nearer. The nearest one stays the pick unless another is [SWITCH_GAIN] better, so the line doesn't jump between two
  * about as good.
  *
@@ -102,8 +104,11 @@ object BurrowRoute {
 
         val weight = DoubleArray(n) { 1 + max(0.0, waited(stops[it].pos, now) - WAIT_FREE_SECONDS) / WAIT_DOUBLE_SECONDS }
         val depthLimit = minOf(n, LOOK_AHEAD)
-        val start = DoubleArray(n) { trip(from, stops[it].pos) }
-        val legs = Array(n) { i -> DoubleArray(n) { j -> if (i == j) 0.0 else trip(stops[i].pos, stops[j].pos) } }
+        // Each trip is flown or warped, whichever is faster, the fastest warp to a stop is the same from everywhere
+        val byTime = Warps.warpByTravelTime
+        val warp = DoubleArray(n) { if (byTime) TravelTime.warpSeconds(stops[it].pos) else warpBlocks(stops[it].pos) }
+        val start = DoubleArray(n) { min(fly(from, stops[it].pos, byTime), warp[it]) }
+        val legs = Array(n) { i -> DoubleArray(n) { j -> if (i == j) 0.0 else min(fly(stops[i].pos, stops[j].pos, byTime), warp[j]) } }
 
         // The best cost of the orders starting at each stop
         val bestFrom = DoubleArray(n) { Double.MAX_VALUE }
@@ -132,12 +137,13 @@ object BurrowRoute {
         return if (bestFrom[best] < bestFrom[0] * (1 - SWITCH_GAIN)) stops[best] else stops[0]
     }
 
-    /** How long it takes to get from [from] to [to], in blocks flown, flying or warping. */
-    private fun trip(from: SboVec, to: SboVec): Double {
-        val fly = distance(from, to)
-        val warp = WaypointManager.allowedWarps().minOfOrNull { WARP_BLOCKS + (distance(it.pos, to) + it.extraBlocks) * WARP_LANDING } ?: fly
-        return minOf(fly, warp)
-    }
+    /** How long flying from [from] to [to] takes, in seconds [byTime] or else in blocks. */
+    private fun fly(from: SboVec, to: SboVec, byTime: Boolean): Double =
+        if (byTime) TravelTime.flySeconds(from, to) else distance(from, to)
+
+    /** How long getting to [to] with the best warp takes, in blocks flown. [Double.MAX_VALUE] without warps. */
+    private fun warpBlocks(to: SboVec): Double =
+        WaypointManager.allowedWarps().minOfOrNull { WARP_BLOCKS + (distance(it.pos, to) + it.extraBlocks) * WARP_LANDING } ?: Double.MAX_VALUE
 
     private fun distance(a: SboVec, b: SboVec): Double = if (Warps.ignoreYLevel) a.distanceToIgnoringY(b) else a.distanceTo(b)
 

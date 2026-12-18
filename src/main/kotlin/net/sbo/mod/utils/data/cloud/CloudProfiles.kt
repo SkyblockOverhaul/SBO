@@ -73,6 +73,7 @@ internal object CloudProfiles {
      */
     private fun weight(file: String, tree: JsonObject): Double {
         if (file.substringAfterLast('/') == ProfileData.PAST_EVENTS) return ((tree.get("events") as? JsonArray)?.size() ?: 0).toDouble()
+        if (file.substringAfterLast('/') == ProfileData.HELMET) return ProfileData.helmetItems(tree)
         return listOf("items", "mobs").sumOf { part ->
             (tree.get(part) as? JsonObject)?.entrySet()?.sumOf { (_, value) -> number(value).coerceAtLeast(0.0) } ?: 0.0
         }

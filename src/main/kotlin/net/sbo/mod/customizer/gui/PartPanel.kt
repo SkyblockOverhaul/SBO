@@ -1,14 +1,14 @@
 package net.sbo.mod.customizer.gui
 
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.chips
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.colorInput
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.switch
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.chips
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.colorInput
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.switch
 import net.sbo.mod.customizer.CustomizerEffect
 import net.sbo.mod.customizer.CustomizerEffects
 import net.sbo.mod.customizer.CustomizerMotion

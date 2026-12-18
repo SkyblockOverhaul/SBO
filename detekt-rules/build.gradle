@@ -1,0 +1,39 @@
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.util.HexFormat
+
+plugins {
+    id 'java'
+}
+
+group = 'net.sbo'
+version = '1.0'
+
+def rootProperties = new Properties()
+file('../gradle.properties').withInputStream { rootProperties.load(it) }
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    compileOnly("dev.detekt:detekt-api:${rootProperties.getProperty('detekt.version')}")
+}
+
+def ruleDirectory = layout.projectDirectory.asFile
+def ruleInputs = files(fileTree('src/main'), 'build.gradle', 'settings.gradle', '../gradle.properties')
+
+tasks.named('jar', Jar) {
+    // Detekt can retain a loaded plugin when a daemon sees the same JAR path on the next run.
+    archiveClassifier.set(providers.provider {
+        def digest = MessageDigest.getInstance('SHA-256')
+        def fileDigest = MessageDigest.getInstance('SHA-256')
+        ruleInputs.files.sort(false) { it.path }.each { file ->
+            def relativePath = ruleDirectory.toPath().relativize(file.toPath()).toString().replace(File.separator, '/')
+            digest.update(relativePath.getBytes(StandardCharsets.UTF_8))
+            digest.update((byte) 0)
+            digest.update(fileDigest.digest(file.bytes))
+        }
+        HexFormat.of().formatHex(digest.digest(), 0, 8)
+    })
+}

@@ -6,7 +6,7 @@ package net.sbo.mod.overlays
 */
 import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.*
-import net.sbo.guilib.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.mod.config.nextOption
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.diana.DianaRates.calcPercentOne

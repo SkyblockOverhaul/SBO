@@ -122,12 +122,25 @@ data class PlayerItems(
 
     fun equipmentSet(set: Int): List<DisplayItem?>? = equipmentSets.getOrNull(set - 1) ?: equipment.takeIf { set == equipmentSlot }
 
-    fun all(): List<DisplayItem> =
-        (inventory + armor + equipment + pet + wardrobe.flatMap { it.orEmpty() } + equipmentSets.flatMap { it.orEmpty() }).filterNotNull()
+    fun all(): List<DisplayItem> = buildList {
+        inventory.filterNotNullTo(this)
+        armor.filterNotNullTo(this)
+        equipment.filterNotNullTo(this)
+        pet?.let { add(it) }
+        wardrobe.forEach { it?.filterNotNullTo(this) }
+        equipmentSets.forEach { it?.filterNotNullTo(this) }
+    }
 
     // Storage, accessories and pets hold most of the items, so they are built after the ones that show first
-    fun stored(): List<DisplayItem> =
-        (backpacks.flatMap { listOf(it.icon) + it.items } + enderChest + accessories + pets).filterNotNull()
+    fun stored(): List<DisplayItem> = buildList {
+        backpacks.forEach { backpack ->
+            backpack.icon?.let { add(it) }
+            backpack.items.filterNotNullTo(this)
+        }
+        enderChest.filterNotNullTo(this)
+        accessories.filterNotNullTo(this)
+        addAll(pets)
+    }
 
     companion object {
         /** The backend packs them like Hypixel packs inventories: gzipped JSON in base64. */
@@ -203,7 +216,8 @@ object DisplayItemStacks {
         stack[DataComponents.CUSTOM_DATA] = CustomData.of(compound(item.extraAttributes))
         stack[DataComponents.TOOLTIP_DISPLAY] = HIDDEN
         if (item.glint) stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true)
-        return BuiltItem(stack, item.itemModel?.let(Identifier::tryParse))
+        val model = item.itemModel?.let(Identifier::tryParse) ?: HypixelModels.find(item)
+        return BuiltItem(stack, model)
     }
 
     /** A plain item like "minecraft:iron_sword" for icons. [color] dyes leather armor. Needs a world. */
@@ -233,6 +247,9 @@ object DisplayItemStacks {
         val models = mc.modelManager
         return models.getItemModel(id) !== models.getItemModel(MISSING_MODEL)
     }
+
+    /** Changes with every resource reload, so a cache built from the loaded models can tell it is outdated. */
+    internal fun modelStamp(): Any = mc.modelManager.getItemModel(MISSING_MODEL)
 
     private fun legacyTag(item: DisplayItem): CompoundTag {
         val display = CompoundTag()
@@ -269,5 +286,50 @@ object DisplayItemStacks {
             json.longOrNull != null -> json.longOrNull!!.let { if (it in Int.MIN_VALUE..Int.MAX_VALUE) IntTag.valueOf(it.toInt()) else LongTag.valueOf(it) }
             else -> json.doubleOrNull?.let { DoubleTag.valueOf(it) }
         }
+    }
+}
+
+/**
+ * Finds models in Hypixel's resource pack for items that Hypixel's item list has no model for, like trophy fish and
+ * the Safari Belt. The pack names the model files after the Skyblock id, some with the rarity at the end, like
+ * safari_belt_epic.
+ */
+internal object HypixelModels {
+    private const val NAMESPACE = "hypixel_skyblock"
+    private val RARITIES = listOf(
+        "VERY SPECIAL", "COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "DIVINE", "SPECIAL", "ULTIMATE", "ADMIN"
+    )
+    private val FORMATTING = Regex("§.")
+
+    private class Index(val stamp: Any, val models: Map<String, Identifier>)
+
+    @Volatile
+    private var index: Index? = null
+
+    fun find(item: DisplayItem): Identifier? {
+        val id = (item.extraAttributes["id"] as? JsonPrimitive)?.takeIf { it.isString }?.content?.lowercase() ?: return null
+        val models = models()
+        return models[id] ?: rarity(item)?.let { models["${id}_$it"] }
+    }
+
+    /** The rarity from the last lore line, written like in the model names. */
+    private fun rarity(item: DisplayItem): String? {
+        val line = item.lore.lastOrNull()?.replace(FORMATTING, "")?.trim() ?: return null
+        return RARITIES.firstOrNull { line.startsWith(it) }?.lowercase()?.replace(' ', '_')
+    }
+
+    /** Every item model in Hypixel's namespace by its file name, built again after a resource reload. */
+    private fun models(): Map<String, Identifier> {
+        val stamp = DisplayItemStacks.modelStamp()
+        index?.takeIf { it.stamp === stamp }?.let { return it.models }
+        val models = runCatching {
+            mc.resourceManager.listResources("items") { it.namespace == NAMESPACE && it.path.endsWith(".json") }.keys
+                .associate { file ->
+                    val path = file.path.removePrefix("items/").removeSuffix(".json")
+                    path.substringAfterLast('/') to Identifier.fromNamespaceAndPath(NAMESPACE, path)
+                }
+        }.onFailure { SBO.logger.warn("[SBO] Could not list the Hypixel item models", it) }.getOrDefault(emptyMap())
+        index = Index(stamp, models)
+        return models
     }
 }

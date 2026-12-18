@@ -2,7 +2,7 @@
    colors on the body. SBO Dark is the default in each window's own CSS. The party finder adds pf-hypixel (Hypixel colors),
    pf-recomb (items one rarity higher) and pf-marks (dashed border or a mark on requirements you don't meet). */
 
-/* Fonts from the settings, useSboTheme puts sbo-font-<id> on the body. Inter and Minecraft come with GuiLib. */
+/* Fonts from the settings, useSboTheme puts sbo-font-<id> on the body. Inter and Minecraft come with WeaveUI. */
 @font-face { font-family: "nunito"; src: url("sbo:fonts/nunito-400.ttf") format("truetype"); font-weight: 400; }
 @font-face { font-family: "nunito"; src: url("sbo:fonts/nunito-700.ttf") format("truetype"); font-weight: 700; }
 @font-face { font-family: "jetbrains-mono"; src: url("sbo:fonts/jetbrains-mono-400.ttf") format("truetype"); font-weight: 400; }
@@ -374,11 +374,11 @@ body.sbo-theme-minecraft input, body.sbo-theme-minecraft textarea, body.sbo-them
 }
 body.sbo-theme-minecraft input:focus, body.sbo-theme-minecraft textarea:focus, body.sbo-theme-minecraft select:focus { border-color: #ffffff; }
 /* Item tooltips: near black with a purple frame */
-body.sbo-theme-minecraft .guilib-tooltip,
-body.sbo-theme-minecraft .guilib-select-menu,
-body.sbo-theme-minecraft .guilib-menu,
-body.sbo-theme-minecraft .guilib-toast,
-body.sbo-theme-minecraft .guilib-modal {
+body.sbo-theme-minecraft .weaveui-tooltip,
+body.sbo-theme-minecraft .weaveui-select-menu,
+body.sbo-theme-minecraft .weaveui-menu,
+body.sbo-theme-minecraft .weaveui-toast,
+body.sbo-theme-minecraft .weaveui-modal {
     background-color: rgba(16, 0, 16, 0.94);
     border: 1px solid #100010;
     box-shadow: inset 0 0 0 1px #5000ff, 0 4px 12px rgba(0, 0, 0, 0.6);

@@ -2,7 +2,6 @@ package net.sbo.mod.settings.categories
 
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
-import net.sbo.mod.config.Option
 import net.sbo.mod.guis.ResetDataGui
 import net.sbo.mod.guis.SoundsGui
 
@@ -12,12 +11,6 @@ object General : Category("General") {
 
     override val section = "SBO"
     override val sharedByDefault = false
-
-    /** A choice without an off option, so Toggle Everything Off and Disable All New Settings leave it alone. */
-    enum class BphSharing(override val label: String, override val description: String) : Option {
-        SHARE("Share", "Your Diana burrows and playtime go to the SBO API, the party finder shows your burrows per hour."),
-        KEEP("Don't share", "Nothing goes to the SBO API and the party finder shows no burrows per hour for you. Your trackers keep counting."),
-    }
 
     var toggleEverythingOff by boolean(false) {
         this.name = literal("Toggle Everything Off")
@@ -80,11 +73,5 @@ object General : Category("General") {
                 mc.schedule { ResetDataGui.open() }
             }
         }
-    }
-
-    var bphSharing by option(BphSharing.SHARE) {
-        this.name = literal("Burrows per Hour")
-        this.since = "0.8.1-beta.4"
-        this.description = literal("Sends your Diana burrows and playtime to the SBO API so the party finder can show your burrows per hour.")
     }
 }

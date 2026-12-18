@@ -1,0 +1,15 @@
+plugins {
+    id 'java-gradle-plugin'
+}
+
+group = 'net.sbo'
+version = '1.0'
+
+gradlePlugin {
+    plugins {
+        sboBuildLogic {
+            id = 'net.sbo.build-logic'
+            implementationClass = 'buildlogic.SboBuildLogicPlugin'
+        }
+    }
+}

@@ -10,9 +10,14 @@ import net.sbo.mod.partyfinder.PlayerStatsCache
 import net.sbo.mod.partyfinder.api.GeneralStats
 import net.sbo.mod.partyfinder.api.Networth
 import net.sbo.mod.partyfinder.api.PfError
+import net.sbo.mod.partyfinder.api.OwnStatsBody
+import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.PlayerStats
+import net.sbo.mod.partyfinder.api.ProfileEntry
+import net.sbo.mod.partyfinder.api.ViewerStatsBody
 import net.sbo.mod.partyfinder.api.TrackingData
 import net.sbo.mod.utils.Player
+import net.sbo.mod.utils.SboKey
 import java.util.concurrent.TimeUnit
 
 internal data class ViewedProfile(
@@ -22,6 +27,8 @@ internal data class ViewedProfile(
     val stats: Map<String, Map<String, Map<String, JsonElement>>>,
     val tracking: TrackingData? = null,
     val profile: String? = null,
+    val profileId: String? = null,
+    val profiles: List<ProfileEntry> = emptyList(),
     val dataAt: Long? = null,
     val refreshAtNanos: Long? = null,
     val networth: Networth? = null,
@@ -39,13 +46,15 @@ internal data class ViewedProfile(
         stats = player.stats,
         tracking = player.tracking,
         profile = player.profileName.ifBlank { null },
+        profileId = player.profileId.ifBlank { null },
+        profiles = player.profiles,
         dataAt = player.dataAt.takeIf { it > 0 },
         refreshAtNanos = player.refreshIn.takeIf { it > 0 }?.let { loadedAtNanos + TimeUnit.SECONDS.toNanos(it.toLong()) },
         networth = player.networth,
         skillAverage = player.general?.skillAverage ?: player.skillAverage,
         general = player.general,
         byOption = player.byOption,
-        items = ProfileViewerApi.items(player.uuid, player.items),
+        items = ProfileViewerApi.items("${player.uuid}:${player.profileId}", player.items),
         apisOff = player.apisOff,
         oldData = player.oldData
     )
@@ -56,6 +65,8 @@ internal data class ViewedProfile(
     fun hiddenByApi(statId: String): Boolean = PartyCategories.stat(statId)?.apis.orEmpty().any { it in apisOff }
 
     val ironman: Boolean get() = (anyStat("ironman") as? JsonPrimitive)?.booleanOrNull == true
+
+    val gameMode: String? get() = profiles.firstOrNull { it.id == profileId }?.gameMode
 
     fun refreshWaitMillis(): Long {
         val deadline = refreshAtNanos ?: return 0L
@@ -88,18 +99,20 @@ internal object ProfileViewerApi {
 
     private class UnpackedItems(val packed: String, val items: PlayerItems)
 
-    // The last players by uuid, with their built stacks so going back to one shows the items right away. Only a few,
-    // the stacks of a full storage take memory.
+    /**
+     * The last profiles by uuid and profile id, with their built stacks so going back to one shows the items right
+     * away. Only a few, the stacks of a full storage take memory.
+     */
     private val unpacked = LinkedHashMap<String, UnpackedItems>(16, 0.75f, true)
 
-    fun items(uuid: String, packed: String?): PlayerItems? {
+    fun items(key: String, packed: String?): PlayerItems? {
         packed ?: return null
         // The backend sends the same text as long as the items did not change
-        synchronized(unpacked) { unpacked[uuid]?.takeIf { it.packed == packed }?.let { return it.items } }
+        synchronized(unpacked) { unpacked[key]?.takeIf { it.packed == packed }?.let { return it.items } }
         val items = PlayerItems.unpack(packed) ?: return null
         synchronized(unpacked) {
-            unpacked[uuid]?.takeIf { it.packed == packed }?.let { return it.items }
-            unpacked[uuid] = UnpackedItems(packed, items)
+            unpacked[key]?.takeIf { it.packed == packed }?.let { return it.items }
+            unpacked[key] = UnpackedItems(packed, items)
             while (unpacked.size > ITEMS_KEPT) unpacked.remove(unpacked.keys.first())
         }
         return items
@@ -118,6 +131,23 @@ internal object ProfileViewerApi {
         if (own && refresh) PartyPlayer.reloadStats(onError) { onDone(viewed(it)) }
         else if (own) PlayerStatsCache.own(fromCache = fromCache, onError = onError) { onDone(viewed(it)) }
         else PlayerStatsCache.player(name, refresh, fromCache, items = true, onError = onError) { onDone(viewed(it)) }
+    }
+
+    /**
+     * Loads another profile of the player. It stays out of PlayerStatsCache, because the party finder reads that cache
+     * and needs the profile the player is on.
+     */
+    fun otherProfile(name: String, profileId: String, refresh: Boolean, onError: (PfError) -> Unit, onDone: (ViewedProfile) -> Unit) {
+        val done = { stats: PlayerStats -> onDone(ViewedProfile(stats, System.nanoTime())) }
+        val own = name.equals(Player.getName() ?: Player.accountName(), ignoreCase = true) && OwnStats.uuid().isNotEmpty()
+        if (own && SboKey.get().isNotBlank()) {
+            val body = OwnStatsBody(uuid = OwnStats.uuid(), refresh = refresh.takeIf { it }, items = true, profileId = profileId)
+            return PartyFinderApi.ownStats(body, onError, done)
+        }
+        val body = ViewerStatsBody(names = listOf(name), refresh = refresh.takeIf { it }, items = true, profileId = profileId)
+        PartyFinderApi.viewerStats(body, onError) { data ->
+            data.players.firstOrNull()?.let(done) ?: onError(data.failed.firstOrNull()?.error ?: PfError(PfError.NO_PROFILE, "No stats found"))
+        }
     }
 
     fun party(uuids: List<String>, onError: (PfError) -> Unit, onDone: (List<ViewedProfile>) -> Unit) =

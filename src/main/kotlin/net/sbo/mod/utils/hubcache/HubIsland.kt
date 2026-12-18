@@ -12,9 +12,7 @@ object HubIsland {
      * Chunk x ranges per chunk z of every chunk with a block of the main Hub island (everything connected to x 0 z 0).
      * Measured with /sbodebughubscan (dev client), which writes this list to sbo_hubscan.txt.
      *
-     * TODO: merged from the live Hub and the Alpha Network (Nov 2026). Alpha moved the colosseum away from the east
-     *  side (x 112..172, z -14..56 on live) and the fairy forest goes further east (up to x 203). Re-scan once the
-     *  alpha changes are live and drop the chunks that are gone.
+     * Last scan: the live Hub after the Hub update (Dec 2026).
      */
     private val ISLAND_CHUNKS: Map<Int, List<IntRange>> = mapOf(
         -13 to listOf(-10..0),
@@ -25,16 +23,16 @@ object HubIsland {
         -8 to listOf(-13..9),
         -7 to listOf(-13..9),
         -6 to listOf(-13..8),
-        -5 to listOf(-14..10),
-        -4 to listOf(-14..10),
-        -3 to listOf(-15..9),
-        -2 to listOf(-15..9),
-        -1 to listOf(-15..10),
-        0 to listOf(-15..11),
-        1 to listOf(-16..11),
-        2 to listOf(-17..10),
-        3 to listOf(-18..10),
-        4 to listOf(-18..10),
+        -5 to listOf(-14..8),
+        -4 to listOf(-14..8),
+        -3 to listOf(-15..8),
+        -2 to listOf(-15..8),
+        -1 to listOf(-15..6),
+        0 to listOf(-15..6),
+        1 to listOf(-16..6),
+        2 to listOf(-17..7),
+        3 to listOf(-18..7),
+        4 to listOf(-18..9),
         5 to listOf(-18..12),
         6 to listOf(-18..13),
         7 to listOf(-17..13),

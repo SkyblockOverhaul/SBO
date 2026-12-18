@@ -1,15 +1,15 @@
 package net.sbo.mod.diana.guide.tabs
 
 import net.minecraft.world.item.ItemStack
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.item
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.tooltip
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.b
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.item
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.tooltip
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.DianaGuide
 import net.sbo.mod.diana.guide.GearScan
@@ -92,7 +92,7 @@ private val LoadoutView = component<LoadoutProps>("DianaLoadout") { (guide, scan
                 }
             }
             guide.path.steps.getOrNull(openStep)?.let { entry ->
-                scroll(className = "dg-step-detail guilib-autohide", key = "detail$openStep") {
+                scroll(className = "dg-step-detail weaveui-autohide", key = "detail$openStep") {
                     val (tasks, tips) = entry.details.partition { it.checked }
                     tasks.forEach { line ->
                         val done = detailDone(guide, line, scanned, owned)
