@@ -245,7 +245,7 @@ object Drops : Category("Drops") {
 
     var medalAchievementClips by boolean(false) {
         this.name = literal("Medal Achievement Clips")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         depends(::medalEnabled)
         this.description = literal("Also saves a Medal clip for the achievements picked under Achievement Clips. Only while the Diana tracker runs, not for achievements of older drops.")
     }
@@ -259,20 +259,20 @@ object Drops : Category("Drops") {
 
     var obsEnabled by boolean(false) {
         this.name = literal("OBS Replay Buffer")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         this.description = literal("Saves the OBS replay buffer on the selected drops and achievements. OBS keeps the clip length (Settings > Output > Replay Buffer). Test it with /sbotestobsclip.")
     }
 
     var obsClips by options(MedalDrop.entries) {
         this.name = literal("Drops")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         depends(::obsEnabled)
         this.description = literal("The drops that save the replay buffer.")
     }
 
     var obsAchievementClips by boolean(true) {
         this.name = literal("OBS Achievement Clips")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         depends(::obsEnabled)
         this.description = literal("Also saves the replay buffer for the achievements picked under Achievement Clips. Only while the Diana tracker runs, not for achievements of older drops.")
     }
@@ -281,14 +281,14 @@ object Drops : Category("Drops") {
         this.range = 0..60
         this.slider = true
         this.name = literal("Save Delay")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         depends(::obsEnabled)
         this.description = literal("Seconds to wait after the drop before saving, so the clip also shows what came after it. Drops and achievements within this time, or less than 2 seconds apart (up to 10 seconds), make one clip, named after the first drop.")
     }
 
     var obsFollowTracker by boolean(false) {
         this.name = literal("Run With Diana Tracker")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         depends(::obsEnabled)
         this.description = literal("Starts the replay buffer when the Diana tracker starts running and stops it after a while without Diana. It only stops a replay buffer SBO started, not one you started yourself or one at another OBS address.")
     }
@@ -297,14 +297,14 @@ object Drops : Category("Drops") {
         this.range = 1..60
         this.slider = true
         this.name = literal("Stop After")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         depends(::obsEnabled, ::obsFollowTracker)
         this.description = literal("Minutes without a dug burrow, mob or drop before the replay buffer stops. Stopping throws away what it recorded, so not after every short break.")
     }
 
     var obsChatControls by boolean(false) {
         this.name = literal("Clip Controls in Chat")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         depends(::obsEnabled)
         this.description = literal("After each clip SBO names the file after the drop or achievement, like \"Daedalus Stick Drop #3 2026-12-16 20-12-31.mp4\", and posts [Open], [Folder] and [Delete] in chat. Only for OBS on this PC. A clip you save yourself at the same moment leaves both files as they are.")
         this.warning = "SBO renames the clips OBS saves and opens files and folders on your PC when you click [Open] or [Folder] in chat. [Delete] deletes the clip for good after you confirm, it does not go to the recycle bin."
@@ -313,7 +313,7 @@ object Drops : Category("Drops") {
 
     var obsAddress by string("ws://localhost:4455") {
         this.name = literal("WebSocket Address")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         depends(::obsEnabled)
         this.description = literal("Where the OBS WebSocket server listens, ws://localhost:4455 by default. Set the password with /sboobspassword <password> while nothing records, it is kept out of the settings but stays in your chat history.")
     }
@@ -327,7 +327,7 @@ object Drops : Category("Drops") {
 
     var achievementClipKinds by options(AchievementKind.BACK_TO_BACK, AchievementKind.FIRSTS, AchievementKind.RARE_DROPS) {
         this.name = literal("Kinds")
-        this.since = "0.8.1-beta.10"
+        this.since = "0.8.1"
         dependsAny(::medalAchievementClips, ::obsAchievementClips)
         this.description = literal(
             "What to clip when an achievement unlocks. The camera in /sboachievements changes single ones.\n\n" +

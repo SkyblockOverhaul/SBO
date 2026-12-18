@@ -310,8 +310,8 @@ object HubGui {
             div(className = "hub-news-version") { +SBO.version }
             scroll(className = "hub-news-list weaveui-autohide") {
                 if (notes.isEmpty() && news.isEmpty()) div(className = "hub-news-empty") { +"No new settings since your last update." }
-                notes.forEach { (name, description) ->
-                    div(className = "hub-news-item hub-news-note", key = "note-$name") {
+                notes.forEachIndexed { index, (name, description) ->
+                    div(className = "hub-news-item hub-news-note", key = "note-$index-$name") {
                         div(className = "hub-news-note-name") { +name }
                         div(className = "hub-news-note-text") { +description }
                     }
