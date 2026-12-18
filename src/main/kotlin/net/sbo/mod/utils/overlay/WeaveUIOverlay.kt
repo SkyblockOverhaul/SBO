@@ -2,7 +2,9 @@ package net.sbo.mod.utils.overlay
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
+import net.sbo.weaveui.core.FrameStats
 import net.sbo.weaveui.core.dom.Element
+import net.sbo.weaveui.fabric.font.FontManager
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.fabric.WeaveUIHud
 import net.sbo.mod.SBO.mc
@@ -67,10 +69,43 @@ class WeaveUIOverlay(
         contentChanged = true
     }
 
-    // The size of the last drawn frame, WeaveUI lays it out while drawing
-    override fun contentWidth(): Int = ceil(hud?.width ?: 0f).toInt()
+    private var measuredWidth = 0
+    private var measuredHeight = 0
 
-    override fun contentHeight(): Int = ceil(hud?.height ?: 0f).toInt()
+    override fun contentWidth(): Int = measuredWidth
+    override fun contentHeight(): Int = measuredHeight
+
+    // Mirror WeaveUIHud.draw's viewport and font scale only when layout changed. The HUD's
+    // public width and height aren't updated until draw, too late for collision detection.
+    internal fun prepareLayout() {
+        val content = content ?: return
+        val hud = hud ?: WeaveUIHud(stylesheets).also { hud = it }
+        val window = mc.window
+        val resolution = (window.guiScale.coerceAtLeast(1) * scale).coerceIn(0.25f, 16f)
+        val width = window.width / resolution
+        val height = window.height / resolution
+        val document = hud.root.document
+        if (!contentChanged && !document.layoutDirty && document.resolution == resolution &&
+            document.viewportWidth == width && document.viewportHeight == height
+        ) return
+
+        if (contentChanged) {
+            hud.render(content)
+            contentChanged = false
+        }
+        val previousScale = FontManager.activeScale
+        try {
+            FontManager.activeScale = resolution
+            document.resolution = resolution
+            FrameStats.uncounted { hud.root.frame(width, height) }
+            // WeaveUIHud wraps the provided nodes in a single div.
+            val box = (document.body.children.firstOrNull() as? Element)?.getBoundingClientRect()
+            measuredWidth = ceil(box?.width ?: 0f).toInt()
+            measuredHeight = ceil(box?.height ?: 0f).toInt()
+        } finally {
+            FontManager.activeScale = previousScale
+        }
+    }
 
     override fun overlayClicked(mouseX: Double, mouseY: Double) {
         if (!World.isInSkyblock()) return
@@ -87,15 +122,12 @@ class WeaveUIOverlay(
 
     override fun render(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
         if (!checkCondition()) return
-        val content = content ?: return
-        val hud = hud ?: WeaveUIHud(stylesheets).also { hud = it }
-        if (contentChanged) {
-            hud.render(content)
-            contentChanged = false
-        }
-
+        prepareLayout()
+        val hud = hud ?: return
         updateRenderPosition(contentWidth(), contentHeight())
         hud.draw(drawContext, renderX, renderY, scale)
+        measuredWidth = ceil(hud.width).toInt()
+        measuredHeight = ceil(hud.height).toInt()
 
         if (!inEditingScreen()) {
             drawTooltip(drawContext, mouseX, mouseY)

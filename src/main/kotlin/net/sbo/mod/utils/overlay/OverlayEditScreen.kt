@@ -13,7 +13,11 @@ import java.awt.Color
 
 class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
     private var selectedOverlay: HudElement? = null
-    private var isDragging = false
+    internal var isDragging = false
+        private set
+    internal val edited = mutableSetOf<HudElement>()
+    private val previews = ArrayList<HudElement>()
+
     // Where on the overlay it was picked up, so the position follows the mouse and snapping doesn't add up
     private var grabX = 0.0
     private var grabY = 0.0
@@ -33,12 +37,19 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
         if (DataManager.sboData.hudEditorBlur) super.extractBlurredBackground(context)
     }
 
+    private inline fun HudElement.edit(change: HudElement.() -> Unit) {
+        edited.add(this)
+        beginEdit()
+        change()
+        clampPosition()
+    }
+
     override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
         super.extractRenderState(context, mouseX, mouseY, delta)
         this.extractMenuBackground(context)
         drawGrid(context)
-        OverlayManager.render(context, this)
-        drawOutlines(context)
+        previews.clear()
+        OverlayManager.renderEditor(context, this)
         // A line on the right or bottom edge of the screen is drawn just inside it
         guideX?.let { val x = it.toInt().coerceAtMost(width - 1); context.fill(x, 0, x + 1, height, GUIDE_COLOR) }
         guideY?.let { val y = it.toInt().coerceAtMost(height - 1); context.fill(0, y, width, y + 1, GUIDE_COLOR) }
@@ -66,14 +77,13 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
     }
 
     // Every shown overlay gets a faint outline, so empty space in one shows where it ends. The selected one a red one
-    private fun drawOutlines(context: GuiGraphicsExtractor) {
-        for (overlay in shownOverlays()) {
+    internal fun drawOutlines(context: GuiGraphicsExtractor, shown: List<HudElement>) {
+        for (overlay in shown) {
+            if (overlay.drawnWidth <= 0f || overlay.drawnHeight <= 0f) continue
+            previews.add(overlay)
             if (overlay.selected) overlay.drawSelection(context) else overlay.drawOutline(context, OUTLINE_COLOR)
         }
     }
-
-    private fun shownOverlays(): List<HudElement> =
-        OverlayManager.overlays.filter { it.checkCondition() && it.drawnWidth > 0f && it.drawnHeight > 0f }
 
     override fun mouseClicked(click: MouseButtonEvent, doubled: Boolean): Boolean {
         val mouseX = click.x
@@ -81,13 +91,13 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
         val button = click.buttonInfo().button
         if (button == 0) {
             // The one drawn last is on top
-            selectedOverlay = OverlayManager.overlays.lastOrNull { it.isOverOverlay(mouseX, mouseY) }
+            selectedOverlay = previews.lastOrNull { it.isOverOverlay(mouseX, mouseY) }
             val selected = selectedOverlay
 
             if (selected != null) {
                 isDragging = true
-                grabX = mouseX - selected.baseX
-                grabY = mouseY - selected.baseY
+                grabX = mouseX - selected.renderX
+                grabY = mouseY - selected.renderY
 
                 OverlayManager.overlays.forEach {
                     it.selected = it == selected
@@ -125,22 +135,22 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
         val free = minecraft.hasAltDown()
         val snap = DataManager.sboData.hudEditorSnap && !free
         val grid = DataManager.sboData.hudEditorGrid && !free
-        val others = shownOverlays().filter { it !== overlay }
-        val snappedX = HudSnap.snap(x, overlay.drawnWidth, width.toFloat(), others.map { HudSnap.Span(it.baseX, it.drawnWidth) }, snap, grid)
-        val snappedY = HudSnap.snap(y, overlay.drawnHeight, height.toFloat(), others.map { HudSnap.Span(it.baseY, it.drawnHeight) }, snap, grid)
-        overlay.x = snappedX.start
-        overlay.y = snappedY.start
-        overlay.clampPosition()
+        val others = previews.filter { it !== overlay }
+        val snappedX = HudSnap.snap(x, overlay.drawnWidth, width.toFloat(), others.map { HudSnap.Span(it.renderX, it.drawnWidth) }, snap, grid)
+        val snappedY = HudSnap.snap(y, overlay.drawnHeight, height.toFloat(), others.map { HudSnap.Span(it.renderY, it.drawnHeight) }, snap, grid)
+        overlay.edit {
+            this.x = snappedX.start
+            this.y = snappedY.start
+        }
         // Keeping it on the screen can move it off the line, then the line isn't shown
-        guideX = snappedX.guide?.takeIf { HudSnap.touches(it, overlay.baseX, overlay.drawnWidth) }
-        guideY = snappedY.guide?.takeIf { HudSnap.touches(it, overlay.baseY, overlay.drawnHeight) }
+        guideX = snappedX.guide?.takeIf { HudSnap.touches(it, overlay.renderX, overlay.drawnWidth) }
+        guideY = snappedY.guide?.takeIf { HudSnap.touches(it, overlay.renderY, overlay.drawnHeight) }
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, horizontalAmount: Double, verticalAmount: Double): Boolean {
         selectedOverlay?.let {
             val step = scaleStep(minecraft.hasControlDown(), minecraft.hasShiftDown())
-            it.scale = (it.scale + verticalAmount * step).coerceIn(0.5, 5.0).toFloat()
-            it.clampPosition()
+            it.resize(it.scale + verticalAmount.toFloat() * step)
             return@mouseScrolled true
         }
         return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
@@ -157,16 +167,14 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
             val step = scaleStep(keyInput.hasControlDown(), keyInput.hasShiftDown())
 
             when (keyCode) {
-                GLFW.GLFW_KEY_UP -> it.y -= 1f
-                GLFW.GLFW_KEY_DOWN -> it.y += 1f
-                GLFW.GLFW_KEY_LEFT -> it.x -= 1f
-                GLFW.GLFW_KEY_RIGHT -> it.x += 1f
-                GLFW.GLFW_KEY_EQUAL, GLFW.GLFW_KEY_KP_ADD -> it.scale = (it.scale + step).coerceIn(0.5f, 5.0f)
-                GLFW.GLFW_KEY_MINUS, GLFW.GLFW_KEY_KP_SUBTRACT -> it.scale = (it.scale - step).coerceIn(0.5f, 5.0f)
-                else -> return@keyPressed super.keyPressed(keyInput)
+                GLFW.GLFW_KEY_UP -> it.edit { y -= 1f }
+                GLFW.GLFW_KEY_DOWN -> it.edit { y += 1f }
+                GLFW.GLFW_KEY_LEFT -> it.edit { x -= 1f }
+                GLFW.GLFW_KEY_RIGHT -> it.edit { x += 1f }
+                GLFW.GLFW_KEY_EQUAL, GLFW.GLFW_KEY_KP_ADD -> it.resize(it.scale + step)
+                GLFW.GLFW_KEY_MINUS, GLFW.GLFW_KEY_KP_SUBTRACT -> it.resize(it.scale - step)
+                else -> return super.keyPressed(keyInput)
             }
-            // Keeps it on the screen and saves the position and scale
-            it.clampPosition()
             return@keyPressed true
         }
         return super.keyPressed(keyInput)
