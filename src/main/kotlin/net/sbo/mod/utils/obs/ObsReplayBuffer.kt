@@ -337,7 +337,7 @@ object ObsReplayBuffer {
     private fun report(e: ObsException, fromTest: Boolean) {
         SBO.logger.warn("OBS request failed: ${e.reason} ${e.message}")
         val message = when (e.reason) {
-            Reason.BAD_ADDRESS -> "${Drops.obsAddress} is no OBS WebSocket address. Set OBS Address in /sbo > Drops to one like ws://localhost:4455."
+            Reason.BAD_ADDRESS -> "${Drops.obsAddress} is no OBS WebSocket address. Set WebSocket Address in /sbo > Drops to one like ws://localhost:4455."
             Reason.NOT_REACHABLE -> "Could not reach OBS at ${Drops.obsAddress}. Open OBS and turn on Tools > WebSocket Server Settings > Enable WebSocket server."
             Reason.NEEDS_PASSWORD -> "OBS wants a password. In OBS copy it from Tools > WebSocket Server Settings > Show Connect Info, then run /sboobspassword <password>."
             Reason.WRONG_PASSWORD -> "OBS did not take the password. In OBS copy it again from Tools > WebSocket Server Settings > Show Connect Info, then run /sboobspassword <password>."
