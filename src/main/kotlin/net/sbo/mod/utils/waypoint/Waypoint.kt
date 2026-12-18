@@ -64,7 +64,8 @@ class Waypoint(
 ) {
     var text: String = text
         set(value) {
-            if (type == "burrow" && (field == "Start") != (value == "Start")) ChainTracker.invalidateChainEnds()
+            val wasStart = field == "Start"
+            if (type == "burrow" && wasStart != (value == "Start")) ChainTracker.invalidateChainEnds()
             field = value
         }
     var pos: SboVec = SboVec(this.x, this.y, this.z)

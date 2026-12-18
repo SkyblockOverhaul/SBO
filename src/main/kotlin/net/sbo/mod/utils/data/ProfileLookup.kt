@@ -64,7 +64,8 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
     fun observeTab(tab: String?, now: Long) {
         if (server == null || now - tabReady < 0) return
         val value = tab?.removeFormatting()?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() } ?: return
-        if (name != null && value != name) reset(value, now)
+        val previousName = name
+        if (previousName != null && value != previousName) reset(value, now)
         name = value
     }
 
@@ -108,7 +109,10 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
                 val received = idLine.matchEntire(text)?.groupValues?.get(1)
                 if (received == null) {
                     val announced = nameLine.matchEntire(text)?.groupValues?.get(1) ?: return false
-                    if (text.startsWith("Your profile was changed") || name != null && announced != name) reset(announced, now)
+                    val previousName = name
+                    if (text.startsWith("Your profile was changed") || previousName != null && announced != previousName) {
+                        reset(announced, now)
+                    }
                     name = announced
                     return false
                 }
@@ -120,7 +124,8 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
                     awaitingId = false
                 }
                 val key = received.replace("-", "").lowercase()
-                if (id != null && id != key) {
+                val previousId = id
+                if (previousId != null && previousId != key) {
                     revision++
                     name = null
                     tabReady = now + tabDelay

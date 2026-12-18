@@ -224,7 +224,7 @@ class ChunkSnapshot private constructor(
         private fun uniformLayer(data: ByteArray, length: Int): DataLayer? {
             val first = data[0]
             val value = first.toInt() and 15
-            if (value != (first.toInt() shr 4 and 15)) return null
+            if (value != first.toInt() shr 4 and 15) return null
             for (i in 1..<length) if (data[i] != first) return null
             return when (value) {
                 0 -> DARK

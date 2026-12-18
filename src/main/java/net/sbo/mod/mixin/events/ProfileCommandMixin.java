@@ -19,8 +19,8 @@ final class ProfileCommandMixin {
     @Inject(method = "sendPacket", at = @At("HEAD"))
     private void sbo$observeCommand(@NonNull final Packet<?> packet, @Nullable final ChannelFutureListener listener,
                                     final boolean flush, @NonNull final CallbackInfo ci) {
-        if (packet instanceof ServerboundChatCommandPacket plain && "profileid".equalsIgnoreCase(plain.command().strip())
-                || packet instanceof ServerboundChatCommandSignedPacket signed && "profileid".equalsIgnoreCase(signed.command().strip())) {
+        if ((packet instanceof ServerboundChatCommandPacket plain && "profileid".equalsIgnoreCase(plain.command().strip()))
+                || (packet instanceof ServerboundChatCommandSignedPacket signed && "profileid".equalsIgnoreCase(signed.command().strip()))) {
             SkyBlockProfile.INSTANCE.outgoing((Connection) (Object) this, packet);
         }
     }

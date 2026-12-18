@@ -50,6 +50,7 @@ import java.util.zip.ZipOutputStream
  * `<game dir>/.sbo` instead, see LocalStore.
  */
 object SboFolder {
+    private val temporaryName = Regex("sbo_tmp_[0-9]+")
     private val logger = LoggerFactory.getLogger("sbo")
     private val configDir: Path get() = FabricLoader.getInstance().configDir
 
@@ -414,7 +415,6 @@ object SboFolder {
 
     /** Older releases could leave the entire installation here after a failed two-step rename. */
     private fun checkForStrandedData(baseDir: Path, newDir: Path) {
-        val temporaryName = Regex("sbo_tmp_[0-9]+")
         Files.newDirectoryStream(baseDir, "sbo_tmp_*").use { entries ->
             for (entry in entries) {
                 if (!temporaryName.matches(entry.fileName.toString())) continue

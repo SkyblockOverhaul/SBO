@@ -234,7 +234,7 @@ object SpadeGuessOptimizer {
         // A nearby Start discovered after the search stopped belongs to the next search.
         if (BURROW_TYPES.all { type ->
                 WaypointManager.getWaypointsOfType(type).all {
-                    it.hidden || (type == "burrow" && it.text == "Start" && it.creationNs - stopped > 0)
+                    it.hidden || type == "burrow" && it.text == "Start" && it.creationNs - stopped > 0
                 }
             }
         ) restartAfterExpiry = true

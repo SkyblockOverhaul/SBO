@@ -349,7 +349,7 @@ class PendingChainsTest {
         val current = File(folder, "${UUID.randomUUID()}.json").apply { writeText("{}") }
         val old = File(folder, "${UUID.randomUUID()}.json").apply { writeText("{}") }
         val unrelated = File(folder, "settings.json").apply { writeText("{}") }
-        val cutoff = System.currentTimeMillis() - 1_860_000L
+        val cutoff = current.lastModified() - 1_860_000L
         assertTrue(old.setLastModified(cutoff))
         assertTrue(unrelated.setLastModified(cutoff))
         assertEquals(listOf(current), pendingChainFiles(folder))

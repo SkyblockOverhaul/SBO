@@ -95,12 +95,12 @@ internal class PendingChains(private var baseline: Snapshot?, private val clock:
                         ChainTracker.onBurrowDug(event.step, total, block, now)?.let(ChainTracker::retire)
                         owners[owner] = ChainTracker.latestGeneration()
                         digs[owner] = event
-                        removeDug(block)
+                        if (block != null) removeDug(block)
                     }
                     Kind.FINISH -> {
                         started.onFinish(event.total, block, now)
                         ChainTracker.finish(event.total, block, now)
-                        removeDug(block)
+                        if (block != null) removeDug(block)
                     }
                     Kind.FAILURE -> if (block != null) {
                         val target = ChainTracker.failureTarget(block, now)
@@ -155,8 +155,7 @@ internal class PendingChains(private var baseline: Snapshot?, private val clock:
         private fun timeOf(epoch: Long, clock: DianaChainClock) =
             clock.nanoTime + TimeUnit.MILLISECONDS.toNanos(epoch - clock.epochMillis)
 
-        private fun removeDug(block: SboVec?) {
-            if (block == null) return
+        private fun removeDug(block: SboVec) {
             ArrowGuessBurrow.removeArrowGuessFromSubGuess(block)
             ArrowGuessBurrow.removeFromInternalState(block)
             for (type in DianaChainPersistence.waypointTypes) {

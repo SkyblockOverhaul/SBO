@@ -1296,6 +1296,7 @@ object DataManager {
 private val recoveryFileName = Regex("[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\\.json")
 
 internal fun pendingChainFiles(folder: File, onDelete: (File) -> Unit = {}): List<File> {
+    @Suppress("NoWallClockTime") // File.lastModified() uses the system clock without TimeUtil’s NTP correction.
     val cutoff = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(30)
     return folder.listFiles().orEmpty().filter { file ->
         if (!file.isFile || !recoveryFileName.matches(file.name)) return@filter false

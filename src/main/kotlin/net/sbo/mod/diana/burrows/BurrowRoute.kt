@@ -48,7 +48,7 @@ object BurrowRoute {
     private class RouteKey(from: SboVec, targets: List<Waypoint>, val heldEnd: SboVec?) {
         private val positions = LongArray(targets.size + 1) { i ->
             val pos = if (i == 0) from else targets[i - 1].pos
-            (pos.x.toInt().toLong() shl 32) or (pos.z.toInt().toLong() and 0xffffffffL)
+            pos.x.toInt().toLong() shl 32 or (pos.z.toInt().toLong() and 0xffffffffL)
         }
 
         override fun hashCode() = 31 * positions.contentHashCode() + heldEnd.hashCode()

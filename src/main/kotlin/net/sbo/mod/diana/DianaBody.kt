@@ -32,7 +32,7 @@ internal class DianaBody<S : Any>(val id: Int, val type: String, firstTick: Int)
     val matchAge get() = if (matched) tick - lastMatch else null
     val idleAge get() = tick - active
     val missingAge get() = tick - supported
-    val suspect get() = idleAge >= SPAWN_GRACE && missingAge >= (if (matched) LOST_TAG_GRACE else SPAWN_GRACE)
+    val suspect get() = idleAge >= SPAWN_GRACE && missingAge >= if (matched) LOST_TAG_GRACE else SPAWN_GRACE
 
     fun begin(now: Int, px: Double, py: Double, pz: Double, hp: Float, yRot: Float, xRot: Float, headRot: Float, protected: Boolean) {
         tick = now
@@ -65,7 +65,7 @@ internal class DianaBody<S : Any>(val id: Int, val type: String, firstTick: Int)
         // Prefer a fresh or active contender over a suspected duplicate throughout the two-block acquisition radius.
         return horizontal + heightError * heightError * 0.1 -
             (if (retained) 0.5 else 0.0) - (if (tagId == id + 1) 0.35 else 0.0) +
-            (if (suspect) 5.0 else 0.0)
+            if (suspect) 5.0 else 0.0
     }
 
     fun vetoHide() {
