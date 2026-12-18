@@ -3,10 +3,12 @@ package net.sbo.mod.test
 import net.sbo.mod.utils.data.SboFolder
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.zip.ZipFile
@@ -176,31 +178,131 @@ class SboFolderTest {
         assertEquals(setOf(accountA, accountB, c, "d".repeat(32)), SboFolder.knownAccounts(root, gameDir))
     }
 
-    /** Windows and macOS (by default) do not tell "SBO" and "sbo" apart, Linux does and takes the other branch. */
-    private fun caseInsensitive(dir: Path): Boolean {
-        val probe = dir.resolve("Probe").apply { writeText("") }
-        return dir.resolve("probe").exists().also { Files.delete(probe) }
+    @Test
+    fun `a failed archive does not create an empty account or redirect saves to the shared folder`() {
+        oldInstall()
+        val blocker = file("migration-backups", "blocked")
+        assertThrows(IOException::class.java) { SboFolder.migrate(root, accountA) }
+        assertFalse(root.resolve(accountA).exists())
+        assertEquals("""{"mobsSinceInq":12}""", root.resolve("SboData.json").readText())
+
+        Files.delete(blocker)
+        val account = SboFolder.migrate(root, accountA)
+        assertEquals("""{"mobsSinceInq":12}""", account.resolve("SboData.json").readText())
     }
 
     @Test
-    fun `an sbo folder is left alone, only a real SBO folder is renamed`(@TempDir config: Path) {
-        assumeTrue(caseInsensitive(config))
-        Files.createDirectories(config.resolve("sbo"))
-        config.resolve("sbo/marker.txt").writeText("x")
-        assertFalse(SboFolder.hasEntryNamed(config, "SBO"))
-        assertTrue(SboFolder.hasEntryNamed(config, "sbo"))
+    fun `missing and corrupt archives keep a pending copy retryable`() {
+        oldInstall()
+        SboFolder.migrate(root, accountA) { setOf(accountA, accountB) }
+        val zip = migration.resolve("files.zip")
+        val saved = Files.readAllBytes(zip)
+        Files.delete(zip)
+        fun assertPending() {
+            assertThrows(IOException::class.java) { SboFolder.migrate(root, accountB) }
+            assertFalse(root.resolve(accountB).exists())
+            assertFalse(SboFolder.ownsLegacyFiles(root, accountB))
+        }
+        assertPending()
+        zip.writeText("broken")
+        assertPending()
+        Files.write(zip, saved)
+        val account = SboFolder.migrate(root, accountB)
+        assertEquals("""{"mobsSinceInq":12}""", account.resolve("SboData.json").readText())
+        assertTrue(SboFolder.ownsLegacyFiles(root, accountB))
+    }
 
-        SboFolder.normalizeConfigDir("sbo", config, "SBO", "sbo", caseSensitive = false)
+    @Test
+    fun `unreadable account lists cannot be treated as empty`() {
+        oldInstall()
+        SboFolder.migrate(root, accountA) { setOf(accountA, accountB) }
+        Files.delete(migration.resolve("accounts.txt"))
+        assertThrows(IOException::class.java) { SboFolder.migrate(root, accountB) }
+        assertFalse(root.resolve(accountB).exists())
+    }
 
-        assertEquals(setOf("sbo"), names(config))
+    @Test
+    fun `a stranded folder from an older failed rename prevents a fresh install`() {
+        val data = file("sbo_tmp_3173695337144189902/SboData.json", "original")
+        val failure = assertThrows(IOException::class.java) { SboFolder.normalizeConfigDir(root) }
+        assertTrue(failure.message.orEmpty().contains(data.parent.toString()))
+        assertEquals("original", data.readText())
+        assertFalse(root.resolve("sbo").exists())
+    }
 
-        // A folder that is really called SBO becomes sbo with its files
-        Files.move(config.resolve("sbo"), config.resolve("x"))
-        Files.move(config.resolve("x"), config.resolve("SBO"))
-        assertEquals(setOf("SBO"), names(config))
-        SboFolder.normalizeConfigDir("sbo", config, "SBO", "sbo", caseSensitive = false)
-        assertEquals(setOf("sbo"), names(config))
-        assertEquals("x", config.resolve("sbo/marker.txt").readText())
+    @Test
+    fun `empty temporary folders do not block a fresh install`() {
+        Files.createDirectory(root.resolve("sbo_tmp_12345"))
+        val used = SboFolder.normalizeConfigDir(root)
+        assertEquals(root.resolve("sbo"), used)
+        assertEquals(used.resolve(accountA), SboFolder.migrate(used, accountA))
+    }
+
+    @Test
+    fun `a blocked account folder never falls back to shared data`() {
+        oldInstall()
+        SboFolder.migrate(root, accountA) { setOf(accountA, accountB) }
+        val blocker = file(accountB, "blocked")
+        assertThrows(IOException::class.java) { SboFolder.migrate(root, accountB) }
+        assertEquals("blocked", blocker.readText())
+        assertFalse(root.resolve("SboData.json").exists())
+        assertFalse(SboFolder.ownsLegacyFiles(root, accountB))
+        Files.delete(blocker)
+        val account = SboFolder.migrate(root, accountB)
+        assertEquals("""{"mobsSinceInq":12}""", account.resolve("SboData.json").readText())
+    }
+
+    @Test
+    fun `the same directory under both names is never moved`() {
+        val old = file("SBO/marker.txt", "original").parent
+        val lower = root.resolve("sbo")
+        // On case-sensitive test hosts a symlink lets us exercise the same-file branch too.
+        if (!lower.exists()) Files.createSymbolicLink(lower, old)
+        val before = names(root)
+        val used = SboFolder.normalizeConfigDir(root)
+        assertEquals(before, names(root))
+        assertTrue(Files.isSameFile(used, old))
+        assertEquals("original", used.resolve("marker.txt").readText())
+    }
+
+    @Test
+    fun `a single old folder moves only when the two names are distinct`() {
+        file("SBO/marker.txt", "original")
+        val expected = if (root.resolve("sbo").exists()) "SBO" else "sbo"
+        repeat(2) {
+            val used = SboFolder.normalizeConfigDir(root)
+            assertEquals(setOf(expected), names(root))
+            assertEquals("original", used.resolve("marker.txt").readText())
+        }
+    }
+
+    @Test
+    fun `a failed merge stops before loading and can be retried without replacing conflicts`() {
+        val old = file("SBO/nested/data.json", "original")
+        assumeTrue(!root.resolve("sbo").exists())
+        val blocker = file("sbo/nested", "blocked")
+        file("SBO/config.jsonc", "old")
+        file("sbo/config.jsonc", "new")
+        assertThrows(IOException::class.java) { SboFolder.normalizeConfigDir(root) }
+        assertEquals("original", old.readText())
+
+        Files.delete(blocker)
+        val used = SboFolder.normalizeConfigDir(root)
+        assertEquals("original", used.resolve("nested/data.json").readText())
+        assertEquals("new", used.resolve("config.jsonc").readText())
+        assertEquals("old", root.resolve("SBO/config.jsonc").readText())
+    }
+
+    @Test
+    fun `failed settings migration leaves both copies intact`() {
+        val shared = file("config.jsonc", "original")
+        shared.toFile().setLastModified(1_000_000L)
+        val newer = file("$accountA/config.jsonc", "newer")
+        file("config.jsonc.migrating/blocked")
+
+        assertThrows(IOException::class.java) { SboFolder.shareSettings(root) }
+        assertEquals("original", shared.readText())
+        assertEquals("newer", newer.readText())
     }
 
     @Test

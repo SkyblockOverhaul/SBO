@@ -438,9 +438,9 @@ object DataManager {
         DATA_SAVER_EXECUTOR.submit {
             saveAllData()
             if (!alphaActive) createBackup(dataDir)
-            // A world on the Alpha Network is left by now, the new account starts with its main data
-            alphaActive = false
             switchFolder()
+            // Keep the old account's save destination (including Alpha) until migration succeeds.
+            alphaActive = false
             lastWritten.clear()
             loadAllData(dataDir)
             saveAllData()

@@ -14,6 +14,7 @@ import java.nio.file.*
 import java.nio.file.attribute.BasicFileAttributes
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
@@ -53,14 +54,11 @@ object SboFolder {
     private val configDir: Path get() = FabricLoader.getInstance().configDir
 
     /** `config/sbo`, very old versions used `config/SBO`. */
-    val root: Path by lazy { normalizeConfigDir("sbo", configDir, "SBO", "sbo", isCaseSensitive(configDir)) }
+    val root: Path by lazy { normalizeConfigDir(configDir) }
 
     /** The account whose files are loaded: the one SBO was started with, or the one an account switcher changed to. */
     @Volatile var uuid: String = ""
         private set
-
-    /** Set by migrate(), it is config/sbo itself for this session when the account folder could not be made. */
-    private var accountDir: Path? = null
 
     /** Saved chunks of the Chunk Cache, the same for every account on this game: `config/sbo/chunk-cache`. */
     val chunkCache: Path get() = root.resolve(CHUNK_CACHE)
@@ -69,22 +67,21 @@ object SboFolder {
     val shared: Path get() = root
 
     /** Folder of the account whose files are loaded, `config/sbo/<uuid>`. */
-    val account: Path get() = accountDir ?: root.resolve(uuid).also { accountDir = it }
+    val account: Path get() = root.resolve(uuid)
 
     /** [account] relative to the config folder, for the data files and messages in chat. */
     val accountRelative: String get() = configDir.relativize(account).toString().replace(File.separatorChar, '/')
 
-    /** Whether this account got a copy of the files of older versions, or uses config/sbo itself because its folder could not be made. */
-    fun ownsLegacyFiles(): Boolean = account == root || ownsLegacyFiles(root, uuid)
+    /** Whether this account got a copy of the files of older versions. */
+    fun ownsLegacyFiles(): Boolean = ownsLegacyFiles(root, uuid)
 
-    internal fun ownsLegacyFiles(root: Path, uuid: String): Boolean = uuid in uuidsIn(accountFolders(root).resolve(COPIED))
+    internal fun ownsLegacyFiles(root: Path, uuid: String): Boolean =
+        uuid in optionalUuids(accountFolders(root).resolve(COPIED))
+
+    private fun optionalUuids(file: Path): Set<String> = if (Files.notExists(file)) emptySet() else uuidsIn(file)
 
     private fun uuidsIn(file: Path): Set<String> =
-        runCatching { Files.readAllLines(file).map { it.trim() }.filter { it.isNotEmpty() }.toSet() }.getOrDefault(emptySet())
-
-    private fun addUuid(file: Path, uuid: String) {
-        Files.writeString(file, (uuidsIn(file) + uuid).joinToString("\n"))
-    }
+        Files.readAllLines(file).map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
     /** Whether the logged in account is still the one whose files are loaded, account switcher mods can change it (see AccountSwitch). */
     fun sameAccount(): Boolean = runCatching { Player.accountUuid() == uuid }.getOrDefault(false)
@@ -139,54 +136,40 @@ object SboFolder {
      * a downgrade and a new update lose nothing of the account data. Has to run before the settings and data load.
      */
     fun migrate() {
-        uuid = Player.accountUuid()
-        accountDir = migrate(root, uuid) { knownAccounts(root, FabricLoader.getInstance().gameDir) }
-        runCatching { shareSettings(root) }.onFailure { logger.error("[sbo] Could not move the settings of an account folder to config/sbo", it) }
+        switchAccount()
+        shareSettings(root)
     }
 
-    /** Points to the folder of the account that is logged in now, handing out the old files like at a start. See AccountSwitch. */
+    /** Publish the new account only after its folder is ready. A failed switch keeps the previous save destination. */
     internal fun switchAccount() {
-        uuid = Player.accountUuid()
-        accountDir = migrate(root, uuid) { knownAccounts(root, FabricLoader.getInstance().gameDir) }
+        val next = Player.accountUuid()
+        migrate(root, next) { knownAccounts(root, FabricLoader.getInstance().gameDir) }
+        uuid = next
     }
 
     /**
-     * Returns the folder this session uses: the account folder, or [root] itself when it could not be made.
-     * [knownAccounts] are the accounts that used SBO on this PC before the account folders.
+     * A missing account folder can mean a pending migration. Never create an empty one on failure: the loaders would
+     * write defaults there and the next start would mistake it for a finished copy.
      */
     internal fun migrate(root: Path, uuid: String, knownAccounts: () -> Set<String> = { emptySet() }): Path {
+        Files.createDirectories(root)
+        tidy(root, uuid, knownAccounts)
         val target = root.resolve(uuid)
-        return try {
-            Files.createDirectories(root)
-            // A failed clean up leaves the old files where they are, the next start tries again
-            runCatching { tidy(root, uuid, knownAccounts) }.onFailure { logger.error("[sbo] Could not move the old SBO files out of config/sbo", it) }
-            if (Files.isDirectory(target)) return target
-            // A copy that a crash left half done is made again
-            root.resolve("$uuid.copying").takeIf { Files.exists(it) }?.let { deleteRecursively("sbo", it) }
+        if (directoryExists(target)) return target
 
-            val migration = accountFolders(root)
-            if (uuid in uuidsIn(migration.resolve(ACCOUNTS)) && uuid !in uuidsIn(migration.resolve(COPIED))) {
-                // A failed copy starts this account empty, the zip stays for the next start
-                runCatching { copyLegacy(root, migration.resolve(FILES_ZIP), uuid) }
-                    .onSuccess { addUuid(migration.resolve(COPIED), uuid) }
-                    .onFailure {
-                        logger.error("[sbo] Could not copy the old SBO files for this account, it starts empty", it)
-                        root.resolve("$uuid.copying").takeIf { Files.exists(it) }?.let { dir ->
-                            try {
-                                deleteRecursively("sbo", dir)
-                            } catch (e: IOException) {
-                                logger.warn("[sbo] Could not delete the unfinished copy $dir, the next start tries again", e)
-                            }
-                        }
-                    }
-            }
-            Files.createDirectories(target)
-            target
-        } catch (e: Exception) {
-            if (Files.isDirectory(target)) return target
-            logger.error("[sbo] Could not make the SBO folder of this account, using config/sbo for now", e)
-            root
+        val migration = accountFolders(root)
+        if (!directoryExists(migration) || uuid !in uuidsIn(migration.resolve(ACCOUNTS))) {
+            return Files.createDirectory(target)
         }
+
+        val copied = migration.resolve(COPIED)
+        val owners = uuidsIn(copied)
+        if (uuid in owners) throw IOException("Previously migrated SBO account folder is missing: $target")
+        copyLegacy(root, migration.resolve(FILES_ZIP), uuid)
+        val temp = migration.resolve("$COPIED.tmp")
+        Files.writeString(temp, (owners + uuid).joinToString("\n"))
+        Files.move(temp, copied, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        return target
     }
 
     /**
@@ -198,11 +181,11 @@ object SboFolder {
     private fun tidy(root: Path, uuid: String, knownAccounts: () -> Set<String>) {
         val old = legacyFiles(root)
         val migration = accountFolders(root)
-        val oldLists = listOf(OLD_COPIED, OLD_ACCOUNTS).map { root.resolve(it) }.filter { Files.exists(it) }
-        if (!Files.isDirectory(migration) && (oldLists.isNotEmpty() || !hasAccountFolders(root))) {
+        val oldLists = listOf(OLD_COPIED, OLD_ACCOUNTS).map { root.resolve(it) }.filterNot { Files.notExists(it) }
+        if (Files.notExists(migration) && (oldLists.isNotEmpty() || !hasAccountFolders(root))) {
             val (accounts, copied) = when {
                 // 0.8.1-beta.3 decided already and kept its lists in config/sbo
-                oldLists.isNotEmpty() -> uuidsIn(root.resolve(OLD_ACCOUNTS)) to uuidsIn(root.resolve(OLD_COPIED))
+                oldLists.isNotEmpty() -> optionalUuids(root.resolve(OLD_ACCOUNTS)) to optionalUuids(root.resolve(OLD_COPIED))
                 // A fresh install: this account counts as the one with the old files, e.g. for a cloud save from before
                 old.isEmpty() -> emptySet<String>() to setOf(uuid)
                 else -> {
@@ -216,13 +199,13 @@ object SboFolder {
             }
             oldLists.forEach { Files.deleteIfExists(it) }
         } else if (old.isNotEmpty()) {
-            val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+            val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))
             archive(root, root.resolve(MIGRATIONS).resolve("leftovers-$time"), old, leftoversReadme(date()))
         }
     }
 
     private fun hasAccountFolders(root: Path): Boolean = Files.list(root).use { entries ->
-        entries.anyMatch { Files.isDirectory(it) && ACCOUNT_FOLDER.matches(it.fileName.toString()) }
+        entries.anyMatch { ACCOUNT_FOLDER.matches(it.fileName.toString()) && directoryExists(it) }
     }
 
     /**
@@ -231,13 +214,13 @@ object SboFolder {
      */
     private fun archive(root: Path, dir: Path, files: List<Path>, readme: String, extra: (Path) -> Unit = {}) {
         val building = dir.resolveSibling("${dir.fileName}.making")
-        if (Files.exists(building)) deleteRecursively("sbo", building)
+        if (directoryExists(building)) deleteRecursively(building)
         Files.createDirectories(building)
         if (files.isNotEmpty()) zip(root, files, building.resolve(FILES_ZIP))
         Files.writeString(building.resolve(README), readme.replace("\n", System.lineSeparator()))
         extra(building)
         Files.move(building, dir)
-        files.forEach { if (Files.isDirectory(it)) deleteRecursively("sbo", it) else Files.deleteIfExists(it) }
+        files.forEach { if (Files.isDirectory(it)) deleteRecursively(it) else Files.deleteIfExists(it) }
         if (files.isNotEmpty()) logger.info("[sbo] Moved old SBO files into $dir")
     }
 
@@ -246,7 +229,7 @@ object SboFolder {
             ZipOutputStream(out).use { zos ->
                 files.forEach { top ->
                     Files.walk(top).use { paths ->
-                        paths.filter { Files.isRegularFile(it) }.forEach { file ->
+                        paths.filter { Files.readAttributes(it, BasicFileAttributes::class.java).isRegularFile }.forEach { file ->
                             zos.putNextEntry(ZipEntry(root.relativize(file).toString().replace(File.separatorChar, '/')))
                             Files.copy(file, zos)
                             zos.closeEntry()
@@ -263,22 +246,21 @@ object SboFolder {
      */
     private fun copyLegacy(root: Path, zip: Path, uuid: String) {
         val copying = root.resolve("$uuid.copying")
-        Files.createDirectories(copying)
-        if (Files.exists(zip)) {
-            ZipFile(zip.toFile()).use { archive ->
-                archive.entries().asSequence().filter { !it.isDirectory && !it.name.startsWith("backup/") }.forEach { entry ->
-                    val to = copying.resolve(entry.name).normalize()
-                    if (!to.startsWith(copying)) return@forEach
-                    Files.createDirectories(to.parent)
-                    archive.getInputStream(entry).use { Files.copy(it, to) }
-                }
+        if (directoryExists(copying)) deleteRecursively(copying)
+        Files.createDirectory(copying)
+        ZipFile(zip.toFile()).use { archive ->
+            archive.entries().asSequence().filter { !it.isDirectory && !it.name.startsWith("backup/") }.forEach { entry ->
+                val to = copying.resolve(entry.name).normalize()
+                if (!to.startsWith(copying)) throw IOException("Invalid path in $zip: ${entry.name}")
+                Files.createDirectories(to.parent)
+                archive.getInputStream(entry).use { Files.copy(it, to) }
             }
         }
         Files.move(copying, root.resolve(uuid))
         logger.info("[sbo] Copied the SBO files from before the account folders into ${root.resolve(uuid)}")
     }
 
-    private fun date(): String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+    private fun date(): String = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT))
 
     private fun accountFoldersReadme(withFiles: Boolean, date: String): String = if (withFiles) {
         """
@@ -329,13 +311,17 @@ object SboFolder {
      */
     internal fun knownAccounts(root: Path, gameDir: Path): Set<String> {
         val found = mutableSetOf<String>()
-        fun keysOf(file: Path, vararg objects: String) = runCatching {
-            val json = JsonParser.parseString(Files.readString(file)).asJsonObject
-            val maps = if (objects.isEmpty()) listOf(json) else objects.mapNotNull { json.getAsJsonObject(it) }
-            maps.flatMap { it.keySet() }
-        }.getOrDefault(emptyList())
+        fun keysOf(file: Path, vararg objects: String): List<String> {
+            if (Files.notExists(file)) return emptyList()
+            val text = Files.readString(file)
+            return runCatching {
+                val json = JsonParser.parseString(text).asJsonObject
+                val maps = if (objects.isEmpty()) listOf(json) else objects.mapNotNull { json.getAsJsonObject(it) }
+                maps.flatMap { it.keySet() }
+            }.getOrDefault(emptyList())
+        }
         val store = gameDir.resolve(".sbo")
-        if (Files.isDirectory(store)) {
+        if (directoryExists(store)) {
             Files.list(store).use { files -> files.filter { it.fileName.toString().endsWith(".json") }.toList() }
                 .forEach { file -> keysOf(file).forEach { found += it.substringBefore(':') } }
         }
@@ -363,17 +349,18 @@ object SboFolder {
      * for a zip in `migration-backups`, nothing reads them there anymore.
      */
     internal fun shareSettings(root: Path) {
-        if (!Files.isDirectory(root)) return
         val accounts = Files.list(root).use { dirs ->
-            dirs.filter { Files.isDirectory(it) && ACCOUNT_FOLDER.matches(it.fileName.toString()) }.toList()
+            dirs.filter { ACCOUNT_FOLDER.matches(it.fileName.toString()) && directoryExists(it) }.toList()
         }
         val shared = root.resolve(CONFIG)
-        val newest = accounts.map { it.resolve(CONFIG) }.filter { Files.isRegularFile(it) }.maxByOrNull { Files.getLastModifiedTime(it) }
-        if (newest != null && (!Files.exists(shared) || Files.getLastModifiedTime(newest) > Files.getLastModifiedTime(shared))) {
-            Files.copy(newest, shared, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
+        val newest = accounts.map { it.resolve(CONFIG) }.filter(::regularFileExists).maxByOrNull { Files.getLastModifiedTime(it) }
+        if (newest != null && (!regularFileExists(shared) || Files.getLastModifiedTime(newest) > Files.getLastModifiedTime(shared))) {
+            val temp = root.resolve("$CONFIG.migrating")
+            Files.copy(newest, temp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
+            Files.move(temp, shared, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             logger.info("[sbo] Settings of $newest are now the settings of every account")
         }
-        accounts.map { it.resolve(THEMES) }.filter { Files.isDirectory(it) }.forEach { themes ->
+        accounts.map { it.resolve(THEMES) }.filter(::directoryExists).forEach { themes ->
             Files.list(themes).use { files -> files.filter { Files.isRegularFile(it) }.toList() }.forEach { theme ->
                 val target = root.resolve(THEMES).resolve(theme.fileName.toString())
                 if (!Files.exists(target)) {
@@ -389,189 +376,98 @@ object SboFolder {
         }
         if (settings.isEmpty()) return
         val migrations = root.resolve(MIGRATIONS)
-        val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+        val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))
         val dir = migrations.resolve(ACCOUNT_SETTINGS).takeUnless { Files.exists(it) } ?: migrations.resolve("$ACCOUNT_SETTINGS-$time")
         Files.createDirectories(migrations)
         archive(root, dir, settings, accountSettingsReadme(date()))
     }
 
-    // === FOLDER NAME CASE ===
-
-    private fun isCaseSensitive(baseDir: Path): Boolean {
-        val tempDir = try {
-            Files.createTempDirectory(baseDir, "case_test_")
-        } catch (_: IOException) {
-            return true
-        }
-
-        val fileName = "test_${System.nanoTime()}"
-        val upper = tempDir.resolve(fileName.uppercase())
-        val lower = tempDir.resolve(fileName.lowercase())
-
-        return try {
-            Files.createFile(upper)
-            !Files.exists(lower)
-        } catch (_: IOException) {
-            true
-        } finally {
-            try { Files.deleteIfExists(upper) } catch (_: IOException) {}
-            try { Files.deleteIfExists(lower) } catch (_: IOException) {}
-            try { Files.deleteIfExists(tempDir) } catch (_: IOException) {}
-        }
-    }
-
-    /**
-     * Whether [dir] holds an entry with exactly this name, upper and lower case included. A folder listing gives the
-     * names as they are on disk on every system, unlike resolving the path, which matches any case on Windows and macOS.
-     */
-    internal fun hasEntryNamed(dir: Path, name: String): Boolean =
-        Files.isDirectory(dir) && Files.list(dir).use { entries -> entries.anyMatch { it.fileName.toString() == name } }
-
-    internal fun normalizeConfigDir(modName: String, baseDir: Path, oldName: String, newName: String, caseSensitive: Boolean): Path {
-        val oldDir = baseDir.resolve(oldName)
-        val newDir = baseDir.resolve(newName)
-
-        try {
-            if (caseSensitive) {
-                if (Files.isDirectory(oldDir)) {
-                    Files.createDirectories(newDir)
-                    val success = mergeDirectories(modName, oldDir, newDir)
-                    cleanupIfSafe(modName, oldDir, success)
-                    logger.info("[$modName] Merged config folder from $oldDir to $newDir (case-sensitive FS)")
-                }
-            } else {
-                // Windows and macOS: "SBO" and "sbo" are the same folder. Only a folder that is really still called
-                // "SBO" gets renamed, otherwise every start would move the whole folder away and back.
-                if (hasEntryNamed(baseDir, oldName)) {
-                    try {
-                        if (Files.exists(newDir) && !Files.isSameFile(oldDir, newDir)) {
-                            if (!Files.isDirectory(newDir)) {
-                                logger.error("[$modName] Expected directory but found file: $newDir")
-                                error("$newDir is a file but supposed to be a directory")
-                            }
-                            val success = mergeDirectories(modName, oldDir, newDir)
-                            cleanupIfSafe(modName, oldDir, success)
-                            logger.info("[$modName] Merged config folder from $oldDir to $newDir (case-insensitive FS)")
-                        } else {
-                            val tempDir = Files.createTempDirectory(baseDir, "${newName}_tmp_")
-                            Files.delete(tempDir)
-                            try {
-                                Files.move(oldDir, tempDir)
-                                Files.move(tempDir, newDir)
-                                logger.info("[$modName] Renamed config folder from $oldDir to $newDir")
-                            } catch (e: IOException) {
-                                logger.error("[$modName] Failed during rename via temp dir", e)
-                                if (Files.exists(tempDir)) {
-                                    try {
-                                        if (!Files.exists(oldDir)) {
-                                            Files.move(tempDir, oldDir)
-                                        } else {
-                                            val rollbackSuccess = mergeDirectories(modName, tempDir, oldDir)
-                                            if (rollbackSuccess && isEffectivelyEmpty(tempDir)) {
-                                                deleteRecursively(modName, tempDir)
-                                            } else {
-                                                logger.warn("[$modName] Rollback incomplete, not deleting $tempDir")
-                                            }
-                                        }
-                                    } catch (rollbackError: IOException) {
-                                        logger.warn("[$modName] Rollback failed for $tempDir", rollbackError)
-                                    }
-                                }
-                                throw e
-                            }
-                        }
-                    } catch (e: IOException) {
-                        logger.warn("[$modName] Failed to normalize case for $oldDir", e)
-                    }
-                }
-            }
-        } catch (e: IOException) {
-            logger.error("[$modName] Failed to normalize config directory: ${e.message}", e)
-        }
-
-        return newDir
-    }
-
-    private fun mergeDirectories(modName: String, from: Path, to: Path): Boolean {
-        var success = true
-
-        Files.walkFileTree(from, object : SimpleFileVisitor<Path>() {
-            override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
-                val targetDir = to.resolve(from.relativize(dir))
-                try {
-                    Files.createDirectories(targetDir)
-                } catch (e: IOException) {
-                    logger.error("[$modName] Failed to create directory: $targetDir", e)
-                    success = false
-                }
-                return FileVisitResult.CONTINUE
-            }
-
-            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                val targetFile = to.resolve(from.relativize(file))
-                try {
-                    if (!Files.exists(targetFile)) {
-                        Files.move(file, targetFile)
-                    } else {
-                        logger.warn("[$modName] Skipping existing file: $targetFile")
-                    }
-                } catch (e: IOException) {
-                    logger.error("[$modName] Failed to move file: $file", e)
-                    success = false
-                }
-                return FileVisitResult.CONTINUE
-            }
-        })
-
-        return success
-    }
-
-    private fun isEffectivelyEmpty(dir: Path): Boolean {
-        if (!Files.isDirectory(dir)) return true
-
-        Files.newDirectoryStream(dir).use { stream ->
-            for (path in stream) {
-                if (!Files.isDirectory(path) || !isEffectivelyEmpty(path)) {
-                    return false
-                }
-            }
-        }
-
+    /** An access error or a file blocking a directory must never be mistaken for a fresh install. */
+    private fun directoryExists(path: Path): Boolean {
+        if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) return false
+        if (!Files.readAttributes(path, BasicFileAttributes::class.java).isDirectory) throw NotDirectoryException(path.toString())
         return true
     }
 
-    private fun deleteRecursively(modName: String, dir: Path) {
-        Files.walkFileTree(dir, object : SimpleFileVisitor<Path>() {
+    private fun regularFileExists(path: Path): Boolean {
+        if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) return false
+        if (!Files.readAttributes(path, BasicFileAttributes::class.java).isRegularFile) throw IOException("Expected a file at $path")
+        return true
+    }
+
+    /**
+     * On a case-insensitive filesystem both spellings already reach the same data. Never move it out of the way.
+     * On a case-sensitive filesystem a failed move or merge must stop startup before the loaders write defaults.
+     */
+    internal fun normalizeConfigDir(baseDir: Path): Path {
+        val oldDir = baseDir.resolve("SBO")
+        val newDir = baseDir.resolve("sbo")
+        if (!directoryExists(oldDir)) {
+            if (!directoryExists(newDir)) checkForStrandedData(baseDir, newDir)
+        } else if (!directoryExists(newDir)) {
+            Files.move(oldDir, newDir)
+        } else if (!Files.isSameFile(oldDir, newDir)) {
+            mergeDirectories(oldDir, newDir)
+        }
+        return newDir
+    }
+
+    /** Older releases could leave the entire installation here after a failed two-step rename. */
+    private fun checkForStrandedData(baseDir: Path, newDir: Path) {
+        val temporaryName = Regex("sbo_tmp_[0-9]+")
+        Files.newDirectoryStream(baseDir, "sbo_tmp_*").use { entries ->
+            for (entry in entries) {
+                if (!temporaryName.matches(entry.fileName.toString())) continue
+                if (!Files.readAttributes(entry, BasicFileAttributes::class.java).isDirectory) continue
+                if (Files.newDirectoryStream(entry).use { it.iterator().hasNext() }) {
+                    throw IOException("Found SBO data in $entry. Restore it to $newDir before starting SBO.")
+                }
+            }
+        }
+    }
+
+    /** A partial merge can be retried. Keep conflicting files in the old directory and never overwrite either copy. */
+    private fun mergeDirectories(from: Path, to: Path) {
+        Files.walkFileTree(from, object : SimpleFileVisitor<Path>() {
+            override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
+                Files.createDirectories(to.resolve(from.relativize(dir)))
+                return FileVisitResult.CONTINUE
+            }
+
             override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
-                try {
-                    Files.deleteIfExists(file)
-                } catch (e: IOException) {
-                    logger.error("[$modName] Failed to delete file: $file", e)
+                val target = to.resolve(from.relativize(file))
+                if (regularFileExists(target)) {
+                    logger.warn("[sbo] Skipping existing file: $target")
+                } else {
+                    Files.move(file, target)
                 }
                 return FileVisitResult.CONTINUE
             }
 
             override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+                if (exc != null) throw exc
                 try {
-                    Files.deleteIfExists(dir)
-                } catch (e: IOException) {
-                    logger.error("[$modName] Failed to delete directory: $dir", e)
+                    Files.delete(dir)
+                } catch (_: DirectoryNotEmptyException) {
+                    // Conflicting files stay in the old directory.
                 }
                 return FileVisitResult.CONTINUE
             }
         })
     }
 
-    private fun cleanupIfSafe(modName: String, dir: Path, success: Boolean) {
-        if (success) {
-            if (isEffectivelyEmpty(dir)) {
-                deleteRecursively(modName, dir)
-                logger.info("[$modName] Cleaned up leftover $dir safely")
-            } else {
-                logger.info("[$modName] Migration succeeded but not cleaning up $dir due to leftover files.")
+    private fun deleteRecursively(dir: Path) {
+        Files.walkFileTree(dir, object : SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                Files.delete(file)
+                return FileVisitResult.CONTINUE
             }
-        } else {
-            logger.warn("[$modName] Migration failed, not deleting $dir")
-        }
+
+            override fun postVisitDirectory(dir: Path, exc: IOException?): FileVisitResult {
+                if (exc != null) throw exc
+                Files.delete(dir)
+                return FileVisitResult.CONTINUE
+            }
+        })
     }
 }
