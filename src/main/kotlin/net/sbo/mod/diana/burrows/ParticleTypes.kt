@@ -1,59 +1,25 @@
 package net.sbo.mod.diana.burrows
 
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
-import net.sbo.mod.utils.math.NumberUtil.roundTo
+import kotlin.math.round
 import net.minecraft.core.particles.ParticleTypes as MCParticleTypes
 
 internal object ParticleTypes {
-    private val PARTICLE_CHECKS = mutableMapOf(
-        "ENCHANT" to ParticleCheck { packet ->
-            packet.particle.type == MCParticleTypes.ENCHANT &&
-                    packet.count == 5 &&
-                    packet.maxSpeed == 0.05f &&
-                    packet.xDist.roundTo(2) == 0.5f &&
-                    packet.yDist.roundTo(2) == 0.4f &&
-                    packet.zDist.roundTo(2) == 0.5f
-        },
-        "EMPTY" to ParticleCheck { packet ->
-            packet.particle.type == MCParticleTypes.ENCHANTED_HIT &&
-                    packet.count == 4 &&
-                    packet.maxSpeed == 0.01f &&
-                    packet.xDist.roundTo(2) == 0.5f &&
-                    packet.yDist.roundTo(2) == 0.1f &&
-                    packet.zDist.roundTo(2) == 0.5f
-        },
-        "MOB" to ParticleCheck { packet ->
-            packet.particle.type == MCParticleTypes.CRIT &&
-                    packet.count == 3 &&
-                    packet.maxSpeed == 0.01f &&
-                    packet.xDist.roundTo(2) == 0.5f &&
-                    packet.yDist.roundTo(2) == 0.1f &&
-                    packet.zDist.roundTo(2) == 0.5f
-        },
-        "TREASURE" to ParticleCheck { packet ->
-            packet.particle.type == MCParticleTypes.DRIPPING_LAVA &&
-                    packet.count == 2 &&
-                    packet.maxSpeed == 0.01f &&
-                    packet.xDist.roundTo(2) == 0.35f &&
-                    packet.yDist.roundTo(2) == 0.1f &&
-                    packet.zDist.roundTo(2) == 0.35f
-        },
-        "FOOTSTEP" to ParticleCheck { packet ->
-            packet.particle.type == MCParticleTypes.CRIT &&
-                    packet.count == 1 &&
-                    packet.maxSpeed == 0.0f &&
-                    packet.xDist.roundTo(2) == 0.05f &&
-                    packet.yDist.roundTo(2) == 0.0f &&
-                    packet.zDist.roundTo(2) == 0.05f
+    fun getParticleType(packet: ClientboundLevelParticlesPacket): String? = when (packet.particle.type) {
+        MCParticleTypes.ENCHANT -> "ENCHANT".takeIf { packet.matches(5, 0.05f, 0.5f, 0.4f) }
+        MCParticleTypes.ENCHANTED_HIT -> "EMPTY".takeIf { packet.matches(4, 0.01f, 0.5f, 0.1f) }
+        MCParticleTypes.DRIPPING_LAVA -> "TREASURE".takeIf { packet.matches(2, 0.01f, 0.35f, 0.1f) }
+        MCParticleTypes.CRIT -> when (packet.count) {
+            3 -> "MOB".takeIf { packet.matches(3, 0.01f, 0.5f, 0.1f) }
+            1 -> "FOOTSTEP".takeIf { packet.matches(1, 0.0f, 0.05f, 0.0f) }
+            else -> null
         }
-    )
-
-    fun getParticleType(packet: ClientboundLevelParticlesPacket): String? {
-        PARTICLE_CHECKS.forEach { (type, check) ->
-            if (check.typeCheck(packet)) {
-                return@getParticleType type
-            }
-        }
-        return null
+        else -> null
     }
+
+    private fun ClientboundLevelParticlesPacket.matches(count: Int, speed: Float, horizontal: Float, vertical: Float): Boolean =
+        this.count == count && this.maxSpeed == speed &&
+            roundDistance(this.xDist) == horizontal && roundDistance(this.yDist) == vertical && roundDistance(this.zDist) == horizontal
+
+    private fun roundDistance(value: Float): Float = (round(value.toDouble() * 100.0) / 100.0).toFloat()
 }

@@ -100,7 +100,7 @@ object BurrowParticleClock {
     /** Every burrow particle in the Hub, with or without Close Burrow Detection. */
     @SboEvent
     fun onParticleReceive(event: ParticleReceiveEvent) {
-        if (!World.isInHub() || ParticleTypes.getParticleType(event.packet) == null) return
+        if (!World.isInHub() || event.burrowParticleType() == null) return
         val now = System.nanoTime()
         val quiet = now - lastParticle > QUIET_NANOS
         lastParticle = now

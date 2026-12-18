@@ -368,11 +368,10 @@ object BurrowDetector {
             return
         }
 
-        burrowDetect(packet)
+        burrowDetect(packet, event.burrowParticleType() ?: return)
     }
 
-    private fun burrowDetect(packet: ClientboundLevelParticlesPacket) {
-        val particleType = ParticleTypes.getParticleType(packet) ?: return
+    private fun burrowDetect(packet: ClientboundLevelParticlesPacket, particleType: String) {
         val pos = SboVec(packet.x, packet.y, packet.z).roundLocationToBlock().down()
         val posString = blockKey(pos)
 
