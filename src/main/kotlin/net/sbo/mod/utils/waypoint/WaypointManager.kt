@@ -75,11 +75,19 @@ object WaypointManager {
 
     internal fun hasZeroHealth(name: String): Boolean = zeroHealth.containsMatchIn(name)
 
+    private fun parseSharedCoordinates(match: MatchResult): SboVec? {
+        val x = match.groups["x"]?.value?.toIntOrNull() ?: return null
+        val y = match.groups["y"]?.value?.toIntOrNull() ?: return null
+        val z = match.groups["z"]?.value?.toIntOrNull() ?: return null
+        return SboVec(x.toDouble(), y.toDouble(), z.toDouble())
+    }
+
     fun handlesChatWaypoint(message: CharSequence): Boolean {
         if (!RareMobs.receiveRareMob && !patcherWaypoints) return false
 
         val match = plainSharedCoordinatesRegex.matchEntire(message) ?: return false
         if (match.groups["channel"]?.value?.contains("Guild") == true) return false
+        if (parseSharedCoordinates(match) == null) return false
 
         val mob = sharedRareMob(match.groups["trailing"]?.value.orEmpty())
         if (RareMobs.receiveRareMob && mob != null) {
@@ -118,19 +126,16 @@ object WaypointManager {
             val player = match.groups["playerName"]?.value ?: "Unknown"
             val world = mc.level ?: return@onChatMessage
 
-            val x = match.groups["x"]?.value?.toIntOrNull()
-            val y = match.groups["y"]?.value?.toIntOrNull()
-            val z = match.groups["z"]?.value?.toIntOrNull()
-
-            val sentPos = SboVec((x ?: 0).toDouble(), (y ?: 0).toDouble(), (z ?: 0).toDouble())
+            val sentPos = parseSharedCoordinates(match) ?: return@onChatMessage
             val pos = floorToGround(world, sentPos)
 
             val trailing = match.groups["trailing"]?.value.orEmpty()
             val selfName = Player.getName().orEmpty()
+            val isOwnShare = selfName.isNotEmpty() &&
+                player.removeFormatting().trim().substringAfterLast(' ').equals(selfName, ignoreCase = true)
             if (!channel.contains("Guild")) {
                 val mobType = sharedRareMob(trailing)
-                if (mobType != null && x != null && y != null && z != null && selfName.isNotEmpty() &&
-                    player.removeFormatting().trim().substringAfterLast(' ').equals(selfName, ignoreCase = true)) {
+                if (mobType != null && isOwnShare) {
                     when (channel.removeFormatting().trim()) {
                         "Party >" -> DianaMobDetect.confirmRareMobShare(mobType, sentPos, fromParty = true)
                         "", "All >" -> DianaMobDetect.confirmRareMobShare(mobType, sentPos, fromParty = false)
@@ -147,18 +152,20 @@ object WaypointManager {
                         return@onChatMessage
                     }
 
-                    val isOwnSpawn = player.contains(selfName)
-                    val mobDisplayName = notifyRareMob(player, mobType, isOwnSpawn)
+                    if (!isOwnShare && selfName.isNotEmpty() && channel.removeFormatting().trim() == "Party >") {
+                        DianaMobDetect.receivePartyShare(mobType, sentPos)
+                    }
+                    val mobDisplayName = notifyRareMob(player, mobType, isOwnShare)
 
                     addRareMobWaypoint(
                         player,
                         pos,
                         mobType,
                         mobDisplayName,
-                        isOwnSpawn
+                        isOwnShare
                     )
                 } else if (patcherWaypoints) {
-                    if (RareMobs.OwnWaypoint.COORDINATES in RareMobs.hideOwnWaypoints && player.contains(selfName)) return@onChatMessage
+                    if (RareMobs.OwnWaypoint.COORDINATES in RareMobs.hideOwnWaypoints && isOwnShare) return@onChatMessage
 
                     addWaypoint(Waypoint(player, pos.x, pos.y, pos.z, type = "world", ttl = 30))
                 }

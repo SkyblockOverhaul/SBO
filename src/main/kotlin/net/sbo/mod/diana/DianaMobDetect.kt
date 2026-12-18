@@ -114,6 +114,8 @@ object DianaMobDetect {
     private val tracked = Int2ObjectOpenHashMap<TrackedMob>()
     private val pendingOwnSpawns = mutableListOf<OwnSpawn>()
     private val ownStandUuids = mutableSetOf<UUID>()
+    private val pendingPartyShares = mutableListOf<ReceivedPartyShare>()
+    private val partySharesByStand = mutableMapOf<UUID, PartyShares>()
     private val unresolvedOwnStandUuids = mutableSetOf<UUID>()
     private var latestRareSpawn: OwnSpawn? = null
     private val defeated = IntOpenHashSet()
@@ -303,6 +305,10 @@ object DianaMobDetect {
             ChatSettings.HiddenMessage.COCOON !in ChatSettings.hideMessages
         }
 
+        Register.onTick(20) {
+            if (partySharesByStand.isNotEmpty()) prunePartyShares(System.nanoTime())
+        }
+
         Register.onTick {
             val world = mc.level
             val player = mc.player
@@ -314,6 +320,8 @@ object DianaMobDetect {
                 tracked.clear()
                 pendingOwnSpawns.clear()
                 ownStandUuids.clear()
+                partySharesByStand.clear()
+                pendingPartyShares.clear()
                 unresolvedOwnStandUuids.clear()
                 latestRareSpawn = null
                 defeated.clear()
@@ -352,6 +360,7 @@ object DianaMobDetect {
             }
 
             matchOwnSpawns(now)
+            if (pendingPartyShares.isNotEmpty()) matchPartyShares(now)
 
             var closestStarlessMob: ArmorStand? = null
             var closestDistanceSq = Double.MAX_VALUE
@@ -436,6 +445,8 @@ object DianaMobDetect {
         DianaMobBodies.clear()
         pendingOwnSpawns.clear()
         ownStandUuids.clear()
+        partySharesByStand.clear()
+        pendingPartyShares.clear()
         unresolvedOwnStandUuids.clear()
         latestRareSpawn = null
     }
@@ -467,6 +478,7 @@ object DianaMobDetect {
             if (standUuid != null) {
                 spawn.standUuid = standUuid
                 ownStandUuids.add(standUuid)
+                spawn.share?.let { rememberPartyShare(standUuid, it) }
                 unresolvedOwnStandUuids.remove(standUuid)
                 iterator.remove()
                 WaypointManager.onRareMobOwnershipConfirmed(spawn.type, standUuid)
@@ -482,6 +494,86 @@ object DianaMobDetect {
     }
 
     internal enum class RareMobOwnership { OWN, POSSIBLY_OWN, OTHER }
+
+    internal class ReceivedPartyShare(val type: RareMob, val pos: SboVec, val session: Long, val receivedAt: Long) {
+        fun canReport(currentSession: Long, ownership: RareMobOwnership?, receiveEnabled: Boolean): Boolean =
+            receiveEnabled && session == currentSession && ownership == RareMobOwnership.OTHER
+
+        fun expired(now: Long, currentSession: Long): Boolean =
+            session != currentSession || now - receivedAt > TimeUnit.SECONDS.toNanos(45)
+
+        fun matches(mobType: RareMob?, loadedAt: Long, loadPos: Vec3): Boolean =
+            type == mobType && loadedAt >= receivedAt - OWN_SPAWN_WINDOW_NS &&
+                pos.distanceTo(loadPos.x, loadPos.y, loadPos.z) <= OWN_SPAWN_DISTANCE
+    }
+
+    internal fun receivePartyShare(type: RareMob, pos: SboVec) {
+        if (!World.isInHub() || !PartyFinderManager.isInParty) return
+        pendingPartyShares.add(ReceivedPartyShare(type, pos, PartyFinderManager.partyChatSession, System.nanoTime()))
+    }
+
+    private fun matchPartyShares(now: Long) {
+        pendingPartyShares.removeIf { share ->
+            if (!RareMobs.receiveRareMob || share.type !in RareMobs.ReceiveMobs ||
+                share.expired(now, PartyFinderManager.partyChatSession)
+            ) return@removeIf true
+            val candidates = tracked.values.filter { mob ->
+                mob.entity.isValidEntityInHub() && mob.entity.id !in defeated &&
+                    share.matches(RareMob.fromName(mob.name), mob.loadTimeNs, mob.loadPos)
+            }
+            // Consume ambiguous shares too. Losing one candidate later cannot identify the original mob.
+            candidates.singleOrNull()?.let { sharesFor(it.entity.uuid, share.session).received = share }
+            candidates.isNotEmpty()
+        }
+    }
+
+    internal class PartyShares(val session: Long) {
+        var sent: RareMobShare? = null
+        var received: ReceivedPartyShare? = null
+        private var missingSince: Long? = null
+
+        // A stand can briefly disappear and reload with the same UUID during a fight.
+        fun expired(now: Long, currentSession: Long, active: Boolean): Boolean {
+            if (session != currentSession) return true
+            if (active) missingSince = null
+            else if (missingSince == null) missingSince = now
+            return missingSince?.let { now - it > LootshareDisplay.RESPAWN_WINDOW_NS } == true
+        }
+    }
+
+    private fun sharesFor(uuid: UUID, session: Long): PartyShares {
+        val existing = partySharesByStand[uuid]
+        if (existing?.session == session) return existing
+        return PartyShares(session).also { partySharesByStand[uuid] = it }
+    }
+
+    private fun rememberPartyShare(uuid: UUID, share: RareMobShare) {
+        val session = share.partySession ?: return
+        if (session == PartyFinderManager.partyChatSession) sharesFor(uuid, session).sent = share
+    }
+
+    private fun prunePartyShares(now: Long) {
+        val session = PartyFinderManager.partyChatSession
+        partySharesByStand.entries.removeIf { (uuid, shares) ->
+            val active = tracked.values.any { it.entity.uuid == uuid && it.entity.id !in defeated } ||
+                LootshareDisplay.awaitingDamage(uuid)
+            shares.expired(now, session, active)
+        }
+    }
+
+    // A delayed or queued message keeps its own evidence after the stand leaves the index.
+    internal fun partyShares(stand: ArmorStand): PartyShares? = partySharesByStand[stand.uuid]
+
+    internal fun canReportPartyDamage(shares: PartyShares, stand: ArmorStand, type: RareMob, ownership: RareMobOwnership?): Boolean {
+        if (stand.level() !== mc.level || !World.isInHub()) return false
+        val session = PartyFinderManager.partyChatSession
+        if (shares.session != session) return false
+        if (shares.sent?.wasSharedWith(session) == true) return true
+        val received = shares.received ?: return false
+        if (ownership != RareMobOwnership.OTHER || received.type != type) return false
+        val currentOwnership = rareMobOwnership(stand, type, System.nanoTime()) ?: ownership
+        return received.canReport(session, currentOwnership, RareMobs.receiveRareMob && type in RareMobs.ReceiveMobs)
+    }
 
     /** A missing result means the stand has yet to be tracked or has already unloaded. */
     internal fun rareMobOwnership(stand: ArmorStand, type: RareMob, now: Long): RareMobOwnership? {
@@ -698,7 +790,11 @@ object DianaMobDetect {
                 Chat.allChat(message, sendIf, retry) { spawn.share = RareMobShare(sentPos, partySession = null) }
             } else {
                 val partySession = PartyFinderManager.partyChatSession
-                Chat.pc(message, sendIf, retry) { spawn.share = RareMobShare(sentPos, partySession) }
+                Chat.pc(message, sendIf, retry) {
+                    val share = RareMobShare(sentPos, partySession)
+                    spawn.share = share
+                    spawn.standUuid?.let { rememberPartyShare(it, share) }
+                }
             }
         }
 

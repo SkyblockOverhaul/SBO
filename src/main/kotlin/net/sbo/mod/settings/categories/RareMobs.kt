@@ -297,7 +297,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var lootshareDamageMessage by boolean(false) {
         this.name = literal("Lootshare Damage Message")
-        this.description = literal("Sends how much damage you dealt to a rare mob in party chat when it dies. Only while you are in a party.")
+        this.description = literal("Sends your damage in party chat when a rare mob you shared with your current party dies.")
         this.since = "0.8.1-beta.5"
     }
 

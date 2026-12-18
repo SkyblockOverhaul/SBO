@@ -290,7 +290,15 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             targets.values.forEach { it.announceLootshare() }
             for (target in trackedTargets()) {
                 val total = target.damage.takeDeathTotal(now) ?: continue
-                if (RareMobs.lootshareDamageMessage && PartyFinderManager.isInParty) sleep(200) { Chat.pc("Dealt ${formatNumber(total)} damage") }
+                val stand = target.nameStand ?: continue
+                val shares = DianaMobDetect.partyShares(stand) ?: continue
+                fun canReport() = RareMobs.lootshareDamageMessage && PartyFinderManager.isInParty &&
+                    DianaMobDetect.canReportPartyDamage(shares, stand, target.type, target.ownership)
+                if (canReport()) {
+                    sleep(200) {
+                        Chat.pc("Dealt ${formatNumber(total)} damage", sendIf = ::canReport)
+                    }
+                }
             }
             removedTargets.removeIf {
                 if (now - it.removedNanos <= RESPAWN_WINDOW_NS) return@removeIf false
@@ -356,7 +364,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     /** Whether labels and overlay status are shown right now. */
     private fun isShown() = RareMobs.lootshareDisplay && (PartyFinderManager.isInParty || Debug.lootshareDisplayTest)
 
-    private fun isTrackingEnabled() = RareMobs.lootshareDisplay || RareMobs.lootshareDamageMessage
+    private fun isTrackingEnabled() = RareMobs.lootshareDisplay || RareMobs.lootshareMessage || RareMobs.lootshareDamageMessage
 
     /** Lootshare status line shown under the mythos mob overlay line of [nameStand], null when that mob has no label. */
     fun overlayStatus(nameStand: ArmorStand): String? {
@@ -536,10 +544,10 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     }
 
     private fun Target.announceLootshare() {
-        // Wait until labels are shown, so a lootshare while the party state is still unknown is sent once it is known
-        if (announced || lootshareStatus != LootshareStatus.SECURED || !isShown()) return
+        if (announced || !RareMobs.lootshareMessage || lootshareStatus != LootshareStatus.SECURED) return
+        // Party state can arrive after the first hit. Retry until we can announce.
+        if (!PartyFinderManager.isInParty && !Debug.lootshareDisplayTest) return
         announced = true
-        if (!RareMobs.lootshareMessage) return
         val text = TextUtil.joinLines(RareMobs.lootshareText).ifEmpty { DEFAULT_TEXT }.replace("{mob}", type.display).replace('&', '§')
         // The debug test mode only tells you, it does not message the party
         if (Debug.lootshareDisplayTest) Chat.chat("§6[SBO] §b$text §7$MARKER")
