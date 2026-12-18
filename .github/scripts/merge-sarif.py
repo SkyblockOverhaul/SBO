@@ -34,7 +34,14 @@ def main() -> None:
                    for p in sorted(ROOT.glob("versions/*/build/reports/detekt/*.sarif"))]
         output = ROOT / "sarif-output/detekt.sarif"
     else:
-        reports = [(p.stem, p) for p in sorted(Path(sys.argv[1]).glob("*.sarif"))]
+        directory = Path(sys.argv[1])
+        versions = json.loads(sys.argv[2])
+        if not versions:
+            sys.exit("No Minecraft targets configured for Error Prone.")
+        reports = [(version, directory / f"{version}.sarif") for version in versions]
+        missing = [version for version, path in reports if not path.is_file()]
+        if missing:
+            sys.exit(f"Missing Error Prone reports for {', '.join(missing)}. Re-run all jobs to regenerate them.")
         output = ROOT / "sarif-output/error-prone.sarif"
     if not reports:
         return

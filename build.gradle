@@ -202,9 +202,7 @@ if (enableErrorprone) {
         def errorprone = ErrorProneOptionsKt.getErrorprone(options)
         errorprone.enabled.set(true)
         if (providers.environmentVariable("GITHUB_ACTIONS").isPresent()) {
-            // Cache javac diagnostics alongside the classes. A partial recompile would omit
-            // warnings from unchanged files, so CI cache misses need a complete source set.
-            options.incremental = false
+            // Restore diagnostics alongside the classes on a build cache hit.
             def diagnostics = layout.buildDirectory.file("reports/error-prone/${name}.txt")
             outputs.file(diagnostics).withPropertyName("errorProneDiagnostics")
             def rootPrefix = repositoryDirectory.asFile.path + File.separator
