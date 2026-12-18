@@ -210,18 +210,25 @@ internal object StatReporter {
         }) { answer ->
             lastSent = next
             lastOkAt = now
-            onAnswer(answer, year)
+            onAnswer(answer, year, trigger)
             inFlight = null
             latch.countDown()
         }
     }
 
-    private fun onAnswer(answer: StatsReportAnswer, year: Int) {
+    private fun onAnswer(answer: StatsReportAnswer, year: Int, trigger: String) {
         paceMs = answer.nextReportSeconds?.let { maxOf(MIN_GAP_MS, it * 1000L) }
         partyFinderBph = answer.partyFinderBph
+        // The report at an hour of playtime loads the first verified bph value
+        if (trigger == TRIGGER_HOUR && answer.partyFinderBph != null) reloadOwnStats()
         // Once this profile has the playtime for a value, report right away instead of waiting for the next one
         val profile = ProfileData.current
         hourAt = answer.showsAfterMs[profile]?.let { profile to EventRecord.current(year).playtimeMs + it }
+    }
+
+    /** Loads the own stats again from SBO */
+    private fun reloadOwnStats() {
+        PlayerStatsCache.own(fromCache = false, onError = { logger.info("[SBO] Own stats not reloaded: ${it.code}") }) {}
     }
 
     private fun showOutdated() {
