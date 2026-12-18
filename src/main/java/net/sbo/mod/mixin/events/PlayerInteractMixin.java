@@ -1,10 +1,10 @@
 package net.sbo.mod.mixin.events;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
 import net.sbo.mod.utils.events.SBOEvent;
 import net.sbo.mod.utils.events.impl.game.PlayerInteractEvent;
@@ -17,10 +17,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(MultiPlayerGameMode.class)
 final class PlayerInteractMixin {
     @Inject(method = "useItem", at = @At("HEAD"), cancellable = true)
-    private final void sbo$onInteractItem(@NonNull final CallbackInfoReturnable<InteractionResult> cir) {
-        final var player = Minecraft.getInstance().player;
-        if (player != null) {
-            final var event = new PlayerInteractEvent("useItem", null, player, player.level(), false);
+    private final void sbo$onInteractItem(@NonNull final Player player, @NonNull final InteractionHand hand, @NonNull final CallbackInfoReturnable<InteractionResult> cir) {
+        if (hand == InteractionHand.MAIN_HAND && player instanceof LocalPlayer localPlayer) {
+            final var event = new PlayerInteractEvent("useItem", null, localPlayer, localPlayer.level(), false);
             SBOEvent.INSTANCE.emit(event);
 
             if (event.isCanceled()) {
