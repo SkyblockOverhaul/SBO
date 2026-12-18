@@ -19,6 +19,7 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.ServerStats
+import net.sbo.mod.utils.version.UpdateChecker
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
@@ -309,7 +310,10 @@ object PartyCommands {
                 "!sessionstats", "!sessionstat" -> if (settings.dianaPartyCommands && secondArg.equals(user, ignoreCase = true)) {
                     DianaStats.sendPlayerStats(null)
                 }
-                "!version" -> sendResponse("SBO version: ${SBO.version} | Minecraft version: ${SBO.mcVersion}")
+                "!version" -> {
+                    val suffix = if (UpdateChecker.isAheadOfLatestPublishedVersion) " (development version)" else ""
+                    sendResponse("SBO version: ${SBO.version}$suffix | Minecraft version: ${SBO.mcVersion}")
+                }
                 "!help" -> if (settings.dianaPartyCommands) {
                     help()
                     sendResponse("Available diana party commands: ${helpCommands.joinToString(",")}")
