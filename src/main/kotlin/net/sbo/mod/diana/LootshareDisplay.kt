@@ -32,7 +32,6 @@ import net.sbo.mod.utils.render.RenderUtils3D
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
-import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboModule
 
 private val NAME_CHECK_TIMEOUT_NS = TimeUnit.SECONDS.toNanos(1L)
@@ -225,7 +224,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             targets.values.forEach { it.announceLootshare() }
             for (target in trackedTargets()) {
                 val total = target.damage.takeDeathTotal(now) ?: continue
-                if (RareMobs.lootshareDamageMessage && PartyFinderManager.isInParty) sleep(1000) { Chat.pc("Dealt ${formatNumber(total)} damage") }
+                if (RareMobs.lootshareDamageMessage && PartyFinderManager.isInParty) Chat.pc("Dealt ${formatNumber(total)} damage")
             }
             removedTargets.removeIf {
                 if (now - it.removedNanos <= RESPAWN_WINDOW_NS) return@removeIf false

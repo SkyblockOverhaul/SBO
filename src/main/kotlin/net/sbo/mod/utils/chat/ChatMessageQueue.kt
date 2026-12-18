@@ -1,6 +1,5 @@
 package net.sbo.mod.utils.chat
 
-import it.unimi.dsi.fastutil.objects.ObjectArrayFIFOQueue
 import net.minecraft.client.player.LocalPlayer
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.settings.categories.ChatSettings
@@ -8,10 +7,18 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.SentCommandEvent
 import net.sbo.mod.utils.events.impl.game.SentMessageEvent
+import java.util.ArrayDeque
 import java.util.regex.Pattern
+
+private fun String.isPartyChat(): Boolean {
+    val command = removePrefix("/")
+    return command.startsWith("pchat ", ignoreCase = true) || command.startsWith("pc ", ignoreCase = true)
+}
 
 object ChatMessageQueue {
     private const val DELAY_NANOS = 200_000_000L
+    // Leave room for network jitter when a drop, kill time and damage report arrive together.
+    private const val PARTY_DELAY_NANOS = 1_100_000_000L
     private const val DUPLICATE_WINDOW_NANOS = 2_000_000_000L
     private const val MAX_RETRIES = 2
 
@@ -19,17 +26,50 @@ object ChatMessageQueue {
      * @property retry the text of a retry after Hypixel refused the message as the same message twice, gets the
      * number of the retry. Null for messages that are not sent again.
      */
-    private class Message(
+    internal class Message(
         val text: String,
         val sendIf: () -> Boolean,
         val onSent: () -> Unit,
         val retry: ((Int) -> String)? = null,
         val attempt: Int = 0
-    )
-    private val queue = ObjectArrayFIFOQueue<Message>(1)
+    ) {
+        val partyChat = text.startsWith("/") && text.isPartyChat()
+    }
+
+    internal class PendingMessages {
+        private val messages = ArrayDeque<Message>()
+        private var lastSentAt: Long? = null
+        private var lastPartyAt: Long? = null
+
+        fun add(message: Message) {
+            messages.addLast(message)
+        }
+
+        fun sent(now: Long, partyChat: Boolean) {
+            lastSentAt = now
+            if (partyChat) lastPartyAt = now
+        }
+
+        fun next(now: Long): Message? {
+            if (messages.isEmpty() || lastSentAt?.let { now - it < DELAY_NANOS } == true) return null
+            val partyCoolingDown = lastPartyAt?.let { now - it < PARTY_DELAY_NANOS } == true
+            val iterator = messages.iterator()
+            while (iterator.hasNext()) {
+                val message = iterator.next()
+                // Keep party messages in order without holding up unrelated commands like /warp.
+                if (partyCoolingDown && message.partyChat) continue
+                iterator.remove()
+                if (!message.sendIf()) continue
+                sent(now, message.partyChat)
+                return message
+            }
+            return null
+        }
+    }
+
+    private val pending = PendingMessages()
     private val duplicatePattern: Pattern = Pattern.compile("^You cannot say the same message twice!$")
 
-    private var lastSentAt = 0L
     private var lastRetryable: Message? = null
     private var lastRetryableAt = 0L
 
@@ -40,19 +80,13 @@ object ChatMessageQueue {
 
     @SboEvent
     fun onMessageSent(event: SentMessageEvent) {
-        onCommandOrMessageSent()
+        pending.sent(System.nanoTime(), partyChat = false)
     }
 
     @SboEvent
     fun onCommandSent(event: SentCommandEvent) {
-        onCommandOrMessageSent()
+        pending.sent(System.nanoTime(), event.content.isPartyChat())
     }
-
-    private fun onCommandOrMessageSent() {
-        lastSentAt = System.nanoTime()
-    }
-
-    private fun canSend(): Boolean = 0L == lastSentAt || System.nanoTime() - lastSentAt > DELAY_NANOS
 
     private fun send(player: LocalPlayer, message: Message) {
         if (message.text.startsWith("/")) {
@@ -91,26 +125,13 @@ object ChatMessageQueue {
 
     private fun submit(message: Message) {
         if (!message.sendIf()) return
-        val player = mc.player
-
-        if (null != player && canSend()) { // if player is null we queue so that no messages are lost
-            send(player, message)
-            return
-        }
-
-        queue.enqueue(message)
+        pending.add(message)
+        flush()
     }
 
     private fun flush() {
         val player = mc.player ?: return
-
-        if (!canSend()) return
-
-        while (!queue.isEmpty) {
-            val message = queue.dequeue()
-            if (!message.sendIf()) continue
-            send(player, message)
-            return
-        }
+        val message = pending.next(System.nanoTime()) ?: return
+        send(player, message)
     }
 }
