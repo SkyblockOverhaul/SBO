@@ -62,22 +62,19 @@ object Chat {
         }
     }
 
-    /**
-     * True while SBO shows one of its own local messages.
-     * Minecraft passes these through the same chat event as the messages from the server.
-     * Handlers for Hypixel messages check it so a custom SBO message never counts as a Hypixel message.
-     */
+    /** True during synchronous Fabric dispatch of an SBO message on the client thread. */
     var isOwnMessage: Boolean = false
         private set
 
     private fun sendClientMessage(message: Component) {
         mc.execute {
             val player = mc.player ?: return@execute
+            val wasOwnMessage = isOwnMessage
             isOwnMessage = true
             try {
                 player.sendSystemMessage(message)
             } finally {
-                isOwnMessage = false
+                isOwnMessage = wasOwnMessage
             }
         }
     }
