@@ -4,7 +4,7 @@ package net.sbo.mod.utils.math
 
 import net.sbo.mod.utils.events.annotations.CommonCode
 import kotlin.math.abs
-import kotlin.math.pow
+import kotlin.math.sqrt
 
 /** Coordinate-only ray calculations, adapted from SkyHanni's RaycastUtils. */
 object RayGeometry {
@@ -38,6 +38,6 @@ object RayGeometry {
         val dx = pointX - projectedX
         val dy = pointY - projectedY
         val dz = pointZ - projectedZ
-        return (dx * dx + dy * dy + dz * dz).pow(0.5)
+        return sqrt(dx * dx + dy * dy + dz * dz)
     }
 }
