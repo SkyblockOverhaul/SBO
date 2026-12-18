@@ -52,9 +52,6 @@ object SkyBlockProfile {
 
     internal fun location(server: String?) {
         lookup.location(server, System.nanoTime())
-        if (server == null) {
-            OwnStats.resetProfile()
-        }
     }
 
     fun outgoing(connection: Connection, packet: Packet<*>) {
@@ -81,7 +78,7 @@ object SkyBlockProfile {
                 if (ProfileData.current == key) DataManager.switchProfile(key, takesOldData = !side)
             }
             CloudSync.onSkyBlockProfile()
-            OwnStats.onProfile(requireNotNull(lookup.wireId))
+            OwnStats.onProfile(key, requireNotNull(lookup.wireId))
         }
     }
 

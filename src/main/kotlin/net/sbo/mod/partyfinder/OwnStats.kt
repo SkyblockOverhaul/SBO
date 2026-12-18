@@ -10,14 +10,15 @@ import net.sbo.mod.utils.SboKey
 
 /** The player's own stats per party target, for "can I join?". They come from PlayerStatsCache, every category in one request. */
 object OwnStats {
-    private var reportedProfile: String? = null
+    // Keep the last confirmed profile across disconnects because PlayerStatsCache survives them too.
+    private var lastProfileKey: String? = null
 
     fun uuid(): String = Player.getUUIDString().replace("-", "").ifEmpty { Player.accountUuid() }
 
-    internal fun onProfile(id: String) {
-        if (reportedProfile == id) return
-        val switched = reportedProfile != null
-        reportedProfile = id
+    internal fun onProfile(key: String, wireId: String) {
+        if (lastProfileKey == key) return
+        val switched = lastProfileKey != null
+        lastProfileKey = key
         val reload = {
             if (switched) {
                 clear()
@@ -25,14 +26,10 @@ object OwnStats {
             }
         }
         if (SboKey.get().isBlank()) return reload()
-        PartyFinderApi.reportProfile(ProfileBody(id), onError = { error ->
+        PartyFinderApi.reportProfile(ProfileBody(wireId), onError = { error ->
             logger.warn("[SBO] Profile not sent: ${error.message}")
             reload()
         }) { reload() }
-    }
-
-    internal fun resetProfile() {
-        reportedProfile = null
     }
 
     fun clear() = PlayerStatsCache.forget(uuid())
