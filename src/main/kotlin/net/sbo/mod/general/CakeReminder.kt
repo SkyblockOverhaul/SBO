@@ -3,6 +3,7 @@ package net.sbo.mod.general
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.CenturyCakes
 import net.sbo.mod.partyfinder.OwnStats
+import net.sbo.mod.utils.data.SkyBlockProfile
 import net.sbo.mod.settings.categories.Tools
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
@@ -106,7 +107,7 @@ object CakeReminder {
         }
         if (++readyChecks < READY_CHECKS) return
         // Another profile or account counts like a join
-        if (timer.switchTo("${OwnStats.uuid()}:${OwnStats.profileId()}")) joined = true
+        if (timer.switchTo("${OwnStats.uuid()}:${SkyBlockProfile.id}")) joined = true
         val now = TimeUtil.currentTimeMillis()
         val ends = STATS.associateWith { CenturyCakes.find(it)?.endsAt }
         val unknown = STATS.filter { ends[it] == null }
@@ -120,7 +121,7 @@ object CakeReminder {
     /** The cakes are saved per profile, so Hypixel has to name it first. Not while a texture pack loads, nobody reads the chat then. */
     private fun ready(): Boolean =
         HypixelModApi.isOnSkyblock && !HypixelModApi.isAlpha && mc.player != null && mc.gui.overlay() == null &&
-            OwnStats.profileId() != null
+            SkyBlockProfile.id != null
 
     /** One message for all cakes. Cakes that ran out come first, unknown ones are only named when none did. */
     private fun remind(ranOut: List<String>, unknown: List<String>) {

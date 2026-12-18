@@ -9,6 +9,7 @@ import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.SBO
+import net.sbo.mod.diana.guide.ProfileWrites
 import net.sbo.mod.diana.tracker.Counters
 import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.CrownOfAvarice
@@ -158,6 +159,7 @@ object DataManager {
     // Last of all close listeners: what the others still change, like the Cloud Sync version after the close upload, is saved too
     @SboEvent(SboEvent.Priority.LOW)
     fun onGameClose(event: GameCloseEvent) {
+        ProfileWrites.shared.close()
         saveAndBackupAllDataThreadedBlocking(dataDir)
     }
 
@@ -546,15 +548,15 @@ object DataManager {
     }.onEach { it.isAccessible = true }
 
     /**
-     * Loads the Diana data of another SkyBlock profile, see ProfileData. Hypixel names the profile in chat after every
-     * SkyBlock join. A profile without Diana data of its own takes over the data from before the profiles, also when it
+     * Loads Diana data once [SkyBlockProfile] confirms the profile ID. See [ProfileData].
+     * A profile without Diana data of its own takes over the data from before the profiles, also when it
      * was loaded empty before, unless the player said it is not theirs. Bingo and Stranded profiles never take it
      * ([takesOldData] false), it waits for the next normal or Ironman profile. Null while SBO does not know yet, it calls
      * again once it does. Client thread only, like [switchAlphaData]: the save thread first writes the old profile and
      * then hands out the new one.
      */
     fun switchProfile(id: String, takesOldData: Boolean? = true) {
-        // Hypixel names the profile on every SkyBlock server, a different one means the player just came to it
+        // Repeated confirmations of the same profile should not repeat the migration prompt.
         val arrived = id != joinedProfile
         joinedProfile = id
         val old = ProfileData.current

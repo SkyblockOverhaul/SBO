@@ -460,9 +460,8 @@ object CloudSync {
     }
 
     /**
-     * The check after the first SkyBlock join of a game with the main data loaded, called when Hypixel names the profile
-     * (see OwnStats). Only then SBO knows which profile's Diana data to compare. Auto uploads wait for it, so they never
-     * skip a newer cloud save.
+     * SkyBlockProfile starts the first comparison once the main profile ID is confirmed.
+     * Auto uploads wait for this check so they never skip a newer cloud save.
      */
     fun onSkyBlockProfile() {
         if (checkedThisSession || !autoActive() || pausedReason() != null) return

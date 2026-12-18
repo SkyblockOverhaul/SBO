@@ -32,7 +32,7 @@ import kotlin.math.floor
  *
  * The DataManager fields (dianaTrackerTotalData...) always hold the profile the player is on ([current]), so the rest
  * of the mod does not need to know about profiles. The other profiles stay as JSON until the player switches to them.
- * Hypixel names the profile in chat after every SkyBlock join ("Profile ID: ..."). Until then, e.g. in the main menu,
+ * Until SkyBlockProfile obtains an ID from an announcement or /profileid, e.g. in the main menu,
  * the last profile of this account is shown.
  *
  * Data from before the profiles has no profile: it is [UNASSIGNED] and the first profile without data of its own that
