@@ -35,6 +35,7 @@ import java.lang.reflect.Field
 import java.nio.file.*
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.*
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.zip.*
@@ -530,7 +531,7 @@ object DataManager {
     private fun moveThemesToBackup() {
         val themes = SboFolder.shared.resolve("themes")
         if (!Files.isDirectory(themes)) return
-        val target = backupDir().toPath().resolve("themes-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")))
+        val target = backupDir().toPath().resolve("themes-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT)))
         Files.createDirectories(target.parent)
         Files.move(themes, target)
     }
@@ -932,7 +933,7 @@ object DataManager {
             backupDir.mkdirs()
             cleanupBrokenBackups(modName, backupDir)
 
-            val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))
+            val timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))
             val tempBackupDir = File(backupDir, "SBOBackup_$timestamp")
             tempBackupDir.mkdirs()
 

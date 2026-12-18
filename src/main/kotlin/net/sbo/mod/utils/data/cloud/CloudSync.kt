@@ -36,6 +36,7 @@ import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Base64
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -368,7 +369,7 @@ object CloudSync {
         SboApi.cloudDownload(OLD_SLOT)
             .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { old ->
                 if (old.success && old.data.isNotEmpty()) runCatching {
-                    File(DataManager.backupDir(), "CloudSaveOld_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.json")
+                    File(DataManager.backupDir(), "CloudSaveOld_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))}.json")
                         .apply { parentFile.mkdirs() }.writeText(old.data)
                 }.onFailure { SBO.logger.warn("[CloudSync] copy of the old save failed: ${it.message}") }
             }
@@ -381,7 +382,7 @@ object CloudSync {
                         return@schedule notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${friendly(response.error)}")
                     }
                     val copy = runCatching {
-                        val file = File(DataManager.backupDir(), "CloudSave_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.json")
+                        val file = File(DataManager.backupDir(), "CloudSave_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))}.json")
                         file.parentFile.mkdirs()
                         file.writeText(response.data)
                         file

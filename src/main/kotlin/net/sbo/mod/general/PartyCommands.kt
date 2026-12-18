@@ -260,7 +260,7 @@ object PartyCommands {
             val value = count.toDouble() / denominator * 100
             var decimals = 3
             do {
-                val format = DecimalFormat("0.${"0".repeat(decimals)}", DecimalFormatSymbols.getInstance(Locale.US)).apply {
+                val format = DecimalFormat("0.${"0".repeat(decimals)}", DecimalFormatSymbols.getInstance(Locale.ROOT)).apply {
                     roundingMode = java.math.RoundingMode.HALF_UP
                 }
                 percent = format.format(value)
@@ -296,7 +296,7 @@ object PartyCommands {
                     if (settings.moteCommand && TextUtil.isPlayerName(name)) sendCommand("p promote $name")
                 }
                 "!c", "!carrot" -> if (settings.carrotCommand) sendResponse(carrot.random())
-                "!time" -> if (settings.timeCommand) sendResponse(SimpleDateFormat("HH:mm:ss").format(Date()))
+                "!time" -> if (settings.timeCommand) sendResponse(SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date()))
                 "!tps" -> if (settings.tpsCommand) sendResponse(ServerStats.getTpsString())
                 "!q" -> if (PartyFinderManager.isLeader) {
                     sendResponse(if (PartyFinderManager.inQueue) "Party is in queue." else "Party is not in queue.")
