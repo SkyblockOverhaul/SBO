@@ -10,11 +10,10 @@ import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.clips.AchievementClipRule
 import net.sbo.mod.utils.clips.ClipMoment
+import net.sbo.mod.utils.clips.Clips
 import net.sbo.mod.utils.clips.ClipPart
-import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.game.Mayor.mayorElectedYear
 import net.sbo.mod.utils.http.createRefreshingHttpClient
-import net.sbo.mod.utils.obs.ObsReplayBuffer
 import java.net.URI
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
@@ -63,220 +62,42 @@ object MedalIntegration {
         val captureDelayMs: Int
     )
 
-    private val chimeraEvent: MedalEvent
-        get() = event(
-            eventId = "1",
-            dropName = "Chimera Drop",
-            dropNumber = dianaTrackerMayorData.items.CHIMERA + dianaTrackerMayorData.items.CHIMERA_LS + 1,
-            drop = Drops.MedalDrop.CHIMERA
-        )
+    private fun eventId(drop: Drops.MedalDrop): String = when (drop) {
+        Drops.MedalDrop.CHIMERA -> "1"
+        Drops.MedalDrop.SHIMMERING_WOOL -> "2"
+        Drops.MedalDrop.BRAIN_FOOD -> "3"
+        Drops.MedalDrop.MINOS_RELIC -> "4"
+        Drops.MedalDrop.MANTI_CORE -> "5"
+        Drops.MedalDrop.FATEFUL_STINGER -> "6"
+        Drops.MedalDrop.DAEDALUS_STICK -> "7"
+        Drops.MedalDrop.BRAIDED_GRIFFIN_FEATHER -> "8"
+        Drops.MedalDrop.MYTHOLOGICAL_DYE -> "9"
+        Drops.MedalDrop.MYTH_THE_FISH -> "10"
+        Drops.MedalDrop.CROWN_OF_GREED -> "11"
+        Drops.MedalDrop.HILT_OF_REVELATIONS -> "12"
+        Drops.MedalDrop.WASHED_UP_SOUVENIR -> "13"
+        Drops.MedalDrop.DWARF_TURTLE_SHELMET -> "14"
+        Drops.MedalDrop.CROCHET_TIGER_PLUSHIE -> "15"
+        Drops.MedalDrop.ANTIQUE_REMEDIES -> "16"
+        Drops.MedalDrop.CRETAN_URN -> "17"
+        Drops.MedalDrop.LOOTING_7 -> "18"
+    }
+    private const val ACHIEVEMENT_EVENT_ID = "19"
 
-    private val woolEvent: MedalEvent
-        get() = event(
-            eventId = "2",
-            dropName = "Shimmering Wool Drop",
-            dropNumber = dianaTrackerMayorData.items.SHIMMERING_WOOL + dianaTrackerMayorData.items.SHIMMERING_WOOL_LS + 1,
-            drop = Drops.MedalDrop.SHIMMERING_WOOL
-        )
+    fun onDrop(drop: Drops.MedalDrop, part: ClipPart) = triggerEvent(event(drop, part))
 
-    private val brainFoodEvent: MedalEvent
-        get() = event(
-            eventId = "3",
-            dropName = "Brainfood Drop",
-            dropNumber = dianaTrackerMayorData.items.BRAIN_FOOD + dianaTrackerMayorData.items.BRAIN_FOOD_LS + 1,
-            drop = Drops.MedalDrop.BRAIN_FOOD
-        )
-
-    private val minosRelicEvent: MedalEvent
-        get() = event(
-            eventId = "4",
-            dropName = "Minos Relic Drop",
-            dropNumber = dianaTrackerMayorData.items.MINOS_RELIC + 1,
-            drop = Drops.MedalDrop.MINOS_RELIC
-        )
-
-    private val mantiCoreEvent: MedalEvent
-        get() = event(
-            eventId = "5",
-            dropName = "Manti-core Drop",
-            dropNumber = dianaTrackerMayorData.items.MANTI_CORE + dianaTrackerMayorData.items.MANTI_CORE_LS + 1,
-            drop = Drops.MedalDrop.MANTI_CORE
-        )
-
-    private val fatefulStingerEvent: MedalEvent
-        get() = event(
-            eventId = "6",
-            dropName = "Fateful Stinger Drop",
-            dropNumber = dianaTrackerMayorData.items.FATEFUL_STINGER + dianaTrackerMayorData.items.FATEFUL_STINGER_LS + 1,
-            drop = Drops.MedalDrop.FATEFUL_STINGER
-        )
-
-    private val daedalusStickEvent: MedalEvent
-        get() = event(
-            eventId = "7",
-            dropName = "Daedalus Stick Drop",
-            dropNumber = dianaTrackerMayorData.items.DAEDALUS_STICK + 1,
-            drop = Drops.MedalDrop.DAEDALUS_STICK
-        )
-
-    private val braidedFeatherEvent: MedalEvent
-        get() = event(
-            eventId = "8",
-            dropName = "Braided Griffin Feather Drop",
-            dropNumber = dianaTrackerMayorData.items.BRAIDED_GRIFFIN_FEATHER + 1,
-            drop = Drops.MedalDrop.BRAIDED_GRIFFIN_FEATHER
-        )
-
-    private val mythologicalDyeEvent: MedalEvent
-        get() = event(
-            eventId = "9",
-            dropName = "Mythological Dye Drop",
-            dropNumber = dianaTrackerMayorData.items.MYTHOLOGICAL_DYE + 1,
-            drop = Drops.MedalDrop.MYTHOLOGICAL_DYE
-        )
-
-    private val mythTheFishEvent: MedalEvent
-        get() = event(
-            eventId = "10",
-            dropName = "Myth the Fish Drop",
-            dropNumber = dianaTrackerMayorData.items.MYTH_THE_FISH + 1,
-            drop = Drops.MedalDrop.MYTH_THE_FISH
-        )
-
-    private val crownOfGreedEvent: MedalEvent
-        get() = event(
-            eventId = "11",
-            dropName = "Crown of Greed Drop",
-            dropNumber = dianaTrackerMayorData.items.CROWN_OF_GREED + 1,
-            drop = Drops.MedalDrop.CROWN_OF_GREED
-        )
-
-    private val hiltOfRevelationsEvent: MedalEvent
-        get() = event(
-            eventId = "12",
-            dropName = "Hilt of Revelations Drop",
-            dropNumber = dianaTrackerMayorData.items.HILT_OF_REVELATIONS + 1,
-            drop = Drops.MedalDrop.HILT_OF_REVELATIONS
-        )
-
-    private val washedUpSouvenirEvent: MedalEvent
-        get() = event(
-            eventId = "13",
-            dropName = "Washed-up Souvenir Drop",
-            dropNumber = dianaTrackerMayorData.items.WASHED_UP_SOUVENIR + 1,
-            drop = Drops.MedalDrop.WASHED_UP_SOUVENIR
-        )
-
-    private val dwarfTurtleShelmetEvent: MedalEvent
-        get() = event(
-            eventId = "14",
-            dropName = "Dwarf Turtle Shelmet Drop",
-            dropNumber = dianaTrackerMayorData.items.DWARF_TURTLE_SHELMET + 1,
-            drop = Drops.MedalDrop.DWARF_TURTLE_SHELMET
-        )
-
-    private val crochetTigerPlushieEvent: MedalEvent
-        get() = event(
-            eventId = "15",
-            dropName = "Crochet Tiger Plushie Drop",
-            dropNumber = dianaTrackerMayorData.items.CROCHET_TIGER_PLUSHIE + 1,
-            drop = Drops.MedalDrop.CROCHET_TIGER_PLUSHIE
-        )
-
-    private val antiqueRemediesEvent: MedalEvent
-        get() = event(
-            eventId = "16",
-            dropName = "Antique Remedies Drop",
-            dropNumber = dianaTrackerMayorData.items.ANTIQUE_REMEDIES + 1,
-            drop = Drops.MedalDrop.ANTIQUE_REMEDIES
-        )
-
-    private val cretanUrnEvent: MedalEvent
-        get() = event(
-            eventId = "17",
-            dropName = "Cretan Urn Drop",
-            dropNumber = dianaTrackerMayorData.items.CRETAN_URN + 1,
-            drop = Drops.MedalDrop.CRETAN_URN
-        )
-
-    private val lootingEvent: MedalEvent
-        get() = event(
-            eventId = "18",
-            dropName = "Looting 7 Drop",
-            dropNumber = dianaTrackerMayorData.items.LOOTING_7 + dianaTrackerMayorData.items.LOOTING_7_LS + 1,
-            drop = Drops.MedalDrop.LOOTING_7
-        )
-
-    private val allEvents: List<MedalEvent>
-        get() = listOf(
-            chimeraEvent,
-            woolEvent,
-            brainFoodEvent,
-            minosRelicEvent,
-            mantiCoreEvent,
-            fatefulStingerEvent,
-            daedalusStickEvent,
-            braidedFeatherEvent,
-            mythologicalDyeEvent,
-            mythTheFishEvent,
-            crownOfGreedEvent,
-            hiltOfRevelationsEvent,
-            washedUpSouvenirEvent,
-            dwarfTurtleShelmetEvent,
-            crochetTigerPlushieEvent,
-            antiqueRemediesEvent,
-            cretanUrnEvent,
-            lootingEvent
-        )
-
-    fun saveChimeraClip() = triggerEvent(chimeraEvent)
-
-    fun saveWoolClip() = triggerEvent(woolEvent)
-
-    fun saveBrainFoodClip() = triggerEvent(brainFoodEvent)
-
-    fun saveMinosRelicClip() = triggerEvent(minosRelicEvent)
-
-    fun saveMantiCoreClip() = triggerEvent(mantiCoreEvent)
-
-    fun saveFatefulStingerClip() = triggerEvent(fatefulStingerEvent)
-
-    fun saveDaedalusStickClip() = triggerEvent(daedalusStickEvent)
-
-    fun saveBraidedFeatherClip() = triggerEvent(braidedFeatherEvent)
-
-    fun saveMythologicalDyeClip() = triggerEvent(mythologicalDyeEvent)
-
-    fun saveMythTheFishClip() = triggerEvent(mythTheFishEvent)
-
-    fun saveCrownOfGreedClip() = triggerEvent(crownOfGreedEvent)
-
-    fun saveHiltOfRevelationsClip() = triggerEvent(hiltOfRevelationsEvent)
-
-    fun saveWashedUpSouvenirClip() = triggerEvent(washedUpSouvenirEvent)
-
-    fun saveDwarfTurtleShelmetClip() = triggerEvent(dwarfTurtleShelmetEvent)
-
-    fun saveCrochetTigerPlushieClip() = triggerEvent(crochetTigerPlushieEvent)
-
-    fun saveAntiqueRemediesClip() = triggerEvent(antiqueRemediesEvent)
-
-    fun saveCretanUrnClip() = triggerEvent(cretanUrnEvent)
-
-    fun saveLootingClip() = triggerEvent(lootingEvent)
-
-    /** A clip of [achievement] if it is rare enough, only while the Diana tracker runs (not for older drops). */
-    fun saveAchievementClip(achievement: Achievement) {
-        ObsReplayBuffer.onAchievement(achievement)
+    // Only while the Diana tracker runs, not for older drops
+    fun onAchievement(achievement: Achievement) {
         if (!Drops.medalEnabled || !Drops.medalAchievementClips || !SboTimerManager.timerMayor.isRunning()) return
         if (!AchievementClipRule.clips(achievement)) return
+        val part = ClipPart.achievement(achievement.name)
         triggerEvent(
             MedalEvent(
-                eventId = "19",
-                eventName = "[YEAR $mayorElectedYear] Achievement ${achievement.name}",
-                displayName = "Achievement ${achievement.name}",
+                eventId = ACHIEVEMENT_EVENT_ID,
+                eventName = "[YEAR $mayorElectedYear] ${part.title}",
+                displayName = part.title,
                 drop = null,
-                part = ClipPart.achievement(achievement.name),
+                part = part,
                 enabled = true,
                 durationSeconds = Drops.medalClipDurationSeconds,
                 captureDelayMs = Drops.medalCaptureDelayMs
@@ -284,27 +105,16 @@ object MedalIntegration {
         )
     }
 
-    private fun event(
-        eventId: String,
-        dropName: String,
-        dropNumber: Int,
-        drop: Drops.MedalDrop
-    ): MedalEvent {
-        return MedalEvent(
-            eventId = eventId,
-            eventName = clipTitle(dropName, dropNumber),
-            displayName = displayTitle(dropName, dropNumber),
-            drop = drop,
-            part = ClipPart.drop(dropName, dropNumber),
-            enabled = drop in Drops.medalClips,
-            durationSeconds = Drops.medalClipDurationSeconds,
-            captureDelayMs = Drops.medalCaptureDelayMs
-        )
-    }
-
-    private fun clipTitle(dropName: String, dropNumber: Int): String = "[YEAR $mayorElectedYear] $dropName #$dropNumber"
-
-    private fun displayTitle(dropName: String, dropNumber: Int): String = "$dropName #$dropNumber"
+    private fun event(drop: Drops.MedalDrop, part: ClipPart) = MedalEvent(
+        eventId = eventId(drop),
+        eventName = "[YEAR $mayorElectedYear] ${part.title}",
+        displayName = part.title,
+        drop = drop,
+        part = part,
+        enabled = drop in Drops.medalClips,
+        durationSeconds = Drops.medalClipDurationSeconds,
+        captureDelayMs = Drops.medalCaptureDelayMs
+    )
 
     /** The clip names /sbotestmedalclip completes, [testClip] takes more spellings of each. */
     val CLIP_NAMES = listOf(
@@ -318,50 +128,47 @@ object MedalIntegration {
             return
         }
 
-        val events = when (clip?.lowercase()?.replace("-", "")?.replace("_", "")) {
-            null, "", "all" -> allEvents
-            "chim", "chimera" -> listOf(chimeraEvent)
-            "wool", "shimmeringwool" -> listOf(woolEvent)
-            "bf", "food", "brainfood", "brainfoods" -> listOf(brainFoodEvent)
-            "relic", "minosrelic" -> listOf(minosRelicEvent)
-            "core", "manti", "manticore", "manticoredrop" -> listOf(mantiCoreEvent)
-            "stinger", "fatefulstinger" -> listOf(fatefulStingerEvent)
-            "stick", "daedalus", "daedalusstick" -> listOf(daedalusStickEvent)
-            "braid", "braided", "feather", "braidedfeather", "braidedgriffinfeather" -> listOf(braidedFeatherEvent)
-            "dye", "mythologicaldye" -> listOf(mythologicalDyeEvent)
-            "fish", "myth", "myththefish" -> listOf(mythTheFishEvent)
-            "cog", "crown", "crownofgreed" -> listOf(crownOfGreedEvent)
-            "hilt", "hiltofrevelations" -> listOf(hiltOfRevelationsEvent)
-            "souvenir", "washedupsouvenir" -> listOf(washedUpSouvenirEvent)
-            "shelmet", "dwarfturtleshelmet" -> listOf(dwarfTurtleShelmetEvent)
-            "plushie", "crochettigerplushie" -> listOf(crochetTigerPlushieEvent)
-            "remedies", "antiqueremedies" -> listOf(antiqueRemediesEvent)
-            "urn", "cretanurn" -> listOf(cretanUrnEvent)
-            "looting", "looting7", "lootingvii" -> listOf(lootingEvent)
+        val drops = when (clip?.lowercase()?.replace("-", "")?.replace("_", "")) {
+            null, "", "all" -> Drops.MedalDrop.entries.sortedBy { eventId(it).toInt() }
+            "chim", "chimera" -> listOf(Drops.MedalDrop.CHIMERA)
+            "wool", "shimmeringwool" -> listOf(Drops.MedalDrop.SHIMMERING_WOOL)
+            "bf", "food", "brainfood", "brainfoods" -> listOf(Drops.MedalDrop.BRAIN_FOOD)
+            "relic", "minosrelic" -> listOf(Drops.MedalDrop.MINOS_RELIC)
+            "core", "manti", "manticore", "manticoredrop" -> listOf(Drops.MedalDrop.MANTI_CORE)
+            "stinger", "fatefulstinger" -> listOf(Drops.MedalDrop.FATEFUL_STINGER)
+            "stick", "daedalus", "daedalusstick" -> listOf(Drops.MedalDrop.DAEDALUS_STICK)
+            "braid", "braided", "feather", "braidedfeather", "braidedgriffinfeather" -> listOf(Drops.MedalDrop.BRAIDED_GRIFFIN_FEATHER)
+            "dye", "mythologicaldye" -> listOf(Drops.MedalDrop.MYTHOLOGICAL_DYE)
+            "fish", "myth", "myththefish" -> listOf(Drops.MedalDrop.MYTH_THE_FISH)
+            "cog", "crown", "crownofgreed" -> listOf(Drops.MedalDrop.CROWN_OF_GREED)
+            "hilt", "hiltofrevelations" -> listOf(Drops.MedalDrop.HILT_OF_REVELATIONS)
+            "souvenir", "washedupsouvenir" -> listOf(Drops.MedalDrop.WASHED_UP_SOUVENIR)
+            "shelmet", "dwarfturtleshelmet" -> listOf(Drops.MedalDrop.DWARF_TURTLE_SHELMET)
+            "plushie", "crochettigerplushie" -> listOf(Drops.MedalDrop.CROCHET_TIGER_PLUSHIE)
+            "remedies", "antiqueremedies" -> listOf(Drops.MedalDrop.ANTIQUE_REMEDIES)
+            "urn", "cretanurn" -> listOf(Drops.MedalDrop.CRETAN_URN)
+            "looting", "looting7", "lootingvii" -> listOf(Drops.MedalDrop.LOOTING_7)
             else -> {
                 Chat.chat("§6[SBO] §cUsage: /sbotestmedalclip [chimera|wool|brainfood|relic|core|stinger|stick|braided|dye|fish|crown|hilt|souvenir|shelmet|plushie|remedies|urn|looting|all]")
                 return
             }
         }
 
+        val events = drops.map { event(it, Clips.part(it)) }
         SBO.logger.info("Sending Medal test clip request${if (events.size > 1) "s" else ""}: ${events.joinToString { it.eventName }}")
         events.forEach { triggerEvent(it, showSuccess = true) }
     }
 
     private fun triggerEvent(event: MedalEvent, showSuccess: Boolean = false) {
-        // Not for /sbotestmedalclip, /sbotestobsclip tests OBS
-        if (!showSuccess && event.drop != null) ObsReplayBuffer.onDrop(event.drop, event.part)
         if (!Drops.medalEnabled) return
         if (!event.enabled) return
         if (showSuccess) return send(event, showSuccess = true)
 
-        // The whole moment makes one clip, sent when it closes without a delay
         if (!moment.add(event, event.captureDelayMs.toLong())) return
         moment.takeWhenClosed(merger) { send(merged(it), showSuccess = false) }
     }
 
-    // Named and filed after the first drop, see ClipPart.title. Longer by the wait past the capture delay, so it starts
-    // as early before the drop as one sent right away
+    // Longer by the wait past the capture delay, so it starts as early before the drop as one sent right away
     private fun merged(moment: ClipMoment.Closed<MedalEvent>): MedalEvent {
         val events = moment.items
         val lead = events.firstOrNull { it.drop != null } ?: events.first()

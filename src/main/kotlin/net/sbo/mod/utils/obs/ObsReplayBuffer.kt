@@ -53,7 +53,6 @@ object ObsReplayBuffer {
 
     private const val CLIP_WAIT_MS = 15_000L
     private const val CLIP_SETTLE_MS = 2_000L
-    // Run With Diana Tracker tries again this long after OBS could not start the replay buffer
     private const val START_RETRY_MS = 30_000L
 
     private const val START_BUTTON = "§b[Start it now]"
@@ -69,7 +68,6 @@ object ObsReplayBuffer {
     // Only on the OBS thread
     private var startedBySbo: Started? = null
     private var lastTrackerRunAt = 0L
-    // After a failed start: when Run With Diana Tracker tries again, and that the player was told already
     private var retryStartAt = 0L
     private var startFailureShown = false
 
@@ -152,7 +150,6 @@ object ObsReplayBuffer {
         }
     }
 
-    // Only touches the file if ObsClipGuard is sure it is the new clip
     private fun withControls(session: ObsWebSocket.Session, what: String, fromTest: Boolean) {
         val new = ObsClipGuard.newClip(session, CLIP_WAIT_MS, CLIP_SETTLE_MS)
         val clip = new.path
@@ -168,7 +165,6 @@ object ObsReplayBuffer {
         if (fingerprint == null) Chat.chat("§6[SBO] §aClipped $what.") else announce(what, renamed, fingerprint)
     }
 
-    // A test offers to start it; for a real drop it stays one line the player can hide
     private fun notRunning(what: String, fromTest: Boolean) {
         val message = "§6[SBO] §cOBS replay buffer is not running, $what was not clipped. Start it in OBS or turn on Run With Diana Tracker."
         if (fromTest) mc.execute {
@@ -178,7 +174,7 @@ object ObsReplayBuffer {
         else Chat.chat(message, true)
     }
 
-    // "Replay 2026-12-16 20-12-31.mp4" -> "Daedalus Stick 2026-12-16 20-12-31.mp4"; the old path if the file can't be moved
+    // "Replay 2026-12-16 20-12-31.mp4" -> "Daedalus Stick 2026-12-16 20-12-31.mp4"
     private fun rename(clip: Path, what: String): Path {
         val extension = clip.fileName.toString().substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
         val name = clipName(what, LocalDateTime.now())
@@ -236,7 +232,6 @@ object ObsReplayBuffer {
         return Chat.textComponent(text, hover, "/__sbo_run_clickable_action $id")
     }
 
-    // Starts the replay buffer when the Diana tracker runs, stops it after a while without (only if SBO started it)
     private fun followTracker() {
         val now = System.currentTimeMillis()
         val running = SboTimerManager.timerMayor.isRunning()
@@ -256,7 +251,7 @@ object ObsReplayBuffer {
         }
     }
 
-    // A failed start is tried again later (OBS may open after the tracker started), and only the first failure is posted
+    // Tried again later: OBS may open after the tracker started
     private fun onStartResult(started: Boolean) {
         startFailureShown = !started
         if (started) return

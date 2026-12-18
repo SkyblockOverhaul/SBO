@@ -11,7 +11,8 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
-import net.sbo.mod.utils.medal.MedalIntegration
+import net.sbo.mod.utils.clips.Clips
+import net.sbo.mod.settings.categories.Drops.MedalDrop
 import kotlin.reflect.KMutableProperty1
 import kotlin.reflect.KProperty1
 import net.sbo.mod.diana.DianaRates
@@ -45,31 +46,31 @@ internal object RareDrops {
     val rareDrops = listOf(
         RareDrop("Shimmering Wool", Regex("Shimmering Wool"), "wool", "Shimmering Wool", "King Minos",
             DianaStatsData::kingSinceWool, DianaStatsData::kingSinceLsWool, DianaStatsData::b2bWool, DianaStatsData::b2bWoolLs,
-            SoundSettingsData::woolSound, SoundSettingsData::woolVolume, { MedalIntegration.saveWoolClip() }, b2bAch = 81, lsB2bAch = 82),
+            SoundSettingsData::woolSound, SoundSettingsData::woolVolume, { Clips.onDrop(MedalDrop.SHIMMERING_WOOL) }, b2bAch = 81, lsB2bAch = 82),
         RareDrop("Manti-core", Regex("Manti-core"), "core", "Manti-core", "Manticores",
             DianaStatsData::mantiSinceCore, DianaStatsData::mantiSinceLsCore, DianaStatsData::b2bCore, DianaStatsData::b2bCoreLs,
-            SoundSettingsData::coreSound, SoundSettingsData::coreVolume, { MedalIntegration.saveMantiCoreClip() }, b2bAch = 94, lsB2bAch = 95),
+            SoundSettingsData::coreSound, SoundSettingsData::coreVolume, { Clips.onDrop(MedalDrop.MANTI_CORE) }, b2bAch = 94, lsB2bAch = 95),
         RareDrop("Fateful Stinger", Regex("Fateful Stinger"), "stinger", "Fateful Stinger", "Manticores",
             DianaStatsData::mantiSinceStinger, DianaStatsData::mantiSinceLsStinger, DianaStatsData::b2bStinger, DianaStatsData::b2bStingerLs,
-            SoundSettingsData::stingerSound, SoundSettingsData::stingerVolume, { MedalIntegration.saveFatefulStingerClip() }),
+            SoundSettingsData::stingerSound, SoundSettingsData::stingerVolume, { Clips.onDrop(MedalDrop.FATEFUL_STINGER) }),
         RareDrop("Chimera", Regex("Enchanted Book.*Chimera"), "chimera", "a Chimera", "Inquisitors",
             DianaStatsData::inqsSinceChim, DianaStatsData::inqsSinceLsChim, DianaStatsData::b2bChim, DianaStatsData::b2bChimLs,
-            SoundSettingsData::chimSound, SoundSettingsData::chimVolume, { MedalIntegration.saveChimeraClip() }, b2bAch = 1, b2b2bAch = 2, lsB2bAch = 66, lsB2b2bAch = 67),
+            SoundSettingsData::chimSound, SoundSettingsData::chimVolume, { Clips.onDrop(MedalDrop.CHIMERA) }, b2bAch = 1, b2b2bAch = 2, lsB2bAch = 66, lsB2b2bAch = 67),
         RareDrop("Brain Food", Regex("Brain Food"), "brain food", "Brain Food", "Sphinx",
             DianaStatsData::sphinxSinceFood, DianaStatsData::sphinxSinceLsFood, DianaStatsData::b2bFood, DianaStatsData::b2bFoodLs,
-            SoundSettingsData::bfSound, SoundSettingsData::bfVolume, { MedalIntegration.saveBrainFoodClip() }, b2bAch = 97, b2b2bAch = 98, lsB2bAch = 99, lsB2b2bAch = 100),
+            SoundSettingsData::bfSound, SoundSettingsData::bfVolume, { Clips.onDrop(MedalDrop.BRAIN_FOOD) }, b2bAch = 97, b2b2bAch = 98, lsB2bAch = 99, lsB2b2bAch = 100),
         RareDrop("Looting 7", Regex("""Enchanted Book.*Looting (7|VII)\b"""), "looting", "a Looting 7", "Sphinx",
             DianaStatsData::sphinxSinceLooting, DianaStatsData::sphinxSinceLsLooting, DianaStatsData::b2bLooting, DianaStatsData::b2bLootingLs,
-            SoundSettingsData::lootingSound, SoundSettingsData::lootingVolume, { MedalIntegration.saveLootingClip() }),
+            SoundSettingsData::lootingSound, SoundSettingsData::lootingVolume, { Clips.onDrop(MedalDrop.LOOTING_7) }),
     )
 
     /** Drops that only get tracked, a clip and the misc drop sound. */
     private val miscDrops: List<Pair<String, () -> Unit>> = listOf(
-        "Washed-up Souvenir" to { MedalIntegration.saveWashedUpSouvenirClip() },
-        "Dwarf Turtle Shelmet" to { MedalIntegration.saveDwarfTurtleShelmetClip() },
-        "Crochet Tiger Plushie" to { MedalIntegration.saveCrochetTigerPlushieClip() },
-        "Antique Remedies" to { MedalIntegration.saveAntiqueRemediesClip() },
-        "Cretan Urn" to { MedalIntegration.saveCretanUrnClip() },
+        "Washed-up Souvenir" to { Clips.onDrop(MedalDrop.WASHED_UP_SOUVENIR) },
+        "Dwarf Turtle Shelmet" to { Clips.onDrop(MedalDrop.DWARF_TURTLE_SHELMET) },
+        "Crochet Tiger Plushie" to { Clips.onDrop(MedalDrop.CROCHET_TIGER_PLUSHIE) },
+        "Antique Remedies" to { Clips.onDrop(MedalDrop.ANTIQUE_REMEDIES) },
+        "Cretan Urn" to { Clips.onDrop(MedalDrop.CRETAN_URN) },
     )
 
     /** The other drops SBO announces from a "RARE DROP!" message. */
@@ -97,7 +98,7 @@ internal object RareDrops {
             drop.contains("Daedalus Stick") -> {
                 val previousCount = Counters.totalCount("DAEDALUS_STICK")
                 DropAnnouncer.playSound(SoundSettingsData::stickSound, SoundSettingsData::stickVolume)
-                MedalIntegration.saveDaedalusStickClip()
+                Clips.onDrop(MedalDrop.DAEDALUS_STICK)
                 DropAnnouncer.onRareDrop("Daedalus Stick", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind, amount = amount)
                 val customMsg = DropMessages.checkCustomDropMessage("Daedalus Stick", magicFind, false)
 
@@ -110,7 +111,7 @@ internal object RareDrops {
 
             drop.contains("Minos Relic") -> {
                 val previousCount = Counters.totalCount("MINOS_RELIC")
-                MedalIntegration.saveMinosRelicClip()
+                Clips.onDrop(MedalDrop.MINOS_RELIC)
                 DropAnnouncer.playSound(SoundSettingsData::relicSound, SoundSettingsData::relicVolume)
                 DropAnnouncer.onRareDrop("Minos Relic", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind, amount = amount)
                 val customMsg = DropMessages.checkCustomDropMessage("Minos Relic", magicFind, isLootShare)
@@ -186,7 +187,7 @@ internal object RareDrops {
 
     fun onBraidedFeather() {
         // TODO: add since message
-        MedalIntegration.saveBraidedFeatherClip()
+        Clips.onDrop(MedalDrop.BRAIDED_GRIFFIN_FEATHER)
         DropAnnouncer.onRareDrop("Braided Griffin Feather", showMessageOrTitle = true, trackLootshare = false, magicFind = 0)
         DropAnnouncer.announceLootToParty("Braided Griffin Feather", "Braided Griffin Feather", amount = dianaTrackerMayorData.items.BRAIDED_GRIFFIN_FEATHER)
     }
@@ -196,12 +197,12 @@ internal object RareDrops {
             DropAnnouncer.onDeletedDrop("Mythological Dye", magicFind = 0)
             return
         }
-        MedalIntegration.saveMythologicalDyeClip()
+        Clips.onDrop(MedalDrop.MYTHOLOGICAL_DYE)
         DropAnnouncer.onRareDrop("Mythological Dye", showMessageOrTitle = true, trackLootshare = false, magicFind = 0, amount = amount)
     }
 
     fun onMythTheFish() {
-        MedalIntegration.saveMythTheFishClip()
+        Clips.onDrop(MedalDrop.MYTH_THE_FISH)
         DropAnnouncer.onRareDrop("Myth the Fish", showMessageOrTitle = true, trackLootshare = false, magicFind = 0)
         DropAnnouncer.announceLootToParty("Myth the Fish", "Myth the Fish", amount = dianaTrackerMayorData.items.MYTH_THE_FISH)
 

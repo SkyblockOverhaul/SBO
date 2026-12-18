@@ -6,7 +6,6 @@ import net.sbo.mod.utils.data.DataManager
 
 /** Which achievements Medal and OBS clip: the kinds of Achievement Clips, unless picked by hand. */
 object AchievementClipRule {
-    /** By the settings alone, without the ones picked by hand. */
     fun byRule(achievement: Achievement): Boolean = kind(achievement) in Drops.achievementClipKinds
 
     fun kind(achievement: Achievement): Drops.AchievementKind = Drops.AchievementKind.of(achievement.id)
@@ -15,14 +14,10 @@ object AchievementClipRule {
         achievement.id, byRule(achievement), DataManager.sboData.clipAchievements, DataManager.sboData.skipAchievementClips,
     )
 
-    /** Whether it is picked by hand rather than by the settings. */
     fun picked(achievement: Achievement): Boolean =
         achievement.id in DataManager.sboData.clipAchievements || achievement.id in DataManager.sboData.skipAchievementClips
 
-    /**
-     * Flips whether [achievement] is clipped. Only a choice the settings wouldn't make is kept as a pick. Swaps in new
-     * sets instead of changing them: [clips] reads them on the achievement thread.
-     */
+    // New sets instead of changing them: clips() reads them on the achievement thread
     fun toggle(achievement: Achievement) {
         val data = DataManager.sboData
         val id = achievement.id

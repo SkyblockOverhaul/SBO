@@ -6,7 +6,6 @@ import java.util.concurrent.TimeUnit
 /** One drop or achievement of a clip. [title] leads the clip name, [short] lists it after another drop. */
 data class ClipPart(val title: String, val short: String, val isDrop: Boolean) {
     companion object {
-        /** [name] like "Chimera Drop", [number] its count. */
         fun drop(name: String, number: Int) = ClipPart("$name #$number", name.removeSuffix(" Drop"), isDrop = true)
 
         fun achievement(name: String) = ClipPart("Achievement $name", name, isDrop = false)
@@ -31,9 +30,8 @@ data class ClipPart(val title: String, val short: String, val isDrop: Boolean) {
 }
 
 /**
- * The drops and achievements of one moment, so they make one clip. Achievements unlock one a second after their drop,
- * so the moment stays open [QUIET_MS] after its latest part, at least the hold of its first and at most [MAX_MS].
- * Thread safe.
+ * The drops and achievements of one moment, so they make one clip. Thread safe. Achievements unlock one a second after
+ * their drop, so a moment stays open [QUIET_MS] after its latest part (at least the hold of its first, at most [MAX_MS]).
  */
 class ClipMoment<T>(private val clock: () -> Long = System::currentTimeMillis) {
     private val items = mutableListOf<T>()
@@ -41,10 +39,9 @@ class ClipMoment<T>(private val clock: () -> Long = System::currentTimeMillis) {
     private var lastAt = 0L
     private var holdMs = 0L
 
-    /** [openMs]: how long after the first part it closed. */
     data class Closed<T>(val items: List<T>, val openMs: Long)
 
-    /** Adds [item], true if it opens the moment: the caller then calls [takeWhenClosed]. */
+    /** True if [item] opens the moment: the caller then calls [takeWhenClosed]. */
     @Synchronized
     fun add(item: T, holdMs: Long = 0): Boolean {
         val now = clock()
@@ -59,7 +56,6 @@ class ClipMoment<T>(private val clock: () -> Long = System::currentTimeMillis) {
     @Synchronized
     fun closesAt(): Long = maxOf(firstAt + holdMs, minOf(lastAt + QUIET_MS, firstAt + MAX_MS))
 
-    /** The parts if the moment has closed, null while it is still open. */
     @Synchronized
     fun takeIfClosed(): Closed<T>? {
         val now = clock()

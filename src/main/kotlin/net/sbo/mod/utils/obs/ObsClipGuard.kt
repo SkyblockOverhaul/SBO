@@ -33,7 +33,7 @@ internal object ObsClipGuard {
         return runCatching { NewClip(Path.of(path), null) }.getOrElse { NewClip(null, "OBS named no valid path") }
     }
 
-    /** Whether [address] is an OBS on this PC. Another PC's paths don't point at this PC's files. */
+    // Another PC's paths don't point at this PC's files
     fun isLocal(address: String): Boolean {
         val host = runCatching { URI.create(address.trim()).host }.getOrNull() ?: return false
         return host.lowercase() in LOCAL_HOSTS
