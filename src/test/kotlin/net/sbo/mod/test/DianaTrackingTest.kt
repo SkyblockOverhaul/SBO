@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.parallel.ResourceLock
 import java.util.concurrent.TimeUnit
 
 class DianaTrackingTest {
@@ -179,6 +180,7 @@ class DianaTrackingTest {
     }
 
     @Test
+    @ResourceLock("Diana waypoint chains")
     fun startCannotTakeAChainEndFromANearbyTreasure() {
         val start = Waypoint("Start", 5.0, 75.0, 0.0, "burrow")
         val treasure = Waypoint("Treasure", 8.0, 75.0, 0.0, "burrow")

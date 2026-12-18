@@ -221,9 +221,8 @@ object PreciseGuessBurrow {
             return
         }
         val existed = WaypointManager.waypointExists("guess", pos).first
-        WaypointManager.addSpadeGuess(pos)
+        WaypointManager.addSpadeGuess(pos, ChainTracker.onSpadeGuess(pos))
         ownsThrowGuess = !existed && WaypointManager.waypointExists("guess", pos).first
-        ChainTracker.onSpadeGuess(pos)
         throwEye?.let { SpadeGuessOptimizer.onSpadeGuess(it, pos) }
     }
 

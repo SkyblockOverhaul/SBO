@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.burrows.DianaChainPersistence
 import net.sbo.mod.partyfinder.OwnStats
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.TextUtil.removeFormatting
@@ -17,8 +18,10 @@ import net.sbo.mod.utils.game.TabList
 /** Identify the profile before chat filters run, independently of which mod requested it. */
 @SboModule
 object SkyBlockProfile {
-    private val lookup = ProfileLookup { _, _ ->
+    private val lookup = ProfileLookup { server, name ->
         request = null
+        if (server == null) DianaChainPersistence.disconnect()
+        else DianaChainPersistence.awaitingProfile(isolate = name != null, name = name)
     }
     private var request: ServerboundChatCommandPacket? = null
     internal val id get() = lookup.id
@@ -73,6 +76,7 @@ object SkyBlockProfile {
         if (previous != key || oldName != lookup.name) rememberName()
         if (previous != key) {
             DataManager.switchProfile(key, takesOldData = null)
+            DianaChainPersistence.onProfile()
             whenKindKnown(lookup.name) { side ->
                 if (ProfileData.current == key) DataManager.switchProfile(key, takesOldData = !side)
             }

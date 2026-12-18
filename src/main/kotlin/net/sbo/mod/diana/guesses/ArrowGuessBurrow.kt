@@ -94,7 +94,8 @@ object ArrowGuessBurrow {
     val recentAttackedBlocks = TimeLimitedSet<SboVec>(4.seconds)
     val recentArrowOriginCandidates = TimeLimitedSet<SboVec>(4.seconds)
     val allGuesses = mutableListOf<GuessEntry>()
-    private val toRemove = mutableMapOf<Waypoint, BooleanSupplier>()
+    private data class PendingRemoval(val chain: Int?, val condition: BooleanSupplier)
+    private val toRemove = mutableMapOf<Waypoint, PendingRemoval>()
     private const val MAX_INVALID_CACHE_SIZE = 1_000_000
 
     private val invalidCache = mutableSetOf<SboVec>()
@@ -194,20 +195,26 @@ object ArrowGuessBurrow {
         invalidCacheCapWarningSent = false
     }
 
-    fun queueRemoval(waypoint: Waypoint, condition: BooleanSupplier) {
-        toRemove[waypoint] = condition
+    fun queueRemoval(waypoint: Waypoint, chain: Int?, condition: BooleanSupplier) {
+        toRemove[waypoint] = PendingRemoval(chain, condition)
     }
 
     fun flushRemovals() {
         val iterator = toRemove.entries.iterator()
         while (iterator.hasNext()) {
-            val (waypoint, condition) = iterator.next()
-            if (condition.asBoolean) {
-                WaypointManager.removeWaypoint(waypoint)
+            val (waypoint, pending) = iterator.next()
+            if (!isPendingRemoval(waypoint, pending)) {
+                iterator.remove()
+            } else if (pending.condition.asBoolean) {
+                WaypointManager.removeArrowWaypoint(waypoint.pos, "arrow", pending.chain)
                 iterator.remove()
             }
         }
     }
+
+    private fun isPendingRemoval(waypoint: Waypoint, pending: PendingRemoval): Boolean =
+        WaypointManager.getWaypointAt(waypoint.pos, "arrow") === waypoint &&
+            (pending.chain == null || pending.chain in waypoint.dianaChainIds)
 
     fun removeSubGuessFromInternalState(pos: SboVec) {
         allGuesses.forEach { it.removeSubGuess(pos) }
@@ -293,6 +300,7 @@ object ArrowGuessBurrow {
         if (pendingRetries.isNotEmpty()) {
             if (Burrows.arrowGuess && World.isInHub()) retryArrows() else pendingRetries.clear()
         }
+        toRemove.entries.removeIf { (waypoint, pending) -> !isPendingRemoval(waypoint, pending) }
         if (allGuesses.isNotEmpty() && World.isInHub()) updateGuesses()
         tie?.let { (guess, origin) -> if (guess !in allGuesses || !isTie(guess, origin)) endTie() }
     }
@@ -584,18 +592,18 @@ object ArrowGuessBurrow {
     }
 
     private fun addGuess(origin: SboVec, candidates: List<SboVec>, particlesWereLate: Boolean) {
-        val entry = GuessEntry(candidates.toMutableList())
+        val chain = ChainTracker.onArrowGuess(origin, candidates)
+        val entry = GuessEntry(candidates.toMutableList(), chain)
 
-        if (allGuesses.any { it.isEquivalentTo(entry) }) return
+        if (allGuesses.any { (chain == null || it.chainId == chain) && it.isEquivalentTo(entry) }) return
 
         allGuesses.add(entry)
         particlesLate = particlesWereLate
 
-        ChainTracker.onArrowGuess(origin, candidates)
-        WaypointManager.addArrowGuess(entry.getCurrent())
+        WaypointManager.addArrowGuess(entry.getCurrent(), chain, entry.observationDeadline)
 
         // Dig tracking also uses these waypoints when their display is disabled.
-        entry.getRemaining().forEach { WaypointManager.addArrowSubGuess(it) }
+        entry.getRemaining().forEach { WaypointManager.addArrowSubGuess(it, chain, entry.observationDeadline) }
 
         if (Burrows.showTitleWhenFailure && isTie(entry, origin)) {
             tie = entry to origin

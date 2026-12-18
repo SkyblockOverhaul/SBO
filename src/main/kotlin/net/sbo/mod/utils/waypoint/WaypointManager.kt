@@ -15,6 +15,8 @@ import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.DianaMobDetect.RareMobScanStatus
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowRoute
+import net.sbo.mod.diana.burrows.ChainTracker
+import net.sbo.mod.diana.burrows.DianaChainPersistence
 import net.sbo.mod.diana.burrows.TravelTime
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
@@ -99,6 +101,10 @@ object WaypointManager {
     private val waypoints = mutableMapOf<String, MutableList<Waypoint>>()
     /** Whether a waypoint came or went since the last [updateWaypoints]. */
     private var waypointsChanged = false
+        set(value) {
+            if (value) ChainTracker.invalidateChainEnds()
+            field = value
+        }
 
     internal fun markWaypointsChanged() {
         waypointsChanged = true
@@ -212,16 +218,18 @@ object WaypointManager {
         val allStaticBurrowWaypoints = if (!knownBurrows.isEmpty() || !arrowGuesses.isEmpty()) knownBurrows.asSequence() + arrowGuesses.asSequence() else emptySequence()
 
         // Remove all TTL expired waypoints
+        var targetExpired = false
         val expiredArrowPositions = mutableSetOf<SboVec>()
         val expiredBurrowPositions = mutableSetOf<SboVec>()
 
         val currentTime = System.nanoTime()
 
         this.forEachWaypoint { waypoint ->
-            if (
-                waypoint.ttl > 0L &&
-                currentTime - waypoint.creationNs > TimeUnit.SECONDS.toNanos(waypoint.ttl)
-            ) {
+            val observationDeadline = waypoint.dianaObservationDeadline
+            val expired = if (observationDeadline != null) currentTime - observationDeadline >= 0
+                else waypoint.ttl > 0L && currentTime - waypoint.creationNs > TimeUnit.SECONDS.toNanos(waypoint.ttl)
+            if (waypoint.dianaChainIds.isEmpty() && expired) {
+                if (waypoint.type == "arrow" || waypoint.type == "burrow" || waypoint.type == "guess") targetExpired = true
                 when (waypoint.type) {
                     "arrow" -> expiredArrowPositions.add(waypoint.pos.roundLocationToBlock())
                     "burrow" -> expiredBurrowPositions.add(waypoint.pos.roundLocationToBlock())
@@ -234,6 +242,7 @@ object WaypointManager {
 
         expiredArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
         expiredBurrowPositions.forEach(BurrowDetector::removeFromInternalState)
+        if (targetExpired) SpadeGuessOptimizer.onTargetsExpired()
 
         // Burrows and guesses outside the Hub island can never be real.
         if (inHub) {
@@ -283,6 +292,7 @@ object WaypointManager {
                 if (!ArrowGuessBurrow.isBlockValid(arrowGuess.pos)) {
                     if (arrowGuess.isOlderThan(Duration.ofSeconds(15))) {
                         invalidArrowIterator.remove()
+                        ChainTracker.invalidateChainEnds()
                         invalidBlockArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
                     } else {
                         arrowGuess.hidden = true
@@ -365,6 +375,7 @@ object WaypointManager {
                 }?.let { knownBurrow ->
                     knownBurrow.carryOverState(arrowGuess)
                     duplicateArrowIterator.remove()
+                    ChainTracker.invalidateChainEnds()
                     duplicateArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
                 }
             }
@@ -905,7 +916,18 @@ object WaypointManager {
      * @param type The type of waypoints to remove.
      */
     fun removeAllOfType(type: String) {
-        waypoints[type]?.clear()
+        val list = waypoints[type] ?: return
+        if (list.isEmpty()) return
+        list.clear()
+        waypointsChanged = true
+    }
+
+    internal fun clearBurrowWaypoints() {
+        DianaChainPersistence.waypointTypes.forEach(::removeAllOfType)
+        BurrowRoute.clear()
+        guessWarp = null
+        preparedSubGuessLines = emptyList()
+        preparedGuessChainLines = emptyList()
     }
 
     fun removeRareMobAndWorldWaypoints() {
@@ -944,46 +966,40 @@ object WaypointManager {
      * Adds a spade guess waypoint.
      * @param pos The position for the spade guess waypoint.
      */
-    fun addSpadeGuess(pos: SboVec) {
-        if (!waypointExists("burrow", pos).first && !waypointExists("guess", pos).first && !BurrowDetector.wasRecentlyRemoved(pos)) {
+    fun addSpadeGuess(pos: SboVec, chain: Int? = null) {
+        val existing = getWaypointAt(pos, "burrow") ?: getWaypointAt(pos, "guess")
+        if (existing != null) {
+            if (chain != null && existing.text != "Start") existing.dianaChainIds += chain
+        } else if (!BurrowDetector.wasRecentlyRemoved(pos)) {
             val waypoint = Waypoint("Spade Guess", pos.x, pos.y, pos.z, type = "guess")
+            if (chain != null) waypoint.dianaChainIds = setOf(chain)
             addWaypoint(waypoint)
         }
     }
 
-    fun addArrowGuess(pos: SboVec) {
-        val exists = getWaypointsOfType("arrow").any { it.pos.roundLocationToBlock() == pos.roundLocationToBlock() }
-        if (exists) return
-        addWaypoint(
-            Waypoint(
-                text = "Guess",
-                x = pos.x,
-                y = pos.y,
-                z = pos.z,
-                type = "arrow"
-            )
-        )
+    internal fun addArrowGuess(pos: SboVec, chain: Int?, deadline: Long) =
+        addArrowWaypoint(pos, "arrow", "Guess", chain, deadline)
+
+    internal fun addArrowSubGuess(pos: SboVec, chain: Int?, deadline: Long) =
+        addArrowWaypoint(pos, "subGuess", if (Burrows.showTextOnSubGuess) "Possible" else "", chain, deadline)
+
+    private fun addArrowWaypoint(pos: SboVec, type: String, text: String, chain: Int?, deadline: Long) {
+        val existing = getWaypointAt(pos, type)
+        val waypoint = existing ?: Waypoint(text, pos.x, pos.y, pos.z, type)
+        if (chain != null) waypoint.dianaChainIds += chain
+        if (existing == null) {
+            waypoint.dianaObservationDeadline = deadline
+            addWaypoint(waypoint)
+        }
     }
 
-    fun addArrowSubGuess(pos: SboVec) {
-        val exists = getWaypointsOfType("subGuess")
-            .any { it.pos.roundLocationToBlock() == pos.roundLocationToBlock() }
-
-        if (exists) return
-
-        addWaypoint(
-            Waypoint(
-                text = if (Burrows.showTextOnSubGuess) "Possible" else "",
-                x = pos.x,
-                y = pos.y,
-                z = pos.z,
-                type = "subGuess"
-            )
-        )
-    }
-
-    fun removeArrowSubGuess(pos: SboVec) {
-        removeWaypointAt(pos, "subGuess")
+    internal fun removeArrowWaypoint(pos: SboVec, type: String, chain: Int?) {
+        val waypoint = getWaypointAt(pos, type) ?: return
+        if (chain != null) {
+            if (chain !in waypoint.dianaChainIds) return
+            waypoint.dianaChainIds -= chain
+        }
+        if (waypoint.dianaChainIds.isEmpty()) removeWaypoint(waypoint)
     }
 
     /**
@@ -1004,7 +1020,10 @@ object WaypointManager {
         for (list in waypoints.values) {
             val iterator = list.iterator()
             while (iterator.hasNext()) {
-                if (removeIf(iterator.next())) iterator.remove()
+                if (removeIf(iterator.next())) {
+                    iterator.remove()
+                    ChainTracker.invalidateChainEnds()
+                }
             }
         }
     }

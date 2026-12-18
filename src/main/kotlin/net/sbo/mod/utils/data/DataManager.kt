@@ -9,6 +9,7 @@ import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.SBO
+import net.sbo.mod.diana.burrows.DianaChainPersistence
 import net.sbo.mod.diana.guide.ProfileWrites
 import net.sbo.mod.diana.tracker.Counters
 import net.sbo.mod.overlays.ArchfiendTracker
@@ -181,6 +182,7 @@ object DataManager {
     internal fun writeDianaChains(account: String, fileName: String, snapshot: Any): Future<Boolean> =
         DATA_SAVER_EXECUTOR.submit<Boolean> {
             try {
+                if (snapshot is DianaChainPersistence.Record) {
                     val folder = FabricLoader.getInstance().configDir.resolve(account).resolve(snapshot.network.directory).toFile()
                     if (!File(folder, fileName.substringAfterLast('/')).exists()) pendingChainFiles(folder) { lastWritten.remove(it.path) }
                 }
@@ -477,6 +479,7 @@ object DataManager {
      * and loads that one's data. Client thread only, it waits for the save thread like [switchAlphaData]. See AccountSwitch.
      */
     fun switchAccount(switchFolder: () -> Unit) {
+        DianaChainPersistence.switchAccount()
         dirtyConfigs.clear()
         joinedProfile = null
         SboTimerManager.beforeTrackerSwap()

@@ -193,6 +193,9 @@ object BurrowParticleClock {
         positions.addLast(Position(System.nanoTime(), SboVec(player.x, player.y, player.z)))
     }
 
+    /** Positions from before Diana replaced the burrows cannot rule out a new Start. The server clock still applies. */
+    internal fun onBurrowsReset() = positions.clear()
+
     /** A new server can have its clock somewhere else. */
     @SboEvent
     fun onWorldChange(event: WorldChangeEvent) {
