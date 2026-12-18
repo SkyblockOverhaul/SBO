@@ -12,18 +12,20 @@ from pathlib import Path
 DIAGNOSTIC = re.compile(r"^(.+\.java):(\d+): (warning|error): \[([A-Z]\w*)\] (.+)$")
 
 
+def forward_log(lines):
+    # Keep diagnostics readable without triggering setup-java's file:line: warning: matcher.
+    for line in lines:
+        sys.stdout.write(DIAGNOSTIC.sub(r"\1:\2: Error Prone \3: [\4] \5", line))
+
+
 def collect(lines):
     rules = {}
     results = []
     for line in lines:
         match = DIAGNOSTIC.match(line)
         if not match:
-            sys.stdout.write(line)
             continue
-
         path, number, level, check, message = match.groups()
-        # Keep the diagnostic readable without triggering setup-java's file:line: warning: matcher.
-        print(f"{path}:{number}: Error Prone {level}: [{check}] {message}")
         rules[check] = {"id": check, "helpUri": f"https://errorprone.info/bugpattern/{check}"}
         results.append({
             "ruleId": check,
@@ -42,5 +44,10 @@ def collect(lines):
 
 
 if __name__ == "__main__":
-    report = collect(sys.stdin)
-    Path(sys.argv[1]).write_text(json.dumps(report) + "\n")
+    forward_log(sys.stdin)
+    # Read only task outputs so live and cached compilations follow the same path.
+    reports = sorted(Path(sys.argv[1]).glob("*.txt"))
+    if not reports:
+        sys.exit("No Java compile reports found. Refusing to report a clean scan.")
+    report = collect(line for path in reports for line in path.read_text().splitlines())
+    Path(sys.argv[2]).write_text(json.dumps(report) + "\n")

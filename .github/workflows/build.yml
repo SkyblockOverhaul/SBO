@@ -39,7 +39,8 @@ jobs:
             args+=("-Pmod.version=${GITHUB_REF_NAME#v}")
           fi
           ./gradlew ":${{ matrix.version }}:build" --scan -PenableErrorprone=true -PenableTests=true "${args[@]}" 2>&1 |
-            python3 -u .github/scripts/collect-error-prone.py "$RUNNER_TEMP/${{ matrix.version }}.sarif"
+            python3 -u .github/scripts/collect-error-prone.py \
+              "versions/${{ matrix.version }}/build/reports/error-prone" "$RUNNER_TEMP/${{ matrix.version }}.sarif"
       - name: capture Error Prone diagnostics
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7

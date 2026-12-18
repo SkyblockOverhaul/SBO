@@ -201,9 +201,24 @@ if (enableErrorprone) {
     tasks.withType(JavaCompile).configureEach {
         def errorprone = ErrorProneOptionsKt.getErrorprone(options)
         errorprone.enabled.set(true)
-        // Restoring classes from the build cache would report a clean scan without running javac.
         if (providers.environmentVariable("GITHUB_ACTIONS").isPresent()) {
-            outputs.doNotCacheIf("CI collects Error Prone diagnostics from javac output") { true }
+            // Cache javac diagnostics alongside the classes. A partial recompile would omit
+            // warnings from unchanged files, so CI cache misses need a complete source set.
+            options.incremental = false
+            def diagnostics = layout.buildDirectory.file("reports/error-prone/${name}.txt")
+            outputs.file(diagnostics).withPropertyName("errorProneDiagnostics")
+            def rootPrefix = repositoryDirectory.asFile.path + File.separator
+            doFirst { task ->
+                def report = diagnostics.get().asFile
+                report.text = ""
+                task.logging.addStandardErrorListener({ text ->
+                    text.toString().eachLine { line ->
+                        if (line.startsWith(rootPrefix) && line.contains(".java:")) {
+                            report.append(line.substring(rootPrefix.length()) + "\n", "UTF-8")
+                        }
+                    }
+                } as org.gradle.api.logging.StandardOutputListener)
+            }
         }
 
         // Mixins usually result in unused methods (injections) and variables (forced parameter list).
