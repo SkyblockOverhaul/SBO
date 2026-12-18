@@ -42,6 +42,10 @@ object BurrowDetector {
     var pendingUseSpadeTitle: String? = null
     private var useSpadeReason = ""
 
+    // The optimizer rechecks proximity itself when a failed use brings the spot back.
+    val restorableSpadeTitle: String?
+        get() = if (useSpadeReason == "spot") null else pendingUseSpadeTitle
+
     val chains: Int
         get() {
             purgeExpiredChains()

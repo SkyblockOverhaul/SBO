@@ -50,7 +50,7 @@ object PreciseGuessBurrow {
     private var curve: SpadeCurve? = null
     /** Whether a particle came back for the last spade use, none does when it failed (like without mana). */
     val spadeAnswered: Boolean
-        get() = lastLavaParticle > lastGuessTime
+        get() = lastGuessTime != 0L && lastLavaParticle != 0L && lastLavaParticle - lastGuessTime > 0L
     /** The Use Spade title the last spade use took away, till it is answered, see [restoreTitle]. */
     private var titleBeforeUse: String? = null
 
@@ -128,19 +128,28 @@ object PreciseGuessBurrow {
     }
 
     @SboEvent
-    fun onWorldChange(event: WorldChangeEvent) {
-        if (!Burrows.spadeGuess) return
-        this.particleLocations.clear()
+    fun onWorldChange(event: WorldChangeEvent) = reset()
+
+    internal fun reset() {
+        particleLocations.clear()
+        lastLavaParticle = 0L
+        lastPointTime = 0L
+        lastGuessTime = 0L
+        throwLooks = emptyList()
+        sentLook = null
+        throwEye = null
         throwGuess = null
+        throwGuessFits = false
         ownsThrowGuess = false
         curve = null
         titleBeforeUse = null
+        ticksInParticleRange.clear()
     }
 
     @SboEvent
     fun onReceiveParticle(event: ParticleReceiveEvent) {
         val packet = event.packet
-        if (!Burrows.spadeGuess || !World.isInHub()) return
+        if (!Burrows.spadeGuess || !World.isInHub() || lastGuessTime == 0L) return
         if (packet.particle.type != ParticleTypes.DRIPPING_LAVA || packet.count != 2 || packet.maxSpeed != -0.5f) return
         val currLoc = SboVec(packet.x, packet.y, packet.z)
         val now = System.nanoTime()
@@ -177,17 +186,18 @@ object PreciseGuessBurrow {
         val lookup = ItemLookup(item)
         if (!lookup.isDianaSpade()) return
         val now = System.nanoTime()
-        if (now - this.lastLavaParticle < TimeUnit.MILLISECONDS.toNanos(200L)) {
+        if (lastLavaParticle != 0L && now - lastLavaParticle < TimeUnit.MILLISECONDS.toNanos(200L)) {
             event.isCanceled = true
             return
         }
-        if (this.particleLocations.isEmpty() && now - lastGuessTime < DOUBLE_CLICK) return
-        BurrowDetector.pendingUseSpadeTitle?.let { titleBeforeUse = it }
+        if (lastGuessTime != 0L && particleLocations.isEmpty() && now - lastGuessTime < DOUBLE_CLICK) return
+        if (BurrowDetector.pendingUseSpadeTitle != null) titleBeforeUse = BurrowDetector.restorableSpadeTitle
         BurrowDetector.pendingUseSpadeTitle = null
         SpadeGuessOptimizer.onUseSpade()
         this.particleLocations.clear()
         lastGuessTime = now
-        throwLooks = listOfNotNull(lookOf(player.yRot, player.xRot), sentLook)
+        val look = lookOf(player.yRot, player.xRot)
+        throwLooks = listOfNotNull(look, sentLook?.takeUnless { it == look })
         throwEye = player.eyePosition.toSboVec()
         throwGuess = null
         throwGuessFits = false

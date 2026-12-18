@@ -99,6 +99,10 @@ object WaypointManager {
     private val waypoints = mutableMapOf<String, MutableList<Waypoint>>()
     /** Whether a waypoint came or went since the last [updateWaypoints]. */
     private var waypointsChanged = false
+
+    internal fun markWaypointsChanged() {
+        waypointsChanged = true
+    }
     private class PreparedLine(
         val start: Vec3,
         val end: Vec3,
@@ -306,12 +310,20 @@ object WaypointManager {
                 val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
                 val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
 
-                allStaticBurrowWaypoints.firstOrNull { staticBurrow ->
+                // Prefer an exact match, otherwise use the first waypoint within the spade error radius.
+                var mergeTarget: Waypoint? = null
+                for (staticBurrow in allStaticBurrowWaypoints) {
                     val waypointBlock = staticBurrow.pos.roundLocationToBlock()
-
-                    waypointBlock == shovelGuessBlock || waypointBlock.distanceTo(shovelGuessBlock) <= shovelMergeDistance
-                }?.let { staticBurrow ->
-                    staticBurrow.carryOverState(shovelGuess)
+                    if (waypointBlock == shovelGuessBlock) {
+                        mergeTarget = staticBurrow
+                        break
+                    }
+                    if (mergeTarget == null && waypointBlock.distanceTo(shovelGuessBlock) <= shovelMergeDistance) {
+                        mergeTarget = staticBurrow
+                    }
+                }
+                if (mergeTarget != null) {
+                    mergeTarget.carryOverState(shovelGuess)
                     redundantShovelIterator.remove()
                 }
             }
@@ -925,6 +937,7 @@ object WaypointManager {
                 removed++
             }
         }
+        if (removed > 0) waypointsChanged = true
     }
 
     /**
