@@ -16,6 +16,7 @@ object HelpCommand {
         mapOf("cmd" to "sbohelp", "desc" to "Open this GUI"),
         mapOf("cmd" to "sboguis", "desc" to "Open the GUIs and move them around (or: /sbomoveguis)"),
         mapOf("cmd" to "sboclearburrows", "desc" to "Clear all burrow waypoints (or: /sbocb)"),
+        mapOf("cmd" to "sborecoverchains", "desc" to "Review Diana chains saved before profile confirmation"),
         mapOf("cmd" to "sboimporttracker <profilename>", "desc" to "Import skyhanni tracker"), //todo: add sboimporttracker command
         mapOf("cmd" to "sboimporttrackerundo", "desc" to "Undo the tracker import"), // todo: add sboimporttrackerundo command
         mapOf("cmd" to "sbodc <mf> <griffinrarity>", "desc" to "Diana dropchances"),

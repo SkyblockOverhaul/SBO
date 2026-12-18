@@ -1,6 +1,7 @@
 package net.sbo.mod.utils.version
 
 import net.sbo.mod.SBO
+import net.sbo.mod.config.ModVersion
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.http.Http
@@ -14,9 +15,13 @@ object UpdateChecker {
     private const val MODRINTH_ID = "9lBqVbQF"
     private val VERSION_REGEX = Regex("""(\d+\.\d+\.\d+|\d+\.\d+)""")
 
-    private var latestVersion: String? = null
-    private var latestId: String? = null
-    var isUpdateAvailable = false
+    @Volatile
+    private var availableUpdate: ModrinthVersion? = null
+    val isUpdateAvailable: Boolean get() = availableUpdate != null
+
+    @Volatile
+    var isAheadOfLatestPublishedVersion = false
+        private set
 
     private val PRE_RELEASE_REGEX = Regex("""(alpha|beta|rc|pre|snapshot)""", RegexOption.IGNORE_CASE)
 
@@ -38,14 +43,14 @@ object UpdateChecker {
         return 0
     }
 
-    /**
-     * True only when [latest] is really newer than [local]. A local dev or beta build ahead of the
-     * last release is not outdated. On the same core version a full release beats a local pre-release.
-     */
-    private fun isNewer(latest: String, local: String): Boolean {
-        val cmp = compareCore(latest.extractCoreVersion(), local.extractCoreVersion())
-        if (cmp != 0) return cmp > 0
-        return local.isPreRelease() && !latest.isPreRelease()
+    private fun compareToPublishedVersion(local: String, published: String, mcVersion: String): Int {
+        val localVersion = ModVersion.parse(local)
+        val publishedVersion = ModVersion.parse(published.removeSuffix("-$mcVersion"))
+        if (localVersion != null && publishedVersion != null) return localVersion.compareTo(publishedVersion)
+
+        val cmp = compareCore(local.extractCoreVersion(), published.extractCoreVersion())
+        if (cmp != 0) return cmp
+        return published.isPreRelease().compareTo(local.isPreRelease())
     }
 
     fun init() {
@@ -60,14 +65,13 @@ object UpdateChecker {
         SBO.logger.info("Update check started (MC: $mcVersion)")
 
         Http.sendGetRequest(url).toJson<List<ModrinthVersion>>(ignoreUnknownKeys = true) { versions ->
-            val latestEntry = versions.firstOrNull() ?: return@toJson
-            val rawLatest = latestEntry.versionNumber
-
-            if (isNewer(rawLatest, SBO.version)) {
-                latestVersion = rawLatest
-                latestId = latestEntry.id
-                isUpdateAvailable = true
-                SBO.logger.info("Update found for $mcVersion: $rawLatest")
+            val latestEntry = versions.firstOrNull()
+            val comparison = latestEntry?.let { compareToPublishedVersion(SBO.version, it.versionNumber, mcVersion) } ?: 0
+            isAheadOfLatestPublishedVersion = comparison > 0
+            val update = latestEntry?.takeIf { comparison < 0 }
+            availableUpdate = update
+            if (update != null) {
+                SBO.logger.info("Update found for $mcVersion: ${update.versionNumber}")
             }
         }.error {
             SBO.logger.error("Update check failed: ${it.message}")
@@ -75,15 +79,16 @@ object UpdateChecker {
     }
 
     internal fun printUpdateMessage() {
+        val update = availableUpdate ?: return
         val breakLine = Chat.getChatBreak(" ", "§a§m")
 
-        val versionUrl = "https://modrinth.com/mod/skyblock-overhaul/version/$latestId"
+        val versionUrl = "https://modrinth.com/mod/skyblock-overhaul/version/${update.id}"
 
         HudToast.show("Outdated version, please update!", "warning")
 
         Chat.chat(breakLine)
         Chat.clickableChat(
-            "§6[SBO] §eUpdate available: §a$latestVersion §b[Click]",
+            "§6[SBO] §eUpdate available: §a${update.versionNumber} §b[Click]",
             "§eOpen Version on Modrinth"
         ) { SBO.openInBrowser(versionUrl) }
         Chat.chat(breakLine)

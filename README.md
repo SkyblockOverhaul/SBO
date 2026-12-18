@@ -96,7 +96,7 @@ WeaveUI, HM API and Render Chest are bundled with the SBO jar.
 | **Colors** | Own colors for closest guess, other guesses, sub guesses, start, mob and treasure burrows, rare mobs and other waypoints |
 | **Waypoint Look** | Dynamic or fixed opacity, text opacity, scale and shadow, times dug and a distance cutoff. Look Alike copies the SkyHanni look |
 | **Waypoints From Chat** | Creates waypoints from coordinates in chat (`x: 20, y: 60, z: 80`) |
-| **Kept Over Restarts** | Burrows, guesses and running chains are still there after restarting the game, until their 30 minutes are over |
+| **Kept Over Restarts** | Burrows, guesses and running chains resume on the same SkyBlock profile with their original 30-minute deadlines. Main and Alpha progress are separate. |
 | **Hide Own Waypoints** | Hides waypoints from coordinates or rare mobs you sent yourself |
 
 ### Diana Warp
@@ -258,6 +258,7 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sbobacktrackachievements` | - | Unlock achievements you already earned |
 | `/sboresetachievements` | `/sbolockachievements` | Reset all achievements (asks first) |
 | `/sboclearburrows` | `/sbocb` | Clear all burrow waypoints |
+| `/sborecoverchains` | | Review Diana progress saved before profile confirmation. Only recover entries you recognize on the current profile. Original expiry times still apply. |
 | `/sbodc <mf> <griffinrarity>` | `/sbodropchances` | Diana drop chances |
 | `/sbosc [tracking]` | `/sbospawnchances` | Diana spawn chances |
 | `/sbopartycommands` | `/sbopcom` | List the Diana party commands |

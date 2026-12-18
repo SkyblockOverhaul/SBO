@@ -45,7 +45,7 @@ object DianaRates {
             ?: MOB_PROPERTIES[propertyName]?.call(mobs) as? Int
             ?: 0
 
-    private val MOB_PROPERTIES = DianaMobsData::class.memberProperties.associateBy { it.name }
+    private val MOB_PROPERTIES by lazy { DianaMobsData::class.memberProperties.associateBy { it.name } }
 
     private val MOB_COUNT_GETTERS: Map<String, (DianaMobsData) -> Int> = mapOf(
         "KING_MINOS" to { it.KING_MINOS }, "MANTICORE" to { it.MANTICORE },
@@ -69,7 +69,7 @@ object DianaRates {
         return PERCENT_FORMAT.format(result)
     }
 
-    private val PERCENT_FORMAT = DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.US)).apply {
+    private val PERCENT_FORMAT = DecimalFormat("0.00", DecimalFormatSymbols.getInstance(Locale.ROOT)).apply {
         roundingMode = RoundingMode.HALF_UP
     }
 

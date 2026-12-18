@@ -27,7 +27,7 @@ internal object DropAnnouncer {
         "CHIMERA" to "§d", "FATEFUL_STINGER" to "§d", "LOOTING_7" to "§d",
         "BRAIN_FOOD" to "§5", "MINOS_RELIC" to "§5", "BRAIDED_GRIFFIN_FEATHER" to "§5",
         "DAEDALUS_STICK" to "§6", "MYTHOS_FRAGMENT" to "§6",
-        "CROWN_OF_GREED" to "§6", // TODO: Add Seperate LS tracker for LS Crown and clarify if LS or not in the message + party announce
+        "CROWN_OF_GREED" to "§6", // TODO: Add Seperate LS tracker for LS Crown
         "HILT_OF_REVELATIONS" to "§9",
     )
 

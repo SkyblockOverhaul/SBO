@@ -138,6 +138,9 @@ object PartyFinderManager {
     private var partyMemberCount = 0
     val memberCount: Int get() = partyMemberCount
     private var partyMember: List<String> = emptyList()
+    private var rosterSession = -1L
+    internal val currentPartyMembers: List<String>
+        get() = if (isInParty && rosterSession == partyChatSession) partyMember else emptyList()
     var isLeader = false
         private set
     internal var partyChatSession = 0L
@@ -268,17 +271,15 @@ object PartyFinderManager {
         Register.command("sboKey", "sbokey", argName = "key") { args ->
             if (args.isEmpty()) {
                 Chat.chat("§6[SBO] §cPlease provide a key")
-            } else if (args[0].startsWith("sbo").not()) {
+            } else if (!args[0].startsWith("sbo")) {
                 Chat.chat("§6[SBO] §cInvalid key format! get one in our Discord")
             } else {
-                SboKey.set(args[0])
-                Chat.chat("§6[SBO] §aKey has been set")
+                Chat.chat(if (SboKey.set(args[0])) "§6[SBO] §aKey has been set" else "§6[SBO] §cCould not save the key")
             }
         }
 
         Register.command("sboClearKey") {
-            SboKey.clear()
-            Chat.chat("§6[SBO] §aKey has been cleared")
+            Chat.chat(if (SboKey.clear()) "§6[SBO] §aKey has been cleared" else "§6[SBO] §cCould not clear the key")
         }
 
         Register.onChatMessageCancelable(
@@ -339,6 +340,7 @@ object PartyFinderManager {
             this.isInParty = isInParty
             this.isLeader = isLeader
             this.partyMember = members
+            rosterSession = partyChatSession
             partyMemberCount = members.size
             if (hypixelJoinChecked) {
                 hypixelJoinChecked = false
@@ -1116,7 +1118,10 @@ object PartyFinderManager {
         val text = event.message.toFormattedString()
         var match = false
         var someoneLeft = false
-        if (partyChatLineRegex.containsMatchIn(text)) isInParty = true
+        if (partyChatLineRegex.containsMatchIn(text)) {
+            isInParty = true
+            if (currentPartyMembers.isEmpty() && HypixelModApi.isOnHypixel) HypixelModApi.sendPartyInfoPacket()
+        }
 
         val joinedPartyLeader = ownJoinMatcher.matchGroup(text, 1)
         if (joinedPartyLeader != null && isInParty) partyChatSession++
@@ -1176,11 +1181,15 @@ object PartyFinderManager {
             updateBool = true
             partyMemberCount -= 1
             match = true
-            // The count is a guess after joining someone else's party, ask the server instead of leaving the party here.
-            // A party that really ends sends one of the disband messages.
-            if (partyMemberCount <= 1 && !inQueue) sleep(200) { HypixelModApi.sendPartyInfoPacket() }
         }
 
+        // A full listing is removed instead of refreshed by trackMemberCount.
+        if ((joinedPlayer != null || someoneLeft) && (!inQueue || partyMemberCount >= partySize)) {
+            val session = partyChatSession
+            sleep(200) {
+                if (session == partyChatSession && isInParty && HypixelModApi.isOnHypixel) HypixelModApi.sendPartyInfoPacket()
+            }
+        }
         if (match) trackMemberCount(someoneLeft)
     }
 

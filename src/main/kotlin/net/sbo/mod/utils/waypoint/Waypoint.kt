@@ -8,7 +8,6 @@ import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.burrows.ChainTracker
-import net.sbo.mod.diana.burrows.OpenBurrowFaces
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Warps
 import net.sbo.mod.utils.Player
@@ -18,6 +17,7 @@ import net.sbo.mod.utils.render.FontMetrics
 import net.sbo.mod.utils.render.RenderUtils3D
 import java.time.Duration
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import net.sbo.mod.diana.DianaState
@@ -52,7 +52,7 @@ internal fun calculateDynamicOpacity(distance: Double): Float = when {
  * @param rareMobSentBy The name of the player that sent or owns the rare mob, null if this not a rare mob waypoint or if the player is unknown.
  */
 class Waypoint(
-    var text: String,
+    text: String,
     val x: Double,
     val y: Double,
     val z: Double,
@@ -62,9 +62,30 @@ class Waypoint(
     val rareMobType: RareMob? = null,
     val rareMobSentBy: String? = null
 ) {
+    var text: String = text
+        set(value) {
+            val wasStart = field == "Start"
+            if (type == "burrow" && wasStart != (value == "Start")) ChainTracker.invalidateChainEnds()
+            field = value
+        }
     var pos: SboVec = SboVec(this.x, this.y, this.z)
+        set(value) {
+            if (type == "burrow" || type == "arrow" || type == "guess") ChainTracker.invalidateChainEnds()
+            field = value
+        }
     var hidden: Boolean = false
     val creationNs: Long = System.nanoTime()
+    internal var dianaChainIds: Set<Int> = emptySet()
+        set(value) {
+            field = value
+            chainEndVersion = -1L
+        }
+    private var chainEndVersion = -1L
+    private var chainEnd = false
+    internal var dianaObservationDeadline: Long? = null
+
+    internal fun observationDeadline(): Long =
+        dianaObservationDeadline ?: creationNs + TimeUnit.SECONDS.toNanos(ttl)
     private var formatted: Boolean = false
     var distanceToPlayer: Double = 0.0
         private set
@@ -112,6 +133,12 @@ class Waypoint(
         this.timesDug > other.timesDug || this.userInteractedWith && !other.userInteractedWith
 
     fun carryOverState(other: Waypoint) {
+        if (text != "Start") {
+            dianaChainIds += other.dianaChainIds
+            if (dianaChainIds.isEmpty()) {
+                dianaObservationDeadline = minOf(observationDeadline(), other.observationDeadline())
+            }
+        }
         val otherTimesDug = other.timesDug
 
         if (otherTimesDug > this.timesDug) {
@@ -198,7 +225,7 @@ class Waypoint(
         val timesDug = this.timesDug
         val dist = Burrows.showDistanceCutoff == 0 || distanceToPlayer < Burrows.showDistanceCutoff
         // A treasure burrow that ends its chain is dug out with one click
-        val digsNeeded = if (this.text == "Treasure" && ChainTracker.isChainEnd(this)) 1 else 2
+        val digsNeeded = if (this.text == "Treasure" && isChainEnd()) 1 else 2
         val timesDugText = if (showTimesDug && dist) " §7[§" + (if (timesDug >= 1) "6" else "e") + timesDug + "§7/§a$digsNeeded§7]" else ""
 
         val waypointDistanceText = getWaypointDistanceText()
@@ -211,12 +238,12 @@ class Waypoint(
             }
 
             this.formattedText = closest?.let {
-                "$text§7 (warp $it)$waypointDistanceText$chainStepText$timesDugText"
+                "$text§7 (warp ${it.commandName})$waypointDistanceText$chainStepText$timesDugText"
             } ?: "${this.text}$waypointDistanceText$chainStepText$timesDugText"
 
             val title = Warps.showTitleWhenWarpAvailable
             if (title && closest != null && World.isInHub() && DianaState.hasSpade) {
-                val warpName = closest.replaceFirstChar(Char::titlecase)
+                val warpName = closest.label
 
                 val text = "§" + (if (this.type == "rareMob") "d" else "b") + "Warp §e$warpName${if (Burrows.lookAlike) " §b[${distanceToPlayer.roundToInt()}m]" else distanceText}"
                 val asSubtitle = Warps.warpTitleAsSubtitle
@@ -247,15 +274,23 @@ class Waypoint(
     /** Which burrow of the chain a spade or arrow guess is, like " (3/10)", on the main line with and without Look Alike. */
     private fun getChainStepText(): String {
         if (!Burrows.showChainStep || this.type != "guess" && this.type != "arrow") return ""
-        val step = ChainTracker.stepAt(this.pos) ?: return ""
+        val step = ChainTracker.stepAt(this) ?: return ""
         return " §7${step.step}/${step.max}"
     }
 
     private fun updateDynamicOpacity(): Float =
         calculateDynamicOpacity(distanceToPlayer)
 
+    internal fun isChainEnd(): Boolean {
+        if (chainEndVersion != ChainTracker.chainEndVersion) {
+            chainEnd = ChainTracker.isChainEnd(this)
+            chainEndVersion = ChainTracker.chainEndVersion
+        }
+        return chainEnd
+    }
+
     private fun getColor(): Int {
-        if (Burrows.highlightChainEnds && (this.type == "guess" || this.type == "arrow" || this.type == "burrow") && ChainTracker.isChainEnd(this)) {
+        if (Burrows.highlightChainEnds && (this.type == "guess" || this.type == "arrow" || this.type == "burrow") && isChainEnd()) {
             return Burrows.ChainEndColor
         }
         return when (this.type) {
@@ -326,32 +361,34 @@ class Waypoint(
 
     fun isOlderThan(duration: Duration): Boolean = this.creationNs + duration.toNanos() < System.nanoTime()
 
-    private fun getOpenFaces(): List<List<Vec3>>? {
+    private fun getOpenFaces(geometry: RenderUtils3D.WaypointGeometryBatch): List<List<Vec3>>? {
         if (!Burrows.avoidDeadMobHitbox) return null
         if (type != "burrow" && type != "guess" && type != "arrow") return null
-        return OpenBurrowFaces.find(pos.toBlockPos())
+        return geometry.openFaces(pos)
     }
 
-    fun render(context: LevelRenderContext) {
+    internal fun render(context: LevelRenderContext, geometry: RenderUtils3D.WaypointGeometryBatch) {
         if (!this.formatted || this.hidden) return
 
-        updateVisualText()
+        val textOpacity = if (hasText && Burrows.waypointText) Burrows.waypointTextOpacity else 0
+        if (textOpacity > 0) updateVisualText()
 
         RenderUtils3D.renderWaypoint(
             context,
-            this.hasText && Burrows.waypointText,
+            geometry,
+            textOpacity > 0,
             this.textWidth,
             visualOrderText,
             this.secondaryTextWidth,
             secondaryVisualOrderText,
             this.pos,
             getColor(),
-            (Burrows.waypointTextOpacity / 100.0).toFloat(),
+            (textOpacity / 100.0).toFloat(),
             this.dynamicOpacity,
             this.line,
             Burrows.dianaLineWidth.toFloat(),
             if (type == "subGuess") false else Burrows.showBeaconBeam,
-            getOpenFaces()
+            getOpenFaces(geometry)
         )
     }
 }

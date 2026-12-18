@@ -374,7 +374,9 @@ internal object GuideData {
      *
      * @property version the backend version. Null for the bundled copy
      */
-    private class Loaded(val guide: DianaGuide, val looks: Map<String, GuideItemLook>, val version: String?)
+    private class Loaded(val guide: DianaGuide, val looks: Map<String, GuideItemLook>, val version: String?) {
+        val equipmentIds = guide.slots.filter { it.group == GearScan.EQUIPMENT }.flatMapTo(HashSet()) { it.ids }
+    }
 
     @Volatile
     private var loaded: Loaded? = null
@@ -386,6 +388,7 @@ internal object GuideData {
     private var fetching = false
 
     val guide: DianaGuide get() = current().guide
+    val equipmentIds: Set<String> get() = current().equipmentIds
 
     private val looks: Map<String, GuideItemLook> get() = current().looks
 

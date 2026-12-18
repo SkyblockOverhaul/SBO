@@ -7,13 +7,13 @@ import net.minecraft.world.item.ItemStack
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideApi
+import net.sbo.mod.diana.guide.GuideData
 import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.game.ItemLookup
-import net.sbo.mod.utils.game.hasSameItemAndComponents
 import net.sbo.mod.utils.time.TimeUtil
 
 /** A worn equipment piece with what the Loadout needs from it. */
@@ -59,21 +59,21 @@ internal class WornSlot(val piece: WornPiece?, val stack: ItemStack?)
  * and Stats" (/equipment). The menu is read again every few ticks while it is open and once more when it closes, so
  * taking a piece off counts at once.
  * A right click on an equipment piece puts it on with "You equipped a Mythos Necklace!" in chat. That piece is found
- * among the items held shortly before.
+ * among recent main-hand use attempts.
  * Both are saved per profile in .sbo so they still count after a restart. For every slot the newest of menu read,
  * right click and SBO profile wins, see [worn].
  */
 internal object EquipmentReader {
     private const val READ_EVERY_TICKS = 2
-    private const val HELD_KEEP_MS = 5000L
+    private const val USE_KEEP_MS = 5000L
     private const val MAX_EQUIPS = 20
     private val TITLES = listOf("Stats & Equipment", "Your Equipment")
     private val EQUIPPED = Regex("^You equipped an? (.+)!$")
 
     private val saved = ProfileSaved("equipment.json", serializer<WornState>(), "the worn equipment")
 
-    /** The items held in the main hand during the last seconds with the time they were last held. */
-    private val held = ArrayList<Pair<ItemStack, Long>>()
+    /** Chat identifies a piece by name, so only the latest attempt for each name matters. */
+    private val recentUses = HashMap<String, Pair<ItemStack, Long>>()
 
     /** The items of the pieces seen in this session by item id, for the icon and tooltip. */
     private val stacks = HashMap<String, ItemStack>()
@@ -100,7 +100,8 @@ internal object EquipmentReader {
     fun register() {
         Register.onChatMessage(EQUIPPED, noFormatting = true) { _, match ->
             val name = match.groupValues[1].trim()
-            val stack = held.lastOrNull { name(it.first) == name }?.first ?: return@onChatMessage
+            val (stack, at) = recentUses[name] ?: return@onChatMessage
+            if (TimeUtil.currentTimeMillis() - at > USE_KEEP_MS) return@onChatMessage
             val piece = piece(stack) ?: return@onChatMessage
             val state = saved.get() ?: WornState()
             val equips = state.equips.filter { it.piece.id != piece.id } + EquipRead(piece, TimeUtil.currentTimeMillis())
@@ -108,21 +109,20 @@ internal object EquipmentReader {
         }
     }
 
-    /**
-     * Keeps a copy of the main hand item so the piece is still known after it left the hand. Reads an open equipment
-     * menu every few ticks. When the menu closes its items are read one last time, a piece taken off right before the
-     * close still counts.
-     */
+    /** Called once before vanilla tries entity, block or item use and can change the main hand. */
+    @JvmStatic
+    fun onStartUseItem() {
+        val stack = mc.player?.mainHandItem ?: return
+        if (stack.isEmpty || ItemLookup(stack).sbId !in GuideData.equipmentIds) return
+        recentUses[name(stack)] = stack.copy() to TimeUtil.currentTimeMillis()
+    }
+
+    /** Read the open equipment menu every few ticks and once more when it closes. */
     @SboEvent
     fun onTick(event: TickEvent) {
-        val now = TimeUtil.currentTimeMillis()
-        held.removeIf { now - it.second > HELD_KEEP_MS }
-        mc.player?.mainHandItem?.takeIf { !it.isEmpty }?.let { stack ->
-            val index = held.indexOfLast { (previous, _) ->
-                previous.count == stack.count && previous.hasSameItemAndComponents(stack)
-            }
-            val snapshot = if (index >= 0) held.removeAt(index).first else stack.copy()
-            held += snapshot to now
+        if (recentUses.isNotEmpty()) {
+            val now = TimeUtil.currentTimeMillis()
+            recentUses.values.removeIf { now - it.second > USE_KEEP_MS }
         }
         val screen = mc.gui.screen() as? AbstractContainerScreen<*>
         val title = screen?.title?.string?.removeFormatting()

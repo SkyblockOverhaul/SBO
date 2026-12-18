@@ -3,19 +3,26 @@ package net.sbo.mod.utils.game
 import net.minecraft.client.Minecraft
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.world.item.ItemStack
+import net.minecraft.world.item.component.CustomData
 import net.sbo.mod.SBO
 import net.sbo.mod.utils.events.Register
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import net.minecraft.core.component.DataComponents
 import net.minecraft.network.chat.Component
+import net.minecraft.world.item.Item as MinecraftItem
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.Item
+import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.events.impl.game.DisconnectEvent
+import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 
 @SboModule
 object InventoryUtils {
+    private var lastHeldItem: MinecraftItem? = null
+    private var lastHeldCustomData: CustomData? = null
     private var currentItemId: String = "AIR"
     private var currentItemStartTime: Long = System.nanoTime()
     private var currentItemIsDianaSpade = false
@@ -28,20 +35,44 @@ object InventoryUtils {
     fun init() {
         Register.onTick {
             val client = SBO.mc
-            if (client.player == null) return@onTick
-            if (!World.isInSkyblock()) return@onTick
-            trackHeldItemDuration(client)
+            if (client.player != null && World.isInSkyblock()) {
+                trackHeldItemDuration(client)
+            } else if (currentItemId != "AIR" || heldHistory.isNotEmpty()) {
+                resetHeldItem()
+            }
         }
+    }
+
+    @SboEvent
+    fun onWorldChange(event: WorldChangeEvent) = resetHeldItem()
+
+    @SboEvent
+    fun onDisconnect(event: DisconnectEvent) = resetHeldItem()
+
+    private fun resetHeldItem() {
+        lastHeldItem = null
+        lastHeldCustomData = null
+        currentItemId = "AIR"
+        currentItemStartTime = System.nanoTime()
+        currentItemIsDianaSpade = false
+        heldHistory.clear()
     }
 
     private fun trackHeldItemDuration(client: Minecraft) {
         val stack = client.player?.mainHandItem ?: ItemStack.EMPTY
-        val lookup = if (stack.isEmpty) null else ItemLookup(stack)
+        val item = if (stack.isEmpty) null else stack.item
+        val customData = if (item == null) null else stack[DataComponents.CUSTOM_DATA]
+        // A stack can change its count or replace its custom data in place.
+        if (item === lastHeldItem && customData === lastHeldCustomData) return
+        lastHeldItem = item
+        lastHeldCustomData = customData
+
+        val lookup = item?.let { ItemLookup(stack) }
         val newItemId = lookup?.sbId?.takeIf { it.isNotEmpty() }
-            ?: if (lookup == null) "AIR" else BuiltInRegistries.ITEM.getKey(stack.item).toString()
-        val now = System.nanoTime()
+            ?: if (item == null) "AIR" else BuiltInRegistries.ITEM.getKey(item).toString()
 
         if (newItemId != currentItemId) {
+            val now = System.nanoTime()
             val durationHeld = now - currentItemStartTime
             if (durationHeld >= MIN_HOLD_NS) {
                 heldHistory.add(Triple(currentItemId, durationHeld, now))

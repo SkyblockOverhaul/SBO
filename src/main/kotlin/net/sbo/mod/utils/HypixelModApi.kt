@@ -10,8 +10,10 @@ import net.azureaaron.hmapi.network.packet.s2c.HelloS2CPacket
 import net.azureaaron.hmapi.network.packet.s2c.HypixelS2CPacket
 import net.azureaaron.hmapi.network.packet.v1.s2c.LocationUpdateS2CPacket
 import net.azureaaron.hmapi.network.packet.v2.s2c.PartyInfoS2CPacket
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.utils.data.AlphaData
+import net.sbo.mod.utils.data.SkyBlockProfile
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.TickScheduler
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -59,6 +61,7 @@ object HypixelModApi {
 
     @SboEvent
     fun onDisconnect(event: DisconnectEvent) {
+        event.mc.execute { SkyBlockProfile.location(null) }
         isOnHypixel = false
         if (isAlpha) {
             isAlpha = false
@@ -85,6 +88,8 @@ object HypixelModApi {
     private fun onLocationUpdatePacket(packet: LocationUpdateS2CPacket) {
         isOnSkyblock = packet.serverType.orElse("") == "SKYBLOCK"
         mode = packet.mode.orElse(null) ?: ""
+        val server = packet.serverName.takeIf { isOnSkyblock }
+        mc.execute { SkyBlockProfile.location(server) }
     }
 
     private fun onHelloPacket(packet: HelloS2CPacket) {
@@ -135,6 +140,7 @@ object HypixelModApi {
 
     private fun onErrorPacket(packet: ErrorS2CPacket) {
         if (packet.type() == LocationUpdateS2CPacket.ID) {
+            mc.execute { SkyBlockProfile.location(null) }
             isOnSkyblock = false
             mode = ""
         }

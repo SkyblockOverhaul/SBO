@@ -11,8 +11,11 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Extrapolates the end of a spade trail from the fitted x, y and z polynomials. */
-internal fun extrapolateSpadeTrail(coefficients: List<List<Double>>): List<Double> {
-    val (dx, dy, dz) = coefficients.map { evaluateDerivative(it, 0.0) }
+internal fun extrapolateSpadeTrail(coefficients: List<DoubleArray>): List<Double> {
+    // Only the linear term contributes at zero. Keep the original positive zero for atan2.
+    val dx = coefficients[0][1] + 0.0
+    val dy = coefficients[1][1] + 0.0
+    val dz = coefficients[2][1] + 0.0
     val pitch = getPitchFromDerivative(dx, dy, dz)
     val controlPointDistance = sqrt(24 * sin(pitch - PI) + 25)
     val t = 3 * controlPointDistance / sqrt(dx * dx + dy * dy + dz * dz)
@@ -39,29 +42,17 @@ private fun getPitchFromDerivative(x: Double, y: Double, z: Double): Double {
         } else {
             windowMax = guessPitch
         }
-        guessPitch = (windowMin + windowMax) / 2
+        val next = (windowMin + windowMax) / 2
+        if (next == guessPitch) return guessPitch
+        guessPitch = next
     }
     return guessPitch
 }
 
-private fun evaluatePolynomial(coefficients: List<Double>, t: Double): Double {
+private fun evaluatePolynomial(coefficients: DoubleArray, t: Double): Double {
     var result = 0.0
-    for (coefficient in coefficients.asReversed()) {
-        result = result * t + coefficient
+    for (i in coefficients.indices.reversed()) {
+        result = result * t + coefficients[i]
     }
-    return result
-}
-
-private fun evaluateDerivative(coefficients: List<Double>, t: Double): Double {
-    var result = 0.0
-    val derivativeCoefficients = coefficients
-        .mapIndexedNotNull { index, coefficient ->
-            if (index == 0) null else coefficient * index
-        }
-
-    for (coefficient in derivativeCoefficients.asReversed()) {
-        result = result * t + coefficient
-    }
-
     return result
 }

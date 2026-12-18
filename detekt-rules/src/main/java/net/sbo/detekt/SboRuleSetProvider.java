@@ -47,12 +47,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 
-import static org.jetbrains.kotlin.analysis.api.AnalyzeKt.analyze;
 import static org.jetbrains.kotlin.analysis.api.components.KaSubtypingErrorTypePolicy.STRICT;
 import static org.jetbrains.kotlin.analysis.api.resolution.KaCallInfoKt.successfulConstructorCallOrNull;
 import static org.jetbrains.kotlin.analysis.api.resolution.KaCallInfoKt.successfulFunctionCallOrNull;
 import static org.jetbrains.kotlin.analysis.api.resolution.KaCallKt.getSymbol;
-import static org.jetbrains.kotlin.idea.references.ReferenceUtilsKt.getMainReference;
+import static org.jetbrains.kotlin.analysis.api.session.AnalyzeKt.analyze;
 
 public final class SboRuleSetProvider implements RuleSetProvider {
     private static final RuleSetId RULE_SET_ID = new RuleSetId("sbo");
@@ -272,7 +271,7 @@ public final class SboRuleSetProvider implements RuleSetProvider {
             super.visitSimpleNameExpression(expression);
             if (!(expression instanceof KtNameReferenceExpression reference) || !gameNames.contains(reference.getReferencedName())
                     || PsiTreeUtil.getParentOfType(reference, KtImportDirective.class, true) != null) return;
-            boolean isGame = analyze(reference, session -> session.resolveToSymbol(getMainReference(reference)) instanceof KaJavaFieldSymbol field
+            boolean isGame = analyze(reference, session -> session.resolveSymbol(reference) instanceof KaJavaFieldSymbol field
                     && GAME_EVENT.equals(field.getCallableId()));
             if (isGame) {
                 report(new Finding(Entity.Companion.from(reference, 0),
@@ -329,7 +328,7 @@ public final class SboRuleSetProvider implements RuleSetProvider {
         List<KtNameReferenceExpression> uses = new ArrayList<>();
         PsiTreeUtil.processElements(scope, KtNameReferenceExpression.class, reference -> {
             if (reference.getReferencedNameAsName().equals(symbol.getName())
-                    && symbol.equals(session.resolveToSymbol(getMainReference(reference)))) uses.add(reference);
+                    && symbol.equals(session.resolveSymbol(reference))) uses.add(reference);
             return true;
         });
         return !uses.isEmpty() && uses.stream().allMatch(use -> isBuffered(session, includingParentheses(use), buffer));

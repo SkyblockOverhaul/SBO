@@ -3,10 +3,16 @@ plugins {
 }
 
 repositories {
+    maven { url = uri(providers.gradleProperty("mavenCentralMirror").get()) }
     mavenCentral()
-    google()
 }
 
 dependencies {
     implementation(libs.ksp.symbol.api)
+}
+
+java {
+    consistentResolution {
+        useCompileClasspathVersions()
+    }
 }

@@ -70,7 +70,7 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
         if (!RareMobs.extraHighlight || ExtraHighlightMob.of(mob) == ExtraHighlightMob.RARE) return
         val player = mc.player ?: return
         val now = System.nanoTime()
-        val digPos = if (fromCocoon) null else DianaEvents.takeRecentSpadeClick(now)?.toVec3d()
+        val digPos = if (fromCocoon) null else DianaEvents.takeRareSpawnDigPosition(now)?.toVec3d()
         digs += DugMob(mob, digPos ?: player.position(), now, fromCocoon)
     }
 

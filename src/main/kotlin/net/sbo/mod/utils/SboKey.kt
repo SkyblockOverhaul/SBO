@@ -13,18 +13,18 @@ object SboKey {
         return store[Player.accountUuid()].orEmpty()
     }
 
-    fun set(key: String) {
-        store[Player.accountUuid()] = key
+    fun set(key: String): Boolean {
+        if (!store.update(Player.accountUuid(), key)) return false
         CloudSync.onSboKeySet()
+        return true
     }
 
-    fun clear() {
-        store[Player.accountUuid()] = null
-    }
+    fun clear(): Boolean = store.update(Player.accountUuid(), null)
 
     private fun migrateLegacy() {
         if (sboData.sboKey.isBlank()) return
-        if (store[Player.accountUuid()] == null) store[Player.accountUuid()] = sboData.sboKey
+        val uuid = Player.accountUuid()
+        if (store[uuid] == null && !store.update(uuid, sboData.sboKey)) return
         sboData.sboKey = ""
         sboData.save()
     }

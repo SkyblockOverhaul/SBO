@@ -1,9 +1,12 @@
 package net.sbo.mod.diana.burrows
 
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
+import net.sbo.mod.diana.guesses.PreciseGuessBurrow
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
+import net.sbo.mod.overlays.Chains
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.utils.Player
@@ -12,6 +15,8 @@ import net.sbo.mod.utils.events.DianaEvents
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.diana.BurrowDugEvent
+import net.sbo.mod.utils.events.impl.game.DisconnectEvent
+import net.sbo.mod.utils.events.impl.game.GameCloseEvent
 import net.sbo.mod.utils.events.impl.packets.ParticleReceiveEvent
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
@@ -23,51 +28,29 @@ import java.util.concurrent.TimeUnit
 import net.minecraft.core.particles.ParticleTypes as MCParticleTypes
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 
 @SboModule
 object BurrowDetector {
     private val deathMessageRegex = Regex("""^§c ☠ §7You .+$""")
+    internal val burrowResetPattern = Pattern.compile("""^Poof! You have cleared your griffin burrows!$""")
 
     internal val burrows = mutableMapOf<String, Burrow>()
     private val internalStateWaypoints = mutableMapOf<String, Waypoint>()
-    private var lastDugOutBurrowPos: SboVec = SboVec.ZERO
+    private data class MobDig(val block: SboVec, val target: ChainTracker.Step?)
+    private var pendingMobDig: MobDig? = null
 
     private val RECENTLY_REMOVED_DURATION_NS = TimeUnit.SECONDS.toNanos(1)
     private val recentlyRemoved = mutableMapOf<String, Long>()
 
-    private val CHAIN_DURATION_NS = TimeUnit.MINUTES.toNanos(30L)
-
-    private val chainExpirations = ArrayDeque<Long>()
+    internal val startedChains = StartedChainTracker(detailedWarnings = { Debug.startedChainDiagnostics }) { SBO.logger.warn(it) }
 
     var pendingUseSpadeTitle: String? = null
     private var useSpadeReason = ""
 
-    val chains: Int
-        get() {
-            purgeExpiredChains()
-            return chainExpirations.size
-        }
-
-    private fun purgeExpiredChains() {
-        val now = System.nanoTime()
-
-        while (chainExpirations.isNotEmpty() && chainExpirations.first() <= now) {
-            chainExpirations.removeFirst()
-        }
-    }
-
-    internal fun chainExpirations(): List<Long> {
-        purgeExpiredChains()
-        return chainExpirations.toList()
-    }
-
-    internal fun restoreChains(expirations: List<Long>) {
-        chainExpirations.addAll(expirations)
-    }
-
-    internal fun restoreBurrow(burrow: Burrow) {
-        burrows[blockKey(burrow.pos)] = burrow
-    }
+    // The optimizer rechecks proximity itself when a failed use brings the spot back.
+    val restorableSpadeTitle: String?
+        get() = if (useSpadeReason == "spot") null else pendingUseSpadeTitle
 
     private fun markRecentlyRemoved(pos: SboVec) {
         val key = blockKey(pos)
@@ -90,20 +73,12 @@ object BurrowDetector {
     }
 
     fun init() {
+        Register.command("sborecoverchains") { DianaChainPersistence.recover() }
         Register.command("sboclearburrows", "sbocb") {
             WaypointManager.removeAllOfType("world")
-            WaypointManager.removeAllOfType("guess")
-            WaypointManager.removeAllOfType("arrow")
-            WaypointManager.removeAllOfType("subGuess")
             WaypointManager.removeAllOfType("rareMob")
-            WaypointManager.removeAllOfType("burrow")
             WaypointManager.removeAllOfType("debug")
-            burrows.clear()
-            recentlyRemoved.clear()
-            ArrowGuessBurrow.allGuesses.clear()
-            chainExpirations.clear()
-            ChainTracker.clear()
-            SpadeGuessOptimizer.reset()
+            clearAndSaveChains()
             Chat.chat("§6[SBO] §4Burrow Waypoints Cleared!")
         }
 
@@ -147,21 +122,35 @@ object BurrowDetector {
             }
         }
 
+        Register.onChatMessageCancelable(burrowResetPattern, noFormatting = true) { _, _ ->
+            if (World.isInHub()) {
+                onBurrowsReset()
+                ExpiredChains.clear()
+                Chains.onBurrowsReset()
+            }
+            true
+        }
+
         Register.onChatMessage(deathMessageRegex) { _, _ ->
             if (!World.isInHub()) return@onChatMessage
             RareMobKillTime.clearTimers()
-            refreshBurrows(deathOriginating = true, expectedTimesDug = 1)
+            onMobBurrowDeath()
         }
 
         // A handler, not a listener: listeners never see messages the Diana message hider hides, like this one
-        Register.onChatMessageCancelable(Pattern.compile("""^§eYou finished the Griffin burrow chain!.*$""")) { _, _ ->
-            // BurrowDugEvent only triggers when you get the "You dug out a Griffin Burrow!" message.
-            // The chain finished message does not trigger it.
-            chainFinish()
+        Register.onChatMessageCancelable(
+            Pattern.compile("""^${DianaEvents.CHAIN_FINISH_PREFIX}(?:.*?\((\d+)/\1\)\s*|.*)$""")
+        ) { _, match ->
+            val now = System.nanoTime()
+            pendingMobDig = null
+            val total = match.group(1)?.toIntOrNull()
+            val block = DianaEvents.confirmedDigBlock(now)
+            startedChains.onFinish(total, block, now)
+            // A new chain starts somewhere, even where you've already looked.
+            SpadeGuessOptimizer.reset(chainFinished = true)
 
-            // We need to update lastDugOutBurrowPos manually here since BurrowDugEvent does not set it since it is not triggered.
-            lastDugOutBurrowPos = DianaEvents.lastWaypointClicked ?: SboVec.ZERO
-            refreshBurrows(deathOriginating = false, expectedTimesDug = 2)
+            refreshBurrows(expectedTimesDug = 2)
+            ChainTracker.onFinish(total, block)
 
             val anyClose = WaypointManager.getAllGuessesAndBurrows().any { it.distanceToPlayer < Burrows.chainEndTitleDistance }
             if (Burrows.showTitleWhenChainEnds && !anyClose) requestSpade("chain")
@@ -173,28 +162,75 @@ object BurrowDetector {
             // BurrowDugEvent only triggers when you get the "You dug out a Griffin Burrow!" message.
             // Mob spawns, feather drops, and Myth the Fish use different chat messages.
 
-            // We need to update lastDugOutBurrowPos manually here since BurrowDugEvent does not set it since it is not triggered.
-            lastDugOutBurrowPos = DianaEvents.lastWaypointClicked ?: SboVec.ZERO
-            refreshBurrows(
-                deathOriginating = false,
-                expectedTimesDug = 1,
-                burrowType = parseTypeFromChatMsg(message.string)
-            )
+            val block = DianaEvents.confirmedDigBlock(System.nanoTime())
+            val type = parseTypeFromChatMsg(message.string)
+            DianaChainPersistence.pending?.record(PendingChains.Kind.FIRST_HIT, block, type = type)
+            pendingMobDig = block?.takeIf { type == "Mob" }?.let {
+                MobDig(it, ChainTracker.failureTarget(it))
+            }
+            refreshBurrows(expectedTimesDug = 1, burrowType = type)
             true
         }
 
         Register.onTick {
             updateInternalStateWaypoints()
-
-            pendingUseSpadeTitle?.let {
-                if (!canShowUseSpade()) {
-                    pendingUseSpadeTitle = null
-                    return@let
-                }
-                Chat.showTitle(it, "", 0, 1, 0)
-            }
+            refreshUseSpadeTitle()
         }
+        Register.onTick(20) { DianaChainPersistence.save() }
     }
+
+    @SboEvent
+    fun onDisconnect(event: DisconnectEvent) {
+        event.mc.execute { DianaChainPersistence.disconnect() }
+    }
+
+    @SboEvent
+    fun onGameClose(event: GameCloseEvent) {
+        DianaChainPersistence.save()
+    }
+
+    @SboEvent
+    fun onWorldChange(event: WorldChangeEvent) {
+        pendingMobDig = null
+    }
+
+    /** Unlike a local waypoint clear, Diana replaces every burrow and releases the spade from its chain. */
+    internal fun onBurrowsReset() {
+        clearAndSaveChains()
+        SpadeGuessOptimizer.resumeNearest()
+        BurrowParticleClock.onBurrowsReset()
+        BurrowMap.forgetAll()
+        TravelTime.cancelTrip()
+    }
+
+    private fun clearAndSaveChains() {
+        DianaChainPersistence.pending?.clear()
+        clearChainState()
+        DianaChainPersistence.save()
+    }
+
+    internal fun clearChainState() {
+        pendingMobDig = null
+        WaypointManager.clearBurrowWaypoints()
+        internalStateWaypoints.values.forEach(WaypointManager::removeWaypoint)
+        internalStateWaypoints.clear()
+        burrows.clear()
+        recentlyRemoved.clear()
+        DianaEvents.clearDigClick()
+        pendingUseSpadeTitle = null
+        ArrowGuessBurrow.clearChainGuesses()
+        PreciseGuessBurrow.reset()
+        startedChains.clear()
+        ChainTracker.clear()
+        SpadeGuessOptimizer.reset()
+    }
+
+    internal fun restoreBurrow(waypoint: Waypoint, confirmedByParticles: Boolean) {
+        burrows[blockKey(waypoint.pos)] = Burrow(waypoint.pos, fromParticles = confirmedByParticles,
+            type = waypoint.text.takeUnless { it == "Guess" }, waypoint = waypoint)
+    }
+
+    internal fun isParticleConfirmed(pos: SboVec): Boolean = burrows[blockKey(pos)]?.fromParticles == true
 
     private fun updateInternalStateWaypoints() {
         if (!Debug.showInternalStateWaypoints || burrows.isEmpty() && ArrowGuessBurrow.allGuesses.isEmpty()) {
@@ -251,32 +287,6 @@ object BurrowDetector {
         return "${block.x.toInt()} ${block.y.toInt()} ${block.z.toInt()}"
     }
 
-    private fun chainFinish() {
-        purgeExpiredChains()
-        // A new chain starts somewhere, even where you've already looked
-        SpadeGuessOptimizer.reset(chainFinished = true)
-
-        if (chainExpirations.isNotEmpty()) {
-            chainExpirations.removeFirst()
-        }
-    }
-
-    private fun chainStart() {
-        purgeExpiredChains()
-        chainExpirations.addLast(System.nanoTime() + CHAIN_DURATION_NS)
-    }
-
-    private fun refreshChainTimer() {
-        purgeExpiredChains()
-
-        if (chainExpirations.isEmpty()) {
-            return
-        }
-
-        chainExpirations.removeFirst()
-        chainExpirations.addLast(System.nanoTime() + CHAIN_DURATION_NS)
-    }
-
     private fun parseTypeFromChatMsg(message: String): String {
         if ("Griffin Feather" in message || " coins!" in message || "Mythos Fragment" in message || "Braided Griffin Feather" in message || "Myth the Fish" in message) {
             return "Treasure"
@@ -287,6 +297,15 @@ object BurrowDetector {
 
     private fun canShowUseSpade() = Burrows.spadeGuess && DianaState.hasSpade && World.isInHub()
 
+    private fun refreshUseSpadeTitle() {
+        val title = pendingUseSpadeTitle ?: return
+        if (canShowUseSpade()) {
+            Chat.showTitle(title, "", 0, 1, 0)
+        } else {
+            pendingUseSpadeTitle = null
+        }
+    }
+
     fun requestSpade(reason: String) {
         if (!canShowUseSpade()) return
 
@@ -294,6 +313,7 @@ object BurrowDetector {
 
         pendingUseSpadeTitle = "§${color}Use Spade!"
         useSpadeReason = reason
+        refreshUseSpadeTitle()
         val message = if (reason == "expired") "The spade pointed at an expired chain, use it again!" else "Use spade!"
         Chat.chat("§6[SBO] §${color}$message", true)
     }
@@ -313,21 +333,22 @@ object BurrowDetector {
 
     @SboEvent
     fun onBurrowDug(event: BurrowDugEvent) {
-        ChainTracker.onBurrowDug(event.currentBurrow, event.maxBurrow, DianaEvents.lastBlockClicked)
-        when {
-            event.currentBurrow == 1 -> chainStart()
-
-            event.currentBurrow != event.maxBurrow -> refreshChainTimer()
-
-            // last burrow: do nothing
-            // chainFinish() is already handled by chat
+        if (event.fromChainFinish) return // The announcement handler processes the finish and the waypoint.
+        pendingMobDig = null
+        val now = System.nanoTime()
+        val block = DianaEvents.confirmedDigBlock(now)
+        startedChains.onDig(event.currentBurrow, event.maxBurrow, block, now)
+        if (event.currentBurrow > 1 && block != null) {
+            ExpiredChains.onBurrowDug(event.currentBurrow, event.maxBurrow, block)
         }
+        val previous = ChainTracker.onBurrowDug(event.currentBurrow, event.maxBurrow, block, now)
         // Until the chain is finished the spade points at its next burrow
         if (event.currentBurrow != event.maxBurrow) SpadeGuessOptimizer.onChainDig()
 
-        if (!Burrows.closeBurrowDetection) return
-        lastDugOutBurrowPos = DianaEvents.lastWaypointClicked ?: SboVec.ZERO
-        refreshBurrows(deathOriginating = false, expectedTimesDug = 2)
+        if (Burrows.closeBurrowDetection) {
+            refreshBurrows(expectedTimesDug = 2)
+        }
+        previous?.let(ChainTracker::retire)
     }
 
     /**
@@ -368,11 +389,10 @@ object BurrowDetector {
             return
         }
 
-        burrowDetect(packet)
+        burrowDetect(packet, event.burrowParticleType() ?: return)
     }
 
-    private fun burrowDetect(packet: ClientboundLevelParticlesPacket) {
-        val particleType = ParticleTypes.getParticleType(packet) ?: return
+    private fun burrowDetect(packet: ClientboundLevelParticlesPacket, particleType: String) {
         val pos = SboVec(packet.x, packet.y, packet.z).roundLocationToBlock().down()
         val posString = blockKey(pos)
 
@@ -412,6 +432,7 @@ object BurrowDetector {
         }
 
         val waypoint = Waypoint("Guess", burrow.pos.x, burrow.pos.y, burrow.pos.z, type = "burrow")
+        ChainTracker.ownerAt(burrow.pos)?.let { waypoint.dianaChainIds = setOf(it) }
         burrow.waypoint = waypoint
         WaypointManager.addWaypoint(waypoint, playSound = false)
     }
@@ -425,6 +446,12 @@ object BurrowDetector {
         if (!Burrows.closeBurrowDetection) return
 
         val posString = blockKey(pos)
+        val owner = if (type == "Start") null else ChainTracker.ownerAt(pos)
+        val replacedObservationDeadline = if (type == "Start" || owner != null) null else {
+            listOf("arrow", "subGuess", "guess").mapNotNull { waypointType ->
+                WaypointManager.getWaypointAt(pos, waypointType)?.observationDeadline()
+            }.minOrNull()
+        }
         val burrow = burrows.getOrPut(posString) {
             Burrow(pos)
         }
@@ -450,11 +477,16 @@ object BurrowDetector {
         val existingBurrowWaypoint = WaypointManager.getWaypointAt(pos, "burrow")
         if (existingBurrowWaypoint != null) {
             val wasUnknownType = existingBurrowWaypoint.text == "Guess"
+            if (wasUnknownType || existingBurrowWaypoint.timesDug != existingTimesDug) {
+                WaypointManager.markWaypointsChanged()
+            }
             if (wasUnknownType) {
                 existingBurrowWaypoint.text = type
                 burrow.type = type
             }
             existingBurrowWaypoint.timesDug = existingTimesDug
+            if (type == "Start") existingBurrowWaypoint.dianaChainIds = emptySet()
+            else if (owner != null) existingBurrowWaypoint.dianaChainIds = setOf(owner)
             burrow.waypoint = existingBurrowWaypoint
             if (wasUnknownType && source == "particle") {
                 WaypointManager.playBurrowFoundSound()
@@ -469,13 +501,41 @@ object BurrowDetector {
         )
 
         waypoint.timesDug = existingTimesDug
+        if (owner != null) waypoint.dianaChainIds = setOf(owner)
+        waypoint.dianaObservationDeadline = replacedObservationDeadline
 
         burrow.waypoint = waypoint
         WaypointManager.addWaypoint(waypoint, source == "particle")
     }
 
-    private fun refreshBurrows(deathOriginating: Boolean, expectedTimesDug: Int, burrowType: String? = null) {
-        val pos = lastDugOutBurrowPos
+    internal fun clearPendingMob() {
+        pendingMobDig = null
+    }
+
+    internal fun restorePendingMob(block: SboVec, now: Long) {
+        pendingMobDig = MobDig(block, ChainTracker.failureTarget(block, now))
+    }
+
+    private fun onMobBurrowDeath() {
+        val dig = pendingMobDig ?: return
+        pendingMobDig = null
+        DianaChainPersistence.pending?.record(PendingChains.Kind.FAILURE, dig.block)
+        val target = dig.target
+        if (target != null) {
+            ChainTracker.onFailure(target)
+            startedChains.onFailure(dig.block, candidates = target.positions)
+        }
+        val waypoint = WaypointManager.getWaypointAt(dig.block, "burrow")
+        if (waypoint?.text == "Mob" && waypoint.dianaChainIds.isEmpty()) {
+            removeFromInternalState(dig.block)
+            WaypointManager.removeWaypoint(waypoint)
+        }
+        if (waypoint == null || waypoint.dianaChainIds.isEmpty()) markRecentlyRemoved(dig.block)
+        SpadeGuessOptimizer.reset(chainFinished = true)
+    }
+
+    private fun refreshBurrows(expectedTimesDug: Int, burrowType: String? = null) {
+        val pos = DianaEvents.lastWaypointClicked ?: SboVec.ZERO
 
         val knownWaypoint = WaypointManager.getWaypointAt(pos, "burrow")
 
@@ -494,13 +554,9 @@ object BurrowDetector {
         }
 
         if (null != dugWaypoint) {
+            val previousTimesDug = dugWaypoint.timesDug
             val startBurrow = dugWaypoint.text == "Start"
-            val mobBurrow = dugWaypoint.text == "Mob" || burrowType == "Mob"
-
-            // Count if not death originating and not start burrow (will still count if was a guess and not known burrow)
-            val shouldCount = !deathOriginating && !startBurrow
-
-            if (shouldCount) {
+            if (!startBurrow) {
                 dugWaypoint.timesDug++
             }
 
@@ -508,20 +564,9 @@ object BurrowDetector {
                 // Fix up the times dug from chat message in case it ever desyncs
                 dugWaypoint.timesDug = expectedTimesDug
             }
+            if (dugWaypoint.timesDug != previousTimesDug) WaypointManager.markWaypointsChanged()
 
-            // Remove if:
-            // 1. Not death originating (was called from BurrowDugEvent) and the burrow type is Start (Start burrows only need to be dug once)
-            // 2. Not death originating (was called from BurrowDugEvent) and times dug is 2 or more (Treasure/Mob burrow that was fully dug out)
-            // 3. Death originating (was called after self player dies) and last dug burrows times dug is 1 or more, and it was a Mob burrow (A mob burrow was dug once and the player died to the mob)
-            val death = deathOriginating && dugWaypoint.timesDug >= 1 && mobBurrow
-            val removalCondition = !deathOriginating && startBurrow || !deathOriginating && dugWaypoint.timesDug >= 2 || death
-
-            if (removalCondition) {
-                if (death) {
-                    chainFinish() // dying finishes (fails) a chain
-                    Chat.chat("§6[SBO] §eRemoved Mob burrow waypoint since you died.", true)
-                }
-
+            if (startBurrow || dugWaypoint.timesDug >= 2) {
                 markRecentlyRemoved(dugWaypoint.pos)
 
                 if (knownWaypoint != null) {
