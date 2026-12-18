@@ -75,7 +75,10 @@ object TravelTime {
 
     private class Surface(val minX: Int, val minZ: Int, val sizeX: Int, val sizeZ: Int, val topY: ByteArray, val treeTops: BitSet)
 
-    private val surface: Surface? by lazy { loadSurface() }
+    // JVM class initialization defers decompression until the first route and publishes the result once.
+    private object SurfaceHolder {
+        @JvmField val surface = loadSurface()
+    }
 
     // The trip since the last dig: where it started, the player's position every tick since and the warp it landed on
     private var tripFrom: SboVec? = null
@@ -109,10 +112,10 @@ object TravelTime {
     fun flySeconds(from: SboVec, to: SboVec): Double = defaultFlySeconds(from, to) * DataManager.sboData.travelFlyScale
 
     /** How long getting to the burrow at [to] takes with the fastest warp, [Double.MAX_VALUE] without warps. */
-    fun warpSeconds(to: SboVec): Double = WaypointManager.allowedWarps().minOfOrNull { warpSeconds(it, to) } ?: Double.MAX_VALUE
+    fun warpSeconds(to: SboVec, warps: List<WarpPoint> = WaypointManager.allowedWarps()): Double = warps.minOfOrNull { warpSeconds(it, to) } ?: Double.MAX_VALUE
 
     /** The warp that gets from [from] to the burrow at [to] fastest if that is faster than flying, otherwise null. */
-    fun fasterWarp(from: SboVec, to: SboVec): String? {
+    fun fasterWarp(from: SboVec, to: SboVec): WarpPoint? {
         var fastest: WarpPoint? = null
         var fastestSeconds = flySeconds(from, to)
         for (warp in WaypointManager.allowedWarps()) {
@@ -124,15 +127,13 @@ object TravelTime {
                 fastestSeconds = seconds
             }
         }
-        return fastest?.let(::nameOf)
+        return fastest
     }
 
-    private fun warpSeconds(warp: WarpPoint, to: SboVec): Double = warpCost(nameOf(warp)) + flySeconds(warp.pos, to)
+    private fun warpSeconds(warp: WarpPoint, to: SboVec): Double = warpCost(warp.commandName) + flySeconds(warp.pos, to)
 
     private fun warpCost(name: String): Double =
         DataManager.sboData.travelWarpSeconds[name] ?: DEFAULT_WARP_SECONDS[name] ?: OTHER_WARP_SECONDS
-
-    private fun nameOf(warp: WarpPoint): String = warp.warpType?.lowercaseName ?: "hub"
 
     /** How long flying from [from] to [to] takes at the default speed. */
     internal fun defaultFlySeconds(from: SboVec, to: SboVec): Double {
@@ -141,7 +142,7 @@ object TravelTime {
         val dz = to.z - from.z
         val blocks = hypot(dx, dz)
         val seconds = FLY_SECONDS + SECONDS_PER_BLOCK * blocks
-        val surface = surface ?: return seconds
+        val surface = SurfaceHolder.surface ?: return seconds
 
         val steps = max(2, (blocks / STEP_BLOCKS).toInt())
         var known = 0
@@ -210,7 +211,7 @@ object TravelTime {
         val data = DataManager.sboData
         val warp = landedOn?.takeIf { landedTick <= arrived }
         if (warp != null) {
-            val name = nameOf(warp)
+            val name = warp.commandName
             val cost = warpCost(name)
             data.travelWarpSeconds[name] = (cost + WARP_STEP * sign(seconds - flySeconds(warp.pos, to) - cost)).coerceIn(0.0, MAX_WARP_SECONDS)
         } else if (from.distanceToIgnoringY(to) >= MIN_LEARN_BLOCKS) {

@@ -210,12 +210,12 @@ class Waypoint(
             }
 
             this.formattedText = closest?.let {
-                "$text§7 (warp $it)$waypointDistanceText$chainStepText$timesDugText"
+                "$text§7 (warp ${it.commandName})$waypointDistanceText$chainStepText$timesDugText"
             } ?: "${this.text}$waypointDistanceText$chainStepText$timesDugText"
 
             val title = Warps.showTitleWhenWarpAvailable
             if (title && closest != null && World.isInHub() && DianaState.hasSpade) {
-                val warpName = closest.replaceFirstChar(Char::titlecase)
+                val warpName = closest.label
 
                 val text = "§" + (if (this.type == "rareMob") "d" else "b") + "Warp §e$warpName${if (Burrows.lookAlike) " §b[${distanceToPlayer.roundToInt()}m]" else distanceText}"
                 val asSubtitle = Warps.warpTitleAsSubtitle

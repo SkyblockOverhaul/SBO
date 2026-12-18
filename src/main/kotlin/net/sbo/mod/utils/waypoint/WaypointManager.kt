@@ -364,7 +364,7 @@ object WaypointManager {
         // The line and the warp text go to the guess the warp is for, after warping another one can be the nearest
         val nearestGuess = if (inHub) getBestGuess() else null
         guessWarp = nearestGuess?.let { getFinalClosestWarp(it.pos) }
-        val bestGuessWp = guessWarp?.let(::getWarpPoint)?.let { getBestGuessAt(it.pos) } ?: nearestGuess
+        val bestGuessWp = guessWarp?.let { getBestGuessAt(it.pos, preview = true) } ?: nearestGuess
 
         val rareWp = getWaypointsOfType("rareMob")
         val showSubGuesses = Burrows.showArrowSubGuesses
@@ -1003,8 +1003,6 @@ object WaypointManager {
      */
     fun getWaypointsOfType(type: String): List<Waypoint> = waypoints[type].orEmpty()
 
-    private fun getWarpPoint(name: String): WarpPoint? = hubWarps[name] ?: additionalHubWarps[name]
-
     fun getAllGuessesAndBurrows(): List<Waypoint> {
         if (waypoints.isEmpty()) return emptyList()
 
@@ -1019,22 +1017,22 @@ object WaypointManager {
     }
 
     /** The warp for the closest guess, null if going there without a warp is faster. */
-    var guessWarp: String? = null
+    var guessWarp: WarpPoint? = null
         private set
 
-    private fun getBestGuess(): Waypoint? = getBestGuessAt(Player.getLastPosition())
+    private fun getBestGuess(): Waypoint? = getBestGuessAt(Player.getLastPosition(), preview = false)
 
-    private fun getBestGuessAt(pos: SboVec): Waypoint? {
+    private fun getBestGuessAt(pos: SboVec, preview: Boolean): Waypoint? {
         // A place to use the spade comes before any burrow
         SpadeGuessOptimizer.shownSpot()?.let { return it }
-        // Nor a burrow while the place is gone for a spade use there, the next place comes once its guess settled
+        // Keep routing paused while the optimizer waits for a guess or times out after a spade use at its spot.
         if (SpadeGuessOptimizer.hidesBurrows()) return null
 
         val all = getAllGuessesAndBurrows()
         if (all.isEmpty()) return null
 
         val targets = all.filter { !it.hidden }
-        if (Warps.groupNearbyBurrows || Warps.chainEndsLast) return BurrowRoute.first(pos, targets)
+        if (Warps.groupNearbyBurrows || Warps.chainEndsLast) return BurrowRoute.first(pos, targets, preview)
         val ignoreYLevel = Warps.ignoreYLevel
         return targets.minByOrNull { if (ignoreYLevel) it.pos.distanceToIgnoringY(pos) else it.pos.distanceTo(pos) }
     }
@@ -1046,9 +1044,9 @@ object WaypointManager {
      * Gets the closest warp point to a given position.
      * @param pos The position to find the closest warp to.
      * @param playerPos The player's position to warp from.
-     * @return The name of the closest warp, or null if no warps are available.
+     * @return The closest warp point, or null if no warps are available.
      */
-    private fun getClosestWarp(pos: SboVec, playerPos: SboVec): String? {
+    private fun getClosestWarp(pos: SboVec, playerPos: SboVec): WarpPoint? {
         if (BurrowDetector.pendingUseSpadeTitle != null) {
             // Prevent warping before using spade.
             return null
@@ -1061,12 +1059,10 @@ object WaypointManager {
             return if (Warps.dontWarpIfBurrowClose && playerDistance <= 60) null else TravelTime.fasterWarp(playerPos, pos)
         }
 
-        var closestWarp: String? = null
         var closestWarpPoint: WarpPoint? = null
         var closestDistance = Double.MAX_VALUE
         var closestPriority = Int.MAX_VALUE
 
-        var secondClosestWarp: String? = null
         var secondClosestWarpPoint: WarpPoint? = null
         var secondClosestDistance = Double.MAX_VALUE
         var secondClosestPriority = Int.MAX_VALUE
@@ -1086,17 +1082,14 @@ object WaypointManager {
             }
 
             if (isBetter(distance, hubPriority, closestDistance, closestPriority)) {
-                secondClosestWarp = closestWarp
                 secondClosestWarpPoint = closestWarpPoint
                 secondClosestDistance = closestDistance
                 secondClosestPriority = closestPriority
 
-                closestWarp = "hub"
                 closestWarpPoint = hubWarp
                 closestDistance = distance
                 closestPriority = hubPriority
             } else if (isBetter(distance, hubPriority, secondClosestDistance, secondClosestPriority)) {
-                secondClosestWarp = "hub"
                 secondClosestWarpPoint = hubWarp
                 secondClosestDistance = distance
                 secondClosestPriority = hubPriority
@@ -1114,17 +1107,14 @@ object WaypointManager {
             }
 
             if (isBetter(distance, warp.priority, closestDistance, closestPriority)) {
-                secondClosestWarp = closestWarp
                 secondClosestWarpPoint = closestWarpPoint
                 secondClosestDistance = closestDistance
                 secondClosestPriority = closestPriority
 
-                closestWarp = warp.lowercaseName
                 closestWarpPoint = warpPoint
                 closestDistance = distance
                 closestPriority = warp.priority
             } else if (isBetter(distance, warp.priority, secondClosestDistance, secondClosestPriority)) {
-                secondClosestWarp = warp.lowercaseName
                 secondClosestWarpPoint = warpPoint
                 secondClosestDistance = distance
                 secondClosestPriority = warp.priority
@@ -1139,7 +1129,6 @@ object WaypointManager {
             preferredAgainst == closestWarpPoint?.warpType &&
             secondClosestDistance - closestDistance < Warps.badWarpDistance
         ) {
-            closestWarp = secondClosestWarp
             closestWarpPoint = secondClosestWarpPoint
             closestDistance = secondClosestDistance
         }
@@ -1166,7 +1155,7 @@ object WaypointManager {
             playerToWarpDistance > 60
 
         return if (warpIsWorthIt && targetIsFarEnough && warpIsFarEnough) {
-            closestWarp
+            closestWarpPoint
         } else {
             null
         }
@@ -1174,42 +1163,40 @@ object WaypointManager {
 
     /**
      * Gets the final closest warp point to a given target position.
-     * This method handles the case where a new warp would be suggested after warping to the current suggested warp by simulating up to four
-     * warps and picking the final warp.
+     * Simulates up to ten warps as the preferred guess changes. If a warp repeats, use the warp where the cycle began.
      * @param targetPos The target position to find the closest warp to.
-     * @return The name of the closest warp, or null if no warps are available.
+     * @return The closest warp point, or null if no warps are available.
      */
-    fun getFinalClosestWarp(targetPos: SboVec): String? {
+    fun getFinalClosestWarp(targetPos: SboVec): WarpPoint? {
         var simulatedPlayerPos = Player.getLastPosition()
         var simulatedTargetPos = targetPos
-        var lastWarp: String? = null
+        val visitedWarps = HashSet<WarpPoint>()
+        var lastWarp: WarpPoint? = null
 
         repeat(10) {
             val warp = getClosestWarp(simulatedTargetPos, simulatedPlayerPos) ?: return lastWarp
-            if (warp == lastWarp) return warp
+            if (!visitedWarps.add(warp)) return warp
 
             lastWarp = warp
-            val warpPoint = getWarpPoint(warp) ?: return warp
-            val nextGuess = getBestGuessAt(warpPoint.pos) ?: return warp
+            val nextGuess = getBestGuessAt(warp.pos, preview = true) ?: return warp
 
-            simulatedPlayerPos = warpPoint.pos
+            simulatedPlayerPos = warp.pos
             simulatedTargetPos = nextGuess.pos
         }
 
         return lastWarp
     }
 
-    fun getFinalClosestWarpToFixedTarget(targetPos: SboVec): String? {
+    fun getFinalClosestWarpToFixedTarget(targetPos: SboVec): WarpPoint? {
         var simulatedPlayerPos = Player.getLastPosition()
-        var lastWarp: String? = null
+        var lastWarp: WarpPoint? = null
 
         repeat(10) {
             val warp = getClosestWarp(targetPos, simulatedPlayerPos) ?: return lastWarp
             if (warp == lastWarp) return warp
 
             lastWarp = warp
-            val warpPoint = getWarpPoint(warp) ?: return warp
-            simulatedPlayerPos = warpPoint.pos
+            simulatedPlayerPos = warp.pos
         }
 
         return lastWarp
@@ -1237,11 +1224,12 @@ object WaypointManager {
 
     private var tryWarp: Boolean = false
 
-    private fun executeWarpCommand(warp: String) {
+    private fun executeWarpCommand(warp: WarpPoint) {
         if (!World.isInHub() || !DianaState.hasSpade) return
-        if (warp.isNotEmpty() && !tryWarp) {
+        if (!tryWarp) {
             tryWarp = true
-            Chat.command("warp $warp")
+            Chat.chat("§6[SBO] §eWarping to §b${warp.label}", true)
+            Chat.command("warp ${warp.commandName}")
             sleep(500) {
                 tryWarp = false
             }
