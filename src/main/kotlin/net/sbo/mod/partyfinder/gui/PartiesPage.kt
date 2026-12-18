@@ -1,33 +1,33 @@
 package net.sbo.mod.partyfinder.gui
 
 import kotlinx.serialization.json.JsonNull
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.checkbox
-import net.sbo.guilib.core.dsl.chips
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.collapse
-import net.sbo.guilib.core.dsl.contextMenu
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h3
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.input
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.numberInput
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.playerHead
-import net.sbo.guilib.core.dsl.radioGroup
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.multiSelect
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.textarea
-import net.sbo.guilib.core.dsl.tooltip
-import net.sbo.guilib.core.dsl.useClipboard
-import net.sbo.guilib.core.dsl.useToast
-import net.sbo.guilib.core.event.KeyboardEvent
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.b
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.checkbox
+import net.sbo.weaveui.core.dsl.chips
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.collapse
+import net.sbo.weaveui.core.dsl.contextMenu
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h3
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.input
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.numberInput
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.playerHead
+import net.sbo.weaveui.core.dsl.radioGroup
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.multiSelect
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.textarea
+import net.sbo.weaveui.core.dsl.tooltip
+import net.sbo.weaveui.core.dsl.useClipboard
+import net.sbo.weaveui.core.dsl.useToast
+import net.sbo.weaveui.core.event.KeyboardEvent
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.partyfinder.BlockedPlayers
 import net.sbo.mod.partyfinder.OwnStats
@@ -50,9 +50,11 @@ import net.sbo.mod.partyfinder.gui.PartyFinderGui.message
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyListFilter
-import java.util.UUID
 import net.sbo.mod.utils.TextUtil
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 internal data class PartiesProps(
     val target: PartyTarget,
@@ -61,7 +63,8 @@ internal data class PartiesProps(
     val ownFor: (PartyTarget) -> MemberView?,
     val ownError: String?,
     val reload: Int,
-    val queuedAt: Long,
+    // The own listing, the list reloads when it changes
+    val queued: PartyView?,
     val inQueue: Boolean,
     val onEdit: () -> Unit,
     // Uuid of the player shown in the side panel
@@ -102,7 +105,7 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
     val clipboard = useClipboard()
 
     val autoRefresh = config.autoRefreshSeconds
-    useEffect(target.key, props.reload, props.queuedAt, props.joinedParties, refresh.value, autoRefresh) {
+    useEffect(target.key, props.reload, props.queued, props.joinedParties, refresh.value, autoRefresh) {
         val key = target.key
         if (loadKey.current != key) {
             parties = null
@@ -133,12 +136,13 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
         if (autoRefresh > 0) setInterval(autoRefresh * 1000L) { load() }
     }
 
-    val lastManual = useRef(0L)
+    val lastManualNanos = useRef<Long?>(null)
     fun refreshNow() {
-        val now = System.currentTimeMillis()
+        val now = System.nanoTime()
         // The server only allows a limited number of list requests, so spamming F5 shouldn't use them all up
-        if (loading || now - lastManual.current < 2_000) return
-        lastManual.current = now
+        val lastManual = lastManualNanos.current
+        if (loading || lastManual != null && now - lastManual < TimeUnit.SECONDS.toNanos(2)) return
+        lastManualNanos.current = now
         manual.current = true
         refresh.update { it + 1 }
     }
@@ -170,20 +174,20 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
     val ownStatsRefresh = useState(0)
     val ownLoading = useRef(emptySet<String>())
     // Stats that failed to load are retried after 2 minutes
-    val ownFailed = useRef(emptyMap<String, Long>())
+    val ownFailedNanos = useRef(emptyMap<String, Long>())
     fun meFor(party: PartyView, partyTarget: PartyTarget): MemberView? =
         if (OwnStats.statOptions(partyTarget, party.options) == OwnStats.statOptions(partyTarget)) props.ownFor(partyTarget)
         else OwnStats.cached(partyTarget, party.options)
     useEffect(parties) {
-        val now = System.currentTimeMillis()
+        val now = System.nanoTime()
         fun keyOf(partyTarget: PartyTarget, options: Map<String, String>) = "${partyTarget.key}?$options"
         val wanted = parties.orEmpty().asSequence().mapNotNull { party ->
             val partyTarget = target.forParty(party)
             val options = OwnStats.statOptions(partyTarget, party.options)
             val key = keyOf(partyTarget, options)
-            val failedAt = ownFailed.current[key]
+            val failedAt = ownFailedNanos.current[key]
             val skip = (options == OwnStats.statOptions(partyTarget) || OwnStats.cached(partyTarget, options) != null
-                || key in ownLoading.current) || failedAt != null && now - failedAt < 2 * 60_000
+                || key in ownLoading.current) || failedAt != null && now - failedAt < TimeUnit.MINUTES.toNanos(2)
             if (skip) null else partyTarget to options
         }.distinctBy { (partyTarget, options) -> keyOf(partyTarget, options) }
         .toList()
@@ -192,7 +196,7 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
         OwnStats.getMany(wanted, onError = { partyTarget, options, _ ->
             val key = keyOf(partyTarget, options)
             ownLoading.current = ownLoading.current - key
-            ownFailed.current += key to System.currentTimeMillis()
+            ownFailedNanos.current += key to System.nanoTime()
         }) { partyTarget, options, _ ->
             ownLoading.current = ownLoading.current - keyOf(partyTarget, options)
             ownVersion.current++
@@ -231,7 +235,7 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
         val count = filter.dialogCount()
         // Looks like the quick filter chips next to it
         div(
-            className = classNames("guilib-chip", "pf-filter-button", "selected" to (count > 0)),
+            className = classNames("weaveui-chip", "pf-filter-button", "selected" to (count > 0)),
             title = "More filters and sorting",
             onClick = { filtersOpen = true }
         ) {
@@ -251,7 +255,7 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
         }
         if (hidden.isNotEmpty()) {
             // Looks like the filter chips in the same bar
-            div(className = "guilib-chip", title = "Show the parties you hid", onClick = { hidden = emptySet() }) {
+            div(className = "weaveui-chip", title = "Show the parties you hid", onClick = { hidden = emptySet() }) {
                 +"Show ${hidden.size} hidden"
             }
         }
@@ -271,7 +275,7 @@ internal val PartiesPage = component<PartiesProps>("PartiesPage") { props ->
     }
     target.info?.let { div(className = "pf-hint") { +it } }
 
-    scroll(className = "pf-list guilib-autohide") {
+    scroll(className = "pf-list weaveui-autohide") {
         when {
             parties == null && error != null -> message("Could not load the parties. $error")
             parties == null -> message("Loading parties...")
@@ -749,7 +753,7 @@ private fun NodeBuilder.joinButton(full: Boolean, rolesTaken: Boolean, problems:
     val reason = when {
         full -> "This party is full."
         rolesTaken -> "All roles are taken."
-        problems.isNotEmpty() -> "You don't meet: " + problems.joinToString("; ") { ProblemText.describe(it, target) }
+        problems.isNotEmpty() -> "You don't meet: " + problems.joinToString("; ") { ProblemText.describe(it, target, own = true) }
         else -> null
     }
     val button: NodeBuilder.() -> Unit = {
@@ -829,7 +833,7 @@ private fun NodeBuilder.memberRow(
                     tooltip(content = { statInfo(id) }, className = "pf-tip", key = id) {
                         span(className = classNames("pf-stat", "estimated" to StatView.estimated(id), "missing" to (value == null || value === JsonNull))) {
                             span(className = "pf-stat-name") { +"${StatView.label(id)} " }
-                            pieces(StatView.valuePieces(id, value))
+                            pieces(StatView.valuePieces(id, value, playtimeLeftMs = member.reported[id]?.playtimeLeftMs))
                             if (lastEvent) span(className = "pf-muted") { +" (last event)" }
                         }
                     }
@@ -839,6 +843,8 @@ private fun NodeBuilder.memberRow(
     }
 }
 
+private val undashedUuidRegex = Regex("(.{8})(.{4})(.{4})(.{4})(.{12})")
+
 // Backend uuids have no dashes
 internal fun uuidOf(id: String): Any =
-    runCatching { UUID.fromString(id.replace(Regex("(.{8})(.{4})(.{4})(.{4})(.{12})"), "$1-$2-$3-$4-$5")) }.getOrDefault(id)
+    runCatching { UUID.fromString(id.replace(undashedUuidRegex, "$1-$2-$3-$4-$5")) }.getOrDefault(id)

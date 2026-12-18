@@ -1,7 +1,7 @@
 package net.sbo.mod.utils
 
 import net.minecraft.world.entity.player.Inventory
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.math.SboVec
 import java.util.*
 

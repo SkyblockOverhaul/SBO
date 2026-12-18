@@ -7,8 +7,10 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
 import net.minecraft.world.inventory.ContainerInput
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.KeybindEntry
+import java.util.concurrent.TimeUnit
+import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.settings.categories.Keybinds
 
 /**
@@ -17,6 +19,7 @@ import net.sbo.mod.settings.categories.Keybinds
  * Slot layout and page buttons like Odin's Loadout Keybinds (https://github.com/odtheking/Odin), skipping locked
  * and not yet customized loadouts and the 200 ms click cooldown like SkyHanni's (https://github.com/hannibal002/SkyHanni).
  */
+@SboModule
 object LoadoutKeybinds {
     /** The menu's title, "(1/3) Loadouts": the current page and the page count. */
     private val TITLE = Regex("""\((\d+)/(\d+)\) Loadouts?""")
@@ -25,12 +28,12 @@ object LoadoutKeybinds {
     private val LOADOUT_SLOTS = intArrayOf(14, 15, 16, 23, 24, 25, 32, 33, 34, 41, 42, 43)
     private const val PREVIOUS_PAGE_SLOT = 17
     private const val NEXT_PAGE_SLOT = 44
-    private const val CLICK_COOLDOWN_MS = 200L
+    private val CLICK_COOLDOWN_NANOS = TimeUnit.MILLISECONDS.toNanos(200)
 
     private val LOCKED = Regex("""Loadout \d+ Locked""")
     private const val UNUSED = "You must customize this loadout"
 
-    private var lastClick = 0L
+    private var lastClickNanos: Long? = null
 
     fun init() {
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
@@ -65,9 +68,10 @@ object LoadoutKeybinds {
             }
         }
 
-        val now = System.currentTimeMillis()
-        if (now - lastClick < CLICK_COOLDOWN_MS) return true
-        lastClick = now
+        val now = System.nanoTime()
+        val lastClick = lastClickNanos
+        if (lastClick != null && now - lastClick < CLICK_COOLDOWN_NANOS) return true
+        lastClickNanos = now
 
         val player = mc.player ?: return true
         mc.gameMode?.handleContainerInput(screen.menu.containerId, slot, 0, ContainerInput.PICKUP, player)

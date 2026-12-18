@@ -40,7 +40,9 @@ data class Problem(
     val name: String = "",
     val stat: String = "",
     val have: JsonElement = JsonNull,
-    val need: JsonElement = JsonNull
+    val need: JsonElement = JsonNull,
+    /** Own burrows per hour without a value: how much more playtime the running event needs before it shows one. */
+    val playtimeLeftMs: Long? = null
 )
 
 // GET /pf/categories
@@ -116,7 +118,12 @@ data class PartyOption(
 data class OptionValue(val id: String, val label: String = id)
 
 @Serializable
-data class RoleDef(val id: String, val label: String = id)
+data class RoleDef(
+    val id: String,
+    val label: String = id,
+    /** How much one player of this role counts towards the roleWeightLimit of the subcategory, e.g. the eyes they place. */
+    val weight: Int = 0
+)
 
 @Serializable
 data class CategoryDef(
@@ -146,12 +153,19 @@ data class SubcategoryDef(
     /** Replaces the roles of the category when set. */
     val roles: List<RoleDef>? = null,
     val roleLimit: Int? = null,
+    /** The highest total weight of all roles in one party, the leader's role included. */
+    val roleWeightLimit: Int? = null,
     val maxSize: Int? = null,
     val event: String? = null,
     val open: Boolean = true,
     val opensAt: Long? = null,
     /** Parties can be created, also shortly before the event starts; null from older backends */
     val createOpen: Boolean? = null,
+    /** Open according to the SkyBlock calendar alone, so the event surely runs. open can also cover bonus time around holidays. */
+    val calendarOpen: Boolean = false,
+    val calendarOpensAt: Long? = null,
+    /** When that window ends, only set while it is open and the end is known. */
+    val calendarClosesAt: Long? = null,
     // How this kind of party works, shown above the list and the create form
     val info: String? = null
 )
@@ -209,8 +223,12 @@ data class MemberView(
     val reported: Map<String, ReportedStat> = emptyMap()
 )
 
+/**
+ * scope says which event the value is from. For the player's own burrows per hour without a value it is "waiting" and
+ * playtimeLeftMs says how much more playtime the running event needs.
+ */
 @Serializable
-data class ReportedStat(val scope: String = "")
+data class ReportedStat(val scope: String = "", val playtimeLeftMs: Long? = null)
 
 @Serializable
 data class CheckData(
@@ -234,7 +252,9 @@ data class PartyBody(
     val note: String = "",
     val reqs: Map<String, JsonElement> = emptyMap(),
     val options: Map<String, String> = emptyMap(),
-    val roles: RolesBody = RolesBody()
+    val roles: RolesBody = RolesBody(),
+    /** A failed update leaves the listing as it was. */
+    val keepOnFail: Boolean? = null
 )
 
 @Serializable
@@ -267,7 +287,17 @@ data class CheckScope(val subType: String, val options: Map<String, String>? = n
 
 /** Send either uuid or name. A uuid only works with a valid SBO key. */
 @Serializable
-data class OwnStatsBody(val uuid: String? = null, val name: String? = null, val refresh: Boolean? = null, val items: Boolean? = null)
+data class OwnStatsBody(
+    val uuid: String? = null,
+    val name: String? = null,
+    val refresh: Boolean? = null,
+    val items: Boolean? = null,
+    /** Loads this profile instead of the one the player is on, used by the profile viewer. */
+    val profileId: String? = null
+)
+
+@Serializable
+data class ProfileBody(val profileId: String)
 
 /** Send either uuids or names, at most 5 players. */
 @Serializable
@@ -276,7 +306,8 @@ data class ViewerStatsBody(
     val names: List<String>? = null,
     val refresh: Boolean? = null,
     // Only works when requesting data for one player
-    val items: Boolean? = null
+    val items: Boolean? = null,
+    val profileId: String? = null
 )
 
 @Serializable
@@ -290,6 +321,9 @@ data class PlayerStats(
     val uuid: String,
     val name: String = "",
     val profileName: String = "",
+    val profileId: String = "",
+    /** Every profile of the player, with all items. */
+    val profiles: List<ProfileEntry> = emptyList(),
     val dataAt: Long = 0,
     // seconds
     val refreshIn: Int = 0,
@@ -304,13 +338,17 @@ data class PlayerStats(
     val byOption: Map<String, Map<String, Map<String, Map<String, Map<String, JsonElement>>>>> = emptyMap(),
     val reported: Map<String, ReportedStat> = emptyMap(),
     val tracking: TrackingData? = null,
+    /** Every Hypixel API setting the player turned off, e.g. inventory, skills, banking, vault. */
+    val apisOff: List<String> = emptyList(),
+    /** API part to when its data was loaded, for parts the player turned off after SBO last saw them. */
+    val oldData: Map<String, Long> = emptyMap(),
     val stale: Boolean = false
 ) {
     /** The stats of one party target with its fields, like the member check returns them. */
     fun member(partyType: String, subType: String, options: Map<String, String> = emptyMap()): MemberView? {
         val base = stats[partyType]?.get(subType) ?: return null
         val changes = byOption[partyType]?.get(subType).orEmpty()
-        val picked = options.entries.fold(base) { acc, (field, value) -> acc + changes[field]?.get(value).orEmpty() }
+        val picked = options.entries.fold(base) { acc, [field, value] -> acc + changes[field]?.get(value).orEmpty() }
         return MemberView(uuid, name, stats = picked, reported = reported)
     }
 }
@@ -321,6 +359,10 @@ data class Networth(val total: Double = 0.0, val unsoulbound: Double = 0.0, val 
 
 @Serializable
 data class LevelAndXp(val level: Int = 0, val xp: Double = 0.0)
+
+/** One profile of a player. The game mode is normal, ironman, Stranded or bingo, null when the server does not know it. */
+@Serializable
+data class ProfileEntry(val id: String, val name: String, val gameMode: String? = null)
 
 /** What the profile viewer shows. Coins are null when the API is off. */
 @Serializable
@@ -359,7 +401,15 @@ data class TrackingSource(
 )
 
 @Serializable
-data class StatsReportBody(val bph: BphReport)
+internal data class StatsReportBody(
+    val bph: BphReport,
+    /**
+     * Why the report was sent: "start" shortly after the game started, "scheduled" for the regular one, "hour" once a
+     * profile has the playtime for a value, "leave" when the player leaves SkyBlock, "close" when the game closes and
+     * "private" when the player stopped sharing.
+     */
+    val trigger: String,
+)
 
 @Serializable
 data class RulesData(val intro: String = "", val rules: List<Rule> = emptyList(), val outro: String = "")
@@ -385,17 +435,48 @@ enum class ReportReason(val id: String, val label: String) {
     }
 }
 
-/** Running totals of the Diana mayor tracker. */
+/** The event record of the current mayor term, see EventRecord. [burrows] and [playtimeMs] add up its profiles. */
 @Serializable
-data class BphReport(
+internal data class BphReport(
     val burrows: Long,
     val playtimeMs: Long,
     val mayorYear: Int,
-    /** Goes up with every reset and restore of the tracker. */
-    val resetCount: Int,
-    /** Another mod hooks into the Diana tracker. */
+    /** Another mod hooks into the Diana tracker or the event record. */
     val modified: Boolean,
-    /** The tracker file was changed outside of SBO. */
-    val edited: Boolean,
-    val mods: List<String> = emptyList()
+    val mods: List<String> = emptyList(),
+    /** Each SkyBlock profile's counts from the event record. */
+    val eventRecord: List<BphRecordProfile> = emptyList(),
+    /** False when the player stopped sharing, the report carries no burrows or playtime then. */
+    val share: Boolean? = null,
 )
+
+/** One SkyBlock profile's counts of the event record for the current mayor term. */
+@Serializable
+internal data class BphRecordProfile(
+    val id: String,
+    val name: String? = null,
+    val burrows: Long,
+    val playtimeMs: Long,
+    /** The burrows by the rarity of the summoned Griffin. */
+    val griffin: Map<String, Long>? = null,
+    /** The burrows that spawned a mob, by the rarity of the summoned Griffin. */
+    val mobs: Map<String, Long>? = null,
+)
+
+/** The answer to a report, empty from servers that say nothing more. */
+@Serializable
+internal data class StatsReportAnswer(
+    /** Report again after this many seconds instead of the normal pace, null for the normal pace. */
+    val nextReportSeconds: Int? = null,
+    /** Per profile id: the playtime still missing until the party finder shows a value, missing once it shows one. */
+    val showsAfterMs: Map<String, Long> = emptyMap(),
+    /** What the party finder shows for the profile the player is on, null for nothing. */
+    val partyFinderBph: Int? = null,
+)
+
+/** The server's copy of the event record of the key's account for the current mayor term. */
+@Serializable
+internal data class EventRecordData(val mayorYear: Int = 0, val profiles: List<EventRecordCopy> = emptyList())
+
+@Serializable
+internal data class EventRecordCopy(val id: String, val burrows: Long = 0, val playtimeMs: Long = 0)

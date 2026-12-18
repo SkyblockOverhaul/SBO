@@ -1,24 +1,26 @@
 package net.sbo.mod.overlays
 
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.overlay.Overlay
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import java.util.*
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.Tools
 
+@SboModule
 object Legion {
     private var legionCount: Int = 0
     val overlay: Overlay = Overlay("legionOverlay", 10.0f, 10.0f)
     private val overlayText: OverlayTextLine = OverlayTextLine("")
 
-    fun init () {
+    fun init() {
         overlay.init()
-        overlay.setCondition { General.legionOverlay }
+        overlay.setCondition { Tools.legionOverlay }
         overlay.addLine(overlayText)
         Register.onTick(20) {
-            if (!General.legionOverlay || !World.isInSkyblock()) return@onTick
+            if (!Tools.legionOverlay || !World.isInSkyblock()) return@onTick
             val player = mc.player ?: return@onTick
             val world = mc.level ?: return@onTick
             val nearbyPlayers = world.players()

@@ -1,0 +1,419 @@
+{
+  "credit": {
+    "guide": "Diana Guide",
+    "author": "worldcraft_uwu",
+    "support": "Taz",
+    "url": "https://docs.google.com/document/d/1jDJSf15ULRwhiwHskECcqTa4DrEmPMHTMFk9kScxJ78/view",
+    "discord": "https://discord.gg/QvM6b9jsJD",
+    "questions": "Questions or changes to the guide: DM worldcraft_uwu on Discord or ask in #diana-guide-questions on the"
+  },
+  "path": {
+    "steps": [
+      {
+        "title": "Start setup",
+        "details": [
+          { "text": "Get the Mythos equipment: necklace, cloak, belt and bracelet. It doubles its stats in the Hub during Diana's Mythological Ritual.", "slots": ["necklace", "belt", "bracelet"] },
+          { "text": "Wear a Crown of Greed as your helmet until you can afford a Crown of Avarice.", "items": ["CROWN_OF_GREED", "CROWN_OF_AVARICE"] },
+          { "text": "Build your accessory bag up to about 1500 Accessory Power.", "magicalPower": 1500 },
+          { "text": "Get a Griffin pet and swap to it with a Four-Eyed Fish on dig and on kill. The setup is in Pet Rules.", "slots": ["petDig"] },
+          { "text": "Get a Daedalus Blade. Its Magic Find grows with your Mythological Bestiary tiers.", "slots": ["weapon"] },
+          { "text": "Upgrade your spade to Deific and reforge it Erudite. Every upgrade adds 2 burrows per chain, up to 10.", "slots": ["spade"], "reforge": ["spade"] }
+        ]
+      },
+      {
+        "title": "Crown of Avarice",
+        "details": [
+          { "text": "Swap the Crown of Greed for a plain Crown of Avarice and keep it on while you kill. It levels from the coins you collect.", "slots": ["helmet"] },
+          { "text": "Put Ultimate Wise V on your Aspect of the Void so teleporting costs less mana.", "enchant": "travel:ultimate_wise:5" },
+          { "text": "Apply a Sapphire Power Scroll to your spade.", "scroll": ["spade"] },
+          { "text": "A plain levelling crown beats a 1b crown for profit: the Scavenger coins from rare mobs are worth more than the 1 to 2 Magic Find a 1b crown adds." },
+          { "text": "When a crown reaches 1b, sell it and level a new plain one. Keep one 1b crown for yourself for other content." }
+        ]
+      },
+      {
+        "title": "Infernal Crimson and Fleece",
+        "details": [
+          { "text": "Get the Infernal Crimson chestplate, leggings and boots. Even at 0 stars they deal about 15 to 20% more damage than Mythos.", "slots": ["chestplate", "leggings", "boots"] },
+          { "text": "Swap the Mythos cloak for the Golden Fleece: +5 Magic Find on Mythological mobs and +15 Tracking.", "slots": ["cloak"] },
+          { "text": "Get a second Mythic Griffin with a Hephaestus Relic and swap to it when you enter combat. The setup is in Pet Rules.", "slots": ["petCombat"] },
+          { "text": "Reach 1800 Accessory Power.", "magicalPower": 1800 },
+          { "text": "Reforge your armor Ancient and recombobulate every piece.", "reforge": ["helmet", "chestplate", "leggings", "boots"], "recomb": ["helmet", "chestplate", "leggings", "boots"] },
+          { "text": "Reforge your Mythos belt Bloodshot.", "reforge": ["belt"] },
+          { "text": "Reforge your necklace, cloak and bracelet Strengthened or Menacing to balance your Strength and Crit Damage.", "reforge": ["necklace", "cloak", "bracelet"] },
+          { "text": "Recombobulate all four equipment pieces.", "recomb": ["necklace", "cloak", "belt", "bracelet"] },
+          { "text": "Recombobulate your Daedalus Blade.", "recomb": ["weapon"] },
+          { "text": "Frag your Daedalus Blade. Per Mythological Bestiary tier it doubles the Magic Find and gives 50% more Damage.", "fragged": ["weapon"] }
+        ]
+      },
+      {
+        "title": "Minmax",
+        "details": [
+          { "text": "Star your armor and keep raising your Accessory Power." },
+          { "text": "Put Looting VII on your Daedalus Blade for +25 Magic Find.", "enchant": "weapon:looting:7" },
+          { "text": "Max the damage enchants on your Daedalus Blade: every enchant shown on it in the Loadout.", "enchants": ["weapon"] },
+          { "text": "Put The One V on your Mythos necklace. It is expensive, so it only matters for the max setup.", "enchant": "necklace:ultimate_the_one:5" },
+          { "text": "Max every attribute in the Attributes tab: the Must ones first, then Should, then Can.", "attributes": "all" },
+          { "text": "Get every Magic Find source in the Magic Find tab, then the Tracking ones, cheapest per point first. The step is done when all items, enchants, attributes and Magic Find sources are there.", "magicFind": true }
+        ]
+      }
+    ],
+    "goal": "Minotaurs in 2 hits, Minos Champions in 3"
+  },
+  "slots": [
+    {
+      "key": "helmet", "group": "Armor", "type": "Helmet", "name": "Crown of Avarice", "rarity": "legendary", "reforge": "Ancient", "recomb": true,
+      "ids": ["CROWN_OF_AVARICE", "CROWN_OF_AVARICE_CELEBRATION"], "icon": "CROWN_OF_AVARICE", "loreMagicFind": true,
+      "gains": ["+9 to 10 MF"],
+      "why": "Keep a plain, levelling crown. Scavenger coins from rare mobs beat the 1 to 2 MF a 1b crown adds.",
+      "enchants": [
+        { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
+        { "id": "growth", "name": "Growth", "level": 7 },
+        { "id": "protection", "name": "Protection", "level": 7 },
+        { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
+        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 }
+      ]
+    },
+    {
+      "key": "chestplate", "group": "Armor", "type": "Chestplate", "name": "Infernal Crimson Chestplate", "rarity": "legendary", "reforge": "Ancient", "recomb": true,
+      "ids": ["INFERNAL_CRIMSON_CHESTPLATE"], "icon": "INFERNAL_CRIMSON_CHESTPLATE",
+      "gains": ["Set: ~15 to 20% damage"],
+      "why": "The 3 piece set at 0 stars outdamages Mythos. Get it after the crown, together with 1800 MP.",
+      "enchants": [
+        { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
+        { "id": "growth", "name": "Growth", "level": 7 },
+        { "id": "protection", "name": "Protection", "level": 7 },
+        { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
+        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 }
+      ]
+    },
+    {
+      "key": "leggings", "group": "Armor", "type": "Leggings", "name": "Infernal Crimson Leggings", "rarity": "legendary", "reforge": "Ancient", "recomb": true,
+      "ids": ["INFERNAL_CRIMSON_LEGGINGS"], "icon": "INFERNAL_CRIMSON_LEGGINGS",
+      "gains": ["Set: ~15 to 20% damage"],
+      "why": "The 3 piece set at 0 stars outdamages Mythos. Get it after the crown, together with 1800 MP.",
+      "enchants": [
+        { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
+        { "id": "growth", "name": "Growth", "level": 7 },
+        { "id": "protection", "name": "Protection", "level": 7 },
+        { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
+        { "id": "smarty_pants", "name": "Smarty Pants", "level": 5 },
+        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 }
+      ]
+    },
+    {
+      "key": "boots", "group": "Armor", "type": "Boots", "name": "Infernal Crimson Boots", "rarity": "legendary", "reforge": "Ancient", "recomb": true,
+      "ids": ["INFERNAL_CRIMSON_BOOTS"], "icon": "INFERNAL_CRIMSON_BOOTS",
+      "gains": ["Set: ~15 to 20% damage"],
+      "why": "The 3 piece set at 0 stars outdamages Mythos. Get it after the crown, together with 1800 MP.",
+      "enchants": [
+        { "id": "ultimate_wisdom", "name": "Wisdom", "level": 5, "ultimate": true },
+        { "id": "depth_strider", "name": "Depth Strider", "level": 3 },
+        { "id": "feather_falling", "name": "Feather Falling", "level": 10 },
+        { "id": "growth", "name": "Growth", "level": 7 },
+        { "id": "protection", "name": "Protection", "level": 7 },
+        { "id": "rejuvenate", "name": "Rejuvenate", "level": 5 },
+        { "id": "strong_vitality", "name": "Strong Vitality", "level": 10 },
+        { "id": "sugar_rush", "name": "Sugar Rush", "level": 3 }
+      ]
+    },
+    {
+      "key": "necklace", "group": "Equipment", "type": "Necklace", "name": "Mythos Necklace", "rarity": "legendary", "reforge": "Strengthened|Menacing", "reforgeHint": "Pick one to balance your Strength and Crit Damage.", "recomb": true,
+      "ids": ["MYTHOS_NECKLACE"], "icon": "MYTHOS_NECKLACE",
+      "gains": ["2x stats during Diana"],
+      "enchants": [
+        { "id": "ultimate_the_one", "name": "The One", "level": 5, "ultimate": true }
+      ]
+    },
+    {
+      "key": "cloak", "group": "Equipment", "type": "Cloak", "name": "Golden Fleece", "rarity": "legendary", "reforge": "Strengthened|Menacing", "reforgeHint": "Pick one to balance your Strength and Crit Damage.", "recomb": true,
+      "ids": ["GOLDEN_FLEECE"], "icon": "GOLDEN_FLEECE",
+      "gains": ["+5 Mythological MF", "+15 Tracking"],
+      "why": "Its MF only counts on Mythological mobs, so /stats does not show it."
+    },
+    {
+      "key": "belt", "group": "Equipment", "type": "Belt", "name": "Mythos Belt", "rarity": "legendary", "reforge": "Bloodshot", "recomb": true,
+      "ids": ["MYTHOS_BELT"], "icon": "MYTHOS_BELT",
+      "gains": ["2x stats during Diana"]
+    },
+    {
+      "key": "bracelet", "group": "Equipment", "type": "Bracelet", "name": "Mythos Bracelet", "rarity": "legendary", "reforge": "Strengthened|Menacing", "reforgeHint": "Pick one to balance your Strength and Crit Damage.", "recomb": true,
+      "ids": ["MYTHOS_BRACELET"], "icon": "MYTHOS_BRACELET",
+      "gains": ["2x stats during Diana"]
+    },
+    {
+      "key": "petDig", "buy": "Four-Eyed Fish", "group": "Pets", "type": "Dig and kill pet", "name": "Griffin + Four-Eyed Fish", "rarity": "mythic",
+      "pet": { "type": "GRIFFIN", "tier": "MYTHIC", "heldItem": "FOUR_EYED_FISH" }, "icon": "PET_GRIFFIN", "badge": "FOUR_EYED_FISH", "price": "FOUR_EYED_FISH",
+      "gains": ["+10 MF (King of Kings)", "+5 MF fish"],
+      "why": "Swap to it on dig and on kill. Swapping on kill gives about 8 to 15% more coins."
+    },
+    {
+      "key": "petCombat", "group": "Pets", "type": "Combat pet", "name": "Griffin + Hephaestus Relic", "rarity": "mythic",
+      "pet": { "type": "GRIFFIN", "tier": "MYTHIC", "heldItem": "HEPHAESTUS" }, "icon": "PET_GRIFFIN", "price": "HEPHAESTUS_RELIC", "buy": "Hephaestus Relic", "badge": "HEPHAESTUS_RELIC",
+      "gains": ["DPS"],
+      "why": "Swap to it on enter combat. Relic or Remedies give the same stats; the relic balances strength and crit damage easier."
+    },
+    {
+      "key": "weapon", "group": "Hotbar", "type": "Weapon", "name": "Daedalus Blade", "rarity": "legendary", "recomb": true,
+      "ids": ["DAEDALUS_AXE", "STARRED_DAEDALUS_AXE"], "icon": "DAEDALUS_AXE", "price": "STARRED_DAEDALUS_AXE", "buy": "Daedalus Blade", "loreMagicFind": true,
+      "fragged": "STARRED_DAEDALUS_AXE", "fraggedHint": "The fragged blade gives +0.2 instead of +0.1 Magic Find and +1.5% instead of +1% Damage per Mythological Bestiary tier.",
+      "gains": ["+0.2 MF per Mythological bestiary tier", "Looting VII +25 MF"],
+      "why": "Withered beats Fabled near hit breakpoints. Prosecute beats Execute on normal mobs.",
+      "enchantsNote": "The most important enchants, not every one the blade can have.",
+      "enchants": [
+        { "id": "ultimate_chimera", "name": "Chimera", "level": 5, "ultimate": true },
+        { "id": "critical", "name": "Critical", "level": 7 },
+        { "id": "fire_aspect", "name": "Fire Aspect", "level": 3 },
+        { "id": "first_strike", "name": "First Strike", "level": 5 },
+        { "id": "giant_killer", "name": "Giant Killer", "level": 7 },
+        { "id": "looting", "name": "Looting", "level": 7 },
+        { "id": "prosecute", "name": "Prosecute", "level": 6 },
+        { "id": "scavenger", "name": "Scavenger", "level": 6 },
+        { "id": "sharpness", "name": "Sharpness", "level": 7 },
+        { "id": "smite", "name": "Smite", "level": 7 },
+        { "id": "venomous", "name": "Venomous", "level": 7 },
+        { "id": "vicious", "name": "Vicious", "level": 5 }
+      ]
+    },
+    {
+      "key": "travel", "group": "Hotbar", "type": "Travel", "name": "Aspect of the Void", "rarity": "epic",
+      "ids": ["ASPECT_OF_THE_VOID"], "icon": "ASPECT_OF_THE_VOID",
+      "gains": [],
+      "why": "For teleporting around the Hub.",
+      "enchants": [
+        { "id": "ultimate_wise", "name": "Ultimate Wise", "level": 5, "ultimate": true }
+      ]
+    },
+    {
+      "key": "spade", "buy": "Deific Spade", "group": "Hotbar", "type": "Spade", "name": "Erudite Deific Spade", "rarity": "legendary", "reforge": "Erudite", "scroll": "SAPPHIRE_POWER_SCROLL",
+      "ids": ["DEIFIC_SPADE"], "icon": "DEIFIC_SPADE",
+      "gains": ["10 burrows per chain"],
+      "why": "Each spade upgrade and the Erudite reforge add 2 burrows per chain."
+    },
+    {
+      "key": "shurikens", "buy": "Extremely Real Shuriken", "group": "Hotbar", "type": "Utility", "name": "Shurikens", "rarity": "rare",
+      "ids": ["FAKE_SHURIKEN"], "icon": "FAKE_SHURIKEN",
+      "gains": ["+5 MF on the mob"],
+      "why": "A Gyrokinetic Wand helps land them when the mob can't be Fire Frozen, like the Manticore."
+    }
+  ],
+  "magicFind": {
+    "max": 105.5,
+    "sources": [
+      { "name": "Crown of Avarice", "group": "Setup", "mf": "9 to 10", "value": 9, "full": 10, "slot": "helmet", "price": "CROWN_OF_AVARICE", "scope": "Mythological" },
+      { "name": "Golden Fleece", "group": "Setup", "mf": "5", "value": 5, "slot": "cloak", "price": "GOLDEN_FLEECE", "scope": "Mythological" },
+      { "name": "Griffin (King of Kings)", "group": "Setup", "mf": "10", "value": 10, "pet": "GRIFFIN", "petTier": "LEGENDARY", "price": "PET:GRIFFIN:LEGENDARY:MIN", "buy": "Griffin", "scope": "Mythological" },
+      { "name": "Four-Eyed Fish", "group": "Setup", "mf": "5", "value": 5, "petHeld": "FOUR_EYED_FISH", "price": "FOUR_EYED_FISH", "scope": "Mythological" },
+      { "name": "Daedalus Blade", "group": "Setup", "mf": "0.2 per Mythological bestiary tier", "value": 23, "full": 46, "slot": "weapon", "price": "STARRED_DAEDALUS_AXE", "buy": "Daedalus Blade", "scope": "Mythological" },
+      { "name": "Looting VII", "group": "Setup", "mf": "25", "value": 25, "stats": "Daedalus Blade", "slot": "weapon", "enchant": "looting", "level": 7, "price": "LOOTING_7" },
+      { "name": "Pulse Heirloom", "group": "Accessories", "mf": "2", "value": 2, "stats": "Pulse", "price": "PULSE_RING", "buy": "Pulse Ring", "item": "PULSE_RING" },
+      { "name": "Anguish Artifact", "group": "Accessories", "mf": "1.5", "value": 1.5, "stats": "Anguish", "price": "ANGUISH_ARTIFACT", "item": "ANGUISH_ARTIFACT" },
+      { "name": "Four-leaf Clover", "group": "Accessories", "mf": "4", "value": 4, "stats": "Four-leaf Clover", "price": "FOUR_LEAF_CLOVER", "item": "FOUR_LEAF_CLOVER" },
+      { "name": "Bestiary Talisman", "group": "Accessories", "mf": "1", "value": 1, "stats": "Beastslayer|Bestiary Talisman", "item": "BEASTSLAYERS_CODEX", "obtain": "Obtain" },
+      { "name": "Combat 60", "group": "Buffs and progress", "mf": "20", "value": 20, "stats": "Combat Skill", "grind": true, "skill": "combat", "skillLevel": 60 },
+      { "name": "Booster Cookie", "group": "Buffs and progress", "mf": "10", "value": 10, "stats": "Booster Cookie", "price": "BOOSTER_COOKIE" },
+      { "name": "Divine Gift", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Divine Gift", "fixedPrice": 100000000, "priceNote": "20M coins each from the Regalia Room. Consume up to 5 for +1 permanent Magic Find each." },
+      { "name": "Petscore", "group": "Buffs and progress", "mf": "13", "value": 13, "full": 13, "stats": "Pet Score", "grind": true },
+      { "name": "Elizabeth upgrade", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Magic Find · Community Shop", "obtain": "Bits" },
+      { "name": "Diana's Bookshelf", "group": "Buffs and progress", "mf": "1", "value": 1, "stats": "Diana's Bookshelf", "price": "DIANAS_BOOKSHELF" },
+      { "name": "Necron's Ladder", "group": "Buffs and progress", "mf": "1", "value": 1, "stats": "Necron's Ladder", "price": "NECRONS_LADDER" },
+      { "name": "Carnival shop", "group": "Buffs and progress", "mf": "3", "value": 3, "task": "Diana's Favor", "maxLevel": 3, "scope": "Mythological", "obtain": "Carnival" },
+      { "name": "Cinderbat (Magic Find attribute)", "group": "Buffs and progress", "mf": "varies", "value": 5, "stats": "Magic Find · Attribute", "attribute": "cinderbat" },
+      { "name": "Effervescent Bouillon", "group": "Buffs and progress", "mf": "1 to 2", "value": 1, "task": "Effervescent Bouillon", "scope": "Elusive", "obtain": "Obtain" },
+      { "name": "God Potion", "group": "Only sometimes", "mf": "10", "value": 10, "stats": "Magic Find Effect", "price": "GOD_POTION_2", "sometimes": true },
+      { "name": "Celestial Mason Jar", "group": "Only sometimes", "mf": "1", "value": 1, "stats": "Mason Jar", "price": "CELESTIAL_MASON_JAR", "sometimes": true },
+      { "name": "Century Cake", "group": "Only sometimes", "mf": "1", "value": 1, "stats": "Century Cake", "sometimes": true },
+      { "name": "Beacon", "group": "Only sometimes", "mf": "0.5 to 3", "value": 3, "full": 3, "stats": "Beacon", "sometimes": true },
+      { "name": "Shuriken", "group": "Only sometimes", "mf": "5", "value": 5, "sometimes": true, "item": "FAKE_SHURIKEN", "price": "FAKE_SHURIKEN", "buy": "Extremely Real Shuriken" },
+      { "name": "Aatrox Pathfinder (mayor perk)", "group": "Only sometimes", "mf": "20", "value": 20, "sometimes": true, "from": "Mayor" }
+    ]
+  },
+  "attributes": [
+    {"title": "Raw Stats", "list": [
+      {"key": "obsidian_defender", "name": "Obsidian Defender", "attribute": "Speed", "effect": "Speed", "priority": "can", "rarity": "uncommon", "bazaar": "SHARD_OBSIDIAN_DEFENDER"},
+      {"key": "ghost", "name": "Ghost", "attribute": "Veil", "effect": "True Defense", "priority": "can", "rarity": "epic", "bazaar": "SHARD_GHOST"},
+      {"key": "inferno_demonlord", "name": "Inferno Demonlord", "attribute": "Attack Speed", "effect": "Attack Speed", "priority": "should", "rarity": "epic", "bazaar": "SHARD_BURNINGSOUL"},
+      {"key": "kraken", "name": "Kraken", "attribute": "Vitality", "effect": "Vitality", "priority": "can", "rarity": "legendary", "bazaar": "SHARD_KRAKEN"},
+      {"key": "hideonbox", "name": "Hideonbox", "attribute": "Tuning Box", "effect": "Tuning Points", "priority": "should", "rarity": "legendary", "bazaar": "SHARD_HIDEONBOX"},
+      {"key": "cuboa", "name": "Cuboa", "attribute": "Echo of Boxes", "effect": "Boosts Hideonbox", "priority": "should", "rarity": "uncommon", "bazaar": "SHARD_CUBOA"},
+      {"key": "shinyfish", "name": "Shinyfish", "attribute": "Help From Above", "effect": "Health Regeneration", "priority": "can", "rarity": "legendary", "bazaar": "SHARD_SHINYFISH"}
+    ] },
+    {"title": "Elementals", "list": [
+      {"key": "grove", "name": "Grove", "attribute": "Nature Elemental", "effect": "Health", "priority": "can", "rarity": "common", "bazaar": "SHARD_GROVE"},
+      {"key": "bramble", "name": "Bramble", "attribute": "Wood Elemental", "effect": "Health", "priority": "can", "rarity": "uncommon", "bazaar": "SHARD_BRAMBLE"},
+      {"key": "sylvan", "name": "Sylvan", "attribute": "Forest Elemental", "effect": "Health", "priority": "can", "rarity": "rare", "bazaar": "SHARD_SYLVAN"},
+      {"key": "terra", "name": "Terra", "attribute": "Earth Elemental", "effect": "Health", "priority": "can", "rarity": "epic", "bazaar": "SHARD_TERRA"},
+      {"key": "tenebris", "name": "Tenebris", "attribute": "Shadow Elemental", "effect": "Health", "priority": "can", "rarity": "legendary", "bazaar": "SHARD_TENEBRIS"},
+      {"key": "mist", "name": "Mist", "attribute": "Fog Elemental", "effect": "Intelligence", "priority": "should", "rarity": "common", "bazaar": "SHARD_MIST"},
+      {"key": "tide", "name": "Tide", "attribute": "Water Elemental", "effect": "Intelligence", "priority": "should", "rarity": "uncommon", "bazaar": "SHARD_TIDE"},
+      {"key": "cascade", "name": "Cascade", "attribute": "Torrent Elemental", "effect": "Intelligence", "priority": "should", "rarity": "rare", "bazaar": "SHARD_CASCADE"},
+      {"key": "cryo", "name": "Cryo", "attribute": "Frost Elemental", "effect": "Intelligence", "priority": "should", "rarity": "epic", "bazaar": "SHARD_CRYO"},
+      {"key": "blizzard", "name": "Blizzard", "attribute": "Snow Elemental", "effect": "Intelligence", "priority": "should", "rarity": "legendary", "bazaar": "SHARD_BLIZZARD"},
+      {"key": "flash", "name": "Flash", "attribute": "Light Elemental", "effect": "Strength", "priority": "should", "rarity": "common", "bazaar": "SHARD_FLASH"},
+      {"key": "quake", "name": "Quake", "attribute": "Stone Elemental", "effect": "Strength", "priority": "should", "rarity": "uncommon", "bazaar": "SHARD_QUAKE"},
+      {"key": "bolt", "name": "Bolt", "attribute": "Lightning Elemental", "effect": "Strength", "priority": "should", "rarity": "rare", "bazaar": "SHARD_BOLT"},
+      {"key": "aero", "name": "Aero", "attribute": "Wind Elemental", "effect": "Strength", "priority": "should", "rarity": "epic", "bazaar": "SHARD_AERO"},
+      {"key": "tempest", "name": "Tempest", "attribute": "Storm Elemental", "effect": "Strength", "priority": "should", "rarity": "legendary", "bazaar": "SHARD_TEMPEST"},
+      {"key": "starborn", "name": "Starborn", "attribute": "Echo of Elemental", "effect": "Boosts Elemental Attributes", "priority": "should", "rarity": "legendary", "bazaar": "SHARD_STARBORN"}
+    ] },
+    {"title": "% Stats", "list": [
+      {"key": "xyz", "name": "XYZ", "attribute": "Mana Regeneration", "effect": "Mana Regeneration", "priority": "should", "rarity": "epic", "bazaar": "SHARD_XYZ"},
+      {"key": "end_stone_protector", "name": "End Stone Protector", "attribute": "Unlimited Fortitude", "effect": "Defense", "priority": "can", "rarity": "legendary", "bazaar": "SHARD_ENDSTONE_PROTECTOR"},
+      {"key": "taurus", "name": "Taurus", "attribute": "Unlimited Torment", "effect": "Mana", "priority": "should", "rarity": "legendary", "bazaar": "SHARD_TAURUS"},
+      {"key": "jormung", "name": "Jormung", "attribute": "Unlimited Power", "effect": "Strength", "priority": "should", "rarity": "legendary", "bazaar": "SHARD_JORMUNG"},
+      {"key": "etherdrake", "name": "Etherdrake", "attribute": "Unlimited Energy", "effect": "Crit Damage", "priority": "should", "rarity": "legendary", "bazaar": "SHARD_ETHERDRAKE"},
+      {"key": "molthorn", "name": "Molthorn", "attribute": "Almighty Echo", "effect": "Boosts Jormung and Etherdrake", "priority": "should", "rarity": "legendary", "bazaar": "SHARD_MOLTHORN"}
+    ] },
+    {"title": "Tracking", "list": [
+      {"key": "sphinx", "name": "Sphinx", "attribute": "Mythological Tracker", "effect": "Tracking toward Burrows", "priority": "must", "rarity": "epic", "bazaar": "SHARD_SPHINX"},
+      {"key": "dodo", "name": "Dodo", "attribute": "Tracking", "effect": "Raw Tracking", "priority": "must", "rarity": "legendary", "bazaar": "SHARD_DODO"},
+      {"key": "doomspiral", "name": "Doomspiral", "attribute": "Echo of Tracking", "effect": "Boosts Tracking Attributes", "priority": "must", "rarity": "legendary", "bazaar": "SHARD_DOOMSPIRAL"}
+    ] },
+    {"title": "Mobtype Magic Find", "note": "Humanoid Magic Find does not exist.", "list": [
+      {"key": "minotaur", "name": "Minotaur", "attribute": "Mythological Fortune", "effect": "Mythological", "priority": "must", "rarity": "rare", "bazaar": "SHARD_MINOTAUR", "magicFindAgainst": "Mythological", "magicFindPerLevel": 0.5},
+      {"key": "wild_hog", "name": "Wild Hog", "attribute": "Animal Fortune", "effect": "Animal", "priority": "should", "rarity": "rare", "bazaar": "SHARD_WILD_HOG", "magicFindAgainst": "Animal", "magicFindPerLevel": 0.5},
+      {"key": "wiki_tiki", "name": "Wiki Tiki", "attribute": "Construct Fortune", "effect": "Construct", "priority": "can", "rarity": "rare", "bazaar": "SHARD_WIKI_TIKI", "magicFindAgainst": "Construct", "magicFindPerLevel": 0.5},
+      {"key": "giant_water_bug", "name": "Giant Water Bug", "attribute": "Aquatic Fortune", "effect": "Aquatic", "priority": "can", "rarity": "rare", "bazaar": "SHARD_GIANT_WATER_BUG", "magicFindAgainst": "Aquatic", "magicFindPerLevel": 0.5},
+      {"key": "hideyho", "name": "Hideyho", "attribute": "Elusive Fortune", "effect": "Elusive", "priority": "must", "rarity": "rare", "bazaar": "SHARD_HIDEYHO", "magicFindAgainst": "Elusive", "magicFindPerLevel": 0.5},
+      {"key": "cinderbat", "name": "Cinderbat", "attribute": "Magic Find", "effect": "All Mobtypes", "priority": "must", "rarity": "legendary", "bazaar": "SHARD_CINDER_BAT"}
+    ] },
+    {"title": "Mobtype Defense", "note": "Humanoid, Construct and Elusive Resistance do not exist.", "list": [
+      {"key": "cretan_bull", "name": "Cretan Bull", "attribute": "Mythological Resistance", "effect": "Mythological", "priority": "can", "rarity": "common", "bazaar": "SHARD_CRETAN_BULL"},
+      {"key": "howling_spirit", "name": "Howling Spirit", "attribute": "Animal Resistance", "effect": "Animal", "priority": "can", "rarity": "common", "bazaar": "SHARD_HOWLING_SPIRIT"},
+      {"key": "dumpster_diver", "name": "Dumpster Diver", "attribute": "Aquatic Resistance", "effect": "Aquatic", "priority": "can", "rarity": "common", "bazaar": "SHARD_DUMPSTER_DIVER"},
+      {"key": "alligator", "name": "Alligator", "attribute": "Echo of Resistance", "effect": "Boosts Resistance Attributes", "priority": "can", "rarity": "epic", "bazaar": "SHARD_ALLIGATOR"}
+    ] },
+    {"title": "Mobtype Damage", "note": "Aquatic Damage does not exist.", "list": [
+      {"key": "minos_hunter", "name": "Minos Hunter", "attribute": "Mythological Ruler", "effect": "Mythological", "priority": "should", "rarity": "uncommon", "bazaar": "SHARD_MINOS_HUNTER"},
+      {"key": "sprawl", "name": "Sprawl", "attribute": "Animal Ruler", "effect": "Animal", "priority": "can", "rarity": "uncommon", "bazaar": "SHARD_SPRAWL"},
+      {"key": "wetwing", "name": "Wetwing", "attribute": "Humanoid Ruler", "effect": "Humanoid", "priority": "can", "rarity": "uncommon", "bazaar": "SHARD_WETWING"},
+      {"key": "shrieky_tiki", "name": "Shrieky Tiki", "attribute": "Construct Ruler", "effect": "Construct", "priority": "can", "rarity": "uncommon", "bazaar": "SHARD_SHRIEKY_TIKI"},
+      {"key": "queen_ant", "name": "Queen Ant", "attribute": "Elusive Ruler", "effect": "Elusive", "priority": "should", "rarity": "uncommon", "bazaar": "SHARD_QUEEN_ANT"},
+      {"key": "caiman", "name": "Caiman", "attribute": "Echo of Ruler", "effect": "Boosts Ruler Attributes", "priority": "should", "rarity": "epic", "bazaar": "SHARD_CAIMAN"}
+    ] },
+    {"title": "Other Damage", "list": [
+      {"key": "soul_of_the_alpha", "name": "Soul of the Alpha", "attribute": "Combo", "effect": "Damage from Kill Combo", "priority": "can", "rarity": "uncommon", "bazaar": "SHARD_SOUL_OF_THE_ALPHA"},
+      {"key": "matcho", "name": "Matcho", "attribute": "Ignition", "effect": "Fire Aspect Duration", "priority": "can", "rarity": "rare", "bazaar": "SHARD_MATCHO"},
+      {"key": "barbarian_duke_x", "name": "Barbarian Duke X", "attribute": "Warrior", "effect": "+25% Damage with Melee Weapons", "priority": "should", "rarity": "epic", "bazaar": "SHARD_BARBARIAN_DUKE_X"},
+      {"key": "thorn", "name": "Thorn", "attribute": "Dominance", "effect": "+15% Damage at Full Health", "priority": "should", "rarity": "epic", "bazaar": "SHARD_THORN"},
+      {"key": "spike", "name": "Spike", "attribute": "Payback", "effect": "+20% Damage after Getting Hit", "priority": "should", "rarity": "legendary", "bazaar": "SHARD_SPIKE"}
+    ] },
+    {"title": "Various", "list": [
+      {"key": "rain_slime", "name": "Rain Slime", "attribute": "Mana Steal", "effect": "Mana on Hit", "priority": "should", "rarity": "uncommon", "bazaar": "SHARD_RAIN_SLIME"},
+      {"key": "sycophant", "name": "Sycophant", "attribute": "Life Recovery", "effect": "Health on Hit", "priority": "should", "rarity": "uncommon", "bazaar": "SHARD_SYCOPHANT"},
+      {"key": "wither_spectre", "name": "Wither Spectre", "attribute": "Breeze", "effect": "Less Mana Used out of Combat", "priority": "should", "rarity": "rare", "bazaar": "SHARD_WITHER_SPECTER"},
+      {"key": "murderwing", "name": "Murderwing", "attribute": "Sky High", "effect": "Feather Falling", "priority": "can", "rarity": "epic", "bazaar": "SHARD_MURDERWING"},
+      {"key": "shellwise", "name": "Shellwise", "attribute": "Shell", "effect": "Knockback Immunity", "priority": "must", "rarity": "epic", "bazaar": "SHARD_SHELLWISE"},
+      {"key": "king_minos", "name": "King Minos", "attribute": "King of Greed", "effect": "+10% Coins from Burrows", "priority": "must", "rarity": "epic", "bazaar": "SHARD_KING_MINOS"},
+      {"key": "hideonsack", "name": "Hideonsack", "attribute": "Sack Size", "effect": "Sack Space", "priority": "can", "rarity": "epic", "bazaar": "SHARD_HIDEONSACK"},
+      {"key": "rainbug", "name": "Rainbug", "attribute": "Miracle Chance", "effect": "Dye Chance", "priority": "can", "rarity": "legendary"},
+      {"key": "tiamat", "name": "Tiamat", "attribute": "Echo of Echoes", "effect": "Boosts all Echo Attributes", "priority": "must", "rarity": "legendary", "bazaar": "SHARD_TIAMAT"}
+    ] }
+  ],
+  "bestiary": [
+    { "key": "gaia_construct", "name": "Gaia Construct", "types": ["Mythological", "Construct"], "maxTier": 20 },
+    { "key": "minos_champion", "name": "Minos Champion", "types": ["Mythological", "Humanoid"], "maxTier": 20 },
+    { "key": "minos_hunter", "name": "Minos Hunter", "types": ["Mythological", "Humanoid"], "maxTier": 20 },
+    { "key": "minos_inquisitor", "name": "Minos Inquisitor", "types": ["Mythological", "Humanoid", "Elusive"], "maxTier": 20 },
+    { "key": "minotaur", "name": "Minotaur", "types": ["Mythological", "Humanoid", "Animal"], "maxTier": 20 },
+    { "key": "siamese_lynx", "name": "Siamese Lynx", "types": ["Mythological", "Animal"], "maxTier": 20 },
+    { "key": "cretan_bull", "name": "Cretan Bull", "types": ["Mythological", "Animal"], "maxTier": 20 },
+    { "key": "harpy", "name": "Harpy", "types": ["Mythological", "Humanoid", "Animal"], "maxTier": 20 },
+    { "key": "king_minos", "name": "King Minos", "types": ["Mythological", "Humanoid", "Elusive"], "maxTier": 15 },
+    { "key": "manticore", "name": "Manticore", "types": ["Mythological", "Animal", "Elusive"], "maxTier": 15 },
+    { "key": "sphinx", "name": "Sphinx", "types": ["Mythological", "Humanoid", "Elusive"], "maxTier": 20 },
+    { "key": "stranded_nymph", "name": "Stranded Nymph", "types": ["Mythological", "Aquatic", "Humanoid"], "maxTier": 20 }
+  ],
+  "tracking": {
+    "max": 65.5,
+    "sources": [
+      { "name": "Golden Fleece", "group": "Setup", "mf": "15", "value": 15, "stats": "Golden Fleece", "slot": "cloak", "price": "GOLDEN_FLEECE", "api": "goldenFleece" },
+      { "name": "Griffin (Ancient Earth)", "group": "Setup", "mf": "2 to 10", "value": 10, "pet": "GRIFFIN", "petTier": "MYTHIC", "price": "PET:GRIFFIN:LEGENDARY:MIN", "buy": "Griffin", "api": "griffin" },
+      { "name": "Tracking attributes", "group": "Buffs and progress", "mf": "13", "value": 13, "stats": "Tracking · Attribute", "profileFirst": true, "api": "sphinx|dodo|echoOfTracking|echoOfEchoes", "obtain": "Shards" },
+      { "name": "Brain Food", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Brain Food", "price": "BRAIN_FOOD" },
+      { "name": "Enderman Slayer 9", "group": "Buffs and progress", "mf": "5", "value": 5, "stats": "Voidgloom", "grind": true, "api": "enderman9" },
+      { "name": "Carnival perk (Elusive Hunter)", "group": "Buffs and progress", "mf": "5", "value": 5, "task": "Elusive Hunter", "maxLevel": 2, "api": "elusiveHunter", "obtain": "Carnival" },
+      { "name": "Bestiary Talisman", "group": "Accessories", "mf": "2", "value": 2, "stats": "Beastslayer|Bestiary Talisman", "item": "BEASTSLAYERS_CODEX", "obtain": "Obtain" },
+      { "name": "Diana's Bookshelf", "group": "Accessories", "mf": "1", "value": 1, "stats": "Diana's Bookshelf", "price": "DIANAS_BOOKSHELF" },
+      { "name": "Future Calories Talisman", "group": "Accessories", "mf": "0.5", "value": 0.5, "stats": "Future Calories", "price": "FUTURE_CALORIES", "api": "futureCalories" },
+      { "name": "Celestial Mason Jar", "group": "Only sometimes", "mf": "5", "value": 5, "stats": "Mason Jar", "price": "CELESTIAL_MASON_JAR", "sometimes": true },
+      { "name": "Beacon", "group": "Only sometimes", "mf": "0.5 to 3", "value": 3, "full": 3, "stats": "Beacon", "sometimes": true },
+      { "name": "Huntress' Intuition (mayor perk)", "group": "Only sometimes", "mf": "10", "value": 10, "stats": "Huntress", "sometimes": true },
+      { "name": "Century Cake", "group": "Only sometimes", "mf": "1", "value": 1, "stats": "Century Cake", "sometimes": true, "api": "centuryCake" }
+    ],
+    "scenarios": [
+      { "name": "Normal", "value": "57.5 to 65.5", "info": "Every guide source with a Celestial Mason Jar, a Beacon and a Century Cake. The range is the Griffin: 2 Tracking at the lowest tier, 10 at the highest." },
+      { "name": "+ Huntress", "value": "67.5 to 75.5", "info": "Normal plus 10 from the Huntress' Intuition mayor perk." },
+      { "name": "+ Huntress and Jerry", "value": "74.25 to 83.05", "info": "+ Huntress with 10% more on top while Jerry is mayor." }
+    ]
+  },
+  "petRules": [
+    {
+      "title": "Two Griffins",
+      "rules": [
+        {
+          "when": "On dig burrow", "pet": "Four-Eyed Griffin", "rarity": "mythic", "icon": "PET_GRIFFIN", "badge": "FOUR_EYED_FISH",
+          "match": { "condition": "Griffin Burrow", "pet": "Griffin", "heldItem": "Four-Eyed Fish" }
+        },
+        {
+          "when": "On kill mythological mob", "pet": "Four-Eyed Griffin", "rarity": "mythic", "icon": "PET_GRIFFIN", "badge": "FOUR_EYED_FISH",
+          "why": "Swapping on kill gives about 8 to 15% more coins",
+          "match": { "condition": "Mythological Mob", "pet": "Griffin", "heldItem": "Four-Eyed Fish" }
+        },
+        {
+          "when": "On enter combat", "pet": "DPS Griffin", "rarity": "mythic", "icon": "PET_GRIFFIN", "badge": "HEPHAESTUS_RELIC",
+          "match": { "condition": "enter combat", "pet": "Griffin", "heldItem": "Hephaestus" }
+        }
+      ]
+    },
+    {
+      "title": "Rat cheese buff",
+      "hint": "party lootshare",
+      "rules": [
+        {
+          "when": "On throw rod", "unless": "Except if Griffin is equipped", "pet": "Griffin", "rarity": "mythic", "icon": "PET_GRIFFIN",
+          "match": { "condition": "fishing hook", "pet": "Griffin", "except": "Griffin" }
+        },
+        {
+          "when": "On throw rod", "unless": "Except if Rat is equipped", "pet": "Rat", "rarity": "legendary", "icon": "PET_RAT",
+          "why": "A buffed player's drop gives you a 20% chance at it too",
+          "match": { "condition": "fishing hook", "pet": "Rat", "except": "Rat" }
+        }
+      ]
+    }
+  ],
+  "technique": [
+    {
+      "title": "Mobs",
+      "parts": [
+        { "heading": "Dead mob hitbox", "text": "A dead Diana mob leaves a hitbox on the burrow that blocks your second dig. Dig the second time from another face of the block: if the mob came toward you, walk to the opposite side or to the left or right. You can also push Gaia Constructs off the burrow with your body while they're in their hit phase. Low effort, big speed gain." },
+        { "heading": "Shurikens", "text": "Some mobs are hard to hit with Shurikens. In a party, wait for Fire Freeze. Solo, or on a Manticore (it can't be frozen), use a Gyrokinetic Wand." },
+        { "heading": "Cats", "text": "Always kill the black cat first; it spawns on the west side of the block, toward the park. Crimson Swipe kills the second cat at the same time if you don't have Cleave." },
+        { "heading": "Kings", "text": "Duplex Terminator with bouncy arrows. Keep Twilight Arrow Poison in your inventory for 1.1x damage, about 4 to 8 per King.", "link": { "label": "Video by rat", "url": "https://youtu.be/w30XeImnLQw" } },
+        { "heading": "Lootshare", "text": "You only need 1% of the mob's HP for lootshare. Don't nuke it with your Daedalus Blade; melee with Hyperion, Flay or AotV is often enough. With a Rat pet you can Cheese Buff the spawner: when they drop something, you have a 20% chance to get it too. The two rod rules are in Pet Rules." }
+      ]
+    },
+    {
+      "title": "Burrows",
+      "parts": [
+        { "text": "Every player has 7 burrow chains around the Hub. Each chain begins with a start burrow and is 4 long; each spade upgrade and reforge (Archaic, Deific, then Erudite) increases the max burrows a chain can progress through by 2. Mob and Treasure burrows need two digs except for when the last burrow in the chain is a treasure burrow. At the end of a chain, right click your spade: arrow guesses don't find new start burrows, and SBO reminds you when it's time.", "settings": [{ "label": "Chain End Title", "id": "showTitleWhenChainEnds" }] },
+        { "heading": "Total Chain retention", "text": "You can discover new chains from using your spade after an end chain. At that point the spade points to any nearest burrow, which includes undiscovered chains. By adjusting the chain end title distance down to 40 instead of 90, you'll more frequently use spade to find these new chains. You should also consider recoloring end chains to something discernable if you'd like to be more technical. When a cluster of nearby burrows has an end chain, SBO will naturally try to navigate you to the end chain last which clears the area out of burrows, giving you higher odds of the spade pointing to a new chain. If you'd like you can recolor end chains to better notice why SBO may navigate you to a further away burrow inside of a cluster.", "settings": [{ "label": "Chain End Distance", "id": "chainEndTitleDistance" }, { "label": "Highlight Chain Ends", "id": "highlightChainEnds" }, { "label": "Chain End Color", "id": "ChainEndColor" }] }
+      ]
+    },
+    {
+      "title": "Solo vs. party",
+      "parts": [
+        { "text": "Solo beats a full party when you get over 500 BPH in party and over 700 BPH solo, and your solo BPH is at least 160 to 200 higher than in party." }
+      ]
+    },
+    {
+      "title": "FAQ",
+      "parts": [
+        { "heading": "Do the killer's stats matter for my lootshare?", "text": "No. Neither their Looting nor their Magic Find affects your lootshare." },
+        { "heading": "Does conditional Magic Find apply to lootshare?", "text": "Yes." },
+        { "heading": "Who owns a cocooned rare mob?", "text": "Whoever killed and cocooned the mob owns the one that spawns." },
+        { "heading": "Why do I sometimes get no coins from lootshare?", "text": "The killer or spawner is wearing a crown that isn't at 1b." },
+        { "heading": "Which enchants on my Daedalus Blade?", "text": "Chimera 5, Critical 7, Fire Aspect 3, First Strike 5, Giant Killer 7, Looting 7, Prosecute 6, Scavenger 6, Sharpness 7, Smite 7, Venomous 7 and Vicious 5. These are the most important ones, not every enchant the blade can have. Prosecute beats Execute on normal mobs." }
+      ]
+    }
+  ]
+}

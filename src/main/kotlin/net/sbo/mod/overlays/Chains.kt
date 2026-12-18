@@ -2,8 +2,8 @@ package net.sbo.mod.overlays
 
 import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.*
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.div
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.settings.categories.Burrows
@@ -13,7 +13,9 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.overlay.CHAT_SCREEN_FILTER
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import net.sbo.mod.utils.waypoint.WaypointManager
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.CHAINS, { Burrows.ongoingChainsDisplay },
     allowedScreens = listOf(CHAT_SCREEN_FILTER)
 ) {

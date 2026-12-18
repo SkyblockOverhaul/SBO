@@ -16,6 +16,9 @@ There are two kinds of themes:
   .css   Real CSS, see CSS THEMES. You can restyle everything: sizes, corners, fonts, borders, single windows.
 And user.css: CSS that is added on top of every theme, also the built-in ones.
 
+With Cloud Sync your theme files and user.css are saved in your cloud save too (up to 10 files, 60 KB together).
+Files that a cloud save changes or removes on this PC are copied to the folder "cloud-backup" first.
+
 
 MAKE YOUR OWN THEME
 -------------------

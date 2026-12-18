@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.Vec3
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import kotlin.math.absoluteValue
 import kotlin.math.floor
 import kotlin.math.pow
@@ -84,13 +84,13 @@ data class SboVec(@JvmField val x: Double, @JvmField val y: Double, @JvmField va
         return dx * dx + dy * dy + dz * dz
     }
 
-    fun isInLoadedChunk(): Boolean = SBOKotlin.mc.level?.isLoaded(toBlockPos()) == true
+    fun isInLoadedChunk(): Boolean = SBO.mc.level?.isLoaded(toBlockPos()) == true
 
     fun toBlockPos(): BlockPos = BlockPos(floor(x).toInt(), floor(y).toInt(), floor(z).toInt())
 
     fun getBlockAt(): Block? = getBlockStateAt()?.block
 
-    private fun getBlockStateAt(): BlockState? = SBOKotlin.mc.level?.getBlockState(toBlockPos())
+    private fun getBlockStateAt(): BlockState? = SBO.mc.level?.getBlockState(toBlockPos())
 
     fun dotProduct(other: SboVec): Double = x * other.x + y * other.y + z * other.z
 

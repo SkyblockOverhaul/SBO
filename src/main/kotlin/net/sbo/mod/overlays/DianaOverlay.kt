@@ -2,46 +2,56 @@ package net.sbo.mod.overlays
 
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.screens.Screen
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.span
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.span
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.data.DataManager
-import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.overlay.CHAT_SCREEN_FILTER
 import net.sbo.mod.utils.overlay.CRAFTING_PLAYER_INVENTORY_FILTER
 import net.sbo.mod.utils.overlay.DirtyFlushableOverlay
-import net.sbo.mod.utils.overlay.GuiLibOverlay
+import net.sbo.mod.utils.overlay.WeaveUIOverlay
 import net.sbo.mod.utils.overlay.Overlay
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import net.sbo.mod.utils.overlay.isCraftingScreenOpen
-import net.sbo.mod.diana.DianaState
+import net.sbo.mod.utils.overlay.mustHaveSpade
+import net.sbo.mod.utils.overlay.onlyInHub
+import java.util.function.BooleanSupplier
 
 /**
- * A Diana overlay with two looks: the new one built with GuiLib (sbo:ui/tracker/tracker.css) and, when picked in
+ * A Diana overlay with two looks: the new one built with WeaveUI (sbo:ui/tracker/tracker.css) and, when picked in
  * "Tracker Legacy Look", Minecraft text lines from [generateLines]. Both share one name, so they share the saved
  * position; only the chosen one is shown.
  * The new look is only laid out again when its [view] changed. With "Tracker Compact Look" both show [compactLines]
  * instead, outside the inventory.
- * By default, it is shown with a spade in the hub, [extraCondition] changes that (it is ignored in /sboguis).
+ * By default, both looks require a spade in the Hub. [extraCondition] can replace those requirements.
+ * /sboguis bypasses the runtime requirements.
  */
 abstract class DianaOverlay<V : Any>(
     name: String,
     private val look: Trackers.TrackerLook,
-    shown: () -> Boolean,
+    shown: BooleanSupplier,
     x: Float = 10f,
     y: Float = 10f,
     allowedScreens: List<(screen: Screen?) -> Boolean> = SCREENS,
-    extraCondition: () -> Boolean = { DianaState.hasSpade && World.isInHub() },
+    extraCondition: BooleanSupplier? = null,
     exampleLines: List<OverlayTextLine> = emptyList()
 ) : DirtyFlushableOverlay() {
     final override val overlay = Overlay(name, x, y, allowedScreens = allowedScreens, exampleView = exampleLines)
-        .setCondition { shown() && Trackers.isLegacy(look) }
-        .setExtraCondition(extraCondition)
+        .setCondition { shown.asBoolean && Trackers.isLegacy(look) }
 
-    private val modern = GuiLibOverlay(name, x, y, allowedScreens = allowedScreens, stylesheets = listOf("sbo:ui/tracker/tracker.css"))
-        .setCondition { shown() && !Trackers.isLegacy(look) }
-        .setExtraCondition(extraCondition)
+    private val modern = WeaveUIOverlay(name, x, y, allowedScreens = allowedScreens, stylesheets = listOf("sbo:ui/tracker/tracker.css"))
+        .setCondition { shown.asBoolean && !Trackers.isLegacy(look) }
+
+    init {
+        if (extraCondition == null) {
+            overlay.onlyInHub().mustHaveSpade()
+            modern.onlyInHub().mustHaveSpade()
+        } else {
+            overlay.setExtraCondition(extraCondition)
+            modern.setExtraCondition(extraCondition)
+        }
+    }
 
     private var shownView: V? = null
     private var shownCompact: List<CompactLine>? = null
@@ -53,6 +63,12 @@ abstract class DianaOverlay<V : Any>(
         modern.init()
         modern.onElementClick(::elementClicked)
         modern.tooltip(::tooltip)
+    }
+
+    /** Runs [action] when the mouse wheel is turned over the tracker in the inventory or chat, see [Overlay.onScroll]. */
+    protected fun onScroll(action: (amount: Double) -> Boolean) {
+        overlay.onScroll(action)
+        modern.onScroll(action)
     }
 
     /** Called when a look setting changes: the other look takes over at the same saved position. */
@@ -77,7 +93,7 @@ abstract class DianaOverlay<V : Any>(
             overlay.setLines(compact?.map { OverlayTextLine(it.text()) } ?: generateLines())
             return
         }
-        // Re-rendering means a full GuiLib layout pass, so only when something shown changed
+        // Re-rendering means a full WeaveUI layout pass, so only when something shown changed
         if (compact != null) {
             if (compact == shownCompact) return
             shownCompact = compact
@@ -127,8 +143,8 @@ abstract class DianaOverlay<V : Any>(
     /** Hides or shows the tracker line [key] again, only from the inventory where hidden lines are listed. */
     protected fun toggleHidden(key: String) {
         if (!isCraftingScreenOpen()) return
-        val hideList = DataManager.sboData.hideTrackerLines
-        if (key in hideList) hideList.remove(key) else hideList.add(key)
+        val hidden = DataManager.sboData.hideTrackerLines
+        if (key in hidden) hidden.remove(key) else hidden.add(key)
         updateLines()
     }
 

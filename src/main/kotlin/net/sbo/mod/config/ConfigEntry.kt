@@ -1,3 +1,9 @@
+/*
+ * Copyright 2026 Saotzuri and SkyblockOverhaul contributors
+ * Licensed under the Apache License, Version 2.0
+ * See LICENSE in the project root.
+ */
+
 package net.sbo.mod.config
 
 import com.google.gson.JsonArray
@@ -11,18 +17,21 @@ import java.util.EnumSet
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
 import kotlin.reflect.jvm.isAccessible
+import net.sbo.weaveui.core.dsl.NodeBuilder
 
 sealed interface ConfigElement
 
+/** @property sharedByDefault whether Copy Code ticks this sub at first, set with `sharedByDefault` in its builder */
 class Sub(
     val title: String,
     val description: String,
     val condition: () -> Boolean,
+    val sharedByDefault: Boolean = true,
 ) : ConfigElement {
     /** Only subs with a title can be switched off, the others just separate. */
     val toggleable: Boolean get() = title.isNotEmpty()
 
-    /** Off: the on/off settings in it read as off and the settings screen hides them. */
+    /** Off: switchable settings in it read as off and the settings screen hides them. */
     var enabled: Boolean = true
         private set
 
@@ -30,35 +39,28 @@ class Sub(
 
     fun setEnabled(value: Boolean) {
         if (enabled == value || !toggleable) return
-        // Features that react to an on/off setting see it switch with the sub, and so do settings depending on it
-        notifyChanges(entries, includeRoots = true) { enabled = value }
+        notifyChanges(entries) { enabled = value }
     }
 }
 
 /**
- * Runs [change], then calls onChange on every on/off setting depending on [roots] (also further down the chain)
- * whose value flipped because of it, and with [includeRoots] on the on/off [roots] themselves too.
+ * Runs [change], then notifies the settings in [roots] and their transitive dependents whose effective values changed.
  */
-internal fun notifyChanges(roots: Collection<ConfigEntry<*>>, includeRoots: Boolean, change: () -> Unit) {
-    val watched = LinkedHashSet<BooleanEntry>()
+internal fun notifyChanges(roots: Collection<ConfigEntry<*>>, change: () -> Unit) {
+    val watched = LinkedHashSet<ConfigEntry<*>>()
     fun collect(entry: ConfigEntry<*>) {
-        for (dependent in entry.dependents) if (watched.add(dependent)) collect(dependent)
+        if (watched.add(entry)) entry.dependents.forEach(::collect)
     }
-    for (root in roots) {
-        if (includeRoots && root is BooleanEntry) watched += root
-        collect(root)
-    }
-    // A root's own onChange is the caller's job
-    if (!includeRoots) watched.removeAll(roots.toSet())
+    roots.forEach(::collect)
 
-    val before = watched.associateWith { it.get() }
+    val callbacks = watched.map { it.captureChange() }
     change()
     for (entry in watched) entry.invalidate()
-    for ((entry, old) in before) {
-        val new = entry.get()
-        if (old != new) entry.onChange(old, new)
-    }
+    callbacks.forEach { it() }
 }
+
+internal fun KProperty0<*>.configEntry(): ConfigEntry<*>? =
+    apply { isAccessible = true }.getDelegate() as? ConfigEntry<*>
 
 /** One setting that has to be in a certain state for another one to be usable. */
 class Condition internal constructor(
@@ -71,32 +73,38 @@ class Condition internal constructor(
 
     /** Looked up on first use since it can be declared further down, null while its category is still initializing. */
     val entry: ConfigEntry<*>?
-        get() = resolved ?: (property.apply { isAccessible = true }.getDelegate() as? ConfigEntry<*>)?.also { resolved = it }
+        get() = resolved ?: property.configEntry()?.also { resolved = it }
 
     // Counts as met until the setting is found, so a read during init doesn't lock anything
-    val met: Boolean get() = entry?.let { check(it.get()) } != false
+    fun isMet(ignoreMasterToggle: Boolean): Boolean =
+        entry?.let { check(if (ignoreMasterToggle) it.valueIgnoringMasterToggle() else it.get()) } != false
 }
 
 /** A group of [conditions] that all, or with [any] at least one, have to be met. */
 class Requirement internal constructor(val conditions: List<Condition>, val any: Boolean) {
-    val met: Boolean
-        get() {
-            var index = 0
-            while (index < conditions.size) {
-                val conditionMet = conditions[index].met
-                if (conditionMet == any) return any
-                index++
-            }
-            return !any
+    fun isMet(ignoreMasterToggle: Boolean): Boolean {
+        var index = 0
+        while (index < conditions.size) {
+            val conditionMet = conditions[index].isMet(ignoreMasterToggle)
+            if (conditionMet == any) return any
+            index++
         }
+        return !any
+    }
 }
 
+/**
+ * @property panel only opens its panel with the settings under it, there is nothing to click on its tile
+ * @property preview drawn above the panel, also for the settings under it
+ */
 class Button(
     val title: String,
     val description: String,
     val text: String?,
     val condition: () -> Boolean,
     val onClick: () -> Unit,
+    val panel: Boolean = false,
+    val preview: (NodeBuilder.() -> Unit)? = null,
 ) : ConfigElement
 
 // The JSON keeps the layout ResourcefulConfig wrote (comments, version key), older files are converted by the config's migration
@@ -113,17 +121,46 @@ sealed class ConfigEntry<T>(
     var onChange: (T, T) -> Unit = { _, _ -> }
 
     internal var sub: Sub? = null
+    internal var masterToggle: BooleanEntry? = null
+    internal val disabledByMasterToggle: Boolean get() = masterToggle?.value == true
 
     /** The version that added the setting, from `since` in its builder; listed under What's New after updating. */
     var since: ModVersion? = null
+        internal set
+
+    /** From `warning` in its builder, the settings screen asks with it before turning the setting on or binding its key. */
+    var warning: String? = null
+        internal set
+
+    /** From `risk` in its builder, replaces the ban line of the [warning] popup. */
+    var risk: String? = null
+        internal set
+
+    /** From `caution` in its builder, shown in orange below the description. */
+    var caution: String? = null
+        internal set
+
+    /** From `recommended` in its builder, on the Recommended page while it is off. */
+    var recommended: Boolean = false
+        internal set
+
+    /** From `wip` in its builder, the settings screen marks it as work in progress. */
+    var wip: Boolean = false
+        internal set
+
+    /** From `under` in its builder: the title of the panel in its group it is an option of. */
+    var under: String? = null
+        internal set
+
+    var preview: (NodeBuilder.() -> Unit)? = null
         internal set
 
     /** From `depends(...)`, `dependsOff(...)` and `dependsAny(...)` in the entry's builder. */
     var requirements: List<Requirement> = emptyList()
         internal set
 
-    /** On/off settings with a requirement on this one, linked when the config loads. */
-    internal val dependents = LinkedHashSet<BooleanEntry>()
+    /** Settings whose effective value can change when this entry changes. */
+    internal val dependents = LinkedHashSet<ConfigEntry<*>>()
 
     internal fun linkRequirements() {
         if (this !is BooleanEntry) return
@@ -136,18 +173,19 @@ sealed class ConfigEntry<T>(
         invalidate()
     }
 
-    /** False while a requirement isn't met, the settings screen then locks this one. */
-    val requirementsMet: Boolean
-        get() {
-            var index = 0
-            while (index < requirements.size) {
-                if (!requirements[index].met) return false
-                index++
-            }
-            return true
+    /** The settings screen ignores the master toggle so users can still edit settings while paused. */
+    fun requirementsMet(ignoreMasterToggle: Boolean = false): Boolean {
+        var index = 0
+        while (index < requirements.size) {
+            if (!requirements[index].isMet(ignoreMasterToggle)) return false
+            index++
         }
+        return true
+    }
 
     internal open val effectiveValue: T get() = value
+
+    internal open fun valueIgnoringMasterToggle(): T = effectiveValue
 
     /** Drops a kept [effectiveValue], called whenever something it follows from may have changed. */
     internal open fun invalidate() {}
@@ -155,10 +193,12 @@ sealed class ConfigEntry<T>(
     fun get(): T = effectiveValue
 
     fun set(newValue: T) {
-        notifyChanges(listOf(this), includeRoots = false) {
-            val old = effectiveValue
-            value = newValue
-            invalidate()
+        notifyChanges(listOf(this)) { value = newValue }
+    }
+
+    internal fun captureChange(): () -> Unit {
+        val old = effectiveValue
+        return {
             val new = effectiveValue
             if (!same(old, new)) onChange(old, new)
         }
@@ -170,6 +210,15 @@ sealed class ConfigEntry<T>(
     operator fun setValue(thisRef: Any?, property: KProperty<*>, newValue: T) = set(newValue)
 
     internal open fun same(a: T, b: T): Boolean = a == b
+
+    /** The value [json] loads after a reset, boxed so it can be null. Null when it is the same as now. */
+    internal fun differentValue(json: JsonElement?): Changed<T>? {
+        val target = json?.let(::parse) ?: default
+        return if (same(value, target)) null else Changed(target)
+    }
+
+    /** A value that differs from the current one. */
+    internal class Changed<T>(val value: T)
 
     internal abstract fun toJson(): JsonElement
 
@@ -186,20 +235,40 @@ class BooleanEntry internal constructor(id: String, default: Boolean, name: Stri
     // Some features read their setting for every frame or chunk, and a requirement chain makes that a walk over
     // several settings, so the result is kept until its own set, its sub switching or a setting it depends on
     // changing (all of these go through notifyChanges)
-    @Volatile private var cache = UNKNOWN
+    @JvmField
+    @Volatile
+    internal var cache = UNKNOWN
 
     /** Every setting its requirements point at knows about this one, so a change there drops [cache]. */
     internal var linked = false
 
-    // A requirement switching does not call onChange here, only the sub does that
+    /** Reads as on while the master toggle is on, see [TypeBuilder.inverted]. */
+    internal var inverted = false
+
     override val effectiveValue: Boolean
-        get() {
-            val cached = cache
-            if (cached != UNKNOWN) return cached == ON
-            val result = value && sub?.enabled != false && requirementsMet
-            if (linked) cache = if (result) ON else OFF
-            return result
-        }
+        get() = readEffectiveValue()
+
+    // EntriesBuilder makes this overload more specific than the erased ConfigEntry delegate getter.
+    @Suppress("NOTHING_TO_INLINE", "UNUSED_PARAMETER")
+    internal inline operator fun getValue(thisRef: EntriesBuilder, property: KProperty<*>): Boolean = readEffectiveValue()
+
+    @Suppress("NOTHING_TO_INLINE")
+    private inline fun readEffectiveValue(): Boolean {
+        val cached = cache
+        return if (cached == UNKNOWN) computeEffectiveValue() else cached == ON
+    }
+
+    internal fun computeEffectiveValue(): Boolean {
+        val result = if (disabledByMasterToggle) inverted else activeValue(ignoreMasterToggle = false)
+        if (linked) cache = if (result) ON else OFF
+        return result
+    }
+
+    override fun valueIgnoringMasterToggle(): Boolean =
+        activeValue(ignoreMasterToggle = true)
+
+    private fun activeValue(ignoreMasterToggle: Boolean): Boolean =
+        value && sub?.enabled != false && requirementsMet(ignoreMasterToggle)
 
     override fun invalidate() {
         cache = UNKNOWN
@@ -226,6 +295,9 @@ class NumberEntry<T> internal constructor(
 ) : ConfigEntry<T>(id, default, name, description) where T : Number, T : Comparable<T> {
 
     override fun toJson() = JsonPrimitive(value)
+
+    /** Sets [number] as this entry's own number type, so a caller does not need to know it. */
+    fun setNumber(number: Number) = set(convert(number))
 
     // Out-of-range values are rejected (the old value stays), like ResourcefulConfig did.
     override fun parse(json: JsonElement): T? {
@@ -280,6 +352,9 @@ class Choice(val id: String, val label: String, val description: String = "")
 interface Option {
     val label: String
     val description: String get() = ""
+
+    /** Work in progress. The dropdown adds (WIP) to [label] and says so in front of [description]. */
+    val wip: Boolean get() = false
 }
 
 /** Marks the constant that turns the feature off, see [isOff] and [nextOption]. */
@@ -298,9 +373,16 @@ private val Enum<*>.enumClass: Class<*> get() = javaClass.let { if (it.isEnum) i
 /** True for the constant marked with [OffOption]. */
 val Enum<*>.isOff: Boolean get() = name in offConstants[enumClass]
 
-val Enum<*>.optionLabel: String get() = (this as? Option)?.label ?: name.lowercase().replaceFirstChar { it.uppercase() }
+/** Text the dropdown shows for a WIP setting or option. */
+const val WIP_NOTE = "Work in progress, not tested in game yet."
 
-val Enum<*>.optionDescription: String get() = (this as? Option)?.description.orEmpty()
+private val Enum<*>.isWip: Boolean get() = (this as? Option)?.wip == true
+
+val Enum<*>.optionLabel: String
+    get() = ((this as? Option)?.label ?: name.lowercase().replaceFirstChar { it.uppercase() }).let { if (isWip) "$it (WIP)" else it }
+
+val Enum<*>.optionDescription: String
+    get() = (this as? Option)?.description.orEmpty().let { if (isWip) "$WIP_NOTE $it".trim() else it }
 
 /** The next constant, from the last one back to the first. The [OffOption] one is skipped, so cycling never turns a feature off. */
 fun <E : Enum<E>> E.nextOption(): E {
@@ -348,7 +430,12 @@ class KeybindEntry internal constructor(id: String, default: String, name: Strin
     var conflicts: () -> List<String> = { emptyList() }
 
     override val effectiveValue: String
-        get() = if (sub?.enabled == false || !requirementsMet) UNBOUND else value
+        get() = activeValue(ignoreMasterToggle = false)
+
+    override fun valueIgnoringMasterToggle(): String = activeValue(ignoreMasterToggle = true)
+
+    private fun activeValue(ignoreMasterToggle: Boolean): String =
+        if (sub?.enabled == false || !requirementsMet(ignoreMasterToggle)) UNBOUND else value
 
     override fun toJson() = JsonPrimitive(value)
     override fun parse(json: JsonElement) = (json as? JsonPrimitive)?.takeIf { it.isString }?.asString
@@ -385,7 +472,12 @@ class OptionEntry<E : Enum<E>> @PublishedApi internal constructor(
     }
 
     /** The [OffOption] constant, null when there is none. */
-    val off: E? get() = constants.firstOrNull { it.isOff }
+    val off: E? = constants.firstOrNull { it.isOff }
+
+    override val effectiveValue: E
+        get() = if (disabledByMasterToggle) off ?: value else valueIgnoringMasterToggle()
+
+    override fun valueIgnoringMasterToggle(): E = if (sub?.enabled == false) off ?: value else value
 
     /** On is the default, or the first constant that isn't off when the default is off. */
     fun switchTo(on: Boolean) {

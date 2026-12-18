@@ -1,26 +1,24 @@
 package net.sbo.mod.partyfinder.gui
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.aside
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h2
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.main
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.sortableList
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.tabs
-import net.sbo.guilib.core.dsl.useToast
-import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.Component
-import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.aside
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h2
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.main
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.sortableList
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.tabs
+import net.sbo.weaveui.core.dsl.useToast
+import net.sbo.weaveui.fabric.WeaveUI
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
@@ -34,34 +32,51 @@ import net.sbo.mod.partyfinder.api.CategoriesData
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
+import net.sbo.mod.utils.time.TimeUtil
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.ScreenBack
+import net.sbo.mod.utils.overlay.HudToast
 
+@SboModule
 object PartyFinderGui {
     private val STYLES = listOf("sbo:ui/partyfinder/partyfinder.css", SboLook.STYLE)
     private const val KOFI_URL = "https://ko-fi.com/skyblock_overhaul"
 
-    /** Selectable fonts, id to label. Inter and Minecraft come with GuiLib, the others are declared in the CSS. */
-    internal val FONTS = linkedMapOf(
-        "inter" to "Inter",
-        "minecraft" to "Minecraft",
-        "nunito" to "Nunito",
-        "jetbrains-mono" to "JetBrains Mono"
-    )
+    // Set for the next window only, see openOn
+    private var nextKey: String? = null
+    private var nextPage = "parties"
+    internal var prefill: CreatePrefill? = null
+        private set
 
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open() {
         if (!World.isInSkyblock()) {
-            SBOKotlin.toast(
-                Component.literal("SBO").withStyle(ChatFormatting.GOLD),
-                Component.literal("Join Skyblock before opening Party Finder!").withStyle(ChatFormatting.RED)
-            )
+            HudToast.show("Join Skyblock before opening Party Finder!", "error")
             return
         }
-        GuiLib.open(App, STYLES, title = "SBO Party Finder")
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Party Finder") }
     }
 
-    fun register() {
+    /** Opens the create page of key, for example "kuudra/burning", with start filled in. Must run on the client thread. */
+    internal fun openCreate(key: String, start: CreatePrefill? = null) = openOn(key, "create", start)
+
+    /** Opens the party list of key. Must run on the client thread. */
+    internal fun openParties(key: String) = openOn(key, "parties", null)
+
+    private fun openOn(key: String, page: String, start: CreatePrefill?) {
+        if (World.isInSkyblock()) {
+            nextKey = key
+            nextPage = page
+            prefill = start
+        }
+        open()
+    }
+
+    fun init() {
         Register.command("sbopf") { mc.schedule { open() } }
     }
 
@@ -80,8 +95,9 @@ object PartyFinderGui {
         val config = DataManager.partyFinderConfigState
         var data by useState(PartyCategories.data)
         var failed by useState(false)
-        var selected by useState(startKey())
-        var page by useState("parties")
+        var selected by useState(nextKey ?: startKey())
+        var page by useState(nextPage)
+        val firstPage = useRef(page)
         var settingsSection by useState("general")
         var favorites by useState(config.favorites.toList())
         var own by useState<MemberView?>(null)
@@ -91,13 +107,11 @@ object PartyFinderGui {
         var ownError by useState<String?>(null)
         var reload by useState(0)
         var inspected by useState<InspectedPlayer?>(null)
-        var font by useState(config.font.takeIf { it in FONTS } ?: "inter")
-        // On the body, so modals, tooltips and toasts use the font too
-        FONTS.keys.forEach { id -> useBodyClass("pf-font-$id", font == id) }
+        var font by useState(config.ownFont)
         var uiScale by useState(UiScale.own(config.uiScale))
         useSboScale(uiScale)
         var themeId by useState(config.theme)
-        val theme = useSboTheme("partyfinder", themeId)
+        val theme = useSboTheme("partyfinder", themeId, font)
         var recombobulated by useState(config.recombobulated)
         var favoritesOnlyOnce by useState(config.favoritesOnlyOnce)
         // On the body like the theme, so modals, tooltips and toasts follow it
@@ -105,7 +119,7 @@ object PartyFinderGui {
         useBodyClass("pf-recomb", recombobulated)
         useBodyClass("pf-marks", theme.marks)
         // Ticks so countdowns of closed events stay current
-        val clock = useState(System.currentTimeMillis())
+        val clock = useState(TimeUtil.currentTimeMillis())
         var queued by useState(PartyFinderManager.queuedParty)
         var inQueue by useState(PartyFinderManager.inQueue)
         var joinedParties by useState(PartyFinderManager.joinedParties)
@@ -117,20 +131,25 @@ object PartyFinderGui {
         val beforeTour = useRef<String?>(null)
 
         useEffect {
+            nextKey = null
+            nextPage = "parties"
             PartyCategories.get { loaded ->
                 if (loaded == null) failed = true else data = loaded
             }
             PartyFinderManager.listener = { success, text ->
                 if (success) toast.success(text) else toast.error(text, durationMs = 8000)
             }
-            onCleanup { PartyFinderManager.listener = null }
+            onCleanup {
+                PartyFinderManager.listener = null
+                prefill = null
+            }
         }
         useInterval(1000) {
             queued = PartyFinderManager.queuedParty
             inQueue = PartyFinderManager.inQueue
             joinedParties = PartyFinderManager.joinedParties
         }
-        useInterval(30_000) { clock.set(System.currentTimeMillis()) }
+        useInterval(30_000) { clock.set(TimeUtil.currentTimeMillis()) }
         // The server counts users of the last 5 minutes, so once a minute is enough
         fun loadOnlineUsers() = PartyFinderManager.getActiveUsers(onError = { onlineUsers = null }) { onlineUsers = it }
         useEffect { loadOnlineUsers() }
@@ -139,7 +158,7 @@ object PartyFinderGui {
         // Parties per party type for the sidebar, hidden when the server can't tell. They reload together with the party list.
         var partyCounts by useState<Map<String, Int>?>(null)
         fun loadCounts() = PartyFinderApi.counts(onError = { partyCounts = null }) { partyCounts = it }
-        useEffect(queued?.createdAt, inQueue) { loadCounts() }
+        useEffect(queued, inQueue) { loadCounts() }
 
         val target = data?.let { loaded ->
             targetOf(selected) ?: loaded.categories.firstOrNull()?.let { PartyCategories.target(it.id) }
@@ -210,14 +229,12 @@ object PartyFinderGui {
                             button(className = "pf-small danger", onClick = { PartyFinderManager.removePartyFromQueue() }) { +"Remove" }
                         }
                     }
-                    button(className = "pf-close", title = "Close", onClick = { GuiLib.close() }) {
-                        img(src = "${StatView.ICONS}/close.svg", className = "pf-close-icon")
-                    }
+                    closeButton("pf-close") { WeaveUI.close() }
                 }
 
                 div(className = "pf-body") {
                     aside(className = "pf-sidebar") {
-                        scroll(className = "pf-side-scroll guilib-autohide") {
+                        scroll(className = "pf-side-scroll weaveui-autohide") {
                             div(className = "pf-side-title") { +"Favorites" }
                             if (favorites.isEmpty()) {
                                 p(className = "pf-hint") { +"Click a star to pin a party type here." }
@@ -258,7 +275,7 @@ object PartyFinderGui {
                         div(
                             className = "pf-side-item pf-support",
                             title = "Opens Ko-fi in your browser. Donations help keep SBO running.",
-                            onClick = { SBOKotlin.openInBrowser(KOFI_URL) }
+                            onClick = { SBO.openInBrowser(KOFI_URL) }
                         ) {
                             img(src = "${StatView.ICONS}/heart.svg", className = "pf-icon pf-heart")
                             span(className = "pf-side-label") { +"Support SBO" }
@@ -266,7 +283,7 @@ object PartyFinderGui {
                     }
 
                     // pf-main-list lets low windows scroll the toolbar away with the parties
-                    main(className = classNames("pf-main", "pf-main-list guilib-autohide" to (page == "parties"))) {
+                    main(className = classNames("pf-main", "pf-main-list weaveui-autohide" to (page == "parties"))) {
                         when {
                             page == "rules" -> RulesPage(Unit, key = "rules")
                             page == "settings" -> SettingsPage(
@@ -275,7 +292,7 @@ object PartyFinderGui {
                                     font = font,
                                     onFont = { id ->
                                         font = id
-                                        config.font = id
+                                        config.ownFont = id
                                         config.save()
                                     },
                                     uiScale = uiScale,
@@ -328,7 +345,7 @@ object PartyFinderGui {
                                 } else {
                                     PartiesPage(
                                         PartiesProps(
-                                            target, own, ::ownFor, ownError, reload, queued?.createdAt ?: 0L, inQueue, onEdit = { page = "create" },
+                                            target, own, ::ownFor, ownError, reload, queued, inQueue, onEdit = { page = "create" },
                                             inspected = inspected?.member?.uuid, onInspect = { inspected = it },
                                         joinedParties = joinedParties,
                                             onRules = { page = "rules" },
@@ -361,7 +378,7 @@ object PartyFinderGui {
                         },
                         onDone = {
                             onboarding = false
-                            page = "parties"
+                            page = firstPage.current
                             beforeTour.current?.let { selected = it }
                             beforeTour.current = null
                         },

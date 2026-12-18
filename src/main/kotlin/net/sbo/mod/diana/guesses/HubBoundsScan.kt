@@ -9,9 +9,8 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.status.ChunkStatus
 import net.minecraft.world.level.levelgen.Heightmap
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -22,13 +21,20 @@ import net.sbo.mod.utils.hubcache.ChunkSnapshot
 import net.sbo.mod.utils.hubcache.HubChunkCache
 import net.sbo.mod.utils.hubcache.HubIsland
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.overlay.CachedOverlayText
 import java.awt.image.BufferedImage
+import java.io.BufferedOutputStream
+import java.io.DataOutputStream
 import java.io.File
+import java.util.BitSet
+import java.util.zip.GZIPOutputStream
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.settings.categories.Performance
 
 /**
  * Dev only (registered in development environments): measures the Hub island to update [ArrowGuessBurrow.HUB_BOUNDS]
@@ -39,11 +45,13 @@ import kotlin.math.sqrt
  *   island is cached.
  * - `/sbodebughubscan stop` (or no argument) scans all cached and loaded Hub chunks. The main island gets its grass
  *   extents in chat, a height histogram and the [HubIsland] chunk list in sbo_hubscan.txt, and sbo_hubscan.png in the
- *   game folder shows a top-down map of all grass.
+ *   game folder shows a top-down map of all grass. It also writes hub_spots.bin.gz and hub_surface.bin.gz to the game
+ *   folder, see [writeResourceFiles]. Copy them to src/main/resources/assets/sbo/diana to ship them.
  *
  * Needs the Chunk Cache with "Cache Hub Island Only" off, otherwise chunks outside [HubIsland] are never stored.
  * Grass counts like in [ArrowGuessBurrow]: a grass block with air directly above it.
  */
+@SboModule
 object HubBoundsScan {
     /** Loaded chunks are read within this many chunks around 0 0. */
     private const val CHUNK_RANGE = 50
@@ -56,6 +64,8 @@ object HubBoundsScan {
     private const val UPDATE_TICKS = 20
     /** Cached chunks read per HUD update, so starting the HUD does not freeze the game. */
     private const val NEW_CHUNKS_PER_UPDATE = 150
+    /** Highest y the resource files can hold, they store it in one unsigned byte. */
+    private const val MAX_STORED_Y = 255
 
     /** Clockwise from straight ahead, one per 45 degrees. */
     private val ARROWS = arrayOf("↑", "↗", "→", "↘", "↓", "↙", "←", "↖")
@@ -72,6 +82,7 @@ object HubBoundsScan {
     private var gaps: List<Long> = emptyList()
     /** Cached chunks not read yet. */
     private var pending = 0
+    private var hudLines = emptyList<CachedOverlayText>()
 
     fun init() {
         if (!FabricLoader.getInstance().isDevelopmentEnvironment) return
@@ -88,12 +99,14 @@ object HubBoundsScan {
                     gaps = emptyList()
                     islandChunkCount = 0
                     pending = 0
+                    hudLines = emptyList()
                     scan()
                 }
                 else -> scan()
             }
         }
         Register.onTick(UPDATE_TICKS) { if (active) updateCoverage() }
+        Register.onTick { if (active) updateHudLines() }
     }
 
     /** The Chunk Cache empties on disconnect, so the HUD starts over too. */
@@ -105,6 +118,7 @@ object HubBoundsScan {
             gaps = emptyList()
             islandChunkCount = 0
             pending = 0
+            hudLines = emptyList()
         }
     }
 
@@ -163,7 +177,7 @@ object HubBoundsScan {
     private fun solidColumns(chunk: LevelChunk, minY: Int): LongArray {
         val bits = LongArray(4)
         for (lx in 0..15) for (lz in 0..15) {
-            if (chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) - 1 < minY + 1) continue
+            if (chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) < minY + 1) continue
             val i = lz * 16 + lx
             bits[i shr 6] = bits[i shr 6] or (1L shl (i and 63))
         }
@@ -182,9 +196,9 @@ object HubBoundsScan {
             val solid = solidByChunk[chunkKey] ?: return
             val i = (z and 15) * 16 + (x and 15)
             val bit = 1L shl (i and 63)
-            if ((solid[i shr 6] and bit) == 0L) return
+            if (solid[i shr 6] and bit == 0L) return
             val seen = visited.getOrPut(chunkKey) { LongArray(4) }
-            if ((seen[i shr 6] and bit) != 0L) return
+            if (seen[i shr 6] and bit != 0L) return
             seen[i shr 6] = seen[i shr 6] or bit
             queue.add(columnKey(x, z))
         }
@@ -202,17 +216,19 @@ object HubBoundsScan {
         return visited.keys
     }
 
-    /** The scan HUD: island chunks, missed chunks, an arrow to the nearest one and missed chunks per side. */
-    @SboEvent
-    fun onRender(event: RenderEvent) {
-        if (!active) return
-        val player = mc.player ?: return
+    /** Updates the scan text once a tick so drawing doesn't have to scan gaps or lay out new text. */
+    private fun updateHudLines() {
+        val player = mc.player
+        if (player == null) {
+            hudLines = emptyList()
+            return
+        }
         val lines = mutableListOf<String>()
         lines += "§6Hub scan §7$islandChunkCount island chunks, ${if (gaps.isEmpty()) "§a" else "§c"}${gaps.size} missed" +
             if (pending > 0) " §7(reading $pending cached)" else ""
         if (!World.isInHub()) lines += "§cNot in the Hub, paused"
-        if (!General.hubChunkCache || HubChunkCache.cachedChunks("hub").isEmpty()) lines += "§cChunk Cache is not storing chunks!"
-        if (General.chunkCacheHubIslandOnly) lines += "§cTurn off \"Cache Hub Island Only\", it clips the cache"
+        if (!Performance.hubChunkCache || HubChunkCache.cachedChunks("hub").isEmpty()) lines += "§cChunk Cache is not storing chunks!"
+        if (Performance.chunkCacheHubIslandOnly) lines += "§cTurn off \"Hub Island Only\" in Chunk Cache, it clips the cache"
 
         val px = player.x
         val pz = player.z
@@ -226,7 +242,7 @@ object HubBoundsScan {
             // Yaw 0 looks at +z and grows clockwise, so this is the target's angle from straight ahead, clockwise.
             val targetYaw = Math.toDegrees(atan2(-dx, dz))
             val relative = Math.floorMod((targetYaw - player.yRot).roundToInt(), 360)
-            val arrow = ARROWS[((relative + 22) / 45) % 8]
+            val arrow = ARROWS[(relative + 22) / 45 % 8]
             lines += "§eNearest missed: §f§l$arrow §e${dist}m §7(x ${centerX(nearest).toInt()}, z ${centerZ(nearest).toInt()})"
 
             // Missed chunks per compass side of the player, north = -z.
@@ -250,18 +266,27 @@ object HubBoundsScan {
             lines += "§aWhole island loaded, /sbodebughubscan stop"
         }
 
+        hudLines = lines.mapIndexed { index, text ->
+            hudLines.getOrNull(index)?.also { it.text = text } ?: CachedOverlayText(text)
+        }
+    }
+
+    @SboEvent
+    fun onRender(event: RenderEvent) {
+        if (!active || mc.player == null || hudLines.isEmpty()) return
+        val font = mc.font
         val x = 6
         var y = mc.window.guiScaledHeight / 3
-        val width = lines.maxOf { mc.font.width(it) } + 6
-        event.context.fill(x - 3, y - 3, x + width - 3, y + lines.size * (mc.font.lineHeight + 1) + 1, 0x90000000.toInt())
-        for (line in lines) {
-            event.context.text(mc.font, line, x, y, -1, true)
-            y += mc.font.lineHeight + 1
+        val width = hudLines.maxOf { it.width(font) } + 6
+        event.context.fill(x - 3, y - 3, x + width - 3, y + hudLines.size * (font.lineHeight + 1) + 1, 0x90000000.toInt())
+        for (line in hudLines) {
+            event.context.text(font, line.orderedText, x, y, -1, true)
+            y += font.lineHeight + 1
         }
     }
 
     /** A block column packed into a long, x in the high and z in the low 32 bits. */
-    private fun columnKey(x: Int, z: Int): Long = (x.toLong() shl 32) or (z.toLong() and 0xFFFFFFFFL)
+    private fun columnKey(x: Int, z: Int): Long = x.toLong() shl 32 or (z.toLong() and 0xFFFFFFFFL)
     private fun columnX(key: Long): Int = (key shr 32).toInt()
     private fun columnZ(key: Long): Int = key.toInt()
 
@@ -328,8 +353,8 @@ object HubBoundsScan {
             for (lx in 0..15) for (lz in 0..15) {
                 val x = cx * 16 + lx
                 val z = cz * 16 + lz
-                // The heightmap holds the first free y above the top block.
-                val topY = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) - 1
+                // getHeight is the y of the top block, the heightmap itself holds the first free y above it.
+                val topY = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz)
                 if (topY < minY + 1) {
                     paint(image, x - originX, z - originZ, VOID_COLOR)
                     continue
@@ -352,8 +377,12 @@ object HubBoundsScan {
                 // Grass is bright (green inside the current bounds, magenta outside), everything else dark grey.
                 val top = grass.firstOrNull()
                 val color = if (top != null) {
-                    val shade = ((top.y - 60).coerceIn(0, 60) * 135 / 60) + 120
-                    if (inBounds(top)) (shade / 3 shl 16) or (shade shl 8) or (shade / 4) else (shade shl 16) or (shade / 5 shl 8) or shade
+                    val shade = (top.y - 60).coerceIn(0, 60) * 135 / 60 + 120
+                    if (inBounds(top)) {
+                        shade / 3 shl 16 or (shade shl 8) or shade / 4
+                    } else {
+                        shade shl 16 or (shade / 5 shl 8) or shade
+                    }
                 } else {
                     ((topY - 50).coerceIn(0, 100) * 50 / 100 + 35) * 0x010101
                 }
@@ -386,11 +415,11 @@ object HubBoundsScan {
             fun pos(g: Grass) = "${g.x} ${g.y} ${g.z}"
             report += "Main island: ${main.size} columns, ${mainGrass.size} grass blocks (${mainGrass.size - open.size} covered)," +
                 " ${mainGrass.count { !inBounds(it) }} outside current bounds"
-            report += "  min X ${mainGrass.minBy { it.x }.let(::pos)}, max X ${mainGrass.maxBy { it.x }.let(::pos)}"
-            report += "  min Z ${mainGrass.minBy { it.z }.let(::pos)}, max Z ${mainGrass.maxBy { it.z }.let(::pos)}"
-            report += "  min Y ${mainGrass.minBy { it.y }.let(::pos)}, max Y ${mainGrass.maxBy { it.y }.let(::pos)}"
+            report += "  min X ${pos(mainGrass.minBy { it.x })}, max X ${pos(mainGrass.maxBy { it.x })}"
+            report += "  min Z ${pos(mainGrass.minBy { it.z })}, max Z ${pos(mainGrass.maxBy { it.z })}"
+            report += "  min Y ${pos(mainGrass.minBy { it.y })}, max Y ${pos(mainGrass.maxBy { it.y })}"
             if (open.isNotEmpty()) {
-                report += "  open sky: min Y ${open.minBy { it.y }.let(::pos)}, max Y ${open.maxBy { it.y }.let(::pos)}"
+                report += "  open sky: min Y ${pos(open.minBy { it.y })}, max Y ${pos(open.maxBy { it.y })}"
             }
         }
         report.forEach { Chat.chat("§6[SBO] §e${it.take(300)}") }
@@ -420,7 +449,72 @@ object HubBoundsScan {
         val txt = File(mc.gameDirectory, "sbo_hubscan.txt")
         txt.writeText(details.joinToString("\n"))
         Chat.chat("§6[SBO] §eHeight histogram: ${txt.absolutePath}")
-        SBOKotlin.logger.info("[HubBoundsScan]\n" + report.joinToString("\n"))
+        SBO.logger.info("[HubBoundsScan]\n" + report.joinToString("\n"))
+        if (gaps.isNotEmpty()) Chat.chat("§6[SBO] §cMissed chunks next to the island, the resource files below are incomplete")
+        writeResourceFiles(minY, chunks, mainGrass)
+    }
+
+    /**
+     * Writes hub_spots.bin.gz for [SpadeGuessOptimizer] and hub_surface.bin.gz for TravelTime to the game folder.
+     *
+     * The spots are every grass block with air above on the main island, covered ones too. Format: an int count, then
+     * per spot a short x, an unsigned byte y and a short z.
+     *
+     * The surface covers all [chunks]. Format: ints min x, min z, size x, size z, then per block (x first) the y of the
+     * top block (0 for void or unknown), then one bit per block that is set when the top block is leaves.
+     *
+     * @param minY Lowest y of the level. Columns without a block above it are void.
+     */
+    private fun writeResourceFiles(minY: Int, chunks: Map<Long, LevelChunk>, mainGrass: List<Grass>) {
+        val spots = mainGrass.filter { it.y in 0..MAX_STORED_Y }
+        val spotsFile = File(mc.gameDirectory, "hub_spots.bin.gz")
+        writeGzip(spotsFile) { out ->
+            out.writeInt(spots.size)
+            for (spot in spots) {
+                out.writeShort(spot.x)
+                out.writeByte(spot.y)
+                out.writeShort(spot.z)
+            }
+        }
+
+        val minX = chunks.keys.minOf { ChunkPos.getX(it) } * 16
+        val minZ = chunks.keys.minOf { ChunkPos.getZ(it) } * 16
+        val sizeX = chunks.keys.maxOf { ChunkPos.getX(it) } * 16 + 16 - minX
+        val sizeZ = chunks.keys.maxOf { ChunkPos.getZ(it) } * 16 + 16 - minZ
+        val topY = ByteArray(sizeX * sizeZ)
+        val treeTops = BitSet(topY.size)
+        for ((key, chunk) in chunks) {
+            val cx = ChunkPos.getX(key) * 16
+            val cz = ChunkPos.getZ(key) * 16
+            for (lx in 0..15) for (lz in 0..15) {
+                val y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz)
+                if (y < minY + 1 || y !in 1..MAX_STORED_Y) continue
+                val index = (cz + lz - minZ) * sizeX + (cx + lx - minX)
+                topY[index] = y.toByte()
+                if (chunk.getBlockState(BlockPos(cx + lx, y, cz + lz)).`is`(BlockTags.LEAVES)) treeTops.set(index)
+            }
+        }
+        val surfaceFile = File(mc.gameDirectory, "hub_surface.bin.gz")
+        writeGzip(surfaceFile) { out ->
+            out.writeInt(minX)
+            out.writeInt(minZ)
+            out.writeInt(sizeX)
+            out.writeInt(sizeZ)
+            out.write(topY)
+            out.write(treeTops.toByteArray().copyOf((topY.size + 7) / 8))
+        }
+        Chat.chat("§6[SBO] §e${spots.size} spots and ${sizeX}x$sizeZ surface written to ${mc.gameDirectory.absolutePath}")
+    }
+
+    /** Writes [file] gzipped through [write]. */
+    private fun writeGzip(file: File, write: (DataOutputStream) -> Unit) {
+        file.outputStream().use { raw ->
+            GZIPOutputStream(raw).use { gzip ->
+                val out = DataOutputStream(BufferedOutputStream(gzip))
+                write(out)
+                out.flush()
+            }
+        }
     }
 
     /** All non-void columns connected to x 0 z 0. The islands around the Hub are separated from it by void. */

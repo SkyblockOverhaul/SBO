@@ -42,7 +42,7 @@ object DropMessages {
     private fun getCustomMessage(message: Array<out String>): String = joinLines(message)
 
     private fun getSinceDrop(dropName: String, isLootshare: Boolean): String {
-        val data = DataManager.sboData
+        val data = DataManager.dianaStatsData
         return when (dropName.lowercase()) {
             "wool" -> if (isLootshare) data.kingSinceLsWool.toString() else data.kingSinceWool.toString()
             "core" -> if (isLootshare) data.mantiSinceLsCore.toString() else data.mantiSinceCore.toString()
@@ -96,7 +96,7 @@ object DropMessages {
 
     fun getSpawnMessage(message: String, mob: String): String {
         val mobs = DataManager.dianaTrackerMayorData.mobs
-        val sboData = DataManager.sboData
+        val dianaStatsData = DataManager.dianaStatsData
 
         val kingPercent = calcPercentOne(mobs.KING_MINOS, mobs.TOTAL_MOBS)
         val manticorePercent = calcPercentOne(mobs.MANTICORE, mobs.TOTAL_MOBS)
@@ -105,22 +105,22 @@ object DropMessages {
 
         when (mob.lowercase()) {
             "minos inquisitor", "inq" -> {
-                val since = sboData.mobsSinceInq
+                val since = dianaStatsData.mobsSinceInq
                 return message.replace("{since}", since.toString()).replace("{chance}", inqPercent)
             }
 
             "king minos", "king" -> {
-                val since = sboData.mobsSinceKing
+                val since = dianaStatsData.mobsSinceKing
                 return message.replace("{since}", since.toString()).replace("{chance}", kingPercent)
             }
 
             "sphinx" -> {
-                val since = sboData.mobsSinceSphinx
+                val since = dianaStatsData.mobsSinceSphinx
                 return message.replace("{since}", since.toString()).replace("{chance}", sphinxPercent)
             }
 
             "manticore", "manti" -> {
-                val since = sboData.mobsSinceManti
+                val since = dianaStatsData.mobsSinceManti
                 return message.replace("{since}", since.toString()).replace("{chance}", manticorePercent)
             }
             else -> return ""

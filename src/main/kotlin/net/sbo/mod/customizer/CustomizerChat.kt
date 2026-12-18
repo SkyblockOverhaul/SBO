@@ -6,7 +6,8 @@ import net.minecraft.client.gui.components.ComponentRenderUtils
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
+import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
 import net.sbo.mod.customizer.CustomizerEffects.changesAt
 import net.sbo.mod.customizer.CustomizerRecolor.colorsMove
 import net.sbo.mod.customizer.CustomizerRecolor.isNameChar
@@ -21,20 +22,22 @@ import net.sbo.mod.customizer.SboCustomizer.chatTags
 import net.sbo.mod.customizer.SboCustomizer.logo
 import net.sbo.mod.customizer.SboCustomizer.movingEverywhere
 import net.sbo.mod.customizer.SboCustomizer.own
+import net.sbo.mod.customizer.SboCustomizer.ownUuid
 import net.sbo.mod.customizer.SboCustomizer.safe
 import net.sbo.mod.customizer.SboCustomizer.showInChat
 import net.sbo.mod.customizer.SboCustomizer.shown
 import net.sbo.mod.customizer.SboCustomizer.team
 import net.sbo.mod.customizer.SboCustomizer.uuidOf
-import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
+import java.util.Optional
 import java.util.WeakHashMap
 
 /** Customizers in chat (sender and names inside messages, moving ones built again every frame) and in any other drawn text. */
 internal object CustomizerChat {
     /** The sender stands before the first ": " of a chat line: "[296] [MVP+] Name: hi", "Party > Name: hi", "From Name: hi". */
     private const val MAX_SENDER_LENGTH = 80
-    private val WORD = Regex("[A-Za-z0-9_]{1,16}")
+    // The name right before the colon, so a sentence such as "[SBO] Name doesn't meet the requirements: ..." has no sender.
+    private val SENDER = Regex("(?<![A-Za-z0-9_])([A-Za-z0-9_]{1,16})\\s*$")
     /** A whole word, so the end of a longer word never reads as a name. */
     private val MENTION = Regex("[A-Za-z0-9_]+")
 
@@ -71,7 +74,7 @@ internal object CustomizerChat {
         val uuid = uuidOf(customizer.uuid) ?: return false
         val allowed = when (DataManager.sboData.customizerAnimationsInChat) {
             NAMES_ALL -> true
-            NAMES_OWN -> uuid == uuidOf(Player.accountUuid())
+            NAMES_OWN -> uuid == ownUuid()
             else -> false
         }
         if (!allowed) return false
@@ -107,7 +110,7 @@ internal object CustomizerChat {
         val line = animatedLines[text] ?: return null
         return safe(null) {
             val message = line.message
-            val frame = System.currentTimeMillis() / CHAT_FRAME_MS
+            val frame = animationTimeMillis() / CHAT_FRAME_MS
             synchronized(message) {
                 if (message.frame != frame || message.width != line.width) {
                     val decorated = decorateChatOf(message.original, animate = true)
@@ -124,10 +127,10 @@ internal object CustomizerChat {
     private fun decorateChatOf(line: Component, animate: Boolean): Component {
         val mentions = DataManager.sboData.customizerNamesInChat
         if (mentions != NAMES_OWN && !showInChat && team.isEmpty() && own() == null || byName.isEmpty() && chatTags.isEmpty()) return line
-        val plain = ChatFormatting.stripFormatting(line.string) ?: return line
+        val plain = plainOf(line) ?: return line
         if (LOGO in plain) return line
         val colon = plain.indexOf(": ").takeIf { it in 1..MAX_SENDER_LENGTH }
-        val sender = colon?.let { end -> WORD.findAll(plain.take(end)).map { it.value }.firstOrNull(::shownInChat) }
+        val sender = colon?.let { end -> senderOf(plain.take(end)) }
         val wanted = wantedNames()
         var out = line
         if (wanted != null) {
@@ -138,6 +141,19 @@ internal object CustomizerChat {
         return out
     }
 
+    /**
+     * The line as [recolor] reads it, so the places of names match. An object such as the head of Chat Heads is one
+     * placeholder char here. Its string would be "[Name head]" and push every name behind it.
+     */
+    private fun plainOf(line: Component): String? {
+        val out = StringBuilder()
+        line.visit({ _, text -> out.append(text); Optional.empty<Unit>() }, Style.EMPTY)
+        return ChatFormatting.stripFormatting(out.toString())
+    }
+
+    private fun senderOf(beforeColon: String): String? =
+        SENDER.find(beforeColon)?.groupValues?.get(1)?.takeIf(::shownInChat)
+
     /** Which names inside a message get their look, null while names in messages are off. */
     private fun wantedNames(): ((String) -> Boolean)? = when (DataManager.sboData.customizerNamesInChat) {
         NAMES_ALL -> ::shownInChat
@@ -145,11 +161,14 @@ internal object CustomizerChat {
         else -> null
     }
 
-    private fun shownInChat(name: String): Boolean =
-        name.length <= 16 && (name.lowercase() in byName || name.lowercase() in chatTags) && shown(showInChat, name)
+    private fun shownInChat(name: String): Boolean {
+        if (name.length > 16) return false
+        val lowercaseName = name.lowercase()
+        return (lowercaseName in byName || lowercaseName in chatTags) && shown(showInChat, name)
+    }
 
     /** Your own name while you have a customizer or a team tag in chat. */
-    private fun ownName(): String? = own()?.name ?: uuidOf(Player.accountUuid())?.let { team[it] }?.name?.takeIf { it.lowercase() in chatTags }
+    private fun ownName(): String? = own()?.name ?: team[ownUuid()]?.name?.takeIf { it.lowercase() in chatTags }
 
     /** [name] in [line]; with [nameOnly] (a name inside the message) level and rank stay as they are, no logo, the tag only while the viewer wants it. */
     private fun decorateChatName(line: Component, name: String, from: Int = 0, nameOnly: Boolean = false, animate: Boolean = false): Component {
@@ -170,6 +189,16 @@ internal object CustomizerChat {
      * Recolors the customizer holders' names that names in messages picks (and the level/rank in front of them) in any text that is drawn:
      * GUIs, titles, signs, scoreboards, books... Returns null when nothing changes.
      */
+    /** A name tag of a supporter whose look above the head is off, see [SboCustomizer.PLAIN_MARK]. */
+    private fun isPlainNameTag(text: FormattedCharSequence): Boolean {
+        var marked = false
+        text.accept { _, style, _ ->
+            marked = style.insertion == SboCustomizer.PLAIN_MARK
+            !marked
+        }
+        return marked
+    }
+
     fun replaceEverywhere(text: FormattedCharSequence?): FormattedCharSequence? {
         if (text == null || !DataManager.sboData.customizerReplaceEverywhere || byName.isEmpty()) return null
         return safe(null) { replaceEverywhereOf(text) }
@@ -193,8 +222,8 @@ internal object CustomizerChat {
             known.still?.let { return it }
         }
         val found = known?.found ?: namesIn(text, list, wantedNames() ?: return null)
-        if (found.isEmpty()) {
-            synchronized(scans) { scans[text] = Scan(list, mode, inChat, found, null) }
+        if (found.isEmpty() || isPlainNameTag(text)) {
+            synchronized(scans) { scans[text] = Scan(list, mode, inChat, emptyList(), null) }
             return null
         }
 

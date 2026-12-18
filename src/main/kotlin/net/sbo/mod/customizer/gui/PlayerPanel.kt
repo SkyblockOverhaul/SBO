@@ -1,11 +1,11 @@
 package net.sbo.mod.customizer.gui
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.slider
-import net.sbo.guilib.core.dsl.switch
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.slider
+import net.sbo.weaveui.core.dsl.switch
 import net.sbo.mod.customizer.CustomizerLook
 import net.sbo.mod.customizer.CustomizerSettings
 import net.sbo.mod.utils.data.DataManager

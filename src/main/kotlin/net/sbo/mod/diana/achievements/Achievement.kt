@@ -2,13 +2,14 @@ package net.sbo.mod.diana.achievements
 
 import net.minecraft.sounds.SoundEvents
 import net.minecraft.sounds.SoundSource
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.chat.Chat.textComponent
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.achievementsData
+import net.sbo.mod.utils.clips.Clips
 
 class Achievement(
     val id: Int,
@@ -32,7 +33,8 @@ class Achievement(
         }
     }
 
-    private fun showUnlockEffects() {
+    private fun showUnlockEffects(isRepeat: Boolean) {
+        val unlockMessage = if (isRepeat) "§aAchievement Unlocked Again" else "§aAchievement Unlocked"
         var hiddenExtra = ""
         if (this.hidden) {
             this.description = this.description.substring(2)
@@ -42,15 +44,15 @@ class Achievement(
         val player = mc.player
 
         if (this.rarity == "Divine" || this.rarity == "Impossible" || this.rarity == "Celestial") {
-            Chat.chat(textComponent("§6[SBO] §aAchievement Unlocked §7>> $color§kd§r $color$name §kd§r", "$hiddenExtra§a$description"))
+            Chat.chat(textComponent("§6[SBO] $unlockMessage §7>> $color§kd§r $color$name §kd§r", "$hiddenExtra§a$description"))
             if (chatOnly) return
-            Chat.showTitle("§kd§r $color$name §kd§r", "§aAchievement Unlocked!", 0, 50, 20)
+            Chat.showTitle("§kd§r $color$name §kd§r", "$unlockMessage!", 0, 50, 20)
             mc.level?.playSound(player, player?.blockPosition()!!, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f)
 
         } else {
-            Chat.chat(textComponent("§6[SBO] §aAchievement Unlocked §7>> $color$name", "$hiddenExtra§a$description"))
+            Chat.chat(textComponent("§6[SBO] $unlockMessage §7>> $color$name", "$hiddenExtra§a$description"))
             if (chatOnly) return
-            Chat.showTitle("$color$name", "§aAchievement Unlocked!", 0, 50, 20)
+            Chat.showTitle("$color$name", "$unlockMessage!", 0, 50, 20)
             mc.level?.playSound(player, player?.blockPosition()!!, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.0f)
         }
     }
@@ -70,7 +72,8 @@ class Achievement(
 
         DataManager.save(DataManager::achievementsData)
 
-        if (!General.disableAchievements) showUnlockEffects()
+        if (!General.disableAchievements) showUnlockEffects(isRepeat = currentTotal > 0)
+        Clips.onAchievement(this)
     }
 
     fun loadState() {

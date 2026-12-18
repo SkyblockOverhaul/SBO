@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.collection
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 /**
  * Essentially .forEach, but without the extra overhead from allocating an Iterator object.
  *

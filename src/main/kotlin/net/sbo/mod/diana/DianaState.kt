@@ -2,7 +2,7 @@ package net.sbo.mod.diana
 
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.chat.Chat
@@ -12,11 +12,14 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.entity.DianaMobDeathEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.game.InventoryUtils.playerHasItem
+import net.sbo.mod.utils.game.isDianaSpade
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.math.SboVec.Companion.toSboVec
 import net.sbo.mod.utils.waypoint.WaypointManager.removeNearbyRareMobWaypointAt
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Diana state while hunting: the spade in the inventory, lootshares, recent mob deaths and sack tracking. */
+@SboModule
 object DianaState {
     private var lastLootShare: Long = 0L
     var allowSackTracking: Boolean = true
@@ -49,7 +52,7 @@ object DianaState {
         }
 
         Register.onTick(20) { // maybe better way to register this
-            hasSpade = playerHasItem("DEIFIC_SPADE") || playerHasItem("ARCHAIC_SPADE") || playerHasItem("ANCESTRAL_SPADE")
+            hasSpade = playerHasItem { it.isDianaSpade() }
         }
 
         /*Register.command("sbotestlschimdrop") {
@@ -77,7 +80,7 @@ object DianaState {
 
     @SboEvent
     fun onDianaMobDeath(event: DianaMobDeathEvent) {
-        if (LootshareDisplay.consumeConfirmedLootshare(event.name)) onLootShare()
+        if (LootshareDisplay.onMobDeath(event.name, event.entity)) onLootShare()
         handleDianaMobDeath(event.name, event.entity.distanceTo(mc.player!!), event.entity.blockPosition().toSboVec())
     }
 

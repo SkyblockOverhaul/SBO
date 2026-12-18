@@ -1,7 +1,7 @@
 package net.sbo.mod.mixin.hubcache;
 
-import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import org.slf4j.Logger;
 
 import net.minecraft.client.multiplayer.ClientChunkCache;
@@ -42,14 +42,23 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
     @Unique
     private final ChunkSquare sbo$storage = new ChunkSquare();
 
+    // The client thread changes the manager, and render workers look up fake chunks.
+    @Unique
+    private volatile @Nullable FakeChunkManager sbo$fakeChunkManager;
+
     @Override
     public final @NonNull ChunkSquare sbo_getStorageSquare() {
         return this.sbo$storage;
     }
 
-    @Unique
-    private final @Nullable FakeChunkManager sbo$manager() {
-        return HubChunkCache.managerFor((ClientChunkCache) (Object) this);
+    @Override
+    public final @Nullable FakeChunkManager sbo_getFakeChunkManager() {
+        return this.sbo$fakeChunkManager;
+    }
+
+    @Override
+    public final void sbo_setFakeChunkManager(@Nullable final FakeChunkManager manager) {
+        this.sbo$fakeChunkManager = manager;
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))
@@ -57,15 +66,15 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
         this.sbo$storage.update(0, 0, calculateStorageRange(loadDistance), null);
     }
 
-    @Inject(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;", at = @At("RETURN"), cancellable = true)
+    @ModifyReturnValue(method = "getChunk(IILnet/minecraft/world/level/chunk/status/ChunkStatus;Z)Lnet/minecraft/world/level/chunk/LevelChunk;", at = @At("RETURN"))
     @SuppressWarnings("ReferenceEquality") // comparing LevelChunk to the emptyChunk instance or null is safe
-    private final void sbo$getFakeChunk(final int x, final int z, @NonNull final ChunkStatus status, final boolean orEmpty, @NonNull final CallbackInfoReturnable<LevelChunk> cir) {
-        if (cir.getReturnValue() != (orEmpty ? this.emptyChunk : null)) return;
+    private final @Nullable LevelChunk sbo$getFakeChunk(@Nullable final LevelChunk original, final int x, final int z, @NonNull final ChunkStatus status, final boolean orEmpty) {
+        if (original != (orEmpty ? this.emptyChunk : null)) return original;
 
-        final var manager = this.sbo$manager();
-        if (manager == null) return;
+        final var manager = this.sbo$fakeChunkManager;
+        if (manager == null) return original;
         final var fake = manager.getChunk(x, z);
-        if (fake != null) cir.setReturnValue(fake);
+        return fake == null ? original : fake;
     }
 
     @Inject(method = "replaceWithPacketData", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientChunkCache$Storage;getIndex(II)I"))
@@ -74,49 +83,50 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
     //#else
     private final void sbo$beforeRealChunk(final int x, final int z, final net.minecraft.network.FriendlyByteBuf buf, final java.util.Map<net.minecraft.world.level.levelgen.Heightmap.Types, long[]> heightmaps, final java.util.function.Consumer<net.minecraft.network.protocol.game.ClientboundLevelChunkPacketData.BlockEntityTagOutput> blockEntities, @NonNull final CallbackInfoReturnable<LevelChunk> cir) {
     //#endif
-        final var manager = this.sbo$manager();
+        final var manager = this.sbo$fakeChunkManager;
         // Also when nothing is loaded here: it must not come back over the real chunk later.
         if (manager != null) manager.unload(x, z, true);
     }
 
     // "Render Hub Island Only" rejects the chunks around the island on purpose, vanilla would warn for each one.
-    @WrapOperation(method = {"replaceWithPacketData", "replaceBiomes"}, at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V", remap = false))
-    private final void sbo$skipHiddenChunkWarning(@NonNull final Logger logger, @NonNull final String message, @NonNull final Object x, @NonNull final Object z, @NonNull final Operation<Void> original) {
-        if (!HubChunkCache.hidesChunk((Integer) x, (Integer) z)) original.call(logger, message, x, z);
+    @WrapWithCondition(method = {"replaceWithPacketData", "replaceBiomes"}, at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V", remap = false))
+    private final boolean sbo$shouldWarnForChunk(@NonNull final Logger logger, @NonNull final String message, @NonNull final Object x, @NonNull final Object z) {
+        return !HubChunkCache.hidesChunk((Integer) x, (Integer) z);
     }
 
     @Inject(method = "drop", at = @At("HEAD"))
     private final void sbo$saveDroppedChunk(@NonNull final ChunkPos pos, @NonNull final CallbackInfo ci) {
-        final var manager = this.sbo$manager();
+        final var manager = this.sbo$fakeChunkManager;
         if (manager != null) manager.saveRealChunk(pos.x(), pos.z());
     }
 
     @Inject(method = "updateViewCenter", at = @At("HEAD"))
     private final void sbo$saveChunksBeforeMove(final int x, final int z, @NonNull final CallbackInfo ci) {
-        final var manager = this.sbo$manager();
+        final var manager = this.sbo$fakeChunkManager;
         this.sbo$storage.updateCenter(x, z, manager == null ? null : manager::saveRealChunk);
     }
 
     @Inject(method = "updateViewRadius", at = @At("HEAD"))
     private final void sbo$saveChunksBeforeResize(final int loadDistance, @NonNull final CallbackInfo ci) {
-        final var manager = this.sbo$manager();
+        final var manager = this.sbo$fakeChunkManager;
         this.sbo$storage.updateRadius(calculateStorageRange(loadDistance), manager == null ? null : manager::saveRealChunk);
     }
 
     @Inject(method = {"drop", "updateViewCenter", "updateViewRadius"}, at = @At("RETURN"))
     private final void sbo$fakeUnloadedChunks(@NonNull final CallbackInfo ci) {
-        final var manager = this.sbo$manager();
+        final var manager = this.sbo$fakeChunkManager;
         if (manager != null) manager.substitutePending();
     }
 
     @Inject(method = "updateViewRadius", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/ClientChunkCache;storage:Lnet/minecraft/client/multiplayer/ClientChunkCache$Storage;", opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER))
     private final void sbo$remarkFakeChunks(final int loadDistance, @NonNull final CallbackInfo ci) {
-        final var manager = this.sbo$manager();
+        final var manager = this.sbo$fakeChunkManager;
         if (manager != null) manager.remarkAllLoaded();
     }
 
-    @Inject(method = "gatherStats", at = @At("RETURN"), cancellable = true)
-    private final void sbo$debugStats(@NonNull final CallbackInfoReturnable<String> cir) {
-        if (this.sbo$manager() != null) cir.setReturnValue(cir.getReturnValue() + " " + HubChunkCache.debugString());
+    @ModifyReturnValue(method = "gatherStats", at = @At("RETURN"))
+    private final @NonNull String sbo$debugStats(@NonNull final String original) {
+        final var manager = this.sbo$fakeChunkManager;
+        return manager == null ? original : original + " " + HubChunkCache.debugString(manager);
     }
 }

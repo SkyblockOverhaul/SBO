@@ -4,6 +4,7 @@ import com.google.gson.annotations.SerializedName
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.achievements.AchievementsView
 
+@Suppress("ConstructorPropertyCouldBeVal") // Gson needs writable fields when it reloads the saved mod data.
 data class SboData(
     var effects: List<Effect> = emptyList(),
     var resetVersion: String = "0.1.3",
@@ -14,72 +15,23 @@ data class SboData(
     var whatsNewOpenedVersion: String = "",
     var whatsNewChatVersion: String = "",
     var downloadMsg: Boolean = false,
-    /** Set once the Diana trackers were saved with a seal, from then on a missing seal means an edited file. */
-    internal var trackersSealed: Boolean = false,
-    var mobsSinceInq: Int = 0,
-    var inqsSinceChim: Int = 0,
-    var minotaursSinceStick: Int = 0,
-    var champsSinceRelic: Int = 0,
-    var inqsSinceLsChim: Int = 0,
-    var highestChimMagicFind: Int = 0,
-    var highestStickMagicFind: Int = 0,
-    var highestFoodMagicFind: Int = 0,
-    var highestLootingMagicFind: Int = 0,
-    var highestWoolMagicFind: Int = 0,
-    var highestCoreMagicFind: Int = 0,
-    var highestStingerMagicFind: Int = 0,
-    var highestRelicMagicFind: Int = 0,
-    var hideTrackerLines: MutableList<String> = mutableListOf(),
+    var hideTrackerLines: MutableSet<String> = mutableSetOf(),
     var collapsedOverlays: MutableSet<String> = mutableSetOf(), // overlay names collapsed with their eye, only in the inventory
+    var hudEditorGrid: Boolean = false, // /sboguis: grid lines, overlays dragged onto them
+    var hudEditorSnap: Boolean = true, // /sboguis: dragged overlays snap to the screen center and edges and to other overlays
+    var hudEditorBlur: Boolean = true, // /sboguis: blur the world behind like other menus, B turns it off
     var trackerOrder: MutableMap<String, MutableList<String>> = mutableMapOf(), // "loot"/"mobs"/"stats" -> line keys for the "Custom" sort, missing lines go last
     var suppressedMessages: MutableSet<String> = mutableSetOf(),
     var partyBlacklist: List<String> = emptyList(),
     var achievementFilter: String = "Locked",
     // null until the achievements window saves it, then achievementFilter is no longer used
     var achievementsView: AchievementsView? = null,
-    var lastKingDate: Long = 0,
-    var lastMantiDate: Long = 0,
-    var lastInqDate: Long = 0,
-    var lastSphinxDate: Long = 0,
-    var b2bStick: Boolean = false,
-    var b2bChim: Boolean = false,
-    var b2bChimLs: Boolean = false,
-    var b2bInq: Boolean = false,
-    var b2bChimLsInq: Boolean = false,
+    /** Set after an achievements upload, cleared once the server took the account out of the global numbers. */
+    var achievementsShared: Boolean = false,
+    // Achievements clipped or skipped by hand in the achievements window, over the kinds and rarity of Achievement Clips
+    var clipAchievements: MutableSet<Int> = mutableSetOf(),
+    var skipAchievementClips: MutableSet<Int> = mutableSetOf(),
     var sboKey: String = "", // legacy, moved to ~/.sbo
-    var b2bStreakCounter: MutableMap<String, Int> = mutableMapOf(),
-
-    var mobsSinceKing: Int = 0,
-    var b2bKing: Boolean = false,
-    var kingSinceWool: Int = 0,
-    var b2bWool: Boolean = false,
-    var kingSinceLsWool: Int = 0,
-    var b2bWoolLs: Boolean = false,
-
-    var mobsSinceManti: Int = 0,
-    var b2bManti: Boolean = false,
-    var mantiSinceCore: Int = 0,
-    var b2bCore: Boolean = false,
-    var mantiSinceLsCore: Int = 0,
-    var b2bCoreLs: Boolean = false,
-    var mantiSinceStinger: Int = 0,
-    var b2bStinger: Boolean = false,
-    var mantiSinceLsStinger: Int = 0,
-    var b2bStingerLs: Boolean = false,
-
-    var mobsSinceSphinx: Int = 0,
-    var b2bSphinx: Boolean = false,
-    var sphinxSinceFood: Int = 0,
-    var b2bFood: Boolean = false,
-    var sphinxSinceLsFood: Int = 0,
-    var b2bFoodLs: Boolean = false,
-    var sphinxSinceLooting: Int = 0,
-    var b2bLooting: Boolean = false,
-    var sphinxSinceLsLooting: Int = 0,
-    var b2bLootingLs: Boolean = false,
-
-    var lastStatsProfile: String = "",
-
     var cloudSync: MutableMap<String, CloudSyncState> = mutableMapOf(), // account uuid -> state
     var cloudSyncUiScale: Float? = null, // null = the global size, see UiScale
     var eventsUiScale: Float? = null, // null = the global size, see UiScale
@@ -107,20 +59,40 @@ data class SboData(
     /** Symbols and text styles (bold, italic...) of other players' names. */
     @SerializedName("customizerLooksOfOthers", alternate = ["badgeLooksOfOthers"]) var customizerLooksOfOthers: Boolean = true,
     @SerializedName("customizerSizesOfOthers", alternate = ["badgeSizesOfOthers"]) var customizerSizesOfOthers: Boolean = true,
+    /** Hides other supporters in Dungeons and Kuudra. The team and your own customizer still show. */
+    var customizerHideInRuns: Boolean = false,
+    /** Other supporters above heads: names keep the colors Hypixel gives them and the stat line shows plain. Tab list and chat stay. */
+    var customizerPlainHeads: Boolean = false,
     /** Text size of the customizer line above heads, only on your screen. */
     @SerializedName("customizerLineSize", alternate = ["badgeLineSize"]) var customizerLineSize: Float = 1f,
     /** Text size of every player's name line above heads, only on your screen. */
     @SerializedName("customizerNameSize", alternate = ["badgeNameSize"]) var customizerNameSize: Float = 1f,
     /** Account uuid to whether it may use the customizer. */
     @SerializedName("customizerAccess", alternate = ["badgeAccess"]) var customizerAccess: MutableMap<String, Boolean> = mutableMapOf(),
-    var collapsedSettings: MutableSet<String> = mutableSetOf(), // collapsed subs in the settings, "Diana/Waypoints"
-    var currentCoaUuid: String = "",
+    var configName: String = "Default", // the preset in use, the Presets menu saves every change into it too
+    // Cloud Sync combines both sides on its own when they both changed. It is uploaded, so it is the same on every PC
+    var cloudAutoMerge: Boolean = true,
+    var chainTargets: List<ChainTarget> = emptyList(),
+    var rareMobKillTimeBestsNs: Map<String, Long> = emptyMap(),
+    /** The SkyBlock profile the Diana data is loaded for, "" before the first one. See ProfileData. */
+    var lastProfileId: String = "",
+    /** SkyBlock profiles whose player said the Diana data from before the profiles is not theirs, see ProfileData. */
+    var notOldDataProfiles: MutableSet<String> = mutableSetOf(),
+    /** The SkyBlock profile that has the Diana data from before the profiles while SBO asks about it, "" once the player answered. */
+    var oldDataQuestionProfile: String = "",
+    /** The names Hypixel shows for the SkyBlock profiles (like Papaya), by profile id. */
+    var profileNames: MutableMap<String, String> = mutableMapOf(),
+    /** How long flying takes this player compared to the default, learned by TravelTime. */
+    var travelFlyScale: Double = 1.0,
+    /** What each warp costs this player over flying from where it lands, in seconds, learned by TravelTime. */
+    var travelWarpSeconds: MutableMap<String, Double> = mutableMapOf(),
 ) {
     fun save() = DataManager.save(DataManager::sboData)
 }
 
 data class CloudSyncState(
     var version: Int = 0, // 0 = never synced
+    var slot: String? = null, // the cloud save the version is of, null = "sbo" from before "sbov2"
     var counter: Long = 0,
     var hash: String = "", // last synced state
     var autoSync: Boolean? = null, // null = not set on this PC yet

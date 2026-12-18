@@ -1,13 +1,14 @@
 package net.sbo.mod.general
 
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.diana.DianaStats
-import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.partyfinder.PartyFinderManager
+import net.sbo.mod.partyfinder.StatReporter
 import net.sbo.mod.settings.categories.Trackers
-import net.sbo.mod.settings.categories.PartyCommands
+import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.diana.DianaRates.calcPercentOne
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
 import net.sbo.mod.utils.time.TimeUtil.formatTime
 import net.sbo.mod.utils.TextUtil.getPlayerName
@@ -16,17 +17,17 @@ import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
-import net.sbo.mod.utils.data.DataManager.sboData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.ServerStats
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.*
-import java.util.concurrent.TimeUnit
 import net.sbo.mod.diana.DianaRates
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object PartyCommands {
     // How to add a new party command:
     //   PartyCommand(listOf("!alias"), { settings.dianaPartyCommands }) { "Response" }
@@ -37,8 +38,9 @@ object PartyCommands {
     // For count+percent: use fmt("Label", count, "ITEM_KEY", "MOB_KEY")
 
     private val commandRegex = Regex("^§9[^§]+ §[0-9a-fk-or]> (.*?)§[0-9a-fk-or]*: ?(.*)$")
+    private val commandSeparator = Regex("\\s+")
 
-    val settings = PartyCommands
+    val settings = ChatSettings
 
     private val carrot = listOf(
         "As I see it, Carrot",
@@ -73,10 +75,12 @@ object PartyCommands {
     }
 
     private val helpCommands = listOf(
-        "!chim", "!chimls", "!stick", "!relic", "!feathers",
+        "!chim", "!chimls", "!stick", "!relic", "!dye", "!feathers",
+        "!shelmet", "!remedies", "!plushie", "!claws", "!crown", "!souvenir", "!myth",
+        "!kingshard", "!sphinxshard", "!minotaurshard", "!cretanshard", "!harpyshard",
         "!profit", "!playtime", "!mobs", "!burrows", "!mf",
         "!stats <playername>",
-        "!since (chim, chimls, relic, stick, inq, king, manti, core, corels, wool, woolls)"
+        "!since (chim, chimls, relic, stick, inq, king, manti, core, corels, stinger, stingerls, wool, woolls, sphinx, food, foodls, looting, lootingls)"
     )
 
     private fun help() {
@@ -126,8 +130,8 @@ object PartyCommands {
         PartyCommand(listOf("!burrows", "!burrow"), { settings.dianaPartyCommands }) {
             val burrows = dianaTrackerMayorData.items.TOTAL_BURROWS
             val perHr = DianaRates.getBurrowsPerHr(dianaTrackerMayorData, SboTimerManager.timerMayor)
-            val edited = if (dianaTrackerMayorData.edited) " (edited)" else ""
-            "Burrows: ${formatNumber(burrows, withCommas = true)} ($perHr/h)$edited"
+            val partyFinder = StatReporter.partyFinderText?.let { " | Verified: $it" }.orEmpty()
+            "Burrows: ${formatNumber(burrows, withCommas = true)} ($perHr/h)$partyFinder"
         },
         PartyCommand(listOf("!relic", "!relics"), { settings.dianaPartyCommands }) {
             fmt("Relics", dianaTrackerMayorData.items.MINOS_RELIC, dianaTrackerMayorData.mobs.MINOS_CHAMPION)
@@ -174,11 +178,38 @@ object PartyCommands {
         PartyCommand(listOf("!sphinxshard", "!sphinxshards"), { settings.dianaPartyCommands }) {
             fmt("Sphinx Shards", dianaTrackerMayorData.items.SPHINX_SHARD, dianaTrackerMayorData.mobs.SPHINX)
         },
-        PartyCommand(listOf("!minotaurshard", "!minotaurshards"), { settings.dianaPartyCommands }) {
+        PartyCommand(listOf("!minotaurshard", "!minotaurshards", "!mtshard", "!mtshards"), { settings.dianaPartyCommands }) {
             fmt("Minotaur Shards", dianaTrackerMayorData.items.MINOTAUR_SHARD, dianaTrackerMayorData.mobs.MINOTAUR)
         },
-        PartyCommand(listOf("!certanshard", "!certanshards"), { settings.dianaPartyCommands }) {
-            fmt("Certan Shards", dianaTrackerMayorData.items.CRETAN_BULL_SHARD, dianaTrackerMayorData.mobs.CRETAN_BULL)
+        PartyCommand(listOf("!cretanshard", "!cretanshards", "!certanshard", "!certanshards", "!bullshard", "!bullshards"), { settings.dianaPartyCommands }) {
+            fmt("Cretan Shards", dianaTrackerMayorData.items.CRETAN_BULL_SHARD, dianaTrackerMayorData.mobs.CRETAN_BULL)
+        },
+        PartyCommand(listOf("!harpyshard", "!harpyshards"), { settings.dianaPartyCommands }) {
+            fmt("Harpy Shards", dianaTrackerMayorData.items.HARPY_SHARD, dianaTrackerMayorData.mobs.HARPY)
+        },
+        PartyCommand(listOf("!shelmet", "!shelmets", "!dwarf", "!turtle", "!dwarfturtleshelmet"), { settings.dianaPartyCommands }) {
+            "Shelmets: ${dianaTrackerMayorData.items.DWARF_TURTLE_SHELMET}"
+        },
+        PartyCommand(listOf("!remedies", "!remedy", "!antiqueremedies"), { settings.dianaPartyCommands }) {
+            "Antique Remedies: ${dianaTrackerMayorData.items.ANTIQUE_REMEDIES}"
+        },
+        PartyCommand(listOf("!plushie", "!plushies", "!tiger", "!crochettigerplushie"), { settings.dianaPartyCommands }) {
+            "Tiger Plushies: ${dianaTrackerMayorData.items.CROCHET_TIGER_PLUSHIE}"
+        },
+        PartyCommand(listOf("!claws", "!claw", "!ancientclaw", "!ancientclaws"), { settings.dianaPartyCommands }) {
+            "Ancient Claws: ${dianaTrackerMayorData.items.ANCIENT_CLAW} | Enchanted: ${dianaTrackerMayorData.items.ENCHANTED_ANCIENT_CLAW}"
+        },
+        PartyCommand(listOf("!egold", "!enchantedgold"), { settings.dianaPartyCommands }) {
+            "Enchanted Gold: ${dianaTrackerMayorData.items.ENCHANTED_GOLD}"
+        },
+        PartyCommand(listOf("!crown", "!crowns", "!crownofgreed"), { settings.dianaPartyCommands }) {
+            "Crowns of Greed: ${dianaTrackerMayorData.items.CROWN_OF_GREED}"
+        },
+        PartyCommand(listOf("!souvenir", "!souvenirs", "!washedupsouvenir"), { settings.dianaPartyCommands }) {
+            "Washed-up Souvenirs: ${dianaTrackerMayorData.items.WASHED_UP_SOUVENIR}"
+        },
+        PartyCommand(listOf("!myth", "!mythfish", "!myththefish"), { settings.dianaPartyCommands }) {
+            fmt("Myth the Fish", dianaTrackerMayorData.items.MYTH_THE_FISH, dianaTrackerMayorData.mobs.SPHINX)
         },
         PartyCommand(listOf("!mythofrag", "!frags"), { settings.dianaPartyCommands }) {
             "Mytho Frags: ${dianaTrackerMayorData.items.MYTHOS_FRAGMENT}"
@@ -204,17 +235,16 @@ object PartyCommands {
             "Mobs: $totalMobs ($perHr/h)"
         },
         PartyCommand(listOf("!mf", "!magicfind"), { settings.dianaPartyCommands }) {
-            "Wool (${sboData.highestWoolMagicFind}% ✯) Manticore (${sboData.highestCoreMagicFind}% ✯) Stinger (${sboData.highestStingerMagicFind}% ✯) Chim (${sboData.highestChimMagicFind}% ✯) Relic (${sboData.highestRelicMagicFind}% ✯) Food (${sboData.highestFoodMagicFind}% ✯) Stick (${sboData.highestStickMagicFind}% ✯)"
+            "Wool (${dianaStatsData.highestWoolMagicFind}% ✯) Manticore (${dianaStatsData.highestCoreMagicFind}% ✯) Stinger (${dianaStatsData.highestStingerMagicFind}% ✯) Chim (${dianaStatsData.highestChimMagicFind}% ✯) Relic (${dianaStatsData.highestRelicMagicFind}% ✯) Food (${dianaStatsData.highestFoodMagicFind}% ✯) Stick (${dianaStatsData.highestStickMagicFind}% ✯)"
         },
         PartyCommand(listOf("!playtime"), { settings.dianaPartyCommands }) {
             "Playtime: ${formatTime(dianaTrackerMayorData.items.TIME)}"
         },
         PartyCommand(listOf("!profits", "!profit"), { settings.dianaPartyCommands }) {
-            val playtime = dianaTrackerMayorData.items.TIME
-            val playTimeHrs = playtime.toDouble() / TimeUnit.HOURS.toMillis(1)
-            val profit = DianaLoot.totalProfit(dianaTrackerMayorData) + CrownOfAvarice.getProfit()
+            val tracker = dianaTrackerMayorData
+            val profit = DianaLoot.shownProfit(tracker)
             val offerType = if (Trackers.npcOnlyPrices) "NPC Sell" else Trackers.bazaarSettingDiana.name
-            val profitHour = profit / playTimeHrs
+            val profitHour = DianaLoot.profitPerHour(tracker, profit)
             "Profit: ${formatNumber(profit)} (${TextUtil.toTitleCase(offerType)}) ${formatNumber(profitHour)}/h"
         },
     )
@@ -244,7 +274,7 @@ object PartyCommands {
         Register.onChatMessage(commandRegex) { _, matchResult ->
             val unformattedPlayerName = matchResult.groupValues[1]
             val fullMessage = matchResult.groupValues[2]
-            val messageParts = fullMessage.trim().split(Regex("\\s+"))
+            val messageParts = fullMessage.trim().split(commandSeparator)
             val command = messageParts.getOrNull(0)?.lowercase()?.removeFormatting() ?: return@onChatMessage
             val secondArg = messageParts.getOrNull(1)
             val playerName = getPlayerName(unformattedPlayerName)
@@ -279,7 +309,7 @@ object PartyCommands {
                 "!sessionstats", "!sessionstat" -> if (settings.dianaPartyCommands && secondArg.equals(user, ignoreCase = true)) {
                     DianaStats.sendPlayerStats(null)
                 }
-                "!version" -> sendResponse("SBO version: ${SBOKotlin.version} | Minecraft version: ${SBOKotlin.mcVersion}")
+                "!version" -> sendResponse("SBO version: ${SBO.version} | Minecraft version: ${SBO.mcVersion}")
                 "!help" -> if (settings.dianaPartyCommands) {
                     help()
                     sendResponse("Available diana party commands: ${helpCommands.joinToString(",")}")
@@ -296,19 +326,24 @@ object PartyCommands {
 
     private fun handleSinceCommand(secondArg: String?) {
         val response = when (secondArg?.lowercase()) {
-            "chimera", "chim", "chims", "chimeras", "book", "books" -> "Inqs since chim: ${sboData.inqsSinceChim}"
-            "stick", "sticks" -> "Minos since stick: ${sboData.minotaursSinceStick}"
-            "relic", "relics" -> "Champs since relic: ${sboData.champsSinceRelic}"
-            "inq", "inqs", "inquisitor", "inquisitors", "inquis" -> "Mobs since inq: ${sboData.mobsSinceInq}"
-            "lschim", "chimls", "lschimera", "chimerals", "lsbook", "bookls", "lootsharechim" -> "Inqs since lootshare chim: ${sboData.inqsSinceLsChim}"
-            "kings", "king" -> "Mobs since king: ${sboData.mobsSinceKing}"
-            "manti" -> "Mobs since manti: ${sboData.mobsSinceManti}"
-            "core", "cores" -> "Mantis since core: ${sboData.mantiSinceCore}"
-            "wool", "wools" -> "Kings since wool: ${sboData.kingSinceWool}"
-            "corels", "lscore" -> "Mantis since lootshare core: ${sboData.mantiSinceLsCore}"
-            "woolls", "lswool" -> "Kings since lootshare wool: ${sboData.kingSinceLsWool}"
-            "looting", "looting7", "loot7" -> "Sphinx since looting 7: ${sboData.sphinxSinceLooting}"
-            "lootingls", "lslooting", "looting7ls" -> "Sphinx since lootshare looting 7: ${sboData.sphinxSinceLsLooting}"
+            "chimera", "chim", "chims", "chimeras", "book", "books" -> "Inqs since chim: ${dianaStatsData.inqsSinceChim}"
+            "stick", "sticks" -> "Minos since stick: ${dianaStatsData.minotaursSinceStick}"
+            "relic", "relics" -> "Champs since relic: ${dianaStatsData.champsSinceRelic}"
+            "inq", "inqs", "inquisitor", "inquisitors", "inquis" -> "Mobs since inq: ${dianaStatsData.mobsSinceInq}"
+            "lschim", "chimls", "lschimera", "chimerals", "lsbook", "bookls", "lootsharechim" -> "Inqs since lootshare chim: ${dianaStatsData.inqsSinceLsChim}"
+            "kings", "king" -> "Mobs since king: ${dianaStatsData.mobsSinceKing}"
+            "manti" -> "Mobs since manti: ${dianaStatsData.mobsSinceManti}"
+            "core", "cores" -> "Mantis since core: ${dianaStatsData.mantiSinceCore}"
+            "wool", "wools" -> "Kings since wool: ${dianaStatsData.kingSinceWool}"
+            "corels", "lscore" -> "Mantis since lootshare core: ${dianaStatsData.mantiSinceLsCore}"
+            "woolls", "lswool" -> "Kings since lootshare wool: ${dianaStatsData.kingSinceLsWool}"
+            "looting", "looting7", "loot7" -> "Sphinx since looting 7: ${dianaStatsData.sphinxSinceLooting}"
+            "lootingls", "lslooting", "looting7ls" -> "Sphinx since lootshare looting 7: ${dianaStatsData.sphinxSinceLsLooting}"
+            "sphinx", "sphinxs" -> "Mobs since sphinx: ${dianaStatsData.mobsSinceSphinx}"
+            "food", "brainfood", "brain" -> "Sphinx since brain food: ${dianaStatsData.sphinxSinceFood}"
+            "foodls", "brainfoodls", "lsfood", "lsbrainfood", "lsbrain" -> "Sphinx since lootshare brain food: ${dianaStatsData.sphinxSinceLsFood}"
+            "stinger", "stingers", "fatefulstinger" -> "Mantis since stinger: ${dianaStatsData.mantiSinceStinger}"
+            "stingerls", "lsstinger", "fatefulstingerls", "lsfatefulstinger" -> "Mantis since lootshare stinger: ${dianaStatsData.mantiSinceLsStinger}"
             else -> return
         }
         sendResponse(response)

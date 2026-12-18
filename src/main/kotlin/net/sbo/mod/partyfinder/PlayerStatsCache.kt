@@ -8,19 +8,20 @@ import net.sbo.mod.partyfinder.api.ViewerStatsBody
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.SboKey
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 /** Players with every category, shared by the party finder and the profile viewer. Kept 10 minutes. */
 object PlayerStatsCache {
-    private const val MAX_AGE_MS = 10 * 60 * 1000L
-    private const val FIRST_PAUSE_MS = 30_000L
-    private const val MAX_PAUSE_MS = 5 * 60 * 1000L
+    private val MAX_AGE_NANOS = TimeUnit.MINUTES.toNanos(10)
+    private val FIRST_PAUSE_NANOS = TimeUnit.SECONDS.toNanos(30)
+    private val MAX_PAUSE_NANOS = TimeUnit.MINUTES.toNanos(5)
 
     // withItems means it was asked with items, the stats still have none when the inventory API is off
-    private class Entry(val stats: PlayerStats, val at: Long, val withItems: Boolean)
+    private class Entry(val stats: PlayerStats, val atNanos: Long, val withItems: Boolean)
 
-    private class Failure(val error: PfError, val at: Long, val count: Int) {
+    private class Failure(val error: PfError, val atNanos: Long, val count: Int) {
         // 30 seconds, then 1, 2, 4 and at most 5 minutes
-        val pause: Long get() = minOf(FIRST_PAUSE_MS shl (count - 1).coerceAtMost(4), MAX_PAUSE_MS)
+        val pauseNanos: Long get() = minOf(FIRST_PAUSE_NANOS shl (count - 1).coerceAtMost(4), MAX_PAUSE_NANOS)
     }
 
     // lowercase names and uuids
@@ -32,11 +33,11 @@ object PlayerStatsCache {
     private fun key(nameOrUuid: String) = nameOrUuid.trim().lowercase().replace("-", "")
 
     private fun entry(nameOrUuid: String): Entry? =
-        players[key(nameOrUuid)]?.takeIf { System.currentTimeMillis() - it.at < MAX_AGE_MS }
+        players[key(nameOrUuid)]?.takeIf { System.nanoTime() - it.atNanos < MAX_AGE_NANOS }
 
     fun cached(nameOrUuid: String, items: Boolean = false): PlayerStats? = entry(nameOrUuid)?.takeIf { !items || it.withItems }?.stats
 
-    fun loadedAt(nameOrUuid: String): Long? = entry(nameOrUuid)?.at
+    fun loadedAtNanos(nameOrUuid: String): Long? = entry(nameOrUuid)?.atNanos
 
     fun forget(nameOrUuid: String) {
         val removed = players.remove(key(nameOrUuid)) ?: return
@@ -45,7 +46,7 @@ object PlayerStatsCache {
     }
 
     private fun paused(key: String): PfError? =
-        failures[key]?.takeIf { System.currentTimeMillis() - it.at < it.pause }?.error
+        failures[key]?.takeIf { System.nanoTime() - it.atNanos < it.pauseNanos }?.error
 
     /**
      * By uuid with an SBO key, otherwise by name, so opening a GUI never forces a Mojang login.
@@ -126,9 +127,9 @@ object PlayerStatsCache {
     }
 
     private fun store(stats: PlayerStats, withItems: Boolean) {
-        val entry = Entry(stats, System.currentTimeMillis(), withItems)
+        val entry = Entry(stats, System.nanoTime(), withItems)
         // Expired entries are never read again, they would only keep the items of every player seen
-        players.values.removeIf { entry.at - it.at >= MAX_AGE_MS }
+        players.values.removeIf { entry.atNanos - it.atNanos >= MAX_AGE_NANOS }
         listOf(key(stats.uuid), key(stats.name)).forEach {
             players[it] = entry
             failures.remove(it)
@@ -136,6 +137,6 @@ object PlayerStatsCache {
     }
 
     private fun failed(key: String, error: PfError) {
-        failures[key] = Failure(error, System.currentTimeMillis(), (failures[key]?.count ?: 0) + 1)
+        failures[key] = Failure(error, System.nanoTime(), (failures[key]?.count ?: 0) + 1)
     }
 }

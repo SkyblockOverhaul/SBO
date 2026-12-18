@@ -4,32 +4,31 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.Component
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.aside
-import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h2
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.input
-import net.sbo.guilib.core.dsl.item
-import net.sbo.guilib.core.dsl.main
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.playerHead
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.sortableList
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.tabs
-import net.sbo.guilib.core.dsl.tooltip
-import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.aside
+import net.sbo.weaveui.core.dsl.b
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h2
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.input
+import net.sbo.weaveui.core.dsl.item
+import net.sbo.weaveui.core.dsl.main
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.playerHead
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.sortableList
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.tabs
+import net.sbo.weaveui.core.dsl.tooltip
+import net.sbo.weaveui.fabric.WeaveUI
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
@@ -41,6 +40,7 @@ import net.sbo.mod.partyfinder.api.CategoriesData
 import net.sbo.mod.partyfinder.api.CategoryDef
 import net.sbo.mod.partyfinder.api.GeneralStats
 import net.sbo.mod.partyfinder.api.Networth
+import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.TrackingData
 import net.sbo.mod.partyfinder.gui.PartyFinderGui
 import net.sbo.mod.partyfinder.gui.Piece
@@ -57,13 +57,21 @@ import net.sbo.mod.settings.categories.Themes
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.FavoritePlayer
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
+import net.sbo.mod.utils.time.TimeUtil
 import java.util.Locale
 import kotlin.random.Random
 import net.sbo.mod.utils.math.NumberUtil
+import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.look.CloseButton
+import net.sbo.mod.guis.ScreenBack
+import net.sbo.mod.utils.overlay.HudToast
 
+@SboModule
 object ProfileViewerGui {
     private val STYLES = listOf("sbo:ui/partyfinder/partyfinder.css", "sbo:ui/profileviewer/profileviewer.css", SboLook.STYLE)
     private const val KOFI_URL = "https://ko-fi.com/skyblock_overhaul"
@@ -93,10 +101,24 @@ object ProfileViewerGui {
         "inventory" to "Inventory", "wardrobe" to "Wardrobe", "equipment" to "Equipment", "loadouts" to "Loadouts",
         "storage" to "Storage", "pets" to "Pets", "accessories" to "Accessory Bag"
     )
-    private const val PROFILE_INFO = "The SkyBlock profile the player has selected right now, all stats come from it."
+    private const val PROFILE_INFO = "All stats and items here come from this profile."
+    /** Per game mode the hover text in the profile list and the sentence for the hover of the profile bar. */
+    private val GAME_MODES = mapOf(
+        "normal" to ("Normal profile" to "A normal profile."),
+        "ironman" to ("Ironman profile" to "An Ironman profile: no trading, no Auction House and no Bazaar."),
+        "island" to ("Stranded profile" to "A Stranded profile: the player lives on their own island only."),
+        "bingo" to ("Bingo profile" to "A Bingo profile for the monthly Bingo event.")
+    )
+    private val SYMBOL_MODES = setOf("ironman", "island", "bingo")
     private const val NETWORTH_INFO = "What everything on this profile is worth together: items, pets and the coins in purse and bank. " +
         "It is calculated with SkyHelper Networth, which other mods use too, so the numbers are comparable."
     private const val NETWORTH_NOTE = "The museum is not counted."
+    private const val API_OFF = "API off"
+    /** Named like the switches in Hypixel's API settings menu where we know them. */
+    private val API_LABELS = mapOf(
+        "inventory" to "Inventory", "skills" to "Skills", "banking" to "Banking", "collection" to "Collections",
+        "vault" to "Personal Bank and Vault", "museum" to "Museum"
+    )
     private val NETWORTH_PARTS = mapOf(
         "purse" to "Purse", "bank" to "Bank", "inventory" to "Inventory", "armor" to "Armor", "equipment" to "Equipment",
         "wardrobe" to "Wardrobe", "enderchest" to "Ender Chest", "storage" to "Backpacks", "accessories" to "Accessory Bag",
@@ -123,19 +145,16 @@ object ProfileViewerGui {
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open(name: String? = null, party: Boolean = false) {
         if (!World.isInSkyblock()) {
-            SBOKotlin.toast(
-                Component.literal("SBO").withStyle(ChatFormatting.GOLD),
-                Component.literal("Join Skyblock before opening Profile Viewer!").withStyle(ChatFormatting.RED)
-            )
+            HudToast.show("Join Skyblock before opening Profile Viewer!", "error")
             return
         }
         startName = name
         startParty = party
         if (name != null) lastSearch = name
-        GuiLib.open(App, STYLES, title = "SBO Profile Viewer")
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Profile Viewer") }
     }
 
-    fun register() {
+    fun init() {
         Register.command("sbopv", "spv", "sboprofileviewer", "sbocheck", "sboc", argName = "player|party", completions = { previous ->
             if (previous.isEmpty()) listOf("party") + mc.level?.players().orEmpty().map { it.gameProfile.name } else emptyList()
         }) { args ->
@@ -172,6 +191,8 @@ object ProfileViewerGui {
         // The ender chest page or backpack opened in the storage, like "ec:0" or "bp:3"
         var storageOpen by useState<String?>(null)
         var profile by useState(ProfileViewerApi.cached(name))
+        // The profile picked in the profile list, null for the active one
+        var profileId by useState<String?>(null)
         var loading by useState(false)
         var error by useState<String?>(null)
         var reload by useState(0)
@@ -183,10 +204,9 @@ object ProfileViewerGui {
         var partyError by useState<String?>(null)
         // Bumped when item stacks are built, so the slots draw them
         var stacksBuilt by useState(0)
-        val now = useState(System.currentTimeMillis())
-        PartyFinderGui.FONTS.keys.forEach { id -> useBodyClass("pf-font-$id", config.font == id) }
+        val now = useState(TimeUtil.currentTimeMillis())
         useSboScale(UiScale.own(config.uiScale))
-        val theme = useSboTheme("profileviewer", config.theme)
+        val theme = useSboTheme("profileviewer", config.theme, config.ownFont)
         useBodyClass("pf-hypixel", theme.hypixelColors)
         useBodyClass("pf-recomb", config.recombobulated)
         useBodyClass("pf-marks", theme.marks)
@@ -195,31 +215,35 @@ object ProfileViewerGui {
             PartyCategories.get { loaded -> if (loaded != null) data = loaded else error = "Could not load the categories from the SBO server." }
         }
         useInterval(1000) {
-            now.set(System.currentTimeMillis())
+            now.set(TimeUtil.currentTimeMillis())
             members = partyUuids
             hasParty = inParty
         }
         useEffect(category) { lastCategory = category }
 
-        useEffect(data != null, name, reload) {
+        useEffect(data != null, name, reload, profileId) {
             if (data == null) return@useEffect
             val wanted = name
+            val wantedProfile = profileId
             val fromHypixel = refresh
             refresh = false
             loading = true
             error = null
-            if (!fromHypixel) ProfileViewerApi.cached(wanted)?.let { profile = it }
-            ProfileViewerApi.player(wanted, fromHypixel, onError = { e ->
-                if (name == wanted) {
+            val onError = { e: PfError ->
+                if (name == wanted && profileId == wantedProfile) {
                     error = ProblemText.error(e)
                     loading = false
                 }
-            }) { loaded ->
-                if (name == wanted) {
+            }
+            val onDone = { loaded: ViewedProfile ->
+                if (name == wanted && profileId == wantedProfile) {
                     profile = loaded
                     loading = false
                 }
             }
+            if (wantedProfile != null) return@useEffect ProfileViewerApi.otherProfile(wanted, wantedProfile, fromHypixel, onError, onDone)
+            if (!fromHypixel) ProfileViewerApi.cached(wanted)?.let { profile = it }
+            ProfileViewerApi.player(wanted, fromHypixel, onError = onError, onDone = onDone)
         }
 
         val shown = profile?.takeIf { it.name.equals(name, ignoreCase = true) }
@@ -229,7 +253,7 @@ object ProfileViewerGui {
         }
         // After loading a check shows for a moment so the items do not pop in, items built already show right away
         val loadKey = shown?.items?.let { it to (itemsShown in STORED_TABS) }
-        val needed = loadKey?.let { (items, stored) -> if (stored) items.all() + items.stored() else items.all() }.orEmpty()
+        val needed = loadKey?.let { [items, stored] -> if (stored) items.all() + items.stored() else items.all() }.orEmpty()
         val built = needed.count { it.built != null || it.failed }
         var loadingFor by useState<Any?>(null)
         var loadedFor by useState<Any?>(null)
@@ -243,7 +267,8 @@ object ProfileViewerGui {
             built < needed.size || loadingFor == loadKey && loadedFor != loadKey -> ItemsLoad(built, needed.size)
             else -> null
         }
-        useEffect(name) {
+        useEffect(name) { profileId = null }
+        useEffect(name, profileId) {
             setPage = 0
             storageOpen = null
         }
@@ -320,9 +345,7 @@ object ProfileViewerGui {
                     )
                     button(className = "pv-search-button", onClick = { show(query) }) { +"Search" }
                 }
-                button(className = "pf-close", title = "Close", onClick = { GuiLib.close() }) {
-                    img(src = "${StatView.ICONS}/close.svg", className = "pf-close-icon")
-                }
+                closeButton("pf-close") { WeaveUI.close() }
             }
 
             if (mode == "favorites") {
@@ -348,7 +371,9 @@ object ProfileViewerGui {
 
             div(className = "pv-page") {
                 val favorite = shown != null && favorites.any { it.uuid == shown.uuid }
-                profileBar(shown, name, loading, now.value, favorite, onStar = { shown?.let(::toggleFavorite) }) {
+                // Picking the profile the player is on loads it through PlayerStatsCache again
+                val onProfile = { id: String -> profileId = id.takeIf { it != ProfileViewerApi.cached(name)?.profileId } }
+                profileBar(shown, name, loading, now.value, favorite, onStar = { shown?.let(::toggleFavorite) }, onProfile = onProfile) {
                     refresh = true
                     reload++
                 }
@@ -366,7 +391,7 @@ object ProfileViewerGui {
 
                 div(className = "pf-body") {
                     aside(className = "pf-sidebar") {
-                        scroll(className = "pf-side-scroll guilib-autohide") {
+                        scroll(className = "pf-side-scroll weaveui-autohide") {
                             div(className = "pf-side-title") { +"Categories" }
                             val queued = queuedType()
                             data?.categories?.filter { it.id !in ViewerLayout.HIDDEN_CATEGORIES }?.forEach { cat ->
@@ -388,7 +413,7 @@ object ProfileViewerGui {
                         div(
                             className = "pf-side-item pf-support",
                             title = "Opens Ko-fi in your browser. Donations help keep SBO running.",
-                            onClick = { SBOKotlin.openInBrowser(KOFI_URL) }
+                            onClick = { SBO.openInBrowser(KOFI_URL) }
                         ) {
                             img(src = "${StatView.ICONS}/heart.svg", className = "pf-icon pf-heart")
                             span(className = "pf-side-label") { +"Support SBO" }
@@ -411,7 +436,7 @@ object ProfileViewerGui {
                                         }
                                     }
                                 }
-                                scroll(className = "pv-scroll guilib-autohide") {
+                                scroll(className = "pv-scroll weaveui-autohide") {
                                     val tracking = shown.tracking
                                     if (tab == "upgrades" && categoryDef.id == "diana" && tracking != null) {
                                         upgrades(tracking, upgradesShown == "all") { upgradesShown = it }
@@ -434,6 +459,7 @@ object ProfileViewerGui {
         now: Long,
         favorite: Boolean,
         onStar: () -> Unit,
+        onProfile: (String) -> Unit,
         onRefresh: () -> Unit
     ) {
         div(className = "pv-profile") {
@@ -446,12 +472,13 @@ object ProfileViewerGui {
             with(PartyFinderGui) { starIcon(favorite, onStar) }
             teamTag(profile.uuid)
             supporterLogo(profile.uuid)
-            profile.profile?.let { span(className = "pf-tag", title = PROFILE_INFO) { +it } }
-            if (profile.ironman) span(className = "pf-tag", title = "This profile is an Ironman profile") { +"Ironman" }
+            profilePicker(profile, onProfile)
+            apiOffTag(profile, now)
             div(className = "pf-spacer")
-            val wait = (profile.refreshAt - now).coerceAtLeast(0)
+            val wait = profile.refreshWaitMillis()
             div(className = "pv-age") {
                 profile.dataAt?.let { span(title = "When SBO last loaded this player's data from Hypixel") { +"Updated ${ago(it, now)}" } }
+                if (wait > 0) span(className = "pv-wait") { +minutesSeconds(wait) }
                 button(
                     className = classNames("pf-icon-button", "loading" to loading),
                     disabled = wait > 0 || loading,
@@ -460,8 +487,63 @@ object ProfileViewerGui {
                 ) {
                     img(src = "${StatView.ICONS}/refresh.svg", className = "pf-icon")
                 }
-                if (wait > 0) span(className = "pv-wait") { +minutesSeconds(wait) }
             }
+        }
+    }
+
+    /** The shown profile with its game mode symbol. With more than one profile it is a list to pick another one. */
+    private fun NodeBuilder.profilePicker(profile: ViewedProfile, onProfile: (String) -> Unit) {
+        val name = profile.profile ?: return
+        val mode = profile.gameMode
+        val info = listOfNotNull(GAME_MODES[mode]?.second, PROFILE_INFO).joinToString(" ")
+        if (profile.profiles.size < 2) {
+            span(className = classNames("pf-tag", "pv-mode-$mode" to (mode in SYMBOL_MODES)), title = info) { +name }
+            return
+        }
+        span(className = "pv-profile-pick", title = info) {
+            select(value = profile.profileId, className = "pv-profile-select", onChange = { onProfile(it.value) }) {
+                profile.profiles.forEach { entry ->
+                    option(
+                        entry.id, entry.name,
+                        title = GAME_MODES[entry.gameMode]?.first,
+                        className = if (entry.gameMode in SYMBOL_MODES) "pv-mode-${entry.gameMode}" else null
+                    )
+                }
+            }
+        }
+    }
+
+    /** One API names itself, several only show their count and the hover lists them. */
+    private fun NodeBuilder.apiOffTag(profile: ViewedProfile, now: Long) {
+        val off = profile.apisOff
+        if (off.isEmpty()) return
+        val label = if (off.size == 1) "${API_LABELS[off[0]] ?: off[0]} API off" else "${off.size} APIs off"
+        tooltip(content = { apiOffInfo(profile, now) }, placement = "bottom", className = "pf-tip") {
+            span(className = "pf-tag api-off") { +label }
+        }
+    }
+
+    private fun NodeBuilder.apiOffInfo(profile: ViewedProfile, now: Long) {
+        div(className = "pf-tip-title") { b { +"API settings the player turned off" } }
+        profile.apisOff.forEach { api ->
+            div(className = "pf-tip-text") {
+                b { +"${API_LABELS[api] ?: api} API: " }
+                +apiOffText(api, profile.oldData[api], now)
+            }
+        }
+    }
+
+    /** What one API setting hides; [oldAt] is when SBO last saw its data, before the player turned the setting off. */
+    private fun apiOffText(api: String, oldAt: Long?, now: Long): String {
+        val age = oldAt?.let { "from ${ago(it, now)}" }
+        return when (api) {
+            "inventory" -> if (age != null) "Items and the stats from them are $age."
+                else "No older data, so items, the stats from them and most of the networth can't be seen."
+            "skills" -> if (age != null) "Skill levels are $age." else "No older data, so skill levels can't be seen."
+            "vault" -> "No older data, so the networth is missing the personal vault."
+            "banking" -> if (age != null) "The shared bank is $age, in the networth too."
+                else "No older data, so the shared bank is missing, in the networth too."
+            else -> if (age != null) "Data is $age." else "No older data."
         }
     }
 
@@ -473,7 +555,7 @@ object ProfileViewerGui {
         val general = profile.general
         div(className = "pv-tiles") {
             tile("sbLevel", "SkyBlock Level", numberPieces("sbLevel", general?.sbLevel))
-            tile("magicalPower", "Magical Power", numberPieces("magicalPower", general?.magicalPower))
+            tile("magicalPower", "Accessory Power", numberPieces("magicalPower", general?.magicalPower))
             tile("skillAverage", "Skill Average", skillAverage(profile), SKILL_AVERAGE_INFO)
             tile("dianaRank", "Diana Rank", dianaRank(profile), PartyCategories.stat("dianaRank")?.info?.ifBlank { null })
             tile("catacombsLevel", "Catacombs", catacombs(profile))
@@ -482,7 +564,7 @@ object ProfileViewerGui {
                 tile("networth", "Networth", listOf(coinsPiece(profile.networth?.total)), infoIcon = true)
             }
             tile("purse", "Purse", listOf(coinsPiece(general?.purse)))
-            tile("bank", "Bank", listOf(coinsPiece(bank(general))))
+            tile("bank", "Bank", listOf(bank(general)?.let { coinsPiece(it) } ?: missingPiece(profile, "banking")))
         }
         div(className = "pv-section") { +"Skills" }
         div(className = "pv-levels") {
@@ -493,7 +575,9 @@ object ProfileViewerGui {
                         +skill
                     }
                     val level = general?.skills?.get(skill.lowercase())?.level
-                    span(className = "pv-level-value") { pieces(numberPieces("${skill.lowercase()}Level", level)) }
+                    span(className = "pv-level-value") {
+                        pieces(if (level == null) listOf(missingPiece(profile, "skills")) else numberPieces("${skill.lowercase()}Level", level))
+                    }
                 }
             }
         }
@@ -518,7 +602,7 @@ object ProfileViewerGui {
     private fun NodeBuilder.networthInfo(networth: Networth?) {
         div(className = "pf-tip-title") { b { +"Calculated by SkyHelper Networth" } }
         if (networth == null) return div(className = "pf-tip-text") { +NETWORTH_INFO }
-        networth.parts.entries.sortedByDescending { it.value }.forEach { (part, value) ->
+        networth.parts.entries.sortedByDescending { it.value }.forEach { [part, value] ->
             val label = NETWORTH_PARTS[part] ?: part.split('_').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }
             div(className = "pv-networth-part") {
                 span(className = "pf-tip-text") { +label }
@@ -569,7 +653,7 @@ object ProfileViewerGui {
     ) {
         div(className = "pv-items-box") {
             if (items == null) return@div message("No items.")
-            val (entries, perPage) = when (shown) {
+            val [entries, perPage] = when (shown) {
                 "wardrobe" -> maxOf(items.wardrobe.size, items.wardrobeSlot ?: 0) to SETS_PAGE
                 "equipment" -> maxOf(items.equipmentSets.size, items.equipmentSlot ?: 0) to SETS_PAGE
                 "loadouts" -> items.loadouts.size to LOADOUTS_PAGE
@@ -581,7 +665,7 @@ object ProfileViewerGui {
             val page = setPage.coerceIn(0, (pages - 1).coerceAtLeast(0))
             div(className = "pv-item-tabs") {
                 div(className = "pv-item-switch") {
-                    ITEM_TABS.forEach { (id, label) ->
+                    ITEM_TABS.forEach { [id, label] ->
                         div(className = classNames("pv-item-tab", "active" to (id == shown)), key = id, title = label, onClick = { onShow(id) }) {
                             StatItems.stack("items:$id")?.let { item(it, className = "pv-item-tab-icon", decorations = false) }
                         }
@@ -705,7 +789,7 @@ object ProfileViewerGui {
             pagerCell(">", "next", enabled = page in 0..<labels.lastIndex) { onPage(page + 1) }
             if (onClose != null) {
                 div(className = "pv-pager-cell pv-pager-close", key = "close", title = "Back to the storage", onClick = { onClose() }) {
-                    img(src = "${StatView.ICONS}/close.svg", className = "pf-icon")
+                    img(src = CloseButton.ICON, className = "pf-icon")
                 }
             }
         }
@@ -723,11 +807,29 @@ object ProfileViewerGui {
     private fun shownPages(page: Int, pages: Int, slots: Int): List<Int?> {
         if (pages <= slots) return (0..<pages).toList()
         val edge = slots - 2
-        if (page < edge) return (0..<edge).toList() + null + (pages - 1)
-        if (page >= pages - edge) return listOf(0, null) + (pages - edge..<pages)
+        if (page < edge) {
+            return buildList {
+                addAll(0..<edge)
+                add(null)
+                add(pages - 1)
+            }
+        }
+        if (page >= pages - edge) {
+            return buildList {
+                add(0)
+                add(null)
+                addAll(pages - edge..<pages)
+            }
+        }
         val around = slots - 4
         val first = page - (around - 1) / 2
-        return listOf(0, null) + (first..<first + around) + null + (pages - 1)
+        return buildList {
+            add(0)
+            add(null)
+            addAll(first..<first + around)
+            add(null)
+            add(pages - 1)
+        }
     }
 
     /** Five rows of nine like an ender chest page. */
@@ -740,7 +842,7 @@ object ProfileViewerGui {
 
     /** Like Hypixel's storage menu, the ender chest pages and the backpacks open with a click. */
     private fun NodeBuilder.storage(items: PlayerItems, open: String?, onOpen: (String) -> Unit) {
-        val (kind, index) = open?.split(":")?.let { it[0] to it[1].toInt() } ?: "" to 0
+        val [kind, index] = open?.split(":")?.let { it[0] to it[1].toInt() } ?: Pair("", 0)
         if (open != null) div(className = "pv-storage-label") { +openedName(open) }
         if (kind == "ec") return grid(items.enderChest, index)
         if (kind == "bp") return grid(items.backpacks.firstOrNull { it.slot == index }?.items.orEmpty(), 0)
@@ -806,22 +908,40 @@ object ProfileViewerGui {
         val bySub = profile.stats[category.id].orEmpty()
         if (bySub.isEmpty()) return message("No stats for ${category.label}.")
         // The viewer stats come first, like the XP of a skill
-        val all = (category.viewer + category.reqs.map { it.stat } + category.display +
-            category.subcategories.flatMap { sub -> sub.viewer + sub.reqs.map { it.stat } + sub.display }).distinct()
+        val categoryStats = buildList {
+            addAll(category.viewer)
+            category.reqs.mapTo(this) { it.stat }
+            addAll(category.display)
+        }
+        val all = buildList {
+            addAll(categoryStats)
+            category.subcategories.forEach { sub ->
+                addAll(sub.viewer)
+                sub.reqs.mapTo(this) { it.stat }
+                addAll(sub.display)
+            }
+        }.distinct()
         val shown = { ids: List<String> -> ids.asSequence().distinct().filter { it in all && isShown(it, all) }.toList() }
         val moved = ViewerLayout.TOP[category.id].orEmpty()
         // Category stats that differ per subcategory go under each subcategory
-        val categoryIds = shown(category.viewer + category.reqs.map { it.stat } + category.display)
+        val categoryIds = shown(categoryStats)
         val varying = categoryIds.filter { id -> bySub.values.mapNotNull { it[id] }.distinct().size > 1 }
         fun anyValue(id: String) = bySub.values.firstNotNullOfOrNull { it[id] }
 
         div(className = "pv-list") {
-            (categoryIds.filter { it !in varying && it !in moved } + moved).forEach { id -> statRow(id, anyValue(id)) }
+            (categoryIds.filter { it !in varying && it !in moved } + moved).forEach { id -> statRow(profile, id, anyValue(id)) }
             ViewerLayout.PER_VALUE[category.id].orEmpty().forEach { perValue(profile, category, it) }
         }
         if (category.id in ViewerLayout.NO_SUBCATEGORIES) return
         category.subcategories.filter { bySub.containsKey(it.id) }.forEach { sub ->
-            val ids = shown(sub.viewer + varying + sub.reqs.map { it.stat } + sub.display)
+            val ids = shown(
+                buildList {
+                    addAll(sub.viewer)
+                    addAll(varying)
+                    sub.reqs.mapTo(this) { it.stat }
+                    addAll(sub.display)
+                }
+            )
                 .filter { (it !in categoryIds || it in varying) && it !in moved }
             if (ids.isEmpty()) return@forEach
             div(className = "pv-divider", key = "divider:${sub.id}") {
@@ -829,7 +949,7 @@ object ProfileViewerGui {
                 div(className = "pv-divider-line")
             }
             div(className = "pv-list", key = "list:${sub.id}") {
-                ids.forEach { id -> statRow(id, bySub[sub.id]?.get(id)) }
+                ids.forEach { id -> statRow(profile, id, bySub[sub.id]?.get(id)) }
             }
         }
     }
@@ -848,11 +968,11 @@ object ProfileViewerGui {
         }
     }
 
-    private fun NodeBuilder.statRow(id: String, value: JsonElement?) {
+    private fun NodeBuilder.statRow(profile: ViewedProfile, id: String, value: JsonElement?) {
         // Like the completions per Kuudra tier, one row per entry
         if (value is JsonObject && PartyCategories.stat(id)?.kind == "breakdown") {
             div(className = "pv-row", key = id) { statLabel(id, icons = true) }
-            value.forEach { (key, entry) ->
+            value.forEach { [key, entry] ->
                 div(className = "pv-row pv-subrow", key = "$id:$key") {
                     span(className = "pf-muted") { +ProblemText.title(key) }
                     span(className = "pf-panel-value") { pieces(StatView.valuePieces(id, entry)) }
@@ -866,7 +986,10 @@ object ProfileViewerGui {
                 "pf-panel-value",
                 "estimated" to StatView.estimated(id),
                 "missing" to (value == null || value === JsonNull)
-            )) { pieces(StatView.valuePieces(id, value)) }
+            )) {
+                val hidden = (value == null || value === JsonNull) && profile.hiddenByApi(id)
+                pieces(if (hidden) listOf(Piece(API_OFF)) else StatView.valuePieces(id, value))
+            }
         }
     }
 
@@ -927,7 +1050,7 @@ object ProfileViewerGui {
     ) {
         div(className = "pf-toolbar pv-toolbar") { h2(className = "pf-heading") { +"Favorites" } }
         if (favorites.isEmpty()) return message("Open a player and click the star next to their name to keep them here.")
-        scroll(className = "pv-scroll guilib-autohide") {
+        scroll(className = "pv-scroll weaveui-autohide") {
             sortableList(favorites, key = { it.uuid }, onReorder = onReorder, className = "pv-fav-list") { player, _ ->
                 div(className = "pv-fav-row", title = "Open ${player.name}, drag to sort", onClick = { onOpen(player.name) }) {
                     playerHead(uuidOf(player.uuid), className = "pv-party-head")
@@ -943,7 +1066,7 @@ object ProfileViewerGui {
             h2(className = "pf-heading") { +"Party" }
             if (partyUuids.size > ProfileViewerApi.MAX_OTHERS + 1) span(className = "pf-muted pv-party-note") { +"Only the first ${ProfileViewerApi.MAX_OTHERS + 1} members" }
         }
-        scroll(className = "pv-scroll guilib-autohide") {
+        scroll(className = "pv-scroll weaveui-autohide") {
             div(className = "pv-party-grid") {
                 players.forEach { player ->
                     div(className = "pv-party-card", key = player.uuid, title = "Open ${player.name}", onClick = { onOpen(player.name) }) {
@@ -958,7 +1081,7 @@ object ProfileViewerGui {
                             }
                         }
                         partyLine("sbLevel", "SkyBlock Level", numberPieces("sbLevel", player.general?.sbLevel))
-                        partyLine("magicalPower", "Magical Power", numberPieces("magicalPower", player.general?.magicalPower))
+                        partyLine("magicalPower", "Accessory Power", numberPieces("magicalPower", player.general?.magicalPower))
                         partyLine("catacombsLevel", "Catacombs", catacombs(player))
                         partyLine("skillAverage", "Skill Average", skillAverage(player))
                         tooltip(content = { networthInfo(player.networth) }, placement = "bottom", className = "pf-tip") {
@@ -992,7 +1115,10 @@ object ProfileViewerGui {
         StatView.valuePieces(statId, value?.let { JsonPrimitive(it) })
 
     private fun skillAverage(profile: ViewedProfile): List<Piece> =
-        listOf(Piece(profile.skillAverage?.let { String.format(Locale.US, "%.2f", it) } ?: "no data"))
+        listOf(profile.skillAverage?.let { Piece(String.format(Locale.US, "%.2f", it)) } ?: missingPiece(profile, "skills"))
+
+    /** "API off" instead of "no data" when the player's API settings hide the value. */
+    private fun missingPiece(profile: ViewedProfile, api: String): Piece = Piece(if (api in profile.apisOff) API_OFF else "no data")
 
     private fun coinsPiece(value: Double?): Piece {
         if (value == null) return Piece("no data")

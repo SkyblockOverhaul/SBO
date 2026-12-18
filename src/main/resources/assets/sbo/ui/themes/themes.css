@@ -2,6 +2,15 @@
    colors on the body. SBO Dark is the default in each window's own CSS. The party finder adds pf-hypixel (Hypixel colors),
    pf-recomb (items one rarity higher) and pf-marks (dashed border or a mark on requirements you don't meet). */
 
+/* Fonts from the settings, useSboTheme puts sbo-font-<id> on the body. Inter and Minecraft come with WeaveUI. */
+@font-face { font-family: "nunito"; src: url("sbo:fonts/nunito-400.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "nunito"; src: url("sbo:fonts/nunito-700.ttf") format("truetype"); font-weight: 700; }
+@font-face { font-family: "jetbrains-mono"; src: url("sbo:fonts/jetbrains-mono-400.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "jetbrains-mono"; src: url("sbo:fonts/jetbrains-mono-700.ttf") format("truetype"); font-weight: 700; }
+body.sbo-font-minecraft { font-family: minecraft; }
+body.sbo-font-nunito { font-family: nunito; }
+body.sbo-font-jetbrains-mono { font-family: jetbrains-mono; }
+
 /* Okabe-Ito colors, readable with red-green color blindness */
 body.sbo-theme-colorblind {
     --ok: #56b4e9;
@@ -347,7 +356,7 @@ body.sbo-theme-minecraft {
     --star: #ffff55;
     --glow: rgba(255, 255, 85, 0.4);
     --glow-soft: rgba(255, 255, 85, 0.1);
-    /* The font beats the party finder's own font setting, the theme is all about it */
+    /* The theme is built around the Minecraft look, so it overrides the font setting */
     font-family: minecraft !important;
     text-shadow: 1px 1px 0 #3f3f3f;
 }
@@ -365,11 +374,11 @@ body.sbo-theme-minecraft input, body.sbo-theme-minecraft textarea, body.sbo-them
 }
 body.sbo-theme-minecraft input:focus, body.sbo-theme-minecraft textarea:focus, body.sbo-theme-minecraft select:focus { border-color: #ffffff; }
 /* Item tooltips: near black with a purple frame */
-body.sbo-theme-minecraft .guilib-tooltip,
-body.sbo-theme-minecraft .guilib-select-menu,
-body.sbo-theme-minecraft .guilib-menu,
-body.sbo-theme-minecraft .guilib-toast,
-body.sbo-theme-minecraft .guilib-modal {
+body.sbo-theme-minecraft .weaveui-tooltip,
+body.sbo-theme-minecraft .weaveui-select-menu,
+body.sbo-theme-minecraft .weaveui-menu,
+body.sbo-theme-minecraft .weaveui-toast,
+body.sbo-theme-minecraft .weaveui-modal {
     background-color: rgba(16, 0, 16, 0.94);
     border: 1px solid #100010;
     box-shadow: inset 0 0 0 1px #5000ff, 0 4px 12px rgba(0, 0, 0, 0.6);
@@ -509,3 +518,21 @@ body.pf-marks .pf-mark { display: inline; font-weight: bold; color: var(--bad); 
 .sbo-css-problems-buttons { display: flex; justify-content: flex-end; gap: 4px; }
 .sbo-css-problems-close { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .sbo-css-problems-close:hover { background-color: var(--accent-hover); border-color: var(--accent-hover); }
+
+/* The close button of every SBO window, panel and popup (CloseButton.kt). Each window only places it. */
+.sbo-close {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    color: var(--subtle);
+    background-color: transparent;
+    border-color: transparent;
+    border-radius: 4px;
+}
+.sbo-close:hover { color: var(--text-strong); background-color: var(--danger); }
+/* Even sizes so the icon sits on whole pixels, a half pixel blurs the X */
+.sbo-close-icon { width: 10px; height: 10px; }

@@ -58,7 +58,6 @@ object MayorReset {
 
         dianaTrackerMayorData.reset()
         dianaTrackerMayorData.year = Mayor.mayorElectedYear
-        dianaTrackerMayorData.resetCount += 1
         DataManager.save(DataManager::dianaTrackerMayorData)
 
         SboTimerManager.timerMayor.reset()

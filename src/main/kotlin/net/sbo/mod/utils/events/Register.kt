@@ -3,6 +3,7 @@ package net.sbo.mod.utils.events
 import com.mojang.brigadier.arguments.StringArgumentType
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.minecraft.network.chat.Component
 import net.minecraft.commands.SharedSuggestionProvider
 import net.sbo.mod.utils.chat.ChatHandler
@@ -66,6 +67,12 @@ object Register {
                 dispatcher.register(createLiteral(alias))
             }
         }
+    }
+
+    /** Registers a permanent listener at the end of every client tick. */
+    inline fun onTick(crossinline action: () -> Unit) {
+        // Inline the action into each Fabric listener to avoid a shared callback call site.
+        ClientTickEvents.END_CLIENT_TICK.register { action() }
     }
 
     /**

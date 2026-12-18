@@ -6,9 +6,10 @@ import net.minecraft.client.KeyMapping
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.network.chat.Component
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.KeybindEntry
-import net.sbo.mod.settings.categories.Keybinds
+import net.sbo.mod.settings.Settings
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Keys bound twice, shown on the key in the SBO settings and in Minecraft's Key Binds.
@@ -16,10 +17,12 @@ import net.sbo.mod.settings.categories.Keybinds
  * Keys that work in the world clash with Minecraft's keys and with each other. Keys that only work in a menu (the
  * loadout keys) only clash with each other, so they can share the hotbar keys.
  */
+@SboModule
 object KeybindConflicts {
-    private val keys: List<KeybindEntry> get() = Keybinds.entries.filterIsInstance<KeybindEntry>()
+    /** Every SBO key. They sit in the categories they belong to, like the warp keys in Warps. */
+    private val keys: List<KeybindEntry> get() = Settings.children.flatMap { it.entries }.filterIsInstance<KeybindEntry>()
 
-    /** Gives every key in [Keybinds] its conflicts for the settings screen. */
+    /** Gives every SBO key its conflicts for the settings screen. */
     fun init() {
         keys.forEach { entry -> entry.conflicts = { conflictsOf(entry) } }
     }

@@ -6,7 +6,7 @@ package net.sbo.mod.overlays
 */
 import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.*
-import net.sbo.guilib.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.mod.config.nextOption
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.diana.DianaRates.calcPercentOne
@@ -24,7 +24,9 @@ import java.math.RoundingMode
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.math.NumberUtil
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLook.MOBS, { Trackers.mobTracker != Trackers.TrackerMode.OFF }) {
     private val changeView: OverlayTextLine = OverlayTextLine("${YELLOW}Change View")
         .onClick {
@@ -77,9 +79,8 @@ object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLo
     private fun createLine(name: String, formattedText: String, amount: Int) : OverlayTextLine {
         val line = OverlayTextLine(formattedText).onClick { toggleHidden(name) }
             .setCondition {
-                val meetsZeroValueCondition = amount > 0 || !Trackers.hideUnobtainedItems
-                val meetsManualHideCondition = !(!isCraftingScreenOpen() && name in DataManager.sboData.hideTrackerLines)
-                meetsZeroValueCondition && meetsManualHideCondition
+                (amount > 0 || !Trackers.hideUnobtainedItems) &&
+                    (isCraftingScreenOpen() || name !in DataManager.sboData.hideTrackerLines)
             }
         if (name in DataManager.sboData.hideTrackerLines) {
             line.text = "$GRAY$STRIKETHROUGH${formattedText.removeFormatting()}"

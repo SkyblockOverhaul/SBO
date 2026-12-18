@@ -52,39 +52,39 @@ body {
     --tint: rgba(255, 255, 255, 0.06);
     --tint-strong: rgba(255, 255, 255, 0.08);
     --star: #f0b232;
-    /* GuiLib's own controls, menus, tooltips and toasts in the theme colors */
-    --guilib-text: var(--text);
-    --guilib-text-strong: var(--text-strong);
-    --guilib-text-secondary: var(--text-soft);
-    --guilib-text-muted: var(--subtle);
-    --guilib-text-subtle: var(--dim);
-    --guilib-accent: var(--accent);
-    --guilib-accent-soft: var(--accent-soft);
-    --guilib-on-accent: var(--accent-text);
-    --guilib-surface: var(--menu);
-    --guilib-surface-2: var(--input-bg);
-    --guilib-surface-3: var(--popup);
-    --guilib-highlight: var(--highlight);
-    --guilib-tint: var(--tint);
-    --guilib-tint-strong: var(--tint-strong);
-    --guilib-backdrop: var(--backdrop);
-    --guilib-border: var(--input-border);
-    --guilib-border-hover: var(--input-border-hover);
-    --guilib-border-strong: var(--dim);
-    --guilib-border-subtle: var(--border);
-    --guilib-focus: var(--text-strong);
-    --guilib-button: var(--control);
-    --guilib-button-hover: var(--control-hover);
-    --guilib-button-active: var(--control-active);
-    --guilib-button-border: var(--control-border);
-    --guilib-track: var(--disabled);
-    --guilib-track-border: var(--input-border-hover);
-    --guilib-success: var(--toast-success);
-    --guilib-warning: var(--toast-warning);
-    --guilib-danger: var(--toast-error);
-    --guilib-danger-text: var(--menu-danger);
-    --guilib-scrollbar-thumb: var(--scrollbar-thumb);
-    --guilib-scrollbar-track: var(--scrollbar-track);
+    /* WeaveUI's own controls, menus, tooltips and toasts in the theme colors */
+    --weaveui-text: var(--text);
+    --weaveui-text-strong: var(--text-strong);
+    --weaveui-text-secondary: var(--text-soft);
+    --weaveui-text-muted: var(--subtle);
+    --weaveui-text-subtle: var(--dim);
+    --weaveui-accent: var(--accent);
+    --weaveui-accent-soft: var(--accent-soft);
+    --weaveui-on-accent: var(--accent-text);
+    --weaveui-surface: var(--menu);
+    --weaveui-surface-2: var(--input-bg);
+    --weaveui-surface-3: var(--popup);
+    --weaveui-highlight: var(--highlight);
+    --weaveui-tint: var(--tint);
+    --weaveui-tint-strong: var(--tint-strong);
+    --weaveui-backdrop: var(--backdrop);
+    --weaveui-border: var(--input-border);
+    --weaveui-border-hover: var(--input-border-hover);
+    --weaveui-border-strong: var(--dim);
+    --weaveui-border-subtle: var(--border);
+    --weaveui-focus: var(--text-strong);
+    --weaveui-button: var(--control);
+    --weaveui-button-hover: var(--control-hover);
+    --weaveui-button-active: var(--control-active);
+    --weaveui-button-border: var(--control-border);
+    --weaveui-track: var(--disabled);
+    --weaveui-track-border: var(--input-border-hover);
+    --weaveui-success: var(--toast-success);
+    --weaveui-warning: var(--toast-warning);
+    --weaveui-danger: var(--toast-error);
+    --weaveui-danger-text: var(--menu-danger);
+    --weaveui-scrollbar-thumb: var(--scrollbar-thumb);
+    --weaveui-scrollbar-track: var(--scrollbar-track);
     color: var(--text);
 }
 
@@ -107,6 +107,7 @@ body {
     animation: cs-fade 150ms ease-out;
 }
 .cs-wide { width: min(94vw, 420px); height: min(92vh, 340px); }
+.cs-tall { height: min(92vh, 380px); }
 @keyframes cs-fade { from { opacity: 0; transform: translateY(6px); } }
 
 .cs-header {
@@ -118,15 +119,20 @@ body {
     border-bottom: 1px solid var(--border);
 }
 .cs-title { font-weight: bold; color: var(--title); white-space: nowrap; }
+.cs-header-joined { padding-bottom: 0; border-bottom-width: 0; }
+.cs-profile { padding: 0 10px 3px 10px; background-color: var(--panel); border-bottom: 1px solid var(--border); color: var(--muted); font-size: 7px; white-space: nowrap; }
+.cs-profile-name { color: var(--text-strong); font-weight: bold; }
 .cs-spacer { flex-grow: 1; }
 .cs-icon { padding: 1px 5px; background-color: transparent; border-color: transparent; }
 .cs-header .cs-icon:first-child { margin-left: -6px; }
-.cs-close:hover { background-color: var(--danger); }
-.cs-size-label { color: var(--muted); font-size: 7px; }
 .cs-header-button { padding: 0 5px; font-size: 7px; }
 .cs-size { min-width: 46px; padding-top: 0; padding-bottom: 0; }
 
-.cs-body { flex-grow: 1; min-height: 0; padding: 6px 8px 8px 8px; }
+/* The max-height of .cs-window does not reach its children, so the body caps itself and scrolls */
+.cs-body { flex-grow: 1; min-height: 0; max-height: 80vh; padding: 6px 8px 8px 8px; }
+/* Section titles of the Reset Data window */
+.cs-section { margin-top: 6px; margin-bottom: 2px; }
+.cs-section:first-child { margin-top: 0; }
 .cs-center { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--subtle); }
 .cs-hint { margin: 1px 0 0 0; color: var(--muted); font-size: 7px; }
 .cs-error { color: var(--bad); }
@@ -173,8 +179,8 @@ body {
 .cs-setting-text { flex-grow: 1; min-width: 0; }
 .cs-setting-title { color: var(--text-strong); }
 .cs-info { margin: 0 4px 2px 4px; }
-.cs-info .guilib-details-summary { padding: 1px 0; color: var(--title); font-size: 7px; }
-.cs-info .guilib-details-content { padding: 0 6px 4px 10px; }
+.cs-info .weaveui-details-summary { padding: 1px 0; color: var(--title); font-size: 7px; }
+.cs-info .weaveui-details-content { padding: 0 6px 4px 10px; }
 .cs-info-line { margin-top: 2px; color: var(--subtle); font-size: 7px; }
 .cs-steps {
     padding: 5px 6px;
@@ -190,7 +196,7 @@ body {
 .cs-key { flex-direction: column; align-items: stretch; gap: 2px; }
 .cs-key-row { display: flex; gap: 4px; }
 .cs-key-input { flex-grow: 1; min-width: 0; }
-.cs-key .guilib-tooltip-anchor { align-self: flex-start; }
+.cs-key .weaveui-tooltip-anchor { align-self: flex-start; }
 .cs-info-icon { width: 6px; height: 6px; margin-left: 2px; color: var(--subtle); }
 .cs-tip-line { margin-top: 2px; }
 
@@ -210,9 +216,9 @@ body {
 .cs-compare-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; padding: 0 2px; }
 .cs-count { color: var(--text-strong); font-weight: bold; }
 .cs-area { margin-bottom: 3px; border: 1px solid var(--border); border-radius: 4px; background-color: var(--card); }
-.cs-area .guilib-details-summary { padding: 3px 6px; }
+.cs-area .weaveui-details-summary { padding: 3px 6px; }
 /* The summary row puts our parts in its title */
-.cs-area .guilib-details-title { display: flex; flex-grow: 1; align-items: center; gap: 5px; }
+.cs-area .weaveui-details-title { display: flex; flex-grow: 1; align-items: center; gap: 5px; }
 .cs-area-title { color: var(--text-strong); }
 .cs-area-count { padding: 0 4px; border-radius: 3px; background-color: var(--tint-strong); color: var(--subtle); font-size: 7px; }
 .cs-area-cloud { color: var(--title); font-size: 7px; }
@@ -228,8 +234,24 @@ body {
 .cs-area:not(.cs-perfield) .cs-field:not(.cs-whole) { grid-template-columns: minmax(0, 1fr) 90px 90px; }
 .cs-field-label { color: var(--text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cs-value { color: var(--subtle); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cs-pick .guilib-segment { max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cs-pick .weaveui-segment { max-width: 110px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Areas picked value by value: both choices are as wide as the Local and Cloud head above them */
+.cs-perfield .cs-pick .weaveui-segment { width: 100px; min-width: 100px; max-width: 100px; text-align: center; }
+.cs-pick-head { display: flex; }
+.cs-pick-head span { width: 100px; text-align: center; }
+.cs-field-text { display: flex; flex-direction: column; min-width: 0; }
+.cs-field-sub { display: flex; gap: 6px; }
+.cs-auto { color: var(--toast-warning); font-size: 7px; white-space: nowrap; }
+.cs-area.cs-with-auto:not(.cs-perfield) .cs-field:not(.cs-whole) { grid-template-columns: minmax(0, 1fr) 80px 80px 80px; }
 .cs-more { padding: 2px 6px 3px 6px; }
+.cs-perfield .cs-field { grid-template-columns: minmax(0, 1fr) auto; }
+.cs-tag { color: var(--title); font-size: 7px; white-space: nowrap; }
+.cs-tag-both { color: var(--toast-warning); }
+.cs-subhead { padding: 3px 6px 1px 6px; border-top: 1px solid var(--border); color: var(--text-strong); font-size: 7px; }
+.cs-filled { margin: 0 2px 4px 2px; }
+.cs-auto-merge { margin-bottom: 4px; }
+.cs-auto-merge .weaveui-tooltip-anchor { align-self: flex-start; }
+.cs-auto-sync .weaveui-tooltip-anchor { align-self: flex-start; }
 
 .cs-backups-hint { margin: 0 2px 6px 2px; }
 .cs-empty { padding: 12px 0; }
@@ -246,7 +268,7 @@ body {
 .cs-backup:hover { background-color: var(--card-hover); }
 .cs-backup-text { flex-grow: 1; min-width: 0; }
 .cs-backup-date { color: var(--text-strong); }
-.cs-columns { color: var(--muted); font-size: 7px; }
+.cs-columns { color: var(--muted); font-size: 7px; white-space: nowrap; }
 .cs-columns:hover { background-color: transparent; }
 
 .cs-footer {

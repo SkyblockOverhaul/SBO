@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.math
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 import kotlin.math.pow
 
 class PolynomialFitter(private val degree: Int) {

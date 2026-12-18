@@ -8,13 +8,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.tooltip
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.b
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.tooltip
 import net.sbo.mod.partyfinder.PartyCategories
 import net.sbo.mod.partyfinder.PartyTarget
 import net.sbo.mod.partyfinder.ProblemText
@@ -23,6 +23,7 @@ import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyOption
 import net.sbo.mod.partyfinder.api.ReqDef
 import net.sbo.mod.partyfinder.api.StatDef
+import net.sbo.mod.utils.time.TimeUtil
 import java.util.Locale
 
 internal object StatView {
@@ -30,12 +31,16 @@ internal object StatView {
 
     fun label(statId: String): String = PartyCategories.stat(statId)?.label ?: statId
 
-    /** A value with its accuracy mark: "42+" for checked minimums, "~620" for estimates. */
-    fun value(statId: String, value: JsonElement?): String = valuePieces(statId, value).joinToString("") { it.text }
+    /**
+     * A value with its accuracy mark: "42+" for checked minimums, "~620" for estimates. own is the player's own value,
+     * playtimeLeftMs replaces a missing one while the event still needs playtime.
+     */
+    fun value(statId: String, value: JsonElement?, own: Boolean = false, playtimeLeftMs: Long? = null): String =
+        valuePieces(statId, value, own, playtimeLeftMs).joinToString("") { it.text }
 
     /** [value] in pieces, colored by themes with Hypixel colors. */
-    fun valuePieces(statId: String, value: JsonElement?): List<Piece> {
-        if (value == null || value === JsonNull) return listOf(Piece(ProblemText.value(statId, value)))
+    fun valuePieces(statId: String, value: JsonElement?, own: Boolean = false, playtimeLeftMs: Long? = null): List<Piece> {
+        if (value == null || value === JsonNull) return listOf(Piece(ProblemText.value(statId, value, own, playtimeLeftMs)))
         val pieces = when {
             value is JsonArray && value.isNotEmpty() -> value.flatMapIndexed { i, item ->
                 val id = (item as? JsonObject)?.get("id")?.text() ?: item.text() ?: "?"
@@ -61,7 +66,7 @@ internal object StatView {
 
     fun estimated(statId: String): Boolean = PartyCategories.stat(statId)?.accuracy.let { it != null && it != "exact" }
 
-    /** What a requirement asks for, e.g. "50+", "Legendary or better", "Terror Armor (Fiery or better)". */
+    /** What a requirement asks for, e.g. "50+", "Legendary only", "Terror Armor (Fiery or better)". */
     fun need(def: ReqDef, need: JsonElement): String = needPieces(def, need).joinToString("") { it.text }
 
     /** [need] in pieces, colored by themes with Hypixel colors. */
@@ -242,7 +247,7 @@ internal fun NodeBuilder.statInfo(statId: String, own: MemberView? = null) {
     }
     if (own != null) div(className = "pf-tip-own") {
         +"You: "
-        pieces(StatView.valuePieces(statId, own.stats[statId]))
+        pieces(StatView.valuePieces(statId, own.stats[statId], playtimeLeftMs = own.reported[statId]?.playtimeLeftMs))
     }
 }
 
@@ -253,7 +258,7 @@ internal fun sizeLabel(size: Int): String = when (size) {
 }
 
 /** "5m ago", "2h ago". */
-internal fun ago(epochMs: Long, now: Long = System.currentTimeMillis()): String {
+internal fun ago(epochMs: Long, now: Long = TimeUtil.currentTimeMillis()): String {
     if (epochMs <= 0) return ""
     val minutes = ((now - epochMs) / 60_000).coerceAtLeast(0)
     return when {
@@ -264,7 +269,7 @@ internal fun ago(epochMs: Long, now: Long = System.currentTimeMillis()): String 
 }
 
 /** "2d 4h", "35m". */
-internal fun until(epochMs: Long, now: Long = System.currentTimeMillis()): String {
+internal fun until(epochMs: Long, now: Long = TimeUtil.currentTimeMillis()): String {
     val minutes = ((epochMs - now) / 60_000).coerceAtLeast(0)
     val days = minutes / (60 * 24)
     val hours = minutes / 60 % 24

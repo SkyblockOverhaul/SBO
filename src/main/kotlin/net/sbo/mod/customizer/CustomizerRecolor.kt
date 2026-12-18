@@ -5,8 +5,9 @@ import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
+import net.sbo.mod.customizer.CustomizerEffects.Paint
 import net.sbo.mod.customizer.CustomizerEffects.Segment
-import net.sbo.mod.customizer.CustomizerEffects.colorAt
+import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
 import net.sbo.mod.customizer.CustomizerEffects.isStill
 import net.sbo.mod.customizer.CustomizerEffects.moved
 import net.sbo.mod.customizer.CustomizerEffects.paints
@@ -20,17 +21,28 @@ import net.sbo.mod.customizer.SboCustomizer.ranks
 import net.sbo.mod.customizer.SboCustomizer.uuidOf
 import net.sbo.mod.utils.data.DataManager
 import java.util.Optional
+import java.util.regex.Pattern
 
 /** A team tag: the rank gives its text, the member's customizer its colors (the rank's while their customizer is off). */
 internal class TagLook(val rank: String, val color: PartColor?, val animated: Boolean)
 
 /** Puts a customizer's colors, symbols, styles and team tag into a line that holds the player's name. */
 internal object CustomizerRecolor {
-    /** In chat the emblem stands between level and rank: "[466] ♙ [MVP+] Name". */
-    private val LEVEL = Regex("""(\[\d+])(?:\s*[^\[\]\sA-Za-z0-9_]+)?\s*$""")
-    /** Hypixel's rank right before the name: "[MVP++] Name", "[YOUTUBE] Name". */
-    private val RANK = Regex("""\[[A-Z]+\+*]\s*$""")
+    /**
+     * The char an object in text (a head or sprite) reads as. Chat Heads puts the sender head right before the name:
+     * "[MVP+] (head)Name". Matching treats it like a space.
+     */
+    private const val OBJECT = '￼'
+    /**
+     * In chat the emblem stands between level and rank: "[466] ♙ [MVP+] Name". SkyOcean puts the profile type there too:
+     * "[466] ♙ ♲ [MVP+] Name". So any number of symbol groups may follow the level.
+     */
+    private val LEVEL = Pattern.compile("""(\[\d+])(?:\s*[^\[\]\sA-Za-z0-9_]+)*\s*$""")
+    /** Hypixel's rank right before the name: "[MVP++] Name", "[YOUTUBE] Name". A head of Chat Heads may stand between them. */
+    private val RANK = Pattern.compile("""(\[[A-Z]+\+*])[\s\x{FFFC}]*$""")
     private const val TAG_BRACKETS = 0xAAAAAA
+    /** Color of text without one. */
+    private const val WHITE = 0xFFFFFF
     /** Mods rebuild Hypixel's § colors as rgb colors, so they are compared by value. */
     private val CHAT_COLORS: Set<Int> = ChatFormatting.entries.mapNotNull { TextColor.fromLegacyFormat(it)?.value }.toSet()
 
@@ -146,9 +158,10 @@ internal object CustomizerRecolor {
      *
      * The team tag ("[SBO Dev] ") goes in as chars too, in front of the whole name tag above heads and in front of the name
      * elsewhere, so it can share a chain with the parts next to it. Its range leaves out the space behind it so the gap
-     * check sees it: only spaces may stand between chained parts. Brackets and the rank's plus can have their own color,
+     * check sees it: only spaces and heads ([OBJECT]) may stand between chained parts. Brackets and the rank's plus can have their own color,
      * picked by the char since symbols can stand outside the brackets; the tag's brackets are gray without one, unless the
-     * tag flows in a line with the parts next to it.
+     * tag flows in a line with the parts next to it. A part that keeps the Hypixel colors paints every char from the
+     * color it came with. Brackets and plus can keep them on their own. A wave then leaves them standing still.
      *
      * @param from the name is looked for from this char on
      * @param nameOnly leaves level and rank in front of the name alone (names inside a message)
@@ -170,6 +183,13 @@ internal object CustomizerRecolor {
         keepWidth: Boolean = false,
         moveChars: Boolean = animate && place == TeamTagPlace.HEAD,
     ): Component {
+        val nameColor = customizer?.takeIf { it.shows(CustomizerPart.NAME, place) }?.colorOf(CustomizerPart.NAME)
+        val levelColor = customizer?.takeIf { !nameOnly && it.shows(CustomizerPart.LEVEL, place) }?.colorOf(CustomizerPart.LEVEL)
+        val rankColor = customizer?.takeIf { !nameOnly && (forceRank || it.shows(CustomizerPart.RANK, place)) }?.colorOf(CustomizerPart.RANK)
+        val tagInfo = tag?.let { ranks[it.rank] }
+        val tagText = tagInfo?.tag
+        if (nameColor == null && levelColor == null && rankColor == null && tagText == null && afterName == null) return line
+
         val read = ArrayList<StyledChar>()
         val readPlainBuilder = StringBuilder()
         line.visit({ style, text ->
@@ -191,12 +211,6 @@ internal object CustomizerRecolor {
 
         val readPlain = readPlainBuilder.toString()
         var foundName = findPlayerNameRange(readPlain, playerName, from) ?: return line
-        val nameColor = customizer?.takeIf { it.shows(CustomizerPart.NAME, place) }?.colorOf(CustomizerPart.NAME)
-        val levelColor = customizer?.takeIf { !nameOnly && it.shows(CustomizerPart.LEVEL, place) }?.colorOf(CustomizerPart.LEVEL)
-        val rankColor = customizer?.takeIf { !nameOnly && (forceRank || it.shows(CustomizerPart.RANK, place)) }?.colorOf(CustomizerPart.RANK)
-        val tagInfo = tag?.let { ranks[it.rank] }
-        val tagText = tagInfo?.tag
-        if (nameColor == null && levelColor == null && rankColor == null && tagText == null && afterName == null) return line
 
         val foreign = foundName.any { i ->
             read[i].style.color?.let { it.value !in CHAT_COLORS } == true
@@ -205,20 +219,31 @@ internal object CustomizerRecolor {
 
         val styles = stylesShown(customizer)
 
-        val rankMatch = RANK.find(readPlain.take(foundName.first))
-        val levelEnd = rankMatch?.range?.first ?: foundName.first
-        var levelRange = levelColor?.takeUnless { foreign }?.let { LEVEL.find(readPlain.take(levelEnd))?.groups?.get(1)?.range }
-        var rankRange = rankColor?.takeUnless { foreign }?.let { rankMatch }?.let { it.range.first..<it.range.first + it.value.trimEnd().length }
+        val rankMatch = if (!foreign && (rankColor != null || levelColor != null)) {
+            RANK.matcher(readPlain).region(0, foundName.first).takeIf { it.find() }
+        } else null
+        val levelEnd = rankMatch?.start() ?: foundName.first
+        var levelRange = if (levelColor != null && !foreign) {
+            val match = LEVEL.matcher(readPlain).region(0, levelEnd)
+            if (match.find()) match.start(1)..<match.end(1) else null
+        } else null
+        var rankRange = if (rankColor != null && rankMatch != null) {
+            rankMatch.start()..<rankMatch.end(1)
+        } else null
 
         var shift = 0
         fun withSymbols(range: IntRange, part: String): IntRange {
             val at = range.first + shift..range.last + shift
             val (before, after) = symbolsOf(customizer, part, keepWidth)
             if (before.isEmpty() && after.isEmpty()) return at
-            val first = read[at.first].style
-            val last = read[at.last].style
-            read.addAll(at.last + 1, after.map { StyledChar(it, last) })
-            read.addAll(at.first, before.map { StyledChar(it, first) })
+            if (after.isNotEmpty()) {
+                val last = read[at.last].style
+                read.addAll(at.last + 1, after.map { StyledChar(it, last) })
+            }
+            if (before.isNotEmpty()) {
+                val first = read[at.first].style
+                read.addAll(at.first, before.map { StyledChar(it, first) })
+            }
             shift += before.length + after.length
             return at.first..at.last + before.length + after.length
         }
@@ -237,39 +262,46 @@ internal object CustomizerRecolor {
         val tagColor = tag?.color ?: tagInfo?.let { PartColor(it.color, it.to) }
 
         val segments = listOfNotNull(
-            levelColor?.let { color -> levelRange?.let { Segment(CustomizerPart.LEVEL, color, it) } },
-            rankColor?.let { color -> rankRange?.let { Segment(CustomizerPart.RANK, color, it) } },
-            nameColor?.takeUnless { foreign }?.let { Segment(CustomizerPart.NAME, it, name) },
+            levelColor?.let { color -> levelRange?.let { Segment(CustomizerPart.LEVEL, color.paintedAs(CustomizerPart.LEVEL), it) } },
+            rankColor?.let { color -> rankRange?.let { Segment(CustomizerPart.RANK, color.paintedAs(CustomizerPart.RANK), it) } },
+            nameColor?.takeUnless { foreign }?.let { Segment(CustomizerPart.NAME, it.paintedAs(CustomizerPart.NAME), name) },
             tagColor?.let { color -> tagRange?.let { Segment(CustomizerPart.TAG, color, it) } },
         ).sortedBy { it.range.first }
         if (afterName == null && segments.isEmpty()) return line
         val paints = paints(segments) { before, next ->
             (before.range.last + 1..<next.range.first).all { i ->
                 if (i in insertAt..<insertAt + tagChars.length) tagChars[i - insertAt] == ' '
-                else read[if (i < insertAt) i else i - tagChars.length].char == ' '
+                else read[if (i < insertAt) i else i - tagChars.length].char.let { it == ' ' || it == OBJECT }
             }
         }
 
-        val now = System.currentTimeMillis()
+        val now = animationTimeMillis()
 
-        fun colorOf(k: Int, i: Int, char: Char): Int {
+        fun colorOf(k: Int, i: Int, char: Char, base: Style): Int {
             val segment = segments[k]
             val color = segment.color
-            val tagBracket = segment.part == CustomizerPart.TAG && color.chain != true && (char == '[' || char == ']')
+            val part = segment.part
+            val own = color.chain != true
+            val bracket = char == '[' || char == ']'
+            val tagBracket = part == CustomizerPart.TAG && own && bracket
+            val hypixel = base.color?.value ?: WHITE
             return when {
-                char == '[' && color.open != null -> paints[k].at(i, color.open, animate, now)
-                char == ']' && color.close != null -> paints[k].at(i, color.close, animate, now)
+                own && char == '[' && color.open != null -> paints[k].at(i, color.open, animate, now)
+                own && char == ']' && color.close != null -> paints[k].at(i, color.close, animate, now)
                 tagBracket -> TAG_BRACKETS
-                char == '+' && color.plus != null -> paints[k].at(i, color.plus, animate, now)
+                own && char == '+' && color.plus != null -> paints[k].at(i, color.plus, animate, now)
+                own && bracket && color.bracketsKeepHypixel(part) || own && char == '+' && color.plusKeepsHypixel(part) ->
+                    if (color.effectOf(part) == CustomizerEffect.WAVE) hypixel else paints[k].at(i, hypixel, animate, now)
+                color.keepsHypixel(part) -> paints[k].at(i, hypixel, animate, now)
                 else -> paints[k].at(i, animate, now)
             }
         }
         val out = Component.empty()
-        var run = StringBuilder()
+        val run = StringBuilder()
         var runStyle: Style? = null
         fun flush() {
             runStyle?.let { out.append(Component.literal(run.toString()).withStyle(it)) }
-            run = StringBuilder()
+            run.setLength(0)
         }
         var segmentIndex = 0
         val outputLength = read.size + tagChars.length
@@ -280,7 +312,7 @@ internal object CustomizerRecolor {
             val baseStyle = if (inTag) Style.EMPTY else read[sourceIndex].style
             while (segmentIndex < segments.size && i > segments[segmentIndex].range.last) segmentIndex++
             val k = segmentIndex.takeIf { it < segments.size && i in segments[it].range } ?: -1
-            val painted = if (k < 0) baseStyle else baseStyle.withColor(colorOf(k, i, char))
+            val painted = if (k < 0) baseStyle else baseStyle.withColor(colorOf(k, i, char, baseStyle))
             val colored = if (k >= 0 && styles) segments[k].color.styled(painted, keepWidth) else painted
             val style = if (k < 0 || !moveChars) colored else paints[k].moved(colored, i, char, true, now)
             if (style != runStyle) {
@@ -304,11 +336,13 @@ internal object CustomizerRecolor {
         if (color.to == null && color.effectOf(part) == CustomizerEffect.STATIC && (!moveChars || color.motion.isStill())) {
             return Component.literal(text).withStyle { look(it.withColor(parseHex(color.color))) }
         }
-        val now = System.currentTimeMillis()
+        val now = animationTimeMillis()
         val out = Component.empty()
+        if (text.isEmpty()) return out
+        val paint = Paint(color, part, color.motion, text.indices)
         text.forEachIndexed { i, char ->
             out.append(Component.literal(char.toString()).withStyle {
-                moved(look(it.withColor(colorAt(color, part, i, text.length, animate, now))), color.motion, i, text.length, char, moveChars, now)
+                moved(look(it.withColor(paint.at(i, animate, now))), color.motion, i, text.length, char, moveChars, now)
             })
         }
         return out

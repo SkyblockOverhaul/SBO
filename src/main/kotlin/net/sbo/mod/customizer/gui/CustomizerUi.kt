@@ -4,11 +4,11 @@ import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.Style
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.fabric.text
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.fabric.text
 import net.sbo.mod.customizer.CustomizerEffects
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.customizer.CustomizerEffect
@@ -84,9 +84,23 @@ internal val EFFECT_HINTS = mapOf(
 private const val TAG_BRACKETS = "#AAAAAA"
 private const val RAINBOW = "linear-gradient(90deg, #FF5555, #FFFF55, #55FF55, #55FFFF, #5555FF, #FF55FF)"
 
-/** A bracket as it looks in game: its own color, else gray for the team tag and the part's color otherwise. */
+/**
+ * Brackets as Hypixel colors them: dark gray around the level, the rank color around the rank. The rank is the one of
+ * the preview, see SAMPLE_RANK.
+ */
+private val HYPIXEL_BRACKETS = mapOf(CustomizerPart.LEVEL to "#555555", CustomizerPart.RANK to "#55FFFF")
+
+/**
+ * A bracket as it looks in game: its own color, else gray for the team tag, Hypixel's color while the part keeps the
+ * Hypixel colors and the part's color otherwise.
+ */
 internal fun bracketOf(part: String, color: PartColor, close: Boolean): String = (if (close) color.close else color.open)
-    ?: if (part == CustomizerPart.TAG && color.chain != true) TAG_BRACKETS else if (close) color.to ?: color.color else color.color
+    ?: when {
+        part == CustomizerPart.TAG && color.chain != true -> TAG_BRACKETS
+        color.bracketsKeepHypixel(part) -> HYPIXEL_BRACKETS.getValue(part)
+        close -> color.to ?: color.color
+        else -> color.color
+    }
 
 internal fun hex(color: Int): String = "#%06X".format(Locale.ROOT, color and 0xFFFFFF)
 
@@ -95,7 +109,7 @@ internal fun argb(hex: String): Int = CustomizerEffects.parseHex(hex) or 0xFF000
 
 internal fun background(color: PartColor, part: String): String = when {
     color.effectOf(part) == CustomizerEffect.CHROMA -> RAINBOW
-    color.to != null -> "linear-gradient(90deg, ${color.color}, ${color.to})"
+    color.to != null -> "linear-gradient(90deg, ${color.stops.joinToString()})"
     else -> color.color
 }
 
@@ -139,7 +153,10 @@ internal fun NodeBuilder.section(title: String, hint: String) {
     div(className = "cz-hint cz-section-hint") { +hint }
 }
 
-/** One setting: its name left (the hint shows on hover), the control right. */
+/**
+ * One setting: its name left, the control right. The name fills the free space of the row, so the hint shows on hover
+ * over the name and the empty background, not over the control.
+ */
 internal fun NodeBuilder.row(label: String, hint: String, control: NodeBuilder.() -> Unit) {
     div(className = "cz-row") {
         span(className = "cz-label", title = hint) { +label }

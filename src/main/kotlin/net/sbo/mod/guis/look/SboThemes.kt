@@ -3,14 +3,15 @@ package net.sbo.mod.guis.look
 import net.sbo.mod.openFolder
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import net.fabricmc.loader.api.FabricLoader
+import kotlinx.serialization.json.JsonPrimitive
+import net.sbo.mod.utils.data.SboFolder
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.security.MessageDigest
 import java.util.Locale
 
 /**
- * Looks of all SBO windows: built-in themes plus custom ones from `config/sbo/themes` (a .json with colors or a .css
+ * Looks of all SBO windows: built-in themes plus custom ones from `config/sbo/<uuid>/themes` (a .json with colors or a .css
  * file), and `user.css` there on top of every theme.
  */
 object SboThemes {
@@ -22,6 +23,15 @@ object SboThemes {
     // Bigger CSS files are not read
     private const val MAX_CSS_BYTES = 256 * 1024
     private const val RESOURCES = "/assets/sbo/ui/themes"
+    // The backend accepts at most 10 theme files with 64 KB of JSON together, so the mod stays a bit below that
+    private const val MAX_SYNC_FILES = 10
+    private const val MAX_SYNC_BYTES = 60 * 1024
+    private const val CLOUD_BACKUP = "cloud-backup"
+    private val SYNC_NAME = Regex("^[A-Za-z0-9_][A-Za-z0-9 _.()-]{0,63}\\.(json|css)$", RegexOption.IGNORE_CASE)
+    private val RESERVED_NAME = Regex("^(con|prn|aux|nul|com[1-9]|lpt[1-9])$", RegexOption.IGNORE_CASE)
+
+    /** Class and variable names from before GuiLib became WeaveUI. Player CSS with `.guilib-x` or `--guilib-x` still works this way. */
+    private val OLD_UI_NAME = Regex("""(\.|--)guilib-""")
     // SHA-256 of the first example.json (Forest) without "\r"
     private const val OLD_EXAMPLE_SHA256 = "3bfceb75dd1d977ca3be889b135234a0f36903abc3d065e802b0a823135fd53b"
 
@@ -95,12 +105,12 @@ object SboThemes {
     // The comment at the top of a .css theme
     private val CSS_HEADER = Regex("""^\s*/\*(.*?)\*/""", RegexOption.DOT_MATCHES_ALL)
 
-    // Own logger, SBOKotlin.logger would start mod code in tests
+    // Own logger, SBO.logger would start mod code in tests
     private val logger = LoggerFactory.getLogger("SBO")
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; allowTrailingComma = true; allowComments = true }
 
-    private val folder: File get() = FabricLoader.getInstance().configDir.resolve("sbo/themes").toFile()
+    private val folder: File get() = SboFolder.shared.resolve("themes").toFile()
 
     @Serializable
     private data class ThemeFile(
@@ -119,7 +129,8 @@ object SboThemes {
     /** Built-in themes first, then the files in the theme folder by name, the examples last. */
     fun all(): List<Theme> {
         prepareFolder()
-        val custom = folder.listFiles { file -> isThemeFile(file) }
+        // Null when the folder can't be read
+        val custom = folder.listFiles { file -> isThemeFile(file) }.orEmpty()
             .asSequence()
             .mapNotNull(::load)
             .sortedWith(compareBy<Theme> { it.example }.thenBy { it.label.lowercase() })
@@ -211,7 +222,10 @@ object SboThemes {
         )
     }
 
-    /** Text of a CSS file of the theme folder, null when it is missing, too big or can't be read. */
+    /**
+     * Text of a CSS file of the theme folder, null when it is missing, too big or cannot be read.
+     * Old GuiLib names in it are read as the WeaveUI names. The file itself stays as it is.
+     */
     fun readCss(file: File?): String? {
         if (file == null || !file.isFile) return null
         if (file.length() > MAX_CSS_BYTES) {
@@ -219,7 +233,7 @@ object SboThemes {
             return null
         }
         return try {
-            file.readText()
+            file.readText().replace(OLD_UI_NAME, "$1weaveui-")
         } catch (e: Exception) {
             logger.warn("[SBO] Theme CSS ${file.name} not read: ${e.message}")
             null
@@ -245,7 +259,7 @@ object SboThemes {
         }
     }
 
-    // SBO's own CSS to look up classes, by file name in the reference folder; GuiLib's ua.css styles the plain elements
+    // SBO's own CSS to look up classes, by file name in the reference folder; WeaveUI's ua.css styles the plain elements
     private val REFERENCE = mapOf(
         "themes.css" to "/assets/sbo/ui/themes/themes.css",
         "hub.css" to "/assets/sbo/ui/hub/hub.css",
@@ -257,7 +271,7 @@ object SboThemes {
         "sounds.css" to "/assets/sbo/ui/sounds/sounds.css",
         "cloud.css" to "/assets/sbo/ui/cloud/cloud.css",
         "customizer.css" to "/assets/sbo/ui/customizer/customizer.css",
-        "elements.css" to "/assets/guilib/css/ua.css"
+        "elements.css" to "/assets/weaveui/css/ua.css"
     )
 
     /**
@@ -280,6 +294,74 @@ object SboThemes {
             if (!target.exists() || !target.readBytes().contentEquals(text)) target.writeBytes(text)
         }
     }
+
+    /** Theme files for the cloud save by file name, and the files that were left out. */
+    data class SyncFiles(val files: Map<String, String>, val skipped: List<String>)
+
+    /**
+     * The player's own theme files and user.css for the cloud save, without the examples. Files are sorted by size, so
+     * the same ones are left out every time when not all of them fit.
+     */
+    internal fun syncFiles(dir: File = folder): SyncFiles {
+        val candidates = dir.listFiles { file -> isSyncCandidate(file) }.orEmpty().sortedBy { it.name.lowercase() }
+        val skipped = mutableListOf<String>()
+        val readable = candidates.mapNotNull { file ->
+            val text = if (isSyncName(file.name)) runCatching { file.readText() }.getOrNull() else null
+            if (text == null) skipped += file.name
+            text?.let { file.name to it }
+        }
+        val files = linkedMapOf<String, String>()
+        var bytes = 0
+        for ((name, text) in readable.sortedBy { (_, text) -> text.length }) {
+            // Size as escaped JSON, because quotes and line breaks take more bytes there
+            val size = JsonPrimitive(name).toString().length + JsonPrimitive(text).toString().toByteArray().size + 2
+            if (files.size >= MAX_SYNC_FILES || bytes + size > MAX_SYNC_BYTES) {
+                skipped += name
+                continue
+            }
+            files[name] = text
+            bytes += size
+        }
+        // Sorted by name, so the same files always give the same JSON
+        return SyncFiles(files.toSortedMap(), skipped.sortedBy { it.lowercase() })
+    }
+
+    /**
+     * Writes the theme files of a cloud save into the theme folder. Own files the save changes or no longer has are
+     * copied to `cloud-backup` first, so nothing is lost.
+     */
+    internal fun applySync(files: Map<String, String>, dir: File = folder) {
+        dir.mkdirs()
+        val backup = File(dir, CLOUD_BACKUP)
+        fun keep(file: File) {
+            backup.mkdirs()
+            file.copyTo(File(backup, file.name), overwrite = true)
+        }
+        // Removed files are handled first because on Windows "forest.json" and "Forest.json" are the same file
+        val incoming = files.keys.map { it.lowercase() }.toSet()
+        syncFiles(dir).files.keys.filter { it.lowercase() !in incoming }.forEach { name ->
+            val file = File(dir, name)
+            keep(file)
+            file.delete()
+        }
+        for ((name, text) in files) {
+            if (!isSyncName(name)) continue
+            val file = File(dir, name)
+            if (file.parentFile?.canonicalFile != dir.canonicalFile) continue
+            if (file.isFile && runCatching { file.readText() }.getOrNull() == text) continue
+            if (file.exists()) keep(file)
+            file.writeText(text)
+        }
+    }
+
+    // A .json or .css file directly in the folder that is not an example
+    private fun isSyncCandidate(file: File): Boolean =
+        file.isFile && (file.isCss || file.extension.equals("json", ignoreCase = true)) &&
+            !file.name.equals(EXAMPLE_FILE, ignoreCase = true) && !file.name.equals(EXAMPLE_CSS, ignoreCase = true)
+
+    // Same rule as the backend, plus none of the names Windows reserves like CON or NUL
+    private fun isSyncName(name: String): Boolean =
+        SYNC_NAME.matches(name) && !RESERVED_NAME.matches(name.substringBefore('.'))
 
     internal fun isOldExample(file: File): Boolean {
         if (!file.isFile) return false

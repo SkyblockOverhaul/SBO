@@ -9,25 +9,25 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.checkbox
-import net.sbo.guilib.core.dsl.chips
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.h3
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.multiSelect
-import net.sbo.guilib.core.dsl.numberInput
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.textarea
-import net.sbo.guilib.core.dsl.tooltip
-import net.sbo.guilib.core.dsl.useToast
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.checkbox
+import net.sbo.weaveui.core.dsl.chips
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.h3
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.multiSelect
+import net.sbo.weaveui.core.dsl.numberInput
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.textarea
+import net.sbo.weaveui.core.dsl.tooltip
+import net.sbo.weaveui.core.dsl.useToast
 import net.sbo.mod.partyfinder.PartyCategories
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.partyfinder.PartyTarget
@@ -38,9 +38,19 @@ import net.sbo.mod.partyfinder.OwnStats
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.ReqDef
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.PartyDraft
 
 internal data class CreateProps(val target: PartyTarget, val own: MemberView?, val inQueue: Boolean, val onRules: () -> Unit = {})
+
+/** Input from outside the window. It goes into every subcategory of partyType the player opens, but only once, so later edits stay. */
+internal class CreatePrefill(private val partyType: String, private val edit: PartyDraft.() -> Unit) {
+    private val used = mutableSetOf<String>()
+
+    fun applyTo(target: PartyTarget, draft: PartyDraft) {
+        if (target.partyType == partyType && used.add(target.key)) draft.edit()
+    }
+}
 
 private val json = Json { ignoreUnknownKeys = true }
 
@@ -48,7 +58,7 @@ private val json = Json { ignoreUnknownKeys = true }
 internal val CreatePage = component<CreateProps>("CreatePage") { props ->
     val target = props.target
     val config = DataManager.partyFinderConfigState
-    var draft by useStateLazy { startDraft(target) }
+    var draft by useStateLazy { startDraft(target).edited { wantedRoles = target.fittingRoles(ownRole, wantedRoles).toMutableList() } }
     val latest = useRef(draft)
     latest.current = draft
     val toast = useToast()
@@ -78,19 +88,19 @@ internal val CreatePage = component<CreateProps>("CreatePage") { props ->
     }
     val own = if (defaultOptions) props.own else ownForOptions
 
+    // Filled when the server refused the party because players miss requirements
+    var problems by useState(PartyFinderManager.createProblems)
+    useInterval(500) { problems = PartyFinderManager.createProblems }
+
     fun submit() {
         val final = draft.edited {}
         config.drafts[target.key] = final
         config.save()
-        if (PartyFinderManager.inQueue) {
-            PartyFinderManager.removePartyFromQueue { removed -> if (removed) PartyFinderManager.createParty(final) }
-        } else {
-            PartyFinderManager.createParty(final)
-        }
-        toast.info("Creating your party, this takes a few seconds...")
+        PartyFinderManager.createParty(final)
+        toast.info(if (PartyFinderManager.inQueue) "Updating your party, this can takes a few seconds..." else "Creating your party, this takes a few seconds...")
     }
 
-    scroll(className = "pf-form guilib-autohide") {
+    scroll(className = "pf-form weaveui-autohide") {
         val opensAt = target.opensAt
         if (!target.open && target.createOpen && opensAt != null) {
             div(className = "pf-banner") { +"This event starts in ${until(opensAt)}. You can already list your party." }
@@ -175,6 +185,7 @@ internal val CreatePage = component<CreateProps>("CreatePage") { props ->
                                 ownRole = e.value.ifEmpty { null }
                                 // The own place counts towards the role limit, so one place for others may have to go
                                 ownRole?.let { if (wantedRoles.count { r -> r == it } + 1 > limit) wantedRoles.remove(it) }
+                                wantedRoles = target.fittingRoles(ownRole, wantedRoles).toMutableList()
                             }
                         }) {
                             option("", "No role")
@@ -183,12 +194,13 @@ internal val CreatePage = component<CreateProps>("CreatePage") { props ->
                     }
                 }
             }
-            p(className = "pf-hint") { +"Optional. Your role takes its own place in the party. The roles below are the places for the players you are looking for." }
+            p(className = "pf-hint") { +"Optional. Pick the roles you are looking for. Your own role is included." }
             if (target.roleLimit == 1) {
-                chips(values = draft.wantedRoles, onChange = { roles -> change { wantedRoles = roles.toMutableList() } }) {
+                val own = draft.ownRole
+                chips(values = draft.wantedRoles + listOfNotNull(own), onChange = { roles -> change { wantedRoles = roles.filter { it != own }.toMutableList() } }) {
                     target.roles.forEach {
-                        val mine = it.id == draft.ownRole
-                        option(it.id, it.label, disabled = mine, title = if (mine) "You play this one yourself." else null)
+                        val mine = it.id == own
+                        option(it.id, if (mine) "${it.label} (you)" else it.label, disabled = mine, title = if (mine) "You play this one yourself." else null)
                     }
                 }
             } else {
@@ -214,10 +226,25 @@ internal val CreatePage = component<CreateProps>("CreatePage") { props ->
             +"${note.length}/${PartyFinderManager.NOTE_MAX_LENGTH}. Letters, numbers, spaces and , . ! ? - _ + / : ' ( ) only, other characters are removed."
         }
 
+        val missed = problems?.takeIf { it.first == target.key }?.second.orEmpty()
+        if (missed.isNotEmpty()) {
+            div(className = "pf-problems") {
+                p(className = "pf-problems-title") { +"Not everyone in your party meets the requirements:" }
+                missed.groupBy { it.name }.forEach { (name, own) ->
+                    div(className = "pf-problem-player", key = name) {
+                        p(className = "pf-problem-name") { +name }
+                        own.forEach { p(className = "pf-problem") { +ProblemText.describe(it, target) } }
+                    }
+                }
+                p(className = "pf-hint") { +ProblemText.MEMBERS_RELOAD_HINT }
+            }
+        }
+
         div(className = "pf-form-buttons") {
             button(onClick = { draft = PartyDraft(target.partyType, target.subType, target.maxSize) }) { +"Reset" }
-            val createHint = "You must be alone or the party leader. Everyone already in your party has to meet the requirements too." +
-                if (props.inQueue) " Updating replaces the party you have listed right now." else ""
+            val createHint =
+                if (props.inQueue) "Updates your queued party with the new requirements and settings. Everyone in your party has to meet them too."
+                else "You must be alone or the party leader. Everyone in your party has to meet the requirements too."
             tooltip(createHint, placement = "top", className = "pf-tip") {
                 button(className = "primary", disabled = !target.createOpen, onClick = { submit() }) {
                     +if (props.inQueue) "Update party" else "Create party"
@@ -242,12 +269,12 @@ private fun startDraft(target: PartyTarget): PartyDraft {
         partySize = target.clampSize(partySize)
         // Saved drafts may name a role the target no longer has
         if (target.roles.none { it.id == ownRole }) ownRole = null
+        PartyFinderGui.prefill?.applyTo(target, this)
     }
 }
 
 /** A copy with its own maps, so state changes never touch the saved config. */
-private fun PartyDraft.edited(block: PartyDraft.() -> Unit): PartyDraft =
-    copy(reqs = reqs.toMutableMap(), options = options.toMutableMap(), wantedRoles = wantedRoles.toMutableList()).apply(block)
+private fun PartyDraft.edited(block: PartyDraft.() -> Unit): PartyDraft = deepCopy().apply(block)
 
 private fun NodeBuilder.reqField(def: ReqDef, draft: PartyDraft, own: MemberView?, change: (PartyDraft.() -> Unit) -> Unit) {
     val stat = def.stat
@@ -291,8 +318,9 @@ private fun NodeBuilder.reqField(def: ReqDef, draft: PartyDraft, own: MemberView
                     val lowest = ReqMatcher.RARITIES.first()
                     val rarity = (saved as? JsonPrimitive)?.contentOrNull?.takeUnless { it.equals(lowest, ignoreCase = true) }.orEmpty()
                     select(value = rarity, onChange = { e -> save(e.value.takeIf { it.isNotEmpty() }?.let { "\"$it\"" }) }) {
-                        ReqMatcher.RARITIES.forEachIndexed { index, rarity ->
-                            option(if (index == 0) "" else rarity, ProblemText.rarityNeed(rarity), className = StatView.rarityColor(rarity))
+                        option("", "Any")
+                        ReqMatcher.RARITIES.drop(1).forEach { rarity ->
+                            option(rarity, ProblemText.rarityNeed(rarity), className = StatView.rarityColor(rarity))
                         }
                     }
                 }
@@ -301,7 +329,7 @@ private fun NodeBuilder.reqField(def: ReqDef, draft: PartyDraft, own: MemberView
         }
         if (own != null) {
             val meets = saved?.let { StatView.meets(def, it, own) }
-            val text = "You: ${StatView.value(stat, own.stats[stat])}"
+            val text = "You: ${StatView.value(stat, own.stats[stat], own = true, playtimeLeftMs = own.reported[stat]?.playtimeLeftMs)}"
             // Always met or not met colors, never Hypixel colors
             span(className = classNames("pf-own", "ok" to (meets == true), "bad" to (meets == false)), title = text) {
                 if (meets == false) span(className = "pf-mark") { +"× " }
@@ -349,9 +377,12 @@ private fun NodeBuilder.anyOfInput(def: ReqDef, saved: JsonElement?, save: (Stri
             }
         }
         if (picks.size > 1) {
-            segmented(value = if (all) "all" else "any", onChange = { mode -> store(picks, mode == "all") }, className = "pf-match") {
-                option("any", "Any of these")
-                option("all", "All of these")
+            div(className = "pf-match") {
+                span(className = "pf-match-label") { +"Match" }
+                segmented(value = if (all) "all" else "any", onChange = { mode -> store(picks, mode == "all") }) {
+                    option("any", "Any")
+                    option("all", "All")
+                }
             }
         }
         picks.forEach { (id, minimum) ->
@@ -378,9 +409,8 @@ private fun NodeBuilder.anyOfInput(def: ReqDef, saved: JsonElement?, save: (Stri
 }
 
 /**
- * Chips like the ones above, but with a count: click adds a player for the role, right click removes one.
- * At the role limit or with no place left a click puts the role back to 0. A role listed twice is wanted twice;
- * these are the places for others, the leader's own role counts only towards the role limit.
+ * Role buttons with a count. A click adds a player for the role and a right click removes one. Once the role
+ * is full, a click resets it. The count includes the leader's own role, so the buttons show the whole party.
  */
 private fun NodeBuilder.roleCountChips(target: PartyTarget, draft: PartyDraft, change: (PartyDraft.() -> Unit) -> Unit) {
     val places = draft.partySize - 1
@@ -389,18 +419,22 @@ private fun NodeBuilder.roleCountChips(target: PartyTarget, draft: PartyDraft, c
         // Definition order, so every list shows the roles the same way
         wantedRoles = target.roles.asSequence().flatMap { r -> wanted.filter { it == r.id } }.toMutableList()
     }
-    div(className = "guilib-chips") {
+    div(className = "weaveui-chips") {
         target.roles.forEach { role ->
+            val mine = if (role.id == draft.ownRole) 1 else 0
             val count = draft.wantedRoles.count { it == role.id }
             val free = places - draft.wantedRoles.size
-            val limit = (target.roleLimit ?: Int.MAX_VALUE) - if (role.id == draft.ownRole) 1 else 0
+            val limit = (target.roleLimit ?: Int.MAX_VALUE) - mine
+            val fits = target.roleWeightLimit?.let { most ->
+                draft.wantedRoles.sumOf { target.roleWeight(it) } + target.roleWeight(draft.ownRole) + role.weight <= most
+            } != false
             div(
-                className = classNames("guilib-chip", "selected" to (count > 0)),
+                className = classNames("weaveui-chip", "selected" to (count + mine > 0)),
                 key = "role:${role.id}",
-                onClick = { setCount(role.id, if (free > 0 && count < limit) count + 1 else 0) },
+                onClick = { setCount(role.id, if (free > 0 && count < limit && fits) count + 1 else 0) },
                 onContextMenu = { if (count > 0) setCount(role.id, count - 1) }
             ) {
-                if (count > 0) span(className = "pf-role-count") { +"${count}×" }
+                if (count + mine > 0) span(className = "pf-role-count") { +"${count + mine}×" }
                 span { +role.label }
             }
         }
@@ -409,5 +443,5 @@ private fun NodeBuilder.roleCountChips(target: PartyTarget, draft: PartyDraft, c
 
 // Extra help for roles that need to fit together
 private val ROLE_HINTS = mapOf(
-    "bestiary/dragons" to "2 Eyes needs to deal the most damage to get the best loot. Leechers place no eyes and can push them down, so only pick Leecher if your split has room for it."
+    "bestiary/dragons" to "A party can place up to 8 eyes. The player who places 2 Eyes needs to deal the most damage to get the best loot. Leechers place no eyes and need to be careful not to deal too much damage."
 )

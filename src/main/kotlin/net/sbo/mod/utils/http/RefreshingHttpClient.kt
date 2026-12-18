@@ -3,9 +3,11 @@
 
 // Adapted from https://github.com/SkyblockerMod/Skyblocker/pull/2806
 
+@file:CommonCode
+
 package net.sbo.mod.utils.http
 
-import net.sbo.mod.utils.events.Register
+import net.sbo.mod.utils.events.annotations.CommonCode
 import java.net.http.HttpClient
 import java.time.Duration
 import java.util.concurrent.Executors
@@ -21,10 +23,12 @@ import kotlin.concurrent.write
  * allowing their in-flight requests to finish.
  *
  * @param refreshIntervalTicks How often to replace the client, or null to disable refreshing.
+ * @param scheduleRefresh Registers a recurring callback on the caller's tick scheduler.
  * @param configure The configuration applied whenever a new client is created.
  */
 class RefreshingHttpClient(
-    refreshIntervalTicks: Int? = DEFAULT_REFRESH_INTERVAL_TICKS,
+    refreshIntervalTicks: Int?,
+    scheduleRefresh: (Int, () -> Unit) -> Unit,
     private val configure: HttpClient.Builder.() -> Unit
 ) {
     private val lock = ReentrantReadWriteLock()
@@ -36,7 +40,7 @@ class RefreshingHttpClient(
             require(interval > 0)
 
             if (Runtime.version().feature() < 26) {
-                Register.onTick(interval) { refresh() }
+                scheduleRefresh(interval, ::refresh)
             }
         }
     }

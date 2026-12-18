@@ -6,10 +6,11 @@ import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.SBO.mc
+import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.ClickActionManager
+import net.sbo.mod.settings.categories.ChatSettings
 
 object Chat {
 
@@ -20,22 +21,32 @@ object Chat {
      * and/or possibly copy and share the message in another platform such as Discord.
      *
      * @param text The text to send to party chat if possible or otherwise locally.
+     * @param retry The text of each retry when Hypixel refuses the message as the same message twice, see [RetryTag].
      */
-    fun pc(text: String) {
-        if (General.assumeMuted) {
+    fun pc(text: String, sendIf: () -> Boolean = { true }, retry: ((Int) -> String)? = null, onSent: () -> Unit = {}) {
+        if (!sendIf()) return
+        if (ChatSettings.assumeMuted) {
             // User is muted (or we assume it bc of the opt-in setting that's false by default)
             // trying to send message will show up a huge output about the remaining mute time,
             // server rules and all that yapping with no other output about the text we want
             // to send, so send locally instead via the chat method. We can have color since it's regular chat.
             chat("§6[SBO] §e$text")
-        } else {
-            command("pchat $text")
+        } else if (PartyFinderManager.isInParty) {
+            val connection = mc.connection ?: return
+            val partySession = PartyFinderManager.partyChatSession
+            ChatMessageQueue.queue("/pchat $text", sendIf = {
+                mc.connection === connection && PartyFinderManager.isInParty &&
+                    PartyFinderManager.partyChatSession == partySession && sendIf()
+            }, onSent = onSent, retry = retry?.let { { attempt -> "/pchat ${it(attempt)}" } })
         }
     }
 
-    /** Sends a message to public chat via Hypixel's /achat command. */
-    fun allChat(text: String) {
-        command("achat $text")
+    /**
+     * Sends a message to public chat via Hypixel's /achat command.
+     * @param retry The text of each retry when Hypixel refuses the message as the same message twice, see [RetryTag].
+     */
+    fun allChat(text: String, sendIf: () -> Boolean = { true }, retry: ((Int) -> String)? = null, onSent: () -> Unit = {}) {
+        ChatMessageQueue.queue("/achat $text", sendIf, onSent, retry?.let { { attempt -> "/achat ${it(attempt)}" } })
     }
 
     /**
@@ -51,9 +62,23 @@ object Chat {
         }
     }
 
+    /**
+     * True while SBO shows one of its own local messages.
+     * Minecraft passes these through the same chat event as the messages from the server.
+     * Handlers for Hypixel messages check it so a custom SBO message never counts as a Hypixel message.
+     */
+    var isOwnMessage: Boolean = false
+        private set
+
     private fun sendClientMessage(message: Component) {
         mc.execute {
-            mc.player?.sendSystemMessage(message)
+            val player = mc.player ?: return@execute
+            isOwnMessage = true
+            try {
+                player.sendSystemMessage(message)
+            } finally {
+                isOwnMessage = false
+            }
         }
     }
 
@@ -122,9 +147,10 @@ object Chat {
     /**
      * Sends a message to the server chat.
      * @param message The message to send.
+     * @param retry The text of each retry when Hypixel refuses the message as the same message twice, see [RetryTag].
      */
-    fun say(message: String) {
-        ChatMessageQueue.queue(message)
+    fun say(message: String, retry: ((Int) -> String)? = null) {
+        ChatMessageQueue.queue(message, retry = retry)
     }
 
     /**
@@ -252,6 +278,7 @@ object Chat {
         }
         val textRenderer = mc.font
         val chatWidth = ChatComponent.getWidth(mc.options.chatWidth().get())
+        @Suppress("EfficientTextOverloads") // One width measurement per message. The String overload measures directly.
         val separatorWidth = textRenderer.width(separator)
 
         if (separatorWidth <= 0) {
@@ -263,21 +290,21 @@ object Chat {
     }
 
     fun showTitle(title: String?, subtitle: String?, fadeIn: Int, time: Int, fadeOut: Int, overwrite: Boolean = true) {
-        val currentDurationTicks = mc.gui.titleTime
+        val currentDurationTicks = mc.gui.hud.titleTime
         // A title whose time ran out is not drawn anymore, even if Minecraft did not clear it (a times packet can set its time to 0)
-        val currentTitle = if (currentDurationTicks > 0) mc.gui.title?.string else null
-        val currentSubtitle = if (currentDurationTicks > 0) mc.gui.subtitle?.string else null
+        val currentTitle = if (currentDurationTicks > 0) mc.gui.hud.title?.string else null
+        val currentSubtitle = if (currentDurationTicks > 0) mc.gui.hud.subtitle?.string else null
 
         if (overwrite || time >= currentDurationTicks) {
-            mc.gui.setTimes(fadeIn, time, fadeOut)
+            mc.gui.hud.setTimes(fadeIn, time, fadeOut)
         }
 
         if (title != null && (overwrite || currentTitle.isNullOrEmpty())) {
-            mc.gui.setTitle(Component.nullToEmpty(title))
+            mc.gui.hud.setTitle(Component.nullToEmpty(title))
         }
 
         if (subtitle != null && (overwrite || currentSubtitle.isNullOrEmpty())) {
-            mc.gui.setSubtitle(Component.nullToEmpty(subtitle))
+            mc.gui.hud.setSubtitle(Component.nullToEmpty(subtitle))
         }
     }
 }

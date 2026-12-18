@@ -1,8 +1,15 @@
+/*
+ * Copyright 2026 Saotzuri and SkyblockOverhaul contributors
+ * Licensed under the Apache License, Version 2.0
+ * See LICENSE in the project root.
+ */
+
 package net.sbo.mod.config
 
 import kotlin.reflect.KProperty
 import kotlin.reflect.KProperty0
 import java.util.EnumSet
+import net.sbo.weaveui.core.dsl.NodeBuilder
 
 fun <T> Collection<T>.asList(): List<T> =
     this as? List<T> ?: toList()
@@ -79,12 +86,21 @@ open class EntriesBuilder {
         add(Button(button.title, button.description, button.text, button.condition, button.callback))
     }
 
-    fun sub(builder: SubBuilder.() -> Unit) {
-        val sub = SubBuilder().apply(builder)
-        add(Sub(sub.title, sub.description, sub.condition))
+    /**
+     * A feature that only opens a panel: a tile with [title] and no control, its panel shows [description] and the
+     * settings with `under` set to [title]. A [preview] is drawn above the panel.
+     */
+    fun panel(title: String, description: String, preview: (NodeBuilder.() -> Unit)? = null) {
+        add(Button(title, description, null, { true }, {}, panel = true, preview = preview))
     }
 
-    fun <T> observable(entry: ConfigDelegateProvider<T>, onChange: (T, T) -> Unit) = ObservableEntry(entry, onChange)
+    fun sub(builder: SubBuilder.() -> Unit) {
+        val sub = SubBuilder().apply(builder)
+        add(Sub(sub.title, sub.description, sub.condition, sub.sharedByDefault))
+    }
+
+    fun <T, E : ConfigEntry<T>> observable(entry: ConfigDelegateProvider<T, E>, onChange: (T, T) -> Unit) =
+        ObservableEntry(entry, onChange)
 
     companion object {
         // Kept from ResourcefulConfigKt so the existing categories compile unchanged
@@ -92,22 +108,30 @@ open class EntriesBuilder {
     }
 }
 
-interface ConfigDelegateProvider<T> {
-    operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): ConfigEntry<T>
+interface ConfigDelegateProvider<T, out E : ConfigEntry<T>> {
+    operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): E
 }
 
-class EntryProvider<T, B : TypeBuilder> @PublishedApi internal constructor(
+class EntryProvider<T, B : TypeBuilder, E : ConfigEntry<T>> @PublishedApi internal constructor(
     private val id: String?,
     private val builderFactory: (String) -> B,
     private val builder: B.() -> Unit,
-    private val create: (String, B) -> ConfigEntry<T>,
-) : ConfigDelegateProvider<T> {
+    private val create: (String, B) -> E,
+) : ConfigDelegateProvider<T, E> {
 
-    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): ConfigEntry<T> {
+    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): E {
         val id = id ?: prop.name
         val built = builderFactory(id).apply(builder)
         val entry = create(id, built)
         entry.requirements = built.requirements
+        entry.warning = built.warning
+        entry.risk = built.risk
+        entry.caution = built.caution
+        entry.recommended = built.recommended
+        entry.wip = built.wip
+        entry.under = built.under
+        entry.preview = built.preview
+        if (entry is BooleanEntry) entry.inverted = built.inverted
         entry.since = built.since?.let { requireNotNull(ModVersion.parse(it)) { "Setting $id has an invalid since version: $it" } }
         entries.add(entry)
         return entry
@@ -115,12 +139,12 @@ class EntryProvider<T, B : TypeBuilder> @PublishedApi internal constructor(
 }
 
 // Also called when the file is loaded
-class ObservableEntry<T>(
-    private val entry: ConfigDelegateProvider<T>,
+class ObservableEntry<T, E : ConfigEntry<T>>(
+    private val entry: ConfigDelegateProvider<T, E>,
     private val onChange: (T, T) -> Unit,
-) : ConfigDelegateProvider<T> {
+) : ConfigDelegateProvider<T, E> {
 
-    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): ConfigEntry<T> =
+    override operator fun provideDelegate(entries: EntriesBuilder, prop: KProperty<*>): E =
         entry.provideDelegate(entries, prop).also { it.onChange = onChange }
 }
 
@@ -130,6 +154,39 @@ open class TypeBuilder(val id: String) {
 
     /** The mod version that adds the setting ("0.7.2-beta.2"), it is listed under What's New for players updating to it. */
     var since: String? = null
+
+    /** Shown in a popup the player has to accept before the setting is turned on or its key is bound. Null: no popup. */
+    var warning: String? = null
+
+    /**
+     * The last line of the [warning] popup, for a setting that is risky for another reason than a ban. Null: "SBO does
+     * not guarantee that you won't get banned for using it."
+     */
+    var risk: String? = null
+
+    /** Shown in orange with a warning icon below the description. For a setting that can do harm while it is on. */
+    var caution: String? = null
+
+    /** An on/off setting everyone should use, listed on the Recommended page of the settings while it is off. */
+    var recommended: Boolean = false
+
+    /** Work in progress: the settings screen marks the setting with a WIP badge. */
+    var wip: Boolean = false
+
+    /** The title of a [panel] in the same group. The setting is then an option in that panel. */
+    var under: String? = null
+
+    /**
+     * Drawn in the settings screen above the panel of the setting. The options of the setting show it too. Several
+     * settings can share one preview.
+     */
+    var preview: (NodeBuilder.() -> Unit)? = null
+
+    /**
+     * For an on/off setting whose on state stops something, like Disable Achievements. Toggle Everything Off then reads
+     * it as on instead of off.
+     */
+    var inverted: Boolean = false
 
     internal var requirements: List<Requirement> = emptyList()
 
@@ -205,4 +262,7 @@ class SubBuilder {
     var title: String = ""
     var description: String = ""
     var condition: () -> Boolean = { true }
+
+    /** Whether Copy Code ticks this sub at first. Off for settings that are personal rather than a play style. */
+    var sharedByDefault: Boolean = true
 }

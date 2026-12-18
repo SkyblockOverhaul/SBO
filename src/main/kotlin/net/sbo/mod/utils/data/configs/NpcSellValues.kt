@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.data.configs
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 val npcSellValueMap = mapOf(
     "ENCHANTED_GOLD" to 480,
     "ANCIENT_CLAW" to 200,

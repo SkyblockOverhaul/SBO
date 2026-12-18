@@ -1,19 +1,20 @@
 package net.sbo.mod.diana.tracker
 
+import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
-import net.sbo.mod.utils.data.DataManager.sboData
+import net.sbo.mod.utils.data.DataManager.dianaTrackerTotalData
 import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.data.configs.diana.DianaMobsData
+import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.data.configs.diana.DianaTracker
-import net.sbo.mod.utils.data.configs.sbo.SboData
 import kotlin.reflect.KMutableProperty1
 
 internal fun String.toItemId() = uppercase().replace(" ", "_").replace("-", "_")
 
-/** A since counter or b2b flag in sboData, read from the current sboData since it gets replaced on load. */
-internal var <T> KMutableProperty1<SboData, T>.value: T
-    get() = this.get(sboData)
-    set(value) = this.set(sboData, value)
+/** A since counter or b2b flag of the profile the player is on, read from the current stats since they get replaced on load and profile switch. */
+internal var <T> KMutableProperty1<DianaStatsData, T>.value: T
+    get() = this.get(dianaStatsData)
+    set(value) = this.set(dianaStatsData, value)
 
 /**
  * The counters of the Diana trackers by item id. Property references instead of reflection over the fields, unbound
@@ -30,7 +31,7 @@ internal object Counters {
         DianaItemsData::ENCHANTED_ANCIENT_CLAW, DianaItemsData::ANCIENT_CLAW, DianaItemsData::MINOS_RELIC,
         DianaItemsData::ENCHANTED_GOLD, DianaItemsData::HILT_OF_REVELATIONS, DianaItemsData::TOTAL_BURROWS,
         DianaItemsData::KING_MINOS_SHARD, DianaItemsData::SPHINX_SHARD, DianaItemsData::MINOTAUR_SHARD,
-        DianaItemsData::CRETAN_BULL_SHARD, DianaItemsData::HARPY_SHARD, DianaItemsData::MYTHOLOGICAL_DYE,
+        DianaItemsData::CRETAN_BULL_SHARD, DianaItemsData::HARPY_SHARD, DianaItemsData::MINOS_HUNTER_SHARD, DianaItemsData::MYTHOLOGICAL_DYE,
         DianaItemsData::MYTH_THE_FISH, DianaItemsData::FAKE_SHURIKEN,
     ).associateBy { it.name }
     private val coins: Map<String, KMutableProperty1<DianaItemsData, Long>> =
@@ -49,8 +50,25 @@ internal object Counters {
         mobs[item]?.let { it.set(tracker.mobs, it.get(tracker.mobs) + amount) }
     }
 
+    /**
+     * Moves up to the amount of compacted items from one counter to the other. Each one costs ratio of the source item.
+     * The source counter limits the amount, so it never goes below 0.
+     */
+    fun compact(tracker: DianaTracker, from: String, to: String, ratio: Int, amount: Int) {
+        val source = items[from] ?: return
+        val target = items[to] ?: return
+        val moved = minOf(amount, source.get(tracker.items) / ratio)
+        if (moved <= 0) return
+        source.set(tracker.items, source.get(tracker.items) - moved * ratio)
+        target.set(tracker.items, target.get(tracker.items) + moved)
+    }
+
     /** The count in the mayor tracker, null for an item without a counter. */
     fun mayorCount(itemId: String): Int? = items[itemId]?.get(dianaTrackerMayorData.items)
+
+    fun totalCount(id: String): Int = items[id]?.get(dianaTrackerTotalData.items)
+        ?: mobs[id]?.get(dianaTrackerTotalData.mobs)
+        ?: 0
 
     /** No mob or item counter is above 0, coins and times don't count. */
     fun isEmpty(tracker: DianaTracker): Boolean =

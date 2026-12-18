@@ -1,37 +1,93 @@
 package net.sbo.mod.utils.overlay
 
+import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
+import net.minecraft.util.FormattedCharSequence
 import net.sbo.mod.utils.data.DataManager
 import org.lwjgl.glfw.GLFW
+import java.awt.Color
 
 class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
     private var selectedOverlay: HudElement? = null
     private var isDragging = false
-    private var lastMouseX = 0.0
-    private var lastMouseY = 0.0
+    // Where on the overlay it was picked up, so the position follows the mouse and snapping doesn't add up
+    private var grabX = 0.0
+    private var grabY = 0.0
+    // The lines the dragged overlay is held to, null for none
+    private var guideX: Float? = null
+    private var guideY: Float? = null
+    // The full list of controls, else one short line
+    private var showHelp = false
+    private var controls = controlLines(showHelp)
+    // Measured again with every change of [controls], ON and OFF differ in width
+    private var controlWidths: List<Int>? = null
+    // The G, S, B or H key that is down, switched when it comes up
+    private var heldToggle: Int? = null
+
+    // Blurred like other menus, B turns it off to line the overlays up against the world
+    override fun extractBlurredBackground(context: GuiGraphicsExtractor) {
+        if (DataManager.sboData.hudEditorBlur) super.extractBlurredBackground(context)
+    }
 
     override fun extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float) {
         super.extractRenderState(context, mouseX, mouseY, delta)
         this.extractMenuBackground(context)
+        drawGrid(context)
         OverlayManager.render(context, this)
+        drawOutlines(context)
+        // A line on the right or bottom edge of the screen is drawn just inside it
+        guideX?.let { val x = it.toInt().coerceAtMost(width - 1); context.fill(x, 0, x + 1, height, GUIDE_COLOR) }
+        guideY?.let { val y = it.toInt().coerceAtMost(height - 1); context.fill(0, y, width, y + 1, GUIDE_COLOR) }
+        // Out of the way while moving one
+        if (!isDragging) drawControls(context)
     }
+
+    private fun drawControls(context: GuiGraphicsExtractor) {
+        val widths = controlWidths ?: controls.map { font.width(it) }.also { controlWidths = it }
+        val lineHeight = font.lineHeight + 1
+        val top = height - 3 - controls.size * lineHeight
+        controls.forEachIndexed { index, line ->
+            context.text(font, line, width - 3 - widths[index], top + index * lineHeight, -1, true)
+        }
+    }
+
+    // With the grid on, a faint line every [HudSnap.GRID] px; the center cross always, to line overlays up with it
+    private fun drawGrid(context: GuiGraphicsExtractor) {
+        if (DataManager.sboData.hudEditorGrid) {
+            HudSnap.gridLines(width).forEach { context.fill(it, 0, it + 1, height, GRID_COLOR) }
+            HudSnap.gridLines(height).forEach { context.fill(0, it, width, it + 1, GRID_COLOR) }
+        }
+        context.fill(width / 2, 0, width / 2 + 1, height, CENTER_COLOR)
+        context.fill(0, height / 2, width, height / 2 + 1, CENTER_COLOR)
+    }
+
+    // Every shown overlay gets a faint outline, so empty space in one shows where it ends. The selected one a red one
+    private fun drawOutlines(context: GuiGraphicsExtractor) {
+        for (overlay in shownOverlays()) {
+            if (overlay.selected) overlay.drawSelection(context) else overlay.drawOutline(context, OUTLINE_COLOR)
+        }
+    }
+
+    private fun shownOverlays(): List<HudElement> =
+        OverlayManager.overlays.filter { it.checkCondition() && it.drawnWidth > 0f && it.drawnHeight > 0f }
 
     override fun mouseClicked(click: MouseButtonEvent, doubled: Boolean): Boolean {
         val mouseX = click.x
         val mouseY = click.y
         val button = click.buttonInfo().button
         if (button == 0) {
-            selectedOverlay = OverlayManager.overlays.firstOrNull { it.isOverOverlay(mouseX, mouseY) }
+            // The one drawn last is on top
+            selectedOverlay = OverlayManager.overlays.lastOrNull { it.isOverOverlay(mouseX, mouseY) }
             val selected = selectedOverlay
 
             if (selected != null) {
                 isDragging = true
-                lastMouseX = mouseX
-                lastMouseY = mouseY
+                grabX = mouseX - selected.baseX
+                grabY = mouseY - selected.baseY
 
                 OverlayManager.overlays.forEach {
                     it.selected = it == selected
@@ -47,9 +103,7 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
     override fun mouseDragged(click: MouseButtonEvent, deltaX: Double, deltaY: Double): Boolean {
         val overlay = selectedOverlay
         if (isDragging && overlay != null) {
-            overlay.x += deltaX.toFloat()
-            overlay.y += deltaY.toFloat()
-            overlay.clampPosition()
+            moveTo(overlay, (click.x - grabX).toFloat(), (click.y - grabY).toFloat())
             return true
         }
         return super.mouseDragged(click, deltaX, deltaY)
@@ -59,14 +113,33 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
         val button = click.buttonInfo().button
         if (button == 0) {
             isDragging = false
+            guideX = null
+            guideY = null
             return true
         }
         return super.mouseReleased(click)
     }
 
+    // Snapped onto the lines near it or the grid, unless Alt is held
+    private fun moveTo(overlay: HudElement, x: Float, y: Float) {
+        val free = minecraft.hasAltDown()
+        val snap = DataManager.sboData.hudEditorSnap && !free
+        val grid = DataManager.sboData.hudEditorGrid && !free
+        val others = shownOverlays().filter { it !== overlay }
+        val snappedX = HudSnap.snap(x, overlay.drawnWidth, width.toFloat(), others.map { HudSnap.Span(it.baseX, it.drawnWidth) }, snap, grid)
+        val snappedY = HudSnap.snap(y, overlay.drawnHeight, height.toFloat(), others.map { HudSnap.Span(it.baseY, it.drawnHeight) }, snap, grid)
+        overlay.x = snappedX.start
+        overlay.y = snappedY.start
+        overlay.clampPosition()
+        // Keeping it on the screen can move it off the line, then the line isn't shown
+        guideX = snappedX.guide?.takeIf { HudSnap.touches(it, overlay.baseX, overlay.drawnWidth) }
+        guideY = snappedY.guide?.takeIf { HudSnap.touches(it, overlay.baseY, overlay.drawnHeight) }
+    }
+
     override fun mouseScrolled(mouseX: Double, mouseY: Double, horizontalAmount: Double, verticalAmount: Double): Boolean {
         selectedOverlay?.let {
-            it.scale = (it.scale + verticalAmount * 0.1f).coerceIn(0.5, 5.0).toFloat()
+            val step = scaleStep(minecraft.hasControlDown(), minecraft.hasShiftDown())
+            it.scale = (it.scale + verticalAmount * step).coerceIn(0.5, 5.0).toFloat()
             it.clampPosition()
             return@mouseScrolled true
         }
@@ -75,13 +148,13 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
 
     override fun keyPressed(keyInput: KeyEvent): Boolean {
         val keyCode = keyInput.key
+        // Not with Ctrl, which other mods use with these keys. Switched when the key comes up: a held key repeats
+        if (!keyInput.hasControlDown() && keyCode in TOGGLE_KEYS) {
+            heldToggle = keyCode
+            return true
+        }
         selectedOverlay?.let {
-            val step = when {
-                keyInput.hasControlDown() && keyInput.hasShiftDown() -> 0.05f
-                keyInput.hasControlDown() -> 0.5f
-                keyInput.hasShiftDown() -> 0.01f
-                else -> 0.1f
-            }
+            val step = scaleStep(keyInput.hasControlDown(), keyInput.hasShiftDown())
 
             when (keyCode) {
                 GLFW.GLFW_KEY_UP -> it.y -= 1f
@@ -99,9 +172,73 @@ class OverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) {
         return super.keyPressed(keyInput)
     }
 
+    // Only a key that went down in this screen, not one still held from the screen before
+    override fun keyReleased(keyInput: KeyEvent): Boolean {
+        if (keyInput.key != heldToggle) return super.keyReleased(keyInput)
+        heldToggle = null
+        toggle(keyInput.key)
+        return true
+    }
+
+    /** G, S and B switch the grid, snapping and blur (saved right away), H the list of controls. */
+    private fun toggle(keyCode: Int) {
+        val data = DataManager.sboData
+        when (keyCode) {
+            InputConstants.KEY_G -> data.hudEditorGrid = !data.hudEditorGrid
+            InputConstants.KEY_S -> data.hudEditorSnap = !data.hudEditorSnap
+            InputConstants.KEY_B -> data.hudEditorBlur = !data.hudEditorBlur
+            InputConstants.KEY_H -> showHelp = !showHelp
+            else -> return
+        }
+        if (keyCode != InputConstants.KEY_H) data.save()
+        controls = controlLines(showHelp)
+        controlWidths = null
+    }
+
     override fun removed() {
         super.removed()
         OverlayManager.overlays.forEach { it.selected = false }
         DataManager.save(DataManager::overlayData)
+    }
+
+    private companion object {
+        const val DEFAULT_STEP = 0.1f
+        const val CTRL_STEP = 0.5f
+        const val SHIFT_STEP = 0.01f
+        const val CTRL_SHIFT_STEP = 0.05f
+
+        private val TOGGLE_KEYS = setOf(InputConstants.KEY_G, InputConstants.KEY_S, InputConstants.KEY_B, InputConstants.KEY_H)
+
+        private val GUIDE_COLOR = Color(85, 255, 255, 220).rgb
+        private val GRID_COLOR = Color(255, 255, 255, 20).rgb
+        private val CENTER_COLOR = Color(255, 255, 255, 64).rgb
+        private val OUTLINE_COLOR = Color(255, 255, 255, 80).rgb
+
+        fun onOff(on: Boolean) = if (on) "§aON§7" else "§cOFF§7"
+
+        // Read again after a toggle, they are shown in it. Gray, so they don't draw the eye away from the overlays
+        fun controlLines(full: Boolean): List<FormattedCharSequence> {
+            val data = DataManager.sboData
+            val toggles = "G grid ${onOff(data.hudEditorGrid)}  S snap ${onOff(data.hudEditorSnap)}  B blur ${onOff(data.hudEditorBlur)}"
+            val lines = if (!full) listOf("$toggles  H help") else listOf(
+                "Left click to select, drag to move",
+                "Hold Alt to drag without snapping, or S for snap OFF",
+                "Arrow keys move 1 pixel",
+                "=/- or numpad +/- to resize",
+                "Scroll up to grow, down to shrink",
+                "Resize step $DEFAULT_STEP  |  Ctrl $CTRL_STEP",
+                "Shift $SHIFT_STEP  |  Ctrl + Shift $CTRL_SHIFT_STEP",
+                "Esc to save and close",
+                "$toggles  H hide help",
+            )
+            return lines.map { Component.literal("§7$it").visualOrderText }
+        }
+
+        fun scaleStep(ctrl: Boolean, shift: Boolean): Float = when {
+            ctrl && shift -> CTRL_SHIFT_STEP
+            ctrl -> CTRL_STEP
+            shift -> SHIFT_STEP
+            else -> DEFAULT_STEP
+        }
     }
 }

@@ -5,7 +5,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.layouts.GridLayout.RowHelper;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.network.chat.Component;
-import net.sbo.mod.SBOKotlin;
+import net.sbo.mod.SBO;
 import net.sbo.mod.guis.AchievementsGui;
 import net.sbo.mod.settings.categories.General;
 import org.jspecify.annotations.NonNull;
@@ -35,7 +35,7 @@ final class PauseScreenMixin {
 
             final var custom = Button.builder(
                     Component.literal("SBO Achievements"),
-                    b -> SBOKotlin.mc.schedule(AchievementsGui.INSTANCE::open)
+                    b -> SBO.mc.schedule(AchievementsGui.INSTANCE::open)
             ).width(204).build();
 
             helper.addChild(custom, 2);

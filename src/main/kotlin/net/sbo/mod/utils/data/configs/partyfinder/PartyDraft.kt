@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.data.configs.partyfinder
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 /**
  * A party the player wants to queue, also stored per (sub)category as the last used input.
  * [reqs] holds each requirement value as JSON text by stat id, e.g. `"tracking" to "50"`.
@@ -18,4 +21,8 @@ data class PartyDraft(
 ) {
     /** Same key as `PartyTarget.key`. */
     val key: String get() = if (subType.isEmpty()) partyType else "$partyType/$subType"
+
+    /** A copy that shares no list or map with this one. */
+    fun deepCopy(): PartyDraft =
+        copy(reqs = reqs.toMutableMap(), options = options.toMutableMap(), wantedRoles = wantedRoles.toMutableList())
 }

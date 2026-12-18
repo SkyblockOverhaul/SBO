@@ -1,0 +1,24 @@
+plugins {
+    alias(libs.plugins.loom) apply false
+    id("org.jetbrains.kotlin.jvm") apply false
+    id("com.replaymod.preprocess-root")
+}
+
+preprocess {
+    def fabric263 = createNode("26.3-fabric", 26_03_00, null)
+    def fabric262 = createNode("26.2-fabric", 26_02_00, null)
+
+    fabric263.link(fabric262, null)
+}
+
+// Paths below src/main/kotlin of the files marked with @file:CommonCode.
+// The common project compiles them once, the version projects skip them.
+def kotlinSourceDirectory = file("src/main/kotlin")
+def commonCodeFiles = fileTree(kotlinSourceDirectory) { include("**/*.kt") }.files.findAll { source ->
+    source.withReader("UTF-8") { reader ->
+        reader.iterator().takeWhile { !it.startsWith("package ") }.any { it.trim() == "@file:CommonCode" }
+    }
+}.collect { source ->
+    kotlinSourceDirectory.toPath().relativize(source.toPath()).toString().replace(File.separator, "/")
+}
+ext.commonCodeFiles = new TreeSet<>(commonCodeFiles)

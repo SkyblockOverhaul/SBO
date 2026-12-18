@@ -4,13 +4,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.collection.fastForEach
 import net.sbo.mod.utils.game.World
 import java.awt.Color
-import java.util.Locale
+import java.util.function.BooleanSupplier
+import kotlin.math.floor
 
-fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.screen)
+fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.gui.screen())
 
 val CHAT_SCREEN_FILTER = fun(screen: Screen?): Boolean = screen is ChatScreen
 
@@ -37,20 +38,19 @@ class Overlay(
 ) : HudElement(name, x, y, scale, allowedScreens) {
     private var lines = mutableListOf<OverlayTextLine>()
 
-    fun setCondition(condition: () -> Boolean): Overlay {
+    fun setCondition(condition: BooleanSupplier): Overlay {
         this.condition = condition
         return this
     }
 
-    fun setExtraCondition(condition: () -> Boolean): Overlay {
+    fun setExtraCondition(condition: BooleanSupplier): Overlay {
         this.extraCondition = condition
         return this
     }
 
-
-    override fun updateConditions() {
-        super.updateConditions()
-        lines.fastForEach { it.updateCondition() }
+    override fun updateConditions(unmetRequirements: Int, editing: Boolean) {
+        super.updateConditions(unmetRequirements, editing)
+        if (checkCondition()) lines.fastForEach { it.updateCondition() }
     }
 
     fun addLine(line: OverlayTextLine) {
@@ -60,7 +60,7 @@ class Overlay(
 
     fun setLines(newLines: List<OverlayTextLine>) {
         lines = newLines.toMutableList()
-        lines.forEach { it.updateCondition() }
+        lines.fastForEach { it.updateCondition() }
     }
 
     fun removeLine(line: OverlayTextLine) {
@@ -84,7 +84,7 @@ class Overlay(
 
     override fun overlayClicked(mouseX: Double, mouseY: Double) {
         if (!World.isInSkyblock()) return
-        if (!allowedScreens.any { it(mc.screen) }) return
+        if (!allowedScreens.any { it(mc.gui.screen()) }) return
         if (!isOverOverlay(mouseX, mouseY)) return
 
         var currentY = renderY / scale
@@ -145,26 +145,29 @@ class Overlay(
 
         val textRenderer = mc.font
 
-        drawContext.pose().pushMatrix()
-        drawContext.pose().scale(scale, scale)
-
         val totalWidth = contentWidth()
         val totalHeight = contentHeight()
         updateRenderPosition(totalWidth, totalHeight)
 
-        var currentY = renderY / scale
-        var currentX = renderX / scale
+        // The lines are drawn at whole positions in the scaled space. The rest is moved here, so the text is exactly
+        // at its position (and in its outline in /sboguis) at any scale
+        val left = floor(renderX / scale)
+        val top = floor(renderY / scale)
+        val offsetX = renderX / scale - left
+        val offsetY = renderY / scale - top
+        drawContext.pose().pushMatrix()
+        drawContext.pose().scale(scale, scale)
+        drawContext.pose().translate(offsetX, offsetY)
 
-        if (selected) {
-            drawDebugBox(drawContext, currentX.toInt(), currentY.toInt(), totalWidth, totalHeight)
-            drawContext.text(textRenderer, "X: ${renderX.toInt()} Y: ${renderY.toInt()} Scale: ${String.format(Locale.ROOT, "%.1f", scale)}", currentX.toInt(), (currentY - textRenderer.lineHeight - 1).toInt(), Color(255, 255, 255, 200).rgb, true)
-        }
+        var currentY = top
+        var currentX = left
 
         if (inEditingScreen() && isOverOverlay(mouseX, mouseY, totalWidth, totalHeight)) {
             drawContext.fill(currentX.toInt(), currentY.toInt(), (currentX + totalWidth).toInt(), (currentY + totalHeight).toInt(), Color(0, 0, 0, 100).rgb)
         }
 
         val lineStates = mutableListOf<LineRenderState>()
+        val textBatch = OverlayTextBatch(drawContext, textRenderer)
 
         getLines().fastForEach { line ->
             if (!line.checkCondition()) return@fastForEach
@@ -177,31 +180,29 @@ class Overlay(
             val lineY = currentY.toInt()
 
             lineStates += LineRenderState(line, lineX, lineY)
-            line.draw(drawContext, lineX, lineY, textRenderer)
+            line.draw(drawContext, lineX, lineY, textRenderer, textBatch)
 
             if (line.linebreak) {
                 currentY += line.height
-                currentX = renderX / scale
+                currentX = left
             } else {
                 currentX += line.width
             }
         }
 
+        textBatch.flush()
+
         if (lineStates.isNotEmpty()) {
-            val shouldRender = allowedScreens.any { it(mc.screen) }
+            val shouldRender = allowedScreens.any { it(mc.gui.screen()) }
 
             if (shouldRender) {
-                for (state in lineStates) {
+                lineStates.fastForEach { state ->
                     // Renders hover text after all main text, so it appears on top.
-                    state.line.updateMouseInteraction(mouseX, mouseY, state.x * scale, state.y * scale, textRenderer, scale, drawContext)
+                    state.line.updateMouseInteraction(mouseX, mouseY, (state.x + offsetX) * scale, (state.y + offsetY) * scale, textRenderer, scale, drawContext)
                 }
             }
         }
 
         drawContext.pose().popMatrix()
-    }
-
-    private fun drawDebugBox(drawContext: GuiGraphicsExtractor, x: Int, y: Int, width: Int, height: Int) {
-        drawContext.outline(x, y, width, height, Color(255, 0, 0, 170).rgb)
     }
 }

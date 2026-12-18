@@ -118,7 +118,7 @@ internal object DianaStats {
         val burrowsPerHour = DianaRates.getBurrowsPerHr(tracker, timer)
         val mobsPerHour = if (playTimeHrs > 0) tracker.mobs.TOTAL_MOBS.toDouble() / playTimeHrs else 0.0
 
-        val totalValue = DianaLoot.totalProfit(tracker)
+        val totalValue = DianaLoot.totalProfit(tracker) + DianaLoot.coaProfit(tracker)
         val profit = listOf(
             NumberUtil.formatNumber(totalValue),
             Trackers.bazaarSettingDiana.name,

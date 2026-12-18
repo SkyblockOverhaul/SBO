@@ -52,12 +52,16 @@ object CustomizerPart {
     val BRACKETS = setOf(LEVEL, TAG, RANK)
     /** Parts of the name line that can flow on from the part in front of them; the stat is a line of its own. */
     val CHAINS = setOf(LEVEL, RANK, TAG, NAME)
+    /** Parts Hypixel colors itself. They can keep those colors under their effect, see [PartColor.hypixel]. */
+    val HYPIXEL = setOf(LEVEL, RANK, NAME)
 }
 
 @Serializable
 data class PartColor(
     val color: String,
     val to: String? = null,
+    /** Colors between [color] and [to] for gradients of more than two colors; only with [to], null is a gradient of two. */
+    val mid: List<String>? = null,
     /** Colors of the opening [ and the closing ]; null keeps the old look: the part's color, gray for the team tag. */
     val open: String? = null,
     val close: String? = null,
@@ -69,6 +73,15 @@ data class PartColor(
     val chain: Boolean? = null,
     /** A CustomizerMotion of the chars; null stands still. */
     val motion: String? = null,
+    /**
+     * Level, rank and name keep the colors Hypixel gives them. Effect, motion, style and own bracket colors still apply.
+     * A gradient is left out. Mods before it show [color].
+     */
+    val hypixel: Boolean? = null,
+    /** Level and rank: brackets without [open] or [close] keep the colors Hypixel gives them; null takes the part's colors. */
+    val hypixelBrackets: Boolean? = null,
+    /** Rank: the plus without [plus] keeps the color Hypixel gives it; null takes the rank's colors. */
+    val hypixelPlus: Boolean? = null,
     /** Text styles of the part; null is plain. */
     val bold: Boolean? = null,
     val italic: Boolean? = null,
@@ -88,12 +101,30 @@ data class PartColor(
         return out
     }
 
+    /** Every color of the part in order: [color], the ones in between and [to]; only [color] without a gradient. */
+    val stops: List<String> get() = if (to == null) listOf(color) else listOf(color) + mid.orEmpty() + to
+
     val hasStyle: Boolean get() = bold == true || italic == true || underline == true || strike == true
+
+    /** Whether [part] keeps the colors Hypixel gives it, see [hypixel]. */
+    fun keepsHypixel(part: String): Boolean = hypixel == true && part in CustomizerPart.HYPIXEL
+
+    /** Whether the brackets of [part] without an own color keep the colors Hypixel gives them. */
+    fun bracketsKeepHypixel(part: String): Boolean = keepsHypixel(part) || hypixelBrackets == true && part in HYPIXEL_BRACKET_PARTS
+
+    /** Whether the plus of [part] without an own color keeps the color Hypixel gives it. */
+    fun plusKeepsHypixel(part: String): Boolean = part == CustomizerPart.RANK && (keepsHypixel(part) || hypixelPlus == true)
+
+    /** The colors [part] is painted with: without a gradient while it keeps the Hypixel colors. */
+    fun paintedAs(part: String): PartColor = if (keepsHypixel(part) && to != null) copy(to = null, mid = null) else this
 
     /** Customizers from before effects: a gradient stat waves, everything else stands still. */
     fun effectOf(part: String): String = effect
         ?: if (part == CustomizerPart.STAT && to != null) CustomizerEffect.WAVE else CustomizerEffect.STATIC
 }
+
+/** Parts whose brackets Hypixel colors itself. */
+private val HYPIXEL_BRACKET_PARTS = setOf(CustomizerPart.LEVEL, CustomizerPart.RANK)
 
 /** How a part's colors move. */
 object CustomizerEffect {
@@ -237,12 +268,12 @@ data class CustomizerSettings(
     val stat: String,
     val color: String,
     /** Second gradient color, only for ranks that may pick a gradient. */
-    private val colorTo: String? = null,
+    internal val colorTo: String? = null,
     private val colorName: Boolean = true,
     private val colorLevel: Boolean = false,
     private val teamTag: Boolean = true,
     /** Places of the team tag (TeamTagPlace); null on backends without it, then `teamTag` means everywhere. */
-    private val teamTagIn: List<String>? = null,
+    internal val teamTagIn: List<String>? = null,
     /** Places and colors per part; null on backends without them, then the single fields above apply everywhere. */
     @SerialName("in")
     val places: CustomizerPlaces? = null,
@@ -269,6 +300,12 @@ data class CustomizerSettings(
         withStyle(styledPlaces().with(part, TeamTagPlace.ALL.filter { it in places }), styledColors())
 
     fun withColor(part: String, color: PartColor): CustomizerSettings = withStyle(styledPlaces(), styledColors().with(part, color))
+
+    /** A missing group in a POST can keep the previous look. Send the effective values for the whole slot. */
+    internal fun forPublishing(account: OwnCustomizerResponse): CustomizerSettings = copy(
+        places = styledPlaces(), colors = styledColors(), teamTagIn = teamTagPlaces.toList(),
+        look = if (account.sizes != null) (look ?: CustomizerLook()).copy(size = look?.scale ?: 1f) else look,
+    )
 
     private fun styledPlaces() = CustomizerPlaces(
         TeamTagPlace.ALL.filter { it in placesOf(CustomizerPart.LOGO) },
@@ -324,6 +361,8 @@ data class OwnCustomizerResponse(
     val stats: List<CustomizerChoice> = emptyList(),
     /** The rank may pick a gradient instead of one color. */
     val gradient: Boolean = false,
+    /** Most colors one gradient may have, first and last included; backends before it only take two. */
+    val gradientColors: Int = 2,
     /** The rank has a team tag it can show above the head. */
     val team: Boolean = false,
     /** Symbols that may stand next to the name; empty on backends without the look. */
@@ -333,7 +372,7 @@ data class OwnCustomizerResponse(
 )
 
 @Serializable
-data class CustomizerSizes(val min: Float = 0.1f, val max: Float = 1f, val step: Float = 0.05f)
+data class CustomizerSizes(val min: Float = 0.25f, val max: Float = 1f, val step: Float = 0.05f)
 
 /** Model size; text styles and symbols are per part, see [PartColor]. `before`/`after` are the name's symbols on backends before that. */
 @Serializable

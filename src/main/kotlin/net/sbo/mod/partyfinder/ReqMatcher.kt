@@ -24,7 +24,8 @@ object ReqMatcher {
             value != null && wanted != null && value >= wanted
         }
         "flag" -> have.primitive()?.booleanOrNull == true
-        "rarity" -> rarityRank(have.text()) >= rarityRank(need.text()).coerceAtLeast(0)
+        // Exactly this rarity: a Legendary Griffin party wants Legendary only, a Mythic one doesn't fit
+        "rarity" -> rarityRank(have.text()).let { it >= 0 && it == rarityRank(need.text()) }
         "anyOf" -> {
             val owned = (have as? JsonArray).orEmpty()
             val hasPick = { pick: JsonElement ->

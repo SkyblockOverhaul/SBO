@@ -1,6 +1,6 @@
 package net.sbo.mod.partyfinder
 
-import net.sbo.mod.SBOKotlin.logger
+import net.sbo.mod.SBO.logger
 import net.sbo.mod.partyfinder.api.CategoriesData
 import net.sbo.mod.partyfinder.api.CategoryDef
 import net.sbo.mod.partyfinder.api.ItemChoice
@@ -11,19 +11,27 @@ import net.sbo.mod.partyfinder.api.ReqDef
 import net.sbo.mod.partyfinder.api.RoleDef
 import net.sbo.mod.partyfinder.api.StatDef
 import net.sbo.mod.partyfinder.api.SubcategoryDef
+import java.util.concurrent.TimeUnit
 
 /** Party categories, stats and requirements as the backend defines them (`GET /pf/categories`). */
 object PartyCategories {
     // Event subcategories open and close, so the definitions are not kept forever
-    private const val MAX_AGE_MS = 10 * 60 * 1000L
+    private val MAX_AGE_NANOS = TimeUnit.MINUTES.toNanos(10)
+    private val FAILED_RECENTLY_NANOS = TimeUnit.MINUTES.toNanos(1)
 
     @Volatile
     var data: CategoriesData? = null
         private set
 
-    private var loadedAt = 0L
+    private var loadedAtNanos: Long? = null
     private var loading = false
     private val waiting = mutableListOf<(CategoriesData?) -> Unit>()
+
+    @Volatile
+    private var failedAtNanos: Long? = null
+
+    /** Automatic checks skip loading after a recent failure, the window and creating a party always try again. */
+    val failedRecently: Boolean get() = failedAtNanos?.let { System.nanoTime() - it < FAILED_RECENTLY_NANOS } == true
 
     val version: String? get() = data?.version
 
@@ -31,7 +39,7 @@ object PartyCategories {
     fun get(force: Boolean = false, callback: (CategoriesData?) -> Unit) {
         synchronized(this) {
             val cached = data
-            if (!force && cached != null && System.currentTimeMillis() - loadedAt < MAX_AGE_MS) {
+            if (!force && cached != null && loadedAtNanos.let { it != null && System.nanoTime() - it < MAX_AGE_NANOS }) {
                 callback(cached)
                 return
             }
@@ -42,6 +50,7 @@ object PartyCategories {
         PartyFinderApi.categories(
             onError = { error ->
                 logger.warn("[SBO] Party categories not loaded: ${error.code} ${error.message}")
+                failedAtNanos = System.nanoTime()
                 finish(data)
             },
             onSuccess = { loaded ->
@@ -62,7 +71,8 @@ object PartyCategories {
     fun use(loaded: CategoriesData) {
         synchronized(this) {
             data = loaded
-            loadedAt = System.currentTimeMillis()
+            loadedAtNanos = System.nanoTime()
+            failedAtNanos = null
         }
     }
 
@@ -121,6 +131,19 @@ data class PartyTarget(val category: CategoryDef, val sub: SubcategoryDef?, val 
     val display: List<String> = (category.display + sub?.display.orEmpty()).distinct()
     val roles: List<RoleDef> get() = sub?.roles ?: category.roles
     val roleLimit: Int? get() = sub?.roleLimit ?: category.roleLimit
+    val roleWeightLimit: Int? get() = sub?.roleWeightLimit
+
+    fun roleWeight(id: String?): Int = roles.firstOrNull { it.id == id }?.weight ?: 0
+
+    /** The wanted places that fit the weight limit next to the leader's own role. */
+    fun fittingRoles(own: String?, wanted: List<String>): List<String> {
+        val limit = roleWeightLimit ?: return wanted
+        var left = limit - roleWeight(own)
+        return wanted.filter { role ->
+            val weight = roleWeight(role)
+            (weight <= left).also { fits -> if (fits) left -= weight }
+        }
+    }
 
     fun roleLabel(id: String): String = roles.firstOrNull { it.id == id }?.label ?: id
 

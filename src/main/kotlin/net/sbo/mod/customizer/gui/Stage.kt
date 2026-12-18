@@ -1,12 +1,11 @@
 package net.sbo.mod.customizer.gui
 
 import net.minecraft.network.chat.Component
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.entity
-import net.sbo.guilib.fabric.entity.FakePlayer
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.entity
+import net.sbo.weaveui.fabric.entity.FakePlayer
 import net.sbo.mod.customizer.CustomizerEffects
-import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.utils.Player
 import net.sbo.mod.customizer.CustomizerColors
 import net.sbo.mod.customizer.CustomizerPart
@@ -16,6 +15,8 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.customizer.OwnCustomizerResponse
 import net.sbo.mod.customizer.PlayerCustomizer
 import net.sbo.mod.customizer.TeamTagPlace
+import net.sbo.mod.customizer.SboCustomizer
+import net.sbo.mod.diana.DianaColors
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -35,14 +36,14 @@ internal data class StageProps(val customizer: OwnCustomizerResponse?, val setti
 internal val Stage = component<StageProps>("CustomizerStage") { (customizer, settings, textSizes) ->
     val model = useMemo { FakePlayer.ofLocalPlayer() }
     /** A new frame number draws the stage again; the colors read the time themselves. */
-    val frame = useState(0L)
+    val frame = useState(-1L)
     val moving = settings != null && ALL_PARTS.any { CustomizerEffects.moves(settings.colorOf(it), it) }
-    useInterval(FRAME_MS) { if (moving) frame.value = System.currentTimeMillis() / FRAME_MS }
+    useInterval(FRAME_MS) { if (moving) frame.value = CustomizerEffects.animationTimeMillis() / FRAME_MS }
 
     val preview = if (customizer != null && settings != null) previewOf(customizer, settings) else null
     val name = Player.accountName()
     val size = settings?.look?.scale ?: 1f
-    val prefix = customizer?.level?.let { "§8[§b$it§8] " }.orEmpty() + SAMPLE_RANK
+    val prefix = customizer?.level?.let { "§8[${DianaColors.matchLvlToColor(it)}§8] " }.orEmpty() + SAMPLE_RANK
     fun base(after: String) = legacyText("$prefix§b$name$after")
     fun shown(place: String, after: String = ""): Component =
         preview?.let { SboCustomizer.previewLine(it.customizer, base(after), place, it.tagAt(place), it.animates(place)) } ?: base(after)

@@ -5,6 +5,9 @@ import net.sbo.mod.config.ObservableEntry
 import net.sbo.mod.utils.data.AlphaData
 
 object Debug : Category("Debug") {
+    override val section = "SBO"
+    override val sharedByDefault = false
+
     var alwaysInSkyblock by boolean(false) {
         this.name = literal("Always on Skyblock")
         this.description = literal("Always assumes you are on Hypixel and in Skyblock. §cDo not enable unless the detection does not work. §rDefault disabled.")
@@ -22,6 +25,7 @@ object Debug : Category("Debug") {
 
     var disableAutoTweaks by boolean(false) {
         this.name = literal("Disable Auto Tweaks")
+        this.inverted = true
         this.description = literal("Disables automatic tweaks the mod makes for you to have a better experience. §cDo not enable this unless you know what you are doing. §rThis for example will disable automatic pq extreme switch for Diana solver quality. Default disabled meaning automatic tweaks will be done.")
     }
 

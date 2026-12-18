@@ -1,12 +1,14 @@
 package net.sbo.mod.general
 
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.DianaDropChances
 import net.sbo.mod.guis.HubGui
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import java.util.Locale
-import net.sbo.mod.diana.DianaRates
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object HelpCommand {
     val commands = arrayOf(
         mapOf("cmd" to "sbo", "desc" to "Open the SBO start screen: settings, party finder, sounds and more"),
@@ -27,19 +29,22 @@ object HelpCommand {
         mapOf("cmd" to "sbopf", "desc" to "Opens the PartyFinder GUI"),
         mapOf("cmd" to "sbopv [name]", "desc" to "Shows the stats of a player, or of your party with /sbopv party"),
         mapOf("cmd" to "sbopartycommands", "desc" to "Displays all diana partycommands"), // todo: add sbopartycommands command
-        mapOf("cmd" to "sboresetavgmftracker", "desc" to "Resets the avg mf tracker"), // todo: add sboresetavgmftracker command
+        mapOf("cmd" to "sboresetmftracker", "desc" to "Resets the Magic Find tracker (asks first)"),
         mapOf("cmd" to "sboresetstatstracker", "desc" to "Resets the stats tracker"),
         mapOf("cmd" to "sbolegacylook <yes|no>", "desc" to "Switch all trackers to the legacy look (yes) or keep the new one (no)"),
         mapOf("cmd" to "sboKey", "desc" to "Set your sbokey"),
         mapOf("cmd" to "sboClearKey", "desc" to "Reset your sbokey"),
         mapOf("cmd" to "sbocloud", "desc" to "Opens the Cloud Sync window (also to load backups)"),
+        mapOf("cmd" to "sboresetdata", "desc" to "Resets settings, trackers or other data on this PC, in the cloud or both"),
         mapOf("cmd" to "sbocustomizer", "desc" to "Your customizer, name look and player size (supporters, maintainers and moderators)"),
         mapOf("cmd" to "sboinforeport", "desc" to "Sends your SBO settings and mods that break SBO features to the SBO team"),
         mapOf("cmd" to "sbotestmedalclip [drop|all]", "desc" to "Test Medal clip saving"),
         mapOf("cmd" to "sbosounds", "desc" to "Opens custom sounds setting Gui"),
-        mapOf("cmd" to "sbosetprimarycoa", "desc" to "Set your primary Crown of Avarice to the equipped helmet"),
+        mapOf("cmd" to "sboguide", "desc" to "Opens the Diana guide with your gear, pet rules and tips"),
         mapOf("cmd" to "sboresetcoasession", "desc" to "Resets only the CoA session tracker"),
-        mapOf("cmd" to "sboresetcoaevent", "desc" to "Resets only the CoA event tracker")
+        mapOf("cmd" to "sboresetcoaevent", "desc" to "Resets only the CoA event tracker"),
+        mapOf("cmd" to "sboresetarchfiendsession", "desc" to "Resets the Archfiend Helmet session tracker (asks first)"),
+        mapOf("cmd" to "sboresetarchfiendyear", "desc" to "Resets the Archfiend Helmet year tracker (asks first)")
     )
 
     fun init() {
@@ -93,22 +98,22 @@ object HelpCommand {
             val mf = args.getOrNull(0)?.toIntOrNull()
             val rarity = args.getOrNull(1)?.lowercase()?.trim().orEmpty()
             if (mf == null || rarity !in RARITIES) {
-                Chat.chat("§6[SBO] §ePlease provide MF and griffin rarity. /sbodc 500 <epic|legendary|mythic>")
+                Chat.chat("§6[SBO] §ePlease provide MF and griffin rarity. /sbodc 250 <epic|legendary|mythic>")
                 return@command
             }
 
             val items = when (rarity) {
                 "epic" -> listOf("Stick" to "stick", "Relic" to "relic")
-                "legendary" -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food")
-                else -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food", "Wool" to "wool", "Core" to "core", "Stinger" to "stinger")
+                "legendary" -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food", "Looting 7" to "looting")
+                else -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food", "Looting 7" to "looting", "Wool" to "wool", "Core" to "core", "Stinger" to "stinger")
             }
 
-            val label = DianaRates.formatMagicFind(mf)
+            val label = DianaDropChances.formatMagicFind(mf)
             listOf(false, true).forEach { lootshare ->
-                val chances = DianaRates.getChance(mf, rarity, lootshare)
+                val chances = DianaDropChances.getChance(mf, rarity, lootshare)
                 val lsPrefix = if (lootshare) "§7[§bLS§7] " else ""
                 items.forEach { (name, key) ->
-                    Chat.chat("§6[SBO] $lsPrefix§e$name ${DianaRates.formatChances(chances[key] ?: 0.0, label)}")
+                    Chat.chat("§6[SBO] $lsPrefix§e$name ${DianaDropChances.formatChances(chances[key] ?: 0.0, label)}")
                 }
             }
         }

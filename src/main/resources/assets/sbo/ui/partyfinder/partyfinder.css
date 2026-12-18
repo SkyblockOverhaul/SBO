@@ -1,4 +1,4 @@
-/* SBO party finder (GuiLib). px are GUI pixels, default text is 8px. */
+/* SBO party finder (WeaveUI). px are GUI pixels, default text is 8px. */
 /* Colors of the SBO Dark theme. themes.css overrides them per theme, custom theme files set them on the body. */
 body {
     --bg: #1e1f22;
@@ -53,50 +53,41 @@ body {
     --tint: rgba(255, 255, 255, 0.06);
     --tint-strong: rgba(255, 255, 255, 0.08);
     --star: #f0b232;
-    /* GuiLib's own controls, menus, tooltips and toasts in the theme colors */
-    --guilib-text: var(--text);
-    --guilib-text-strong: var(--text-strong);
-    --guilib-text-secondary: var(--text-soft);
-    --guilib-text-muted: var(--subtle);
-    --guilib-text-subtle: var(--dim);
-    --guilib-accent: var(--accent);
-    --guilib-accent-soft: var(--accent-soft);
-    --guilib-on-accent: var(--accent-text);
-    --guilib-surface: var(--menu);
-    --guilib-surface-2: var(--input-bg);
-    --guilib-surface-3: var(--popup);
-    --guilib-highlight: var(--highlight);
-    --guilib-tint: var(--tint);
-    --guilib-tint-strong: var(--tint-strong);
-    --guilib-backdrop: var(--backdrop);
-    --guilib-border: var(--input-border);
-    --guilib-border-hover: var(--input-border-hover);
-    --guilib-border-strong: var(--dim);
-    --guilib-border-subtle: var(--border);
-    --guilib-focus: var(--text-strong);
-    --guilib-button: var(--control);
-    --guilib-button-hover: var(--control-hover);
-    --guilib-button-active: var(--control-active);
-    --guilib-button-border: var(--control-border);
-    --guilib-track: var(--disabled);
-    --guilib-track-border: var(--input-border-hover);
-    --guilib-success: var(--toast-success);
-    --guilib-warning: var(--toast-warning);
-    --guilib-danger: var(--toast-error);
-    --guilib-danger-text: var(--menu-danger);
-    --guilib-scrollbar-thumb: var(--scrollbar-thumb);
-    --guilib-scrollbar-track: var(--scrollbar-track);
+    /* WeaveUI's own controls, menus, tooltips and toasts in the theme colors */
+    --weaveui-text: var(--text);
+    --weaveui-text-strong: var(--text-strong);
+    --weaveui-text-secondary: var(--text-soft);
+    --weaveui-text-muted: var(--subtle);
+    --weaveui-text-subtle: var(--dim);
+    --weaveui-accent: var(--accent);
+    --weaveui-accent-soft: var(--accent-soft);
+    --weaveui-on-accent: var(--accent-text);
+    --weaveui-surface: var(--menu);
+    --weaveui-surface-2: var(--input-bg);
+    --weaveui-surface-3: var(--popup);
+    --weaveui-highlight: var(--highlight);
+    --weaveui-tint: var(--tint);
+    --weaveui-tint-strong: var(--tint-strong);
+    --weaveui-backdrop: var(--backdrop);
+    --weaveui-border: var(--input-border);
+    --weaveui-border-hover: var(--input-border-hover);
+    --weaveui-border-strong: var(--dim);
+    --weaveui-border-subtle: var(--border);
+    --weaveui-focus: var(--text-strong);
+    --weaveui-button: var(--control);
+    --weaveui-button-hover: var(--control-hover);
+    --weaveui-button-active: var(--control-active);
+    --weaveui-button-border: var(--control-border);
+    --weaveui-track: var(--disabled);
+    --weaveui-track-border: var(--input-border-hover);
+    --weaveui-success: var(--toast-success);
+    --weaveui-warning: var(--toast-warning);
+    --weaveui-danger: var(--toast-error);
+    --weaveui-danger-text: var(--menu-danger);
+    --weaveui-scrollbar-thumb: var(--scrollbar-thumb);
+    --weaveui-scrollbar-track: var(--scrollbar-track);
     color: var(--text);
 }
-
-/* Fonts picked in the settings, PartyFinderGui puts the class on the body */
-@font-face { font-family: "nunito"; src: url("sbo:fonts/nunito-400.ttf") format("truetype"); font-weight: 400; }
-@font-face { font-family: "nunito"; src: url("sbo:fonts/nunito-700.ttf") format("truetype"); font-weight: 700; }
-@font-face { font-family: "jetbrains-mono"; src: url("sbo:fonts/jetbrains-mono-400.ttf") format("truetype"); font-weight: 400; }
-@font-face { font-family: "jetbrains-mono"; src: url("sbo:fonts/jetbrains-mono-700.ttf") format("truetype"); font-weight: 700; }
-body.pf-font-minecraft { font-family: minecraft; }
-body.pf-font-nunito { font-family: nunito; }
-body.pf-font-jetbrains-mono { font-family: jetbrains-mono; }
 
 body {
     display: flex;
@@ -162,7 +153,7 @@ body {
     border-bottom: 1px solid var(--border);
 }
 .pf-title { font-weight: bold; color: var(--title); white-space: nowrap; padding-bottom: 3px; }
-.pf-nav .guilib-tab-list { border-bottom-width: 0; }
+.pf-nav .weaveui-tab-list { border-bottom-width: 0; }
 .pf-spacer { flex-grow: 1; }
 /* Clips instead of pushing the close button out of a narrow window */
 .pf-online { display: flex; align-items: center; gap: 3px; min-width: 0; overflow: hidden; padding-bottom: 3px; color: var(--muted); font-size: 7px; white-space: nowrap; }
@@ -179,18 +170,7 @@ body {
     white-space: nowrap;
 }
 .pf-queue-text { cursor: pointer; color: var(--ok); }
-.pf-close {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 3px 5px;
-    margin-bottom: 3px;
-    background-color: transparent;
-    border-color: transparent;
-}
-.pf-close-icon { width: 6px; height: 6px; color: var(--text-soft); }
-.pf-close:hover { background-color: var(--danger); }
-.pf-close:hover .pf-close-icon { color: var(--text-strong); }
+.pf-close { margin-bottom: 3px; }
 
 /* ---- layout ---- */
 .pf-body { display: flex; flex-grow: 1; min-height: 0; }
@@ -247,7 +227,7 @@ body {
 .pf-heading { margin: 0; font-size: 10px; }
 .pf-subs-row { display: flex; align-items: flex-start; gap: 4px; }
 .pf-subs { flex-grow: 1; min-width: 0; }
-.pf-subs .guilib-tab-list { flex-wrap: wrap; row-gap: 2px; overflow: visible; }
+.pf-subs .weaveui-tab-list { flex-wrap: wrap; row-gap: 2px; overflow: visible; }
 .pf-sub-star { display: flex; align-items: center; padding-top: 3px; }
 
 .pf-message { padding: 20px 10px; text-align: center; color: var(--muted); }
@@ -285,7 +265,7 @@ button.primary:disabled { background-color: var(--disabled); border-color: var(-
 .pf-filter-section .pf-hint { font-weight: normal; }
 .pf-filter-label { width: 110px; flex-shrink: 0; color: var(--text-soft); }
 .pf-filter-input { flex-grow: 1; min-width: 0; }
-.pf-filter-input .guilib-number { width: 80px; }
+.pf-filter-input .weaveui-number { width: 80px; }
 .pf-filter-input select { min-width: 110px; }
 .pf-list { flex-grow: 1; min-height: 0; padding-right: 2px; }
 
@@ -320,12 +300,14 @@ button.primary:disabled { background-color: var(--disabled); border-color: var(-
 /* Subcategory of a party in the list of all subcategories */
 .pf-tag.sub { background-color: var(--accent); color: var(--accent-text); }
 .pf-tag.option { color: var(--muted); }
+/* Hypixel API settings the viewed player turned off */
+.pf-tag.api-off { color: var(--bad); }
 /* SBO team member (moderator and above): outlined in the rank color, color and border set inline */
 .pf-tag.team { background-color: transparent; border: 1px solid; font-weight: bold; margin-left: 2px; }
 .pf-supporter { width: 7px; height: 7px; margin-left: 2px; }
 .pf-age { color: var(--muted); font-size: 7px; white-space: nowrap; }
 .pf-join { padding: 1px 8px; }
-/* Two lines at most; GuiLib has no line-clamp, so the rest (and over-long words) is clipped */
+/* Two lines at most; WeaveUI has no line-clamp, so the rest (and over-long words) is clipped */
 .pf-note { margin-top: 2px; color: var(--text-soft); white-space: pre-wrap; line-height: 10px; max-height: 20px; overflow: hidden; }
 .pf-reqs { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 3px; }
 .pf-req {
@@ -364,7 +346,7 @@ button.primary:disabled { background-color: var(--disabled); border-color: var(-
 .pf-legend-bad { color: var(--bad); }
 
 /* ---- tooltips ---- */
-.guilib-tooltip.pf-tip { max-width: 220px; }
+.weaveui-tooltip.pf-tip { max-width: 220px; }
 .pf-tip-title { margin-bottom: 1px; }
 .pf-tip-text { color: var(--text-soft); }
 .pf-tip-accuracy { margin-top: 2px; color: var(--muted); }
@@ -398,14 +380,15 @@ button.primary:disabled { background-color: var(--disabled); border-color: var(-
 .pf-field:hover { background-color: var(--card); }
 .pf-field-label { color: var(--text-soft); }
 /* Grid cells stretch, so the tooltip would also show right of the label */
-.pf-field > .guilib-tooltip-anchor { justify-self: start; }
+.pf-field > .weaveui-tooltip-anchor { justify-self: start; }
 .pf-field-input { min-width: 0; }
-.pf-field-input .guilib-number { width: 80px; }
+.pf-field-input .weaveui-number { width: 80px; }
 .pf-field-input select { min-width: 90px; }
 .pf-any-of { display: flex; flex-direction: column; gap: 2px; }
 .pf-any-of select.multiple { width: 100%; }
 /* The column would stretch the toggle to the width of the dropdown */
-.pf-any-of .pf-match { align-self: flex-start; }
+.pf-any-of .pf-match { align-self: flex-start; display: flex; align-items: center; gap: 4px; }
+.pf-match-label { font-size: 6px; font-weight: bold; color: var(--muted); letter-spacing: 0.3px; text-transform: uppercase; }
 .pf-tier-row { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 7px; }
 .pf-own { color: var(--muted); font-size: 7px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-own.ok { color: var(--ok); }
@@ -413,8 +396,13 @@ button.primary:disabled { background-color: var(--disabled); border-color: var(-
 .pf-note-input { width: 100%; }
 .pf-report-input { width: 100%; margin-top: 6px; }
 .pf-size-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px; }
-.pf-size-row .guilib-number { width: 80px; }
+.pf-size-row .weaveui-number { width: 80px; }
 .pf-form-buttons { display: flex; justify-content: flex-end; gap: 4px; margin-top: 6px; }
+.pf-problems { margin-top: 6px; padding: 4px 6px; border-radius: 3px; border: 1px solid var(--bad-border); background-color: var(--card); }
+.pf-problems-title { color: var(--bad); font-weight: 600; }
+.pf-problem-player { margin-top: 3px; }
+.pf-problem-name { color: var(--text-strong); font-weight: 600; }
+.pf-problem { margin-left: 6px; color: var(--text-soft); }
 
 .pf-dialog { width: 180px; }
 .pf-dialog.pf-report-dialog { width: 240px; }
@@ -425,24 +413,26 @@ button.primary:disabled { background-color: var(--disabled); border-color: var(-
 .pf-setting:hover { background-color: var(--card); }
 .pf-setting-text { flex-grow: 1; min-width: 0; }
 .pf-setting-title { color: var(--text-strong); }
-/* GuiLib's select has a min-width, so a long label would squeeze it until the arrow sticks out */
+/* WeaveUI's select has a min-width, so a long label would squeeze it until the arrow sticks out */
 .pf-setting > select { flex-shrink: 0; max-width: 50%; }
-.pf-setting > select .guilib-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pf-setting > select .weaveui-select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pf-fav-row { display: flex; align-items: center; gap: 4px; padding: 2px 4px; margin-bottom: 1px; border-radius: 3px; background-color: var(--card); cursor: grab; }
 .pf-fav-name { flex-grow: 1; }
 .pf-grip { color: var(--input-border-hover); opacity: 0.8; }
 
 /* ---- tour ---- */
 .pf-tour { position: fixed; inset: 0; }
+/* Four dims cover the screen around the hole. A box-shadow spread is capped at 127.5px in WeaveUI, so it can not dim the whole screen */
+.pf-tour-dim, .pf-tour-hole, .pf-tour-ring { position: fixed; transition: left 150ms, top 150ms, width 150ms, height 150ms; }
+.pf-tour-dim { background-color: var(--backdrop); }
+/* The hole clips the shadow of its child to the hole, so the shadow only dims the corners outside the rounded ring */
+.pf-tour-hole { overflow: hidden; }
+.pf-tour-corners { width: 100%; height: 100%; border-radius: 3px; box-shadow: 0 0 0 4px var(--backdrop); }
 .pf-tour-ring {
-    position: fixed;
     border: 1px solid var(--accent);
     border-radius: 3px;
-    /* The dim is a shadow far past the screen edges, so it follows the rounded corners of the ring */
-    box-shadow: 0 0 6px var(--accent-soft), 0 0 0 4000px var(--backdrop);
-    transition: left 150ms, top 150ms, width 150ms, height 150ms;
+    box-shadow: 0 0 6px var(--accent-soft);
 }
-.pf-tour-closed { border-color: var(--backdrop); border-radius: 0; box-shadow: 0 0 0 4000px var(--backdrop); }
 .pf-tour-start, .pf-tour-tip {
     padding: 6px 8px;
     background-color: var(--panel);
@@ -470,23 +460,23 @@ button.primary:disabled { background-color: var(--disabled); border-color: var(-
 .pf-tour-skip:hover { color: var(--text-strong); }
 
 /* ---- scrollbars ---- */
-/* GuiLib widgets that scroll on their own, same idle-hiding scrollbar as .guilib-autohide (rule copied from GuiLib ua.css) */
-textarea, .guilib-select-menu, .guilib-modal, .guilib-tab-list {
+/* WeaveUI widgets that scroll on their own, same idle-hiding scrollbar as .weaveui-autohide (rule copied from WeaveUI ua.css) */
+textarea, .weaveui-select-menu, .weaveui-modal, .weaveui-tab-list {
     scrollbar-color: transparent transparent;
     transition: scrollbar-color 300ms ease 600ms;
 }
 textarea:scrolling, textarea:hover,
-.guilib-select-menu:scrolling, .guilib-select-menu:hover,
-.guilib-modal:scrolling, .guilib-modal:hover,
-.guilib-tab-list:scrolling, .guilib-tab-list:hover {
+.weaveui-select-menu:scrolling, .weaveui-select-menu:hover,
+.weaveui-modal:scrolling, .weaveui-modal:hover,
+.weaveui-tab-list:scrolling, .weaveui-tab-list:hover {
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     transition: scrollbar-color 120ms;
 }
 
-/* ---- GuiLib widgets ----
-   The --guilib-* variables above color them. Selected pills and segments sit on the accent color, so their text uses
+/* ---- WeaveUI widgets ----
+   The --weaveui-* variables above color them. Selected pills and segments sit on the accent color, so their text uses
    the text color for accent backgrounds (text-strong would be black on blue in light themes). */
-.guilib-tabs.pills .guilib-tab.active, .guilib-segment.selected { color: var(--accent-text); }
+.weaveui-tabs.pills .weaveui-tab.active, .weaveui-segment.selected { color: var(--accent-text); }
 
 /* ---- small windows ---- */
 @media (max-width: 520px) {

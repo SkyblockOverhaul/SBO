@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.events.impl.game
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 /**
  * Event fired when a chat command is sent by the player to the server.
  * Includes commands sent automatically by any mod in behalf of the player.

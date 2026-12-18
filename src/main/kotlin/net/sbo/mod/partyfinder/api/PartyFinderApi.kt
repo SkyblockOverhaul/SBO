@@ -73,6 +73,10 @@ object PartyFinderApi {
         request.handle(onError, onSuccess)
     }
 
+    /** The profile the player is on. The server accepts it only for the key's own account. */
+    fun reportProfile(body: ProfileBody, onError: (PfError) -> Unit, onSuccess: () -> Unit) =
+        SboApi.authedPost("/pf/player/profile", json.encodeToString(body)).handle<JsonElement>(onError) { onSuccess() }
+
     /** By name it is open, by uuid it needs a valid SBO key. */
     fun viewerStats(body: ViewerStatsBody, onError: (PfError) -> Unit, onSuccess: (ViewerStatsData) -> Unit) {
         val text = json.encodeToString(body)
@@ -86,8 +90,14 @@ object PartyFinderApi {
     fun reportParty(body: PartyReportBody, onError: (PfError) -> Unit, onSuccess: () -> Unit) =
         SboApi.authedPost("/pf/parties/report", json.encodeToString(body)).handle<JsonElement>(onError) { onSuccess() }
 
-    fun reportStats(body: StatsReportBody, onError: (PfError) -> Unit, onSuccess: () -> Unit) =
-        SboApi.authedPost("/pf/stats/report", json.encodeToString(body)).handle<JsonElement>(onError) { onSuccess() }
+    internal fun reportStats(body: StatsReportBody, onError: (PfError) -> Unit, onSuccess: (StatsReportAnswer) -> Unit) =
+        SboApi.authedPost("/pf/stats/report", json.encodeToString(body)).handle<JsonElement>(onError) { data ->
+            onSuccess(if (data is JsonObject) json.decodeFromJsonElement<StatsReportAnswer>(data) else StatsReportAnswer())
+        }
+
+    /** The server's copy of the account's event record, see EventRecord. */
+    internal fun eventRecord(onError: (PfError) -> Unit, onSuccess: (EventRecordData) -> Unit) =
+        SboApi.authedGet("/pf/stats/eventRecord").handle(onError, onSuccess)
 
     /** Reads a `/pf` answer; [onSuccess] gets `data` (JsonNull for calls without data). */
     @PublishedApi

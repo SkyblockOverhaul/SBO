@@ -9,9 +9,10 @@ import net.sbo.mod.utils.SoundHandler.playCustomSound
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
-import net.sbo.mod.utils.data.configs.sbo.SboData
+import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
-import net.sbo.mod.utils.medal.MedalIntegration
+import net.sbo.mod.utils.clips.Clips
+import net.sbo.mod.settings.categories.Drops.MedalDrop
 import kotlin.reflect.KProperty1
 import net.sbo.mod.diana.DropMessages
 import net.sbo.mod.utils.TextUtil
@@ -31,15 +32,22 @@ internal object DropAnnouncer {
     )
 
     private val highestMagicFind = mapOf(
-        "DAEDALUS_STICK" to SboData::highestStickMagicFind,
-        "CHIMERA" to SboData::highestChimMagicFind,
-        "MANTI_CORE" to SboData::highestCoreMagicFind,
-        "SHIMMERING_WOOL" to SboData::highestWoolMagicFind,
-        "FATEFUL_STINGER" to SboData::highestStingerMagicFind,
-        "BRAIN_FOOD" to SboData::highestFoodMagicFind,
-        "LOOTING_7" to SboData::highestLootingMagicFind,
-        "MINOS_RELIC" to SboData::highestRelicMagicFind,
+        "DAEDALUS_STICK" to DianaStatsData::highestStickMagicFind,
+        "CHIMERA" to DianaStatsData::highestChimMagicFind,
+        "MANTI_CORE" to DianaStatsData::highestCoreMagicFind,
+        "SHIMMERING_WOOL" to DianaStatsData::highestWoolMagicFind,
+        "FATEFUL_STINGER" to DianaStatsData::highestStingerMagicFind,
+        "BRAIN_FOOD" to DianaStatsData::highestFoodMagicFind,
+        "LOOTING_7" to DianaStatsData::highestLootingMagicFind,
+        "MINOS_RELIC" to DianaStatsData::highestRelicMagicFind,
     )
+
+    /** False if the drop is deselected in [Drops.announcedDrops]. Drops without an entry are always announced. */
+    private fun isAnnounced(itemId: String) =
+        Drops.AnnounceDrop.entries.firstOrNull { it.name == itemId }?.let { it in Drops.announcedDrops } != false
+
+    /** " x2" for a drop the Archfiend Helmet doubled. */
+    private fun amountText(dropped: Int) = if (dropped > 1) " x$dropped" else ""
 
     private fun mfText(magicFind: Int) = if (magicFind > 0) " (+$magicFind ✯ Magic Find)" else ""
 
@@ -48,22 +56,23 @@ internal object DropAnnouncer {
 
     fun onRareDrop(item: String, showMessageOrTitle: Boolean, trackLootshare: Boolean, magicFind: Int, amount: Int = 1, actuallyRare: Boolean = true, enforceCooldown: Boolean = true) {
         val itemId = item.toItemId()
+        val ls = gotLootShareRecently() && itemId !in lootShareBlocklist
+        val trackedId = if (trackLootshare && ls) itemId + "_LS" else itemId
 
-        if (Tracker.isItemOnCooldown(itemId) && enforceCooldown) return
+        if (Tracker.isItemOnCooldown(trackedId) && enforceCooldown) return
 
         val mfPrefix = mfText(magicFind)
         val isCoG = itemId == "CROWN_OF_GREED"
 
         if (isCoG || itemId == "HILT_OF_REVELATIONS") {
-            // Hilt comes from the pickup log and the rare drop message, Crown of Greed only from the pickup log. The sound, clip and party message are here so whichever comes first plays them and the cooldown check above stops the second.
             playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume)
 
             if (isCoG) {
-                MedalIntegration.saveCrownOfGreedClip()
+                Clips.onDrop(MedalDrop.CROWN_OF_GREED)
                 // CoG is no longer a treasure and instead dropped by Minos King; worth announcing
-                announceLootToParty("Crown of Greed", "Crown of Greed$mfPrefix", amount = dianaTrackerMayorData.items.CROWN_OF_GREED + 1) // we didn't call trackItem yet, so add + 1
+                announceLootToParty("Crown of Greed", "Crown of Greed${amountText(amount)}$mfPrefix", amount = dianaTrackerMayorData.items.CROWN_OF_GREED + amount, dropped = amount) // we didn't call trackItem yet, so add it
             } else {
-                MedalIntegration.saveHiltOfRevelationsClip()
+                Clips.onDrop(MedalDrop.HILT_OF_REVELATIONS)
             }
         }
 
@@ -71,15 +80,14 @@ internal object DropAnnouncer {
         val hidePrice = ItemPrices.getItemPrice(itemId, amount) == 0L
         val price = "§6${ItemPrices.getItemPriceFormatted(itemId, amount)} coins"
 
-        val ls = gotLootShareRecently() && itemId !in lootShareBlocklist
         val lsText = if (ls) " (LS)" else ""
 
         // -1: not counted in the message, or no separate lootshare count
         val rawLsCount = if (color != null) Counters.mayorCount("${itemId}_LS") ?: -1 else -1
-        val realLsCount = if (rawLsCount != -1) rawLsCount + if (ls) 1 else 0 else -1 // we didn't call trackItem yet, avoids being #0
+        val realLsCount = if (rawLsCount != -1) rawLsCount + if (ls) amount else 0 else -1 // we didn't call trackItem yet, avoids being #0
 
         val rawCount = if (color != null) Counters.mayorCount(itemId) ?: -1 else -1
-        val realCount = if (rawCount != -1) rawCount + if (!ls || rawLsCount == -1) 1 else 0 else -1 // we didn't call trackItem yet, avoids being #0
+        val realCount = if (rawCount != -1) rawCount + if (!ls || rawLsCount == -1) amount else 0 else -1 // we didn't call trackItem yet, avoids being #0
 
         val count = when {
             realCount == -1 -> ""
@@ -88,52 +96,63 @@ internal object DropAnnouncer {
             else -> " #$realCount"
         }
         val totalCount = if (realLsCount != -1) realCount + realLsCount else realCount
+        val announced = isAnnounced(itemId)
 
-        if (Drops.lootAnnouncerChat && showMessageOrTitle) {
+        if (Drops.lootAnnouncerChat && showMessageOrTitle && announced) {
             val customKey = RareDrops.rareDrops.firstOrNull { it.itemId == itemId }?.customKey
             val customMsg = customKey?.let { DropMessages.checkCustomDropMessage(it, magicFind, ls, totalCount) } ?: false to ""
 
             if (customMsg.first) {
                 Chat.chat(customMsg.second)
             } else {
-                Chat.chat("§6[SBO] §lRARE DROP! §r${color ?: "§f"}$item§b$mfPrefix§d$lsText§e$count${if (hidePrice) "" else "§6 (+$price)"}")
+                Chat.chat("§6[SBO] §lRARE DROP! §r${color ?: "§f"}$item${amountText(amount)}§b$mfPrefix§d$lsText§e$count${if (hidePrice) "" else "§6 (+$price)"}")
             }
         }
 
-        if (Drops.lootAnnouncerScreen && showMessageOrTitle && actuallyRare && (!isCoG || Drops.announceCrownOfGreed)) {
-            Chat.showTitle("${color ?: "§f"}§l$item$lsText!", if (hidePrice) null else price, 0, 25, 35)
+        if (Drops.lootAnnouncerScreen && showMessageOrTitle && announced && actuallyRare && (!isCoG || Drops.announceCrownOfGreed)) {
+            Chat.showTitle("${color ?: "§f"}§l$item${amountText(amount)}$lsText!", if (hidePrice) null else price, 0, 25, 35)
         }
 
         if (ls) {
-            Chat.chat("§6[SBO] §cLootshared a $item!")
+            if (announced) Chat.chat("§6[SBO] §cLootshared a $item!")
             when (itemId) {
                 "DAEDALUS_STICK" -> unlockAchievement(15)
                 "CHIMERA" -> unlockAchievement(13)
             }
         } else {
             highestMagicFind[itemId]?.let { if (magicFind > it.value) it.value = magicFind }
-            trackMagicFind(magicFind, itemId == "CHIMERA")
+            trackMagicFind(magicFind)
         }
 
-        Tracker.trackItem(if (trackLootshare && ls) itemId + "_LS" else itemId, amount, enforceCooldown)
+        Tracker.trackItem(trackedId, amount, enforceCooldown)
+    }
+
+    /** Tells only the player about a drop the Archfiend Helmet deleted. */
+    fun onDeletedDrop(item: String, magicFind: Int) {
+        val itemId = item.toItemId()
+        if (!Drops.lootAnnouncerChat || !isAnnounced(itemId)) return
+        val price = ItemPrices.getItemPrice(itemId)
+        val priceText = if (price == 0L) "" else "§c (-${ItemPrices.getItemPriceFormatted(itemId)} coins)"
+        Chat.chat("§6[SBO] §c§lDELETED! §r${dropColors[itemId] ?: "§f"}$item§b${mfText(magicFind)}$priceText")
     }
 
     /** The party message for a drop, the custom drop message instead if there is one. */
-    fun announceDrop(name: String, customMsg: Pair<Boolean, String>, magicFind: Int, amount: Int, lsAmount: Int = -1) {
+    fun announceDrop(name: String, customMsg: Pair<Boolean, String>, magicFind: Int, amount: Int, lsAmount: Int = -1, dropped: Int = 1) {
         if (customMsg.first) {
             announceLootToParty(name, customMsg.second, true)
         } else {
-            announceLootToParty(name, name + mfText(magicFind), amount = amount, lsAmount = lsAmount)
+            announceLootToParty(name, name + amountText(dropped) + mfText(magicFind), amount = amount, lsAmount = lsAmount, dropped = dropped)
         }
     }
 
-    fun announceLootToParty(item: String, customMsg: String? = null, replaceDropMessage: Boolean = false, amount: Int = -1, lsAmount: Int = -1) {
+    fun announceLootToParty(item: String, customMsg: String? = null, replaceDropMessage: Boolean = false, amount: Int = -1, lsAmount: Int = -1, dropped: Int = 1) {
         if (!Drops.lootAnnouncerParty) return
+        if (!isAnnounced(item.replace("_LS", "").toItemId())) return
         var msg = customMsg?.removeFormatting() ?: TextUtil.toTitleCase(item.replace("_LS", "").replace("_", " "))
 
         if (!replaceDropMessage) {
             val itemId = item.toItemId()
-            val price = ItemPrices.getItemPriceFormatted(itemId)
+            val price = ItemPrices.getItemPriceFormatted(itemId, dropped)
             val priceStr = if (price != "0") " (+$price coins)" else ""
             val ls = gotLootShareRecently() && itemId !in lootShareBlocklist
 

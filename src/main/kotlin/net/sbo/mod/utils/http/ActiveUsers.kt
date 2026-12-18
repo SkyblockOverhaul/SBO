@@ -1,20 +1,16 @@
 package net.sbo.mod.utils.http
 
-import java.util.concurrent.TimeUnit
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.World
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Tells the backend every few minutes that this player is online in Skyblock. */
+@SboModule
 object ActiveUsers {
-    private val ACTIVE_USERS_INTERVAL = TimeUnit.MINUTES.toNanos(4L)
-    private var lastActiveUsersCount = 0L
-
     fun init() {
-        Register.onTick(20) {
-            val now = System.nanoTime()
-            if (now - lastActiveUsersCount > ACTIVE_USERS_INTERVAL && World.isInSkyblock()) {
-                lastActiveUsersCount = now
+        Register.onTick(20 * 60 * 4) {
+            if (World.isInSkyblock()) {
                 countActiveUser()
             }
         }
@@ -25,11 +21,11 @@ object ActiveUsers {
         SboApi.countActiveUsers()
             .result { response ->
                 if (!response.isSuccessful) {
-                    SBOKotlin.logger.error("Failed to count active players: ${response.code} ${response.message}")
+                    SBO.logger.error("Failed to count active players: ${response.code} ${response.message}")
                 }
             }
             .error { exception ->
-                SBOKotlin.logger.error("Error while counting active players", exception)
+                SBO.logger.error("Error while counting active players", exception)
             }
     }
 }

@@ -3,19 +3,22 @@ package net.sbo.mod.partyfinder.gui
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
-import net.sbo.guilib.core.dom.Element
-import net.sbo.guilib.core.dom.Rect
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.useEscapeBack
+import net.sbo.weaveui.core.dom.Element
+import net.sbo.weaveui.core.dom.Rect
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.b
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.useEscapeBack
 import net.sbo.mod.partyfinder.PartyTarget
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyView
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.time.TimeUtil
+import java.util.concurrent.TimeUnit
 import kotlin.math.floor
 
 internal data class OnboardingStep(
@@ -160,7 +163,7 @@ private const val TIP_WIDTH = 190f
 // The box's real height is only known after it was drawn once
 private const val TIP_HEIGHT = 70f
 // The page needs a moment after switching, before that the old page's elements would match
-private const val SETTLE_MS = 100L
+private val SETTLE_NANOS = TimeUnit.MILLISECONDS.toNanos(100)
 private const val CONTENT_WAIT_MS = 2000L
 
 private data class Spot(val step: Int, val rect: Rect?)
@@ -172,7 +175,7 @@ internal val Onboarding = component<OnboardingProps>("Onboarding") { props ->
     var tipHeight by useState(TIP_HEIGHT)
     val tipRef = useElementRef()
     val scrolledStep = useRef(-1)
-    val stepStart = useRef(System.currentTimeMillis())
+    val stepStartNanos = useRef(System.nanoTime())
     val document = useDocument()
 
     useEffect {
@@ -187,7 +190,7 @@ internal val Onboarding = component<OnboardingProps>("Onboarding") { props ->
     fun go(next: Int) {
         if (next > ONBOARDING_STEPS.lastIndex) return finish()
         val shown = next.coerceAtLeast(0)
-        stepStart.current = System.currentTimeMillis()
+        stepStartNanos.current = System.nanoTime()
         ONBOARDING_STEPS[shown].let { props.onShow(it.page, it.section) }
         step = shown
     }
@@ -196,8 +199,8 @@ internal val Onboarding = component<OnboardingProps>("Onboarding") { props ->
     // Layout changes (window size, loaded parties, scrolling) move the element, so its box is read again and again
     useInterval(50) {
         val current = ONBOARDING_STEPS.getOrNull(step) ?: return@useInterval
-        val waited = System.currentTimeMillis() - stepStart.current
-        if (waited < SETTLE_MS) return@useInterval
+        val waited = System.nanoTime() - stepStartNanos.current
+        if (waited < SETTLE_NANOS) return@useInterval
         // Elements hidden by CSS in small windows still match the selector
         val element = current.selector?.let { document.body.querySelector(it) }
             ?.takeIf { it.getBoundingClientRect().let { r -> r.width > 0 && r.height > 0 } }
@@ -216,13 +219,21 @@ internal val Onboarding = component<OnboardingProps>("Onboarding") { props ->
     val vw = document.viewportWidth
     val vh = document.viewportHeight
     val hole = spot.rect?.let { highlight(it, vw, vh) }
-    // The ring's shadow dims the surrounding screen. Without a hole it shrinks to a dimmed dot in the middle, so it
-    // grows smoothly into the next hole (a shadow needs a box of at least one pixel)
-    val ring = hole ?: Rect(vw / 2 - 1f, vh / 2 - 1f, 2f, 2f)
+    // Without a hole the four dims meet in the middle, so they move smoothly into the next hole
+    val dimmed = hole ?: Rect(vw / 2, vh / 2, 0f, 0f)
 
     portal {
         div(className = "pf-tour") {
-            div(className = if (hole == null) "pf-tour-ring pf-tour-closed" else "pf-tour-ring", style = box(ring.x, ring.y, ring.width, ring.height), key = "ring")
+            dim("top", 0f, 0f, vw, dimmed.y)
+            dim("bottom", 0f, dimmed.bottom, vw, vh - dimmed.bottom)
+            dim("left", 0f, dimmed.y, dimmed.x, dimmed.height)
+            dim("right", dimmed.right, dimmed.y, vw - dimmed.right, dimmed.height)
+            if (hole != null) {
+                div(className = "pf-tour-hole", style = box(hole.x, hole.y, hole.width, hole.height), key = "hole") {
+                    div(className = "pf-tour-corners")
+                }
+                div(className = "pf-tour-ring", style = box(hole.x, hole.y, hole.width, hole.height), key = "ring")
+            }
 
             val current = ONBOARDING_STEPS.getOrNull(step)
             if (current == null) {
@@ -276,7 +287,7 @@ internal fun tourParty(target: PartyTarget, own: MemberView?): PartyView {
         partySize = shown.maxSize,
         memberCount = 2,
         note = "Example party for the tour",
-        createdAt = System.currentTimeMillis() - 3 * 60_000L,
+        createdAt = TimeUtil.currentTimeMillis() - 3 * 60_000L,
         reqs = reqs,
         members = listOf(leader, MemberView("00000000000000000000000000000002", "ExampleMember"))
     )
@@ -306,6 +317,10 @@ private fun tipPosition(hole: Rect?, width: Float, height: Float, vw: Float, vh:
 
 private fun box(x: Float, y: Float, width: Float, height: Float) =
     "left: ${x}px; top: ${y}px; width: ${width.coerceAtLeast(0f)}px; height: ${height.coerceAtLeast(0f)}px;"
+
+private fun NodeBuilder.dim(key: String, x: Float, y: Float, width: Float, height: Float) {
+    div(className = "pf-tour-dim", style = box(x, y, width, height), key = key)
+}
 
 private fun scrollIntoView(element: Element) {
     var parent = element.parent

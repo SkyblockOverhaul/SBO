@@ -1,12 +1,13 @@
 package net.sbo.mod.customizer.gui
 
 import com.mojang.authlib.GameProfile
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.entity
-import net.sbo.guilib.fabric.entity.FakePlayer
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.entity
+import net.sbo.weaveui.fabric.entity.FakePlayer
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.customizer.CustomizerColors
+import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
 import net.sbo.mod.customizer.CustomizerEffect
 import net.sbo.mod.customizer.CustomizerLook
 import net.sbo.mod.customizer.CustomizerMotion
@@ -22,7 +23,8 @@ import kotlin.math.roundToInt
 internal data class SupportersStageProps(val textSizes: TextSizes, val changes: Int)
 
 private const val SAMPLE_NAME = "SkyblockOverhaul"
-private const val SAMPLE_SIZE = 1.25f
+/** Below 1x like every allowed size. A larger model pushes the name tags out of the stage. */
+private const val SAMPLE_SIZE = 0.75f
 
 /** Moving colors, letters, symbols, bold and a size, so every setting on Supporters changes something. */
 private val SAMPLE_CUSTOMIZER = PlayerCustomizer(
@@ -47,16 +49,17 @@ private val SAMPLE_CUSTOMIZER = PlayerCustomizer(
 
 internal val SupportersStage = component<SupportersStageProps>("CustomizerSupportersStage") { (textSizes, _) ->
     val model = useMemo { FakePlayer.of(GameProfile(UUID.fromString(SAMPLE_CUSTOMIZER.uuid), SAMPLE_NAME)) }
-    val frame = useState(0L)
+    val frame = useState(-1L)
     val data = DataManager.sboData
     val colors = data.customizerAnimationsOfOthers
-    useInterval(FRAME_MS) { if (colors || data.customizerMotionOfOthers) frame.value = System.currentTimeMillis() / FRAME_MS }
+    useInterval(FRAME_MS) { if (colors || data.customizerMotionOfOthers) frame.value = animationTimeMillis() / FRAME_MS }
 
     val customizer = if (data.customizerMotionOfOthers) SAMPLE_CUSTOMIZER else SboCustomizer.withoutMotion(SAMPLE_CUSTOMIZER)
+    val headCustomizer = if (data.customizerPlainHeads) SboCustomizer.withPlainHead(customizer) else customizer
     val size = if (data.customizerSizesOfOthers) SAMPLE_SIZE else 1f
-    fun base(after: String = "") = legacyText("§8[§b350§8] $SAMPLE_RANK§b$SAMPLE_NAME$after")
+    fun base(after: String = "") = legacyText("§8[§d350§8] $SAMPLE_RANK§b$SAMPLE_NAME$after")
     /** Colors and letters move apart, as in game: Moving colors only stops the colors. */
-    val head = SboCustomizer.previewLine(customizer, base(), TeamTagPlace.HEAD, null, animate = colors, moveChars = true)
+    val head = SboCustomizer.previewLine(headCustomizer, base(), TeamTagPlace.HEAD, null, animate = colors, moveChars = true)
     val tab = if (data.customizerInTab) SboCustomizer.previewLine(customizer, base(), TeamTagPlace.TAB, null, animate = colors && data.customizerAnimationsInTab) else base()
     val chatAllowed = data.customizerAnimationsInChat == SboCustomizer.NAMES_ALL
     val chatMoves = chatAllowed && colors
@@ -85,8 +88,8 @@ internal val SupportersStage = component<SupportersStageProps>("CustomizerSuppor
     div(className = "cz-stage") {
         div(className = "cz-scene") {
             div(className = "cz-figure") {
-                if (SboCustomizer.hasHeadLine(customizer)) {
-                    div(className = "cz-nametag", style = textSize(textSizes.tag)) { game(SboCustomizer.line(customizer, animate = colors, moveChars = true)) }
+                if (SboCustomizer.hasHeadLine(headCustomizer)) {
+                    div(className = "cz-nametag", style = textSize(textSizes.tag)) { game(SboCustomizer.line(headCustomizer, animate = colors, moveChars = true)) }
                 }
                 div(className = "cz-nametag", style = textSize(textSizes.name)) { game(head) }
                 if (model != null) {

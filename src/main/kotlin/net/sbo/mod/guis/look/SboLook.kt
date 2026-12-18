@@ -1,14 +1,16 @@
 package net.sbo.mod.guis.look
 
-import net.sbo.guilib.core.dsl.ComponentScope
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.useClipboard
+import net.sbo.weaveui.core.dsl.ComponentScope
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.useClipboard
 import net.sbo.mod.settings.Settings
 import net.sbo.mod.settings.categories.Themes
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
+import net.sbo.mod.utils.events.annotations.SboModule
 
 /** Window sizes. A window's own size is null for the global one from the settings, [AUTO] for Minecraft's GUI scale. */
 object UiScale {
@@ -41,25 +43,33 @@ object UiScale {
 
     fun own(stored: Float?): Float? = stored?.takeIf { it in GLOBAL_CHOICES }
 
-    /** The scale GuiLib gets, null = Minecraft's GUI scale. */
+    /** The scale WeaveUI gets, null = Minecraft's GUI scale. */
     fun resolve(own: Float?): Float? = (own(own) ?: global).takeIf { it != AUTO }
 }
 
 fun ComponentScope.useSboScale(own: Float? = null) = useScreenScale(UiScale.resolve(own))
 
 /**
- * Puts the theme on the body, so modals, tooltips and toasts follow it too, and applies the background blur setting.
- * [window] names the window for players' CSS (`body.sbo-window-<window>`), [ownId] is a theme picked only for this
- * window, null uses the global one. Needs `sbo:ui/themes/themes.css` in the window's styles.
+ * Puts the theme and the font on the body, so modals, tooltips and toasts follow them too, and applies the background
+ * blur setting. window names the window for players' CSS (`body.sbo-window-<window>`). ownId and ownFont are a theme
+ * and a font picked for this window, null uses the global one. Needs `sbo:ui/themes/themes.css` in the window's styles.
+ * showProblems = false leaves out the popup with the mistakes in the player's CSS, for what can't be clicked.
  */
-fun ComponentScope.useSboTheme(window: String, ownId: String? = null): SboThemes.Theme {
+fun ComponentScope.useSboTheme(
+    window: String,
+    ownId: String? = null,
+    ownFont: String? = null,
+    showProblems: Boolean = true
+): SboThemes.Theme {
     val id = ownId ?: Themes.theme
     val theme = useMemo(id) { SboThemes.find(id) }
+    val font = SboFonts.resolve(ownFont)
     useBackgroundBlur(Themes.backgroundBlur)
     useBodyClass("sbo")
     useBodyClass("sbo-window-$window")
     SboThemes.BASES.forEach { base -> useBodyClass("sbo-theme-$base", theme.base == base) }
-    useThemeCss(theme)
+    SboFonts.ALL.keys.forEach { fontId -> useBodyClass("sbo-font-$fontId", font == fontId) }
+    useThemeCss(theme, showProblems)
     val document = useDocument()
     useEffect(theme) {
         val body = document.body
@@ -72,7 +82,7 @@ fun ComponentScope.useSboTheme(window: String, ownId: String? = null): SboThemes
 }
 
 // The theme's CSS file and user.css after SBO's own CSS, user.css last; read again when one of them changes
-private fun ComponentScope.useThemeCss(theme: SboThemes.Theme) {
+private fun ComponentScope.useThemeCss(theme: SboThemes.Theme, showProblems: Boolean) {
     val user = SboThemes.userCss
     fun stamp() = listOfNotNull(theme.css, user).map { it.lastModified() to it.length() }
     val seen = useState(stamp())
@@ -84,7 +94,7 @@ private fun ComponentScope.useThemeCss(theme: SboThemes.Theme) {
     val userCss = useMemo(seen.value) { SboThemes.readCss(user) }
     val themeSheet = useStylesheet(themeCss, theme.css?.name ?: "theme.css")
     val userSheet = useStylesheet(userCss, user.name, order = 1)
-    cssProblems(listOfNotNull(themeSheet, userSheet).flatMap { it.problems }, themeCss to userCss)
+    if (showProblems) cssProblems(listOfNotNull(themeSheet, userSheet).flatMap { it.problems }, themeCss to userCss)
 }
 
 // The CSS whose mistakes were closed, so other windows don't show them again until a file changes
@@ -116,11 +126,17 @@ private fun ComponentScope.cssProblems(problems: List<String>, texts: Pair<Strin
     }
 }
 
+@SboModule
 object SboLook {
     const val STYLE = "sbo:ui/themes/themes.css"
 
-    /** Before the global theme existed only the party finder had one; it becomes the global theme once. */
     fun init() {
+        moveTheme()
+        moveFont()
+    }
+
+    /** Before the global theme existed, the party finder had its own theme. It becomes the global theme once. */
+    private fun moveTheme() {
         if (Themes.inFile) return
         val config = DataManager.partyFinderConfigState
         val old = config.theme ?: return
@@ -129,6 +145,21 @@ object SboLook {
             Settings.save()
         }
         config.theme = null
+        config.save()
+    }
+
+    /**
+     * Before the global font existed, the party finder had its own font. It becomes the global font once, unless a
+     * global font was already picked. Inter was the default there, so it is not moved.
+     */
+    private fun moveFont() {
+        val config = DataManager.partyFinderConfigState
+        val old = config.font ?: return
+        if (old != SboFonts.DEFAULT && old in SboFonts.ALL && Themes.font == SboFonts.DEFAULT) {
+            Themes.font = old
+            Settings.save()
+        }
+        config.font = null
         config.save()
     }
 }

@@ -1,9 +1,12 @@
 package net.sbo.mod.utils.overlay
 
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.DianaState
 import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.utils.collection.fastForEach
 import net.sbo.mod.utils.events.Register
@@ -13,15 +16,29 @@ import net.sbo.mod.utils.events.impl.guis.GuiPostRenderEvent
 import net.sbo.mod.utils.events.impl.render.RenderEvent
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.accessors.isSboVisible
 import net.sbo.mod.utils.render.RenderUtils2D
+import net.sbo.mod.utils.events.annotations.SboModule
 
+@SboModule
 object OverlayManager {
     val overlays = mutableListOf<HudElement>()
 
     fun init() {
-        Register.onTick(1) {
-            overlays.forEach { it.updateConditions() }
+        Register.onTick(4) {
+            var unmetRequirements = 0
+            if (!World.isInHub()) unmetRequirements = unmetRequirements or HUD_IN_HUB
+            if (!DianaState.hasSpade) unmetRequirements = unmetRequirements or HUD_HAS_SPADE
+            val editing = mc.gui.screen() is OverlayEditScreen
+            overlays.fastForEach { it.updateConditions(unmetRequirements, editing) }
+        }
+
+        ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
+            if (screen is OverlayEditScreen) return@register
+            ScreenMouseEvents.allowMouseScroll(screen).register { _, mouseX, mouseY, _, amount ->
+                overlays.none { it.overlayScrolled(mouseX, mouseY, amount) }
+            }
         }
 
 //        example:
@@ -36,7 +53,7 @@ object OverlayManager {
 
         Register.command("sboguis", "sbomoveguis", "sbomove") {
             mc.schedule {
-                mc.setScreen(OverlayEditScreen())
+                mc.gui.setScreen(OverlayEditScreen())
             }
         }
 
@@ -73,16 +90,16 @@ object OverlayManager {
 
     @SboEvent
     fun onRender(event: RenderEvent) {
-        render(event.context, mc.screen)
+        render(event.context, mc.gui.screen())
     }
 
     fun render(drawContext: GuiGraphicsExtractor, renderScreen: Screen?) {
         val inEditScreen = renderScreen is OverlayEditScreen
 
         if (!World.isInSkyblock() && !inEditScreen) return
-        if (mc.options.hideGui || isTabListShown()) return
+        if (mc.gui.hud.isHidden() || isTabListShown()) return
         if (!inEditScreen && renderScreen != null) return
-        if (!inEditScreen && mc.debugOverlay.showDebugScreen()) return
+        if (!inEditScreen && mc.debugEntries.isOverlayVisible) return
 
         val scaleFactor = mc.window.guiScale
         val mouseX = mc.mouseHandler.xpos() / scaleFactor
@@ -106,13 +123,13 @@ object OverlayManager {
      */
     private fun isTabListShown(): Boolean {
         if (mc.options.keyPlayerList.isDown) return true
-        val tabList = mc.gui.tabList
+        val tabList = mc.gui.hud.tabList
         return tabList.isSboVisible
     }
 
     private fun postRender(drawContext: GuiGraphicsExtractor, renderScreen: Screen) {
         if (!World.isInSkyblock() && renderScreen !is OverlayEditScreen) return
-        if (mc.options.hideGui) return
+        if (mc.gui.hud.isHidden()) return
 
         val scaleFactor = mc.window.guiScale
         val mouseX = mc.mouseHandler.xpos() / scaleFactor

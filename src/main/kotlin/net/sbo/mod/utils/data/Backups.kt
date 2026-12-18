@@ -16,7 +16,7 @@ object Backups {
     private const val SBO_DATA_FILE = "SboData.json"
 
     // Belong to this PC, a backup never replaces them
-    private val LOCAL_ONLY = listOf("sboKey", "cloudSync")
+    private val LOCAL_ONLY = listOf("sboKey", "cloudSync", "chainTargets")
 
     private val gson = Gson()
 

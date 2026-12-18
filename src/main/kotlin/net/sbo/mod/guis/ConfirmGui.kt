@@ -3,12 +3,12 @@ package net.sbo.mod.guis
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.useEscapeBack
-import net.sbo.guilib.fabric.GuiLib
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.useEscapeBack
+import net.sbo.weaveui.fabric.WeaveUI
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
@@ -38,9 +38,9 @@ object ConfirmGui {
         onReject: () -> Unit = {},
         onConfirm: () -> Unit,
     ) {
-        val props = Props(title, text, confirmText, rejectText, danger, onConfirm, onReject, mc.screen)
+        val props = Props(title, text, confirmText, rejectText, danger, onConfirm, onReject, mc.gui.screen())
         // Only the window, the game stays visible behind it
-        GuiLib.open(component("Confirm") { Window(props) }, STYLES, title, vanillaBackground = false)
+        WeaveUI.open(component("Confirm") { Window(props) }, STYLES, title, vanillaBackground = false)
     }
 
     /**
@@ -89,7 +89,7 @@ object ConfirmGui {
         useBackgroundBlur(false)
 
         fun close(action: () -> Unit) {
-            mc.setScreen(screenAfter(props.previous))
+            mc.gui.setScreen(screenAfter(props.previous))
             action()
         }
         useEscapeBack { close(props.onReject) }

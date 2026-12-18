@@ -1,0 +1,52 @@
+def repositoryDir = buildscript.sourceFile.parentFile.parentFile
+def analysisLanguage = providers.gradleProperty('detekt.language.version').get()
+
+// Detekt also resolves compiled classes from common and the generated event registry.
+// Build their metadata at the same language level when this Detekt-only script is applied.
+['compileKotlin', 'compileTestKotlin'].each { taskName ->
+    tasks.named(taskName) {
+        compilerOptions {
+            def compatibleKotlin = languageVersion.get().declaringClass.fromVersion(analysisLanguage)
+            apiVersion.set(compatibleKotlin)
+            languageVersion.set(compatibleKotlin)
+        }
+    }
+}
+
+dependencies.add('detektPlugins', 'net.sbo:sbo-detekt-rules:1.0')
+
+detekt {
+    parallel.set(true)
+    ignoreFailures.set(true)
+    buildUponDefaultConfig.set(true)
+    basePath.set(repositoryDir)
+    config.setFrom(new File(repositoryDir, 'detekt.yml'))
+    debug.set(providers.gradleProperty('detekt.debug').map { it.toBoolean() }.orElse(false))
+}
+
+['detekt', 'detektMain', 'detektTest'].each { taskName ->
+    tasks.named(taskName) {
+        apiVersion.set(analysisLanguage)
+        languageVersion.set(analysisLanguage)
+        reports {
+            checkstyle.required.set(false)
+            html.required.set(true)
+            markdown.required.set(false)
+            sarif.required.set(true)
+        }
+    }
+}
+
+// Analyze the Fabric rewrites here and the shared sources once in :sbo-common.
+if (tasks.names.contains('replaceMinecraftKotlinSources')) {
+    def rewrittenSources = tasks.named('replaceMinecraftKotlinSources').flatMap { it.outputDirectory }
+    def commonCodeFiles = rootProject.extensions.extraProperties.get('commonCodeFiles')
+    tasks.named('detektMain') {
+        dependsOn(rewrittenSources)
+        setSource(rewrittenSources)
+        exclude(commonCodeFiles)
+        exclude('**/SboEvent_*_SboEventRegister.kt', '**/SboEventGeneratedRegistry.kt')
+    }
+    tasks.named('compileKotlin') { finalizedBy('detektMain') }
+    tasks.named('compileTestKotlin') { finalizedBy('detektTest') }
+}

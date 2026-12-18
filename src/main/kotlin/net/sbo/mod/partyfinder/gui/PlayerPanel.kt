@@ -1,19 +1,19 @@
 package net.sbo.mod.partyfinder.gui
 
 import kotlinx.serialization.json.JsonNull
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.aside
-import net.sbo.guilib.core.dsl.b
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.playerHead
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.tooltip
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.aside
+import net.sbo.weaveui.core.dsl.b
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.playerHead
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.tooltip
 import net.sbo.mod.partyfinder.PartyTarget
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyView
+import net.sbo.mod.guis.look.closeButton
 
 internal data class InspectedPlayer(val member: MemberView, val party: PartyView)
 
@@ -26,12 +26,12 @@ internal fun NodeBuilder.playerPanel(inspected: InspectedPlayer, target: PartyTa
         div(className = "pf-panel-head") {
             playerHead(uuidOf(member.uuid), className = "pf-head")
             b(className = "pf-panel-name") { +name }
-            button(className = "pf-close", title = "Close", onClick = { onClose() }) { +"✕" }
+            closeButton("pf-close") { onClose() }
         }
         div(className = "pf-panel-sub") {
             +if (member.uuid == party.id) "Leader, ${target.label}" else target.label
         }
-        scroll(className = "pf-panel-stats guilib-autohide") {
+        scroll(className = "pf-panel-stats weaveui-autohide") {
             (target.reqs.map { it.stat } + target.display).distinct().forEach { id ->
                 val value = member.stats[id]
                 val def = target.req(id)
@@ -45,7 +45,7 @@ internal fun NodeBuilder.playerPanel(inspected: InspectedPlayer, target: PartyTa
                             "estimated" to StatView.estimated(id),
                             "missing" to (value == null || value === JsonNull)
                         )) {
-                            pieces(StatView.valuePieces(id, value))
+                            pieces(StatView.valuePieces(id, value, playtimeLeftMs = member.reported[id]?.playtimeLeftMs))
                         }
                     }
                     if (def != null && need != null) div(className = "pf-panel-need") {

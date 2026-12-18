@@ -3,7 +3,7 @@ package net.sbo.mod.utils.game
 import net.minecraft.world.scores.DisplaySlot
 import net.minecraft.world.scores.PlayerScoreEntry
 import net.minecraft.world.scores.PlayerTeam
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import java.lang.String.CASE_INSENSITIVE_ORDER
@@ -20,8 +20,8 @@ object ScoreBoard {
     private var lastTitle: String = "Unknown Scoreboard" // dummy
 
     init {
-        // Packet bursts only set dirty flags; rebuild each cache at most once per tick.
-        Register.onTick(1) {
+        // Packet bursts only set dirty flags; rebuild each cache at most once per 4 ticks.
+        Register.onTick(4) {
             if (linesDirty) {
                 linesDirty = false
                 lastLines = fetchLines()
@@ -55,7 +55,7 @@ object ScoreBoard {
     fun getLines(): List<String> = lastLines
 
     private fun fetchLines(): List<String> {
-        val scoreboard = SBOKotlin.mc.level?.scoreboard ?: return emptyList()
+        val scoreboard = SBO.mc.level?.scoreboard ?: return emptyList()
         val objective = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR) ?: return emptyList()
 
         return scoreboard.listPlayerScores(objective)
@@ -76,7 +76,7 @@ object ScoreBoard {
     fun getTitle(): String = lastTitle
 
     private fun fetchTitle(): String {
-        val scoreboard = SBOKotlin.mc.level?.scoreboard ?: return "Unknown Scoreboard"
+        val scoreboard = SBO.mc.level?.scoreboard ?: return "Unknown Scoreboard"
         val objective = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR) ?: return "No Objective"
 
         return objective.displayName.string

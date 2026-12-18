@@ -1,8 +1,9 @@
 package net.sbo.mod.partyfinder
 
-import net.sbo.mod.SBOKotlin
-import net.sbo.mod.SBOKotlin.mc
+import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.data.configs.partyfinder.BlockedPlayer
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.SentCommandEvent
@@ -61,7 +62,7 @@ object BlockedPlayers {
         Http.sendGetRequest(MOJANG_PROFILE + URLEncoder.encode(name, Charsets.UTF_8)).toJsonObject { profile ->
             val id = profile.getString("id") ?: return@toJsonObject
             mc.execute { onFound(id, profile.getString("name") ?: name) }
-        }.error { error -> SBOKotlin.logger.warn("[SBO] Could not look up $name to block: ${error.message}") }
+        }.error { error -> SBO.logger.warn("[SBO] Could not look up $name to block: ${error.message}") }
     }
 
     private fun normalize(uuid: String): String = uuid.replace("-", "").lowercase()

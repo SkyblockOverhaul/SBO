@@ -4,6 +4,7 @@ import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.waypoint.Waypoint
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 
@@ -28,11 +29,12 @@ object ChainTracker {
     private const val ARROW_ORIGIN_DISTANCE = 8.0
     private val LINK_NANOS = TimeUnit.SECONDS.toNanos(5)
     /** Chains run out after 30 minutes without a dig. */
-    private val EXPIRE_NANOS = TimeUnit.MINUTES.toNanos(30)
+    internal val EXPIRE_NANOS = TimeUnit.MINUTES.toNanos(30)
     private const val PRUNE_TICKS = 20
 
     class Step(val positions: List<SboVec>, val step: Int, val max: Int, val chain: Int, val time: Long) {
         val isChainEnd: Boolean get() = step == max
+        val expiresAtNanos: Long get() = time + EXPIRE_NANOS
 
         fun distanceTo(pos: SboVec): Double = positions.minOf { it.distanceTo(pos) }
     }
@@ -58,6 +60,7 @@ object ChainTracker {
      * @param pos The block dug, if known.
      */
     fun onBurrowDug(current: Int, max: Int, pos: SboVec?) {
+        if (current > 1 && pos != null) ExpiredChains.onBurrowDug(current, max, pos)
         val now = System.nanoTime()
         val dug = if (current > 1 && pos != null) {
             steps.asSequence().filter { it.step == current && it.max == max }.minByOrNull { it.distanceTo(pos) }
@@ -91,6 +94,7 @@ object ChainTracker {
             spadeStep = null
         }
         add(candidates, dig.step + 1, dig.max, dig.chain)
+        ExpiredChains.onArrowGuess(candidates, dig.step + 1, dig.max)
     }
 
     /**
@@ -119,27 +123,37 @@ object ChainTracker {
         val now = System.nanoTime()
         val waypoints = WaypointManager.getAllGuessesAndBurrows()
         steps.removeAll { step ->
-            now - step.time > EXPIRE_NANOS || waypoints.none { step.distanceTo(it.pos) <= MATCH_DISTANCE }
+            now - step.time > EXPIRE_NANOS || waypoints.none { it.text != "Start" && step.distanceTo(it.pos) <= MATCH_DISTANCE }
         }
         val currentSpadeStep = spadeStep
         if (currentSpadeStep != null && currentSpadeStep !in steps) spadeStep = null
     }
 
     /**
-     * Whether the waypoint at [pos] is the end of its chain.
-     * @param pos  The position to check if waypoint at that position is end of the chain.
-     * @param type The waypoint's type. Burrows are often close together, so of the known burrows only the one closest to
-     * the chain end step is it.
+     * Whether [waypoint] is the end of its chain. Burrows are often close together, so of the known burrows only the one
+     * closest to the chain end step is it, and none while an arrow guess is closer (arrows hit the burrow's block, it
+     * isn't seen yet). A start burrow is always the first of its chain, never the end.
      */
-    fun isChainEnd(pos: SboVec, type: String): Boolean {
-        val step = nearest(pos)?.takeIf { it.isChainEnd } ?: return false
-        if (type != "burrow") return true
-        val distance = step.distanceTo(pos)
-        return WaypointManager.getWaypointsOfType("burrow").none { step.distanceTo(it.pos) < distance }
+    fun isChainEnd(waypoint: Waypoint): Boolean {
+        val step = nearest(waypoint.pos)?.takeIf { it.isChainEnd } ?: return false
+        if (waypoint.type != "burrow") return true
+        if (waypoint.text == "Start") return false
+        val distance = step.distanceTo(waypoint.pos)
+        return WaypointManager.getWaypointsOfType("burrow").none {
+            it.text != "Start" && step.distanceTo(it.pos) < distance
+        } && WaypointManager.getWaypointsOfType("arrow").none { step.distanceTo(it.pos) < distance }
     }
 
     /** The step of the guess at [pos], if known. */
     fun stepAt(pos: SboVec): Step? = nearest(pos)
+
+    internal fun runningSteps(): List<Step> = steps.toList()
+
+    /** Adds the steps from before a restart. */
+    internal fun restore(saved: List<Step>) {
+        steps.addAll(saved)
+        nextChain = maxOf(nextChain, (saved.maxOfOrNull { it.chain } ?: -1) + 1)
+    }
 
     fun clear() {
         steps.clear()

@@ -29,7 +29,8 @@ final class AvatarRendererMixin {
      * Customizer line, name size, name tag color and model size for the render state. Models in menus (inventory) get none
      * of them, those only belong in the world. The size only scales the model and where its name tag sits, the hitbox stays
      * as it is. Vanilla only sets the name tag attachment this frame while the name shows, otherwise it is last frame's and
-     * already scaled.
+     * already scaled. Some mods or clients also skip the reset of the scale. {@code sbo$applySize} keeps the size from
+     * stacking in both cases, so it also runs with size 1 to undo a size that was not reset.
      */
     @Inject(
             method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V",
@@ -41,17 +42,14 @@ final class AvatarRendererMixin {
         if (!(entity instanceof Player) || SboCustomizer.INSTANCE.getMenuModel()) {
             ((CustomizerRenderStateAccessor) state).sbo$setCustomizerLine(null);
             ((CustomizerRenderStateAccessor) state).sbo$setNameSize(1.0F);
+            ((CustomizerRenderStateAccessor) state).sbo$applySize(entity.getId(), 1.0F);
             return;
         }
         final var uuid = entity.getUUID();
         ((CustomizerRenderStateAccessor) state).sbo$setCustomizerLine(SboCustomizer.INSTANCE.nameTagLine(uuid));
         ((CustomizerRenderStateAccessor) state).sbo$setNameSize(SboCustomizer.INSTANCE.nameSizeOf(uuid));
         if (state.nameTag != null) state.nameTag = SboCustomizer.INSTANCE.colorNameTag(uuid, state.nameTag);
-        final var size = SboCustomizer.INSTANCE.sizeOf(uuid);
-        if (size != 1.0F) {
-            state.scale *= size;
-            if (state.nameTag != null && state.nameTagAttachment != null) state.nameTagAttachment = state.nameTagAttachment.scale(size);
-        }
+        ((CustomizerRenderStateAccessor) state).sbo$applySize(entity.getId(), SboCustomizer.INSTANCE.sizeOf(uuid));
     }
 
     /**

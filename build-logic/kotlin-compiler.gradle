@@ -1,0 +1,28 @@
+// Compiler options shared by the Fabric targets and the included common build.
+extensions.getByName('kotlin').compilerOptions {
+    freeCompilerArgs.addAll([
+        // Zero means use 1 thread per core. Default value is one which is single threaded and doesn't scale.
+        '-Xbackend-threads=0',
+        // Data classes normally have a public copy function, even if their constructor is declared private. This addresses it.
+        '-Xconsistent-data-class-copy-visibility',
+        // Improves Java interopability.
+        //freeCompilerArgs.add("-Xjava-direct")
+        //freeCompilerArgs.add("-Xdirect-java-actualization")
+        '-Xemit-jvm-type-annotations',
+        // Skip evaluating assertion conditionals if JVM does not have assertions enabled anyways. This matches the javac behaviour. The default mode "legacy" always evaluates expressions even if assertions were disabled, which is unnecessary, but kept for compatibility.
+        '-Xassertions=jvm',
+        // Improves compilation speed by using faster JAR file system access.
+        '-Xuse-fast-jar-file-system',
+        // Let JVM throw a regular NullPointerException if anything is null; it says what is null in the message since Java 14 or so, Kotlin's explicit checks are extra overhead with no additional benefit in modern JVMs.
+        '-Xno-call-assertions',
+        '-Xno-receiver-assertions',
+        '-Xno-param-assertions',
+        // This not a library mod or API, no need to generate additional DefaultImpls classes (which is bigger jar size and more compile time)
+        '-jvm-default=no-compatibility',
+    ])
+    // Enable additional Kotlin compiler warnings.
+    extraWarnings.set(true)
+    progressiveMode.set(true)
+    // Same as JavaCompile, keeps parameter metadata in methods for reflection compatibility
+    javaParameters.set(true)
+}

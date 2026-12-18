@@ -5,7 +5,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import net.minecraft.SharedConstants
-import net.sbo.mod.SBOKotlin
+import net.sbo.mod.SBO
 import java.io.IOException
 import java.io.InputStream
 import java.io.PushbackInputStream
@@ -33,7 +33,7 @@ object Http {
     private const val REQUEST_TIMEOUT = 30_000L
 
     private val USER_AGENT =
-        "SBO-Kotlin-Mod/${SBOKotlin.version}+${SharedConstants.getCurrentVersion().name()}"
+        "SBO-Kotlin-Mod/${SBO.version}+${SharedConstants.getCurrentVersion().name()}"
 
     private val EXECUTOR: ExecutorService = Executors.newCachedThreadPool { runnable ->
         Thread(runnable, "SBO Http Request Thread").apply {
@@ -47,21 +47,21 @@ object Http {
     // Bodies are read into memory, the biggest one (Hypixel bazaar) is about 4 MB
     private const val MAX_BODY_BYTES = 10 * 1024 * 1024
 
-    private val CLIENT = RefreshingHttpClient {
+    private val CLIENT = createRefreshingHttpClient {
         executor(EXECUTOR)
         connectTimeout(Duration.ofMillis(CONNECT_TIMEOUT))
         followRedirects(HttpClient.Redirect.NORMAL)
     }
 
     // The JDK keeps own headers on redirects, so requests with an SBO key or session never follow one.
-    private val NO_REDIRECT_CLIENT = RefreshingHttpClient {
+    private val NO_REDIRECT_CLIENT = createRefreshingHttpClient {
         executor(EXECUTOR)
         connectTimeout(Duration.ofMillis(CONNECT_TIMEOUT))
         followRedirects(HttpClient.Redirect.NEVER)
     }
 
     // Their Date header sets the server time, both run on synced clocks and get called every few minutes anyway
-    private val TIME_HOSTS = setOf("api.hypixel.net", URI.create(SBOKotlin.API_URL).host)
+    private val TIME_HOSTS = setOf("api.hypixel.net", URI.create(SBO.API_URL).host)
 
     /** How far the PC clock is behind Hypixel and the SBO backend, from the Date header of their last response. */
     @Volatile
@@ -73,6 +73,7 @@ object Http {
     private var http3Tainted = false
 
     /** The real time even when the PC clock is wrong, the PC clock until the first response from one of the [TIME_HOSTS]. */
+    @Suppress("NoWallClockTime") // Apply the HTTP Date offset to the same local clock it was measured against.
     fun serverTimeMillis(): Long = System.currentTimeMillis() + clockOffsetMillis
 
     private fun updateClockOffset(host: String?, date: String?) {
@@ -83,12 +84,13 @@ object Http {
         } catch (_: Exception) {
             return
         }
+        @Suppress("NoWallClockTime") // Measure the difference between the local clock and the server Date header.
         val offset = (server - System.currentTimeMillis()).let {
             // The header has whole seconds and the request takes a moment, a clock this close is left as it is
             if (abs(it) < 5_000) 0L else it
         }
         if (abs(offset - clockOffsetMillis) > 60_000) {
-            SBOKotlin.logger.warn("PC clock is ${-offset / 1000}s off $host, using the server time for SkyBlock dates")
+            SBO.logger.warn("PC clock is ${-offset / 1000}s off $host, using the server time for SkyBlock dates")
         }
         clockOffsetMillis = offset
     }
@@ -213,11 +215,11 @@ object Http {
                 initialSend.exceptionallyCompose { error ->
                     val rootCause = error.rootCause()
                     if (rootCause is UnresolvedAddressException) {
-                        SBOKotlin.logger.info("Request to $urlString failed because the address could not be resolved. Skipping HTTP/2 fallback.")
+                        SBO.logger.info("Request to $urlString failed because the address could not be resolved. Skipping HTTP/2 fallback.")
                         CompletableFuture.failedFuture(error)
                     } else {
                         // This fallback is deliberately only one level deep: an HTTP/2 failure is returned as-is.
-                        SBOKotlin.logger.info("Request to $urlString failed when using HTTP/3. Retrying with HTTP/2...")
+                        SBO.logger.info("Request to $urlString failed when using HTTP/3. Retrying with HTTP/2...")
                         client.useClient {
                             it.sendAsync(request(HttpClient.Version.HTTP_2), BodyHandlers.ofInputStream())
                         }.thenApply { response ->
@@ -248,11 +250,11 @@ object Http {
                         val response = HttpResponse(code, status, responseBody)
 
                         if (usedHttp2Fallback.get()) {
-                            SBOKotlin.logger.info("Request to $urlString succeeded after HTTP/2 retry.")
+                            SBO.logger.info("Request to $urlString succeeded after HTTP/2 retry.")
 
                             if (HTTP3_FALLBACK_SUCCESSES.incrementAndGet() == 2) {
                                 http3Tainted = true
-                                SBOKotlin.logger.info("HTTP/3 connections appear to be not successful while HTTP/2 retries are; using HTTP/2 for the rest of this game session.")
+                                SBO.logger.info("HTTP/3 connections appear to be not successful while HTTP/2 retries are; using HTTP/2 for the rest of this game session.")
                             }
                         }
 

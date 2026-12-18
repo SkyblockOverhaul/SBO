@@ -17,7 +17,7 @@ import net.sbo.mod.customizer.SboCustomizer.version
 import java.util.WeakHashMap
 import java.util.function.Supplier
 
-/** Customizers in the tab list: ours and the compact ones of SkyHanni and SkyblockAddons. */
+/** Customizers in the tab list: ours, Skyblocker, Skysoft Better TAB and the compact ones of SkyHanni and SkyblockAddons. */
 internal object CustomizerTab {
     /** A player's name starts the line or follows the level or rank: "[296] Name ♲", "[MVP+] Name". */
     private val NAME = Regex("(?:^|] )([A-Za-z0-9_]{1,16})")
@@ -64,6 +64,19 @@ internal object CustomizerTab {
         val plain = ChatFormatting.stripFormatting(line.string) ?: return null
         val player = tabPlayerIn(plain)?.takeIf { shown(showInTab, it) } ?: return null
         return decorateTab(line, player).takeIf { it !== line }
+    }
+
+    /**
+     * A tab line whose player the drawing mod already knows, decorated like ours.
+     * Skysoft reads it every frame, so moving customizers keep moving. Lines that stand still come from the recolor cache.
+     */
+    fun decorateNamedTab(line: Component, player: String?): Component = safe(line) { decorateNamedTabOf(line, player) }
+
+    private fun decorateNamedTabOf(line: Component, player: String?): Component {
+        if (player == null || !showInTab && team.isEmpty() && own() == null) return line
+        val lower = player.lowercase()
+        if (lower !in byName && lower !in tabTags || !shown(showInTab, player)) return line
+        return decorateTab(line, player)
     }
 
     private fun tabPlayerIn(text: String): String? =

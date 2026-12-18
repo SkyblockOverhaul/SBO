@@ -10,11 +10,11 @@ import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.LightLayer
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.status.ChunkStatus
-import net.sbo.mod.SBOKotlin.mc
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.SBO.mc
 import java.util.concurrent.TimeUnit
+import net.sbo.mod.settings.categories.Performance
 
-fun renderHubIslandOnlyEnabled(): Boolean = General.chunkCacheRenderHubIslandOnly
+fun renderHubIslandOnlyEnabled(): Boolean = Performance.chunkCacheRenderHubIslandOnly
 
 /**
  * Shows fake chunks in one level (one Hub server). Chunks the server unloads are copied into the
@@ -51,11 +51,21 @@ class FakeChunkManager internal constructor(
 
     init {
         // Left over from a session without the limit.
+        dropOutsideArea()
+    }
+
+    /** Saved chunks from [ChunkCacheDisk] were added to the [store], show the ones in view. */
+    fun onStoreLoaded() {
+        dropOutsideArea()
+        dirty = true
+    }
+
+    private fun dropOutsideArea() {
         if (hubIslandOnly) store.keys.removeIf { !inArea(ChunkPos.getX(it), ChunkPos.getZ(it)) }
     }
 
     fun getChunk(chunkX: Int, chunkZ: Int): LevelChunk? {
-        if (!hasFakeChunks) return null
+        if (!hasFakeChunks || HubChunkCache.hidesChunk(chunkX, chunkZ)) return null
         return fakeChunks[ChunkPos.pack(chunkX, chunkZ)]
     }
 
@@ -100,6 +110,7 @@ class FakeChunkManager internal constructor(
     }
 
     private fun loadFromStore(chunkX: Int, chunkZ: Int) {
+        if (HubChunkCache.hidesChunk(chunkX, chunkZ)) return
         val snapshot = store[ChunkPos.pack(chunkX, chunkZ)] ?: return
         val chunk = snapshot.createChunk(level, chunkX, chunkZ) ?: return
         load(chunkX, chunkZ, chunk, snapshot)
@@ -163,6 +174,7 @@ class FakeChunkManager internal constructor(
         val snapshot = ChunkSnapshot.capture(chunk) ?: return
         val key = ChunkPos.pack(chunkX, chunkZ)
         store[key] = snapshot
+        HubChunkCache.markChanged(world)
         if (view.contains(chunkX, chunkZ)) pendingReplacements.add(key)
     }
 
@@ -212,38 +224,26 @@ class FakeChunkManager internal constructor(
     private fun inArea(chunkX: Int, chunkZ: Int): Boolean = !hubIslandOnly || HubIsland.contains(chunkX, chunkZ)
 
     private fun markLoaded(chunkX: Int, chunkZ: Int, chunk: LevelChunk) {
-        //#if MC > 26.1
-        //$$ chunkCache.addedLoadedChunks().add(ChunkPos.pack(chunkX, chunkZ))
-        //$$ chunkCache.removedLoadedChunks().remove(ChunkPos.pack(chunkX, chunkZ))
-        //#endif
+        chunkCache.addedLoadedChunks().add(ChunkPos.pack(chunkX, chunkZ))
+        chunkCache.removedLoadedChunks().remove(ChunkPos.pack(chunkX, chunkZ))
         val sections = chunk.sections
         for (i in sections.indices) {
             if (!sections[i].hasOnlyAir()) continue
             val sectionPos = SectionPos.asLong(chunkX, chunk.getSectionYFromSectionIndex(i), chunkZ)
-            //#if MC > 26.1
-            //$$ chunkCache.addedEmptySections().add(sectionPos)
-            //$$ chunkCache.removedEmptySections().remove(sectionPos)
-            //#else
-            chunkCache.loadedEmptySections.add(sectionPos)
-            //#endif
+            chunkCache.addedEmptySections().add(sectionPos)
+            chunkCache.removedEmptySections().remove(sectionPos)
         }
     }
 
     private fun markUnloaded(chunkX: Int, chunkZ: Int, chunk: LevelChunk) {
-        //#if MC > 26.1
-        //$$ chunkCache.removedLoadedChunks().add(ChunkPos.pack(chunkX, chunkZ))
-        //$$ chunkCache.addedLoadedChunks().remove(ChunkPos.pack(chunkX, chunkZ))
-        //#endif
+        chunkCache.removedLoadedChunks().add(ChunkPos.pack(chunkX, chunkZ))
+        chunkCache.addedLoadedChunks().remove(ChunkPos.pack(chunkX, chunkZ))
         val sections = chunk.sections
         for (i in sections.indices) {
             val sectionPos = SectionPos.asLong(chunkX, chunk.getSectionYFromSectionIndex(i), chunkZ)
-            //#if MC > 26.1
-            //$$ if (!sections[i].hasOnlyAir()) continue
-            //$$ chunkCache.removedEmptySections().add(sectionPos)
-            //$$ chunkCache.addedEmptySections().remove(sectionPos)
-            //#else
-            chunkCache.loadedEmptySections.remove(sectionPos)
-            //#endif
+            if (!sections[i].hasOnlyAir()) continue
+            chunkCache.removedEmptySections().add(sectionPos)
+            chunkCache.addedEmptySections().remove(sectionPos)
         }
     }
 

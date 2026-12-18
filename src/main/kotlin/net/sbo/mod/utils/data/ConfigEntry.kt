@@ -1,5 +1,8 @@
+@file:CommonCode
+
 package net.sbo.mod.utils.data
 
+import net.sbo.mod.utils.events.annotations.CommonCode
 /**
  * Metadata for a single persistent config.
  * Registered in the DataRegistry.
