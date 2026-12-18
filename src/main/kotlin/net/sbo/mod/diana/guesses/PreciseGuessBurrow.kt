@@ -37,6 +37,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
  */
 @SboModule
 object PreciseGuessBurrow {
+    private val projections = mutableMapOf<Int, Array<DoubleArray>>()
     private val particleLocations = mutableListOf<SboVec>()
     private var lastLavaParticle: Long = 0
     private var lastPointTime: Long = 0
@@ -269,17 +270,24 @@ object PreciseGuessBurrow {
         return best ?: block
     }
 
+    // All axes and all throws of the same length use the same sample times, 0 through count - 1.
     private fun guessBurrowLocation(): SboVec? {
-        if (this.particleLocations.size < 4) return null
-        val fitters = List(3) { PolynomialFitter(3) }
-
-        this.particleLocations.forEachIndexed { index, location ->
-            val x = index.toDouble()
-            location.toDoubleArray().forEachIndexed { i, value ->
-                fitters[i].addPoint(x, value)
+        val count = particleLocations.size
+        if (count < 4) return null
+        val projection = projections[count] ?: PolynomialFitter.projection(3, count).also {
+            // Bound retained storage even for abnormally long particle streams.
+            if (count <= 260) projections[count] = it
+        }
+        val coefficients = List(3) { DoubleArray(4) }
+        for (i in projection.indices) {
+            val row = projection[i]
+            for (j in row.indices) {
+                val point = particleLocations[j]
+                coefficients[0][i] += row[j] * point.x
+                coefficients[1][i] += row[j] * point.y
+                coefficients[2][i] += row[j] * point.z
             }
         }
-
-        return SboVec.fromArray(extrapolateSpadeTrail(fitters.map { it.fit() }))
+        return SboVec.fromArray(extrapolateSpadeTrail(coefficients))
     }
 }
