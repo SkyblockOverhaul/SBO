@@ -315,6 +315,13 @@ object RareMobs : Category("Rare Mobs") {
         depends(::lootshareDisplay, ::lootshareMessage)
     }
 
+    var everyoneLootsharedNotification by boolean(false) {
+        this.name = literal("Everyone Lootshared Notification")
+        this.since = "0.8.1"
+        this.description = literal("Plays a level-up sound and shows a green title when everyone except the spawner has a checkmark on the lootshare overlay.")
+        depends(::lootsharePartyOverlay)
+    }
+
     init {
         sub {
             this.title = "Alerts"

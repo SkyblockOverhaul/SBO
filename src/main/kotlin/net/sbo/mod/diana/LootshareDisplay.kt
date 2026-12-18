@@ -189,6 +189,10 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         var lastCallback = ""
     }
 
+    internal class Encounter(val id: Long, val type: RareMob)
+
+    private var nextEncounterId = 0L
+
     private class Target(val mob: LivingEntity, val type: RareMob) {
         var ownership: RareMobOwnership? = null
         var nameStand: ArmorStand? = null
@@ -198,6 +202,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             }
         var maxHealth: Double? = null
         var diagnostics: TargetDiagnostics? = null
+        var encounter = Encounter(++nextEncounterId, type)
         var damage = MeleeDamage()
         var announced = false
         var lootshareConsumed = false
@@ -332,14 +337,18 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         removedTargets.add(target)
     }
 
+    internal val newestEncounter: Encounter?
+        get() = targets.values.asSequence().filter { it.isEnabled }.maxByOrNull { it.encounter.id }?.encounter
+
     /** Rare mobs around you right now, including your own, for the party overlay. */
     internal val rareMobsAround: List<RareMob> get() = targets.values.asSequence().filter { it.isEnabled }.map { it.type }
         .toList()
 
-    /** Whether you spawned one of the rare mobs around you, the debug test mode treats them as someone else's. */
-    val ownMobAround: Boolean get() = targets.values.any { it.own && it.isEnabled && !Debug.lootshareDisplayTest }
+    internal fun ownsEncounter(id: Long) = !Debug.lootshareDisplayTest &&
+        targets.values.any { it.encounter.id == id && it.own && it.isEnabled }
 
-    val lootsharedAny: Boolean get() = targets.values.any { it.lootshareStatus == LootshareStatus.SECURED }
+    internal fun lootsharedEncounter(id: Long) =
+        targets.values.any { it.encounter.id == id && it.lootshareStatus == LootshareStatus.SECURED }
 
     /** Queue the damage report for this fight and return whether it earned a new lootshare. */
     internal fun onMobDeath(name: String, deathStand: ArmorStand): Boolean {
@@ -538,6 +547,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         diagnostics?.previousBodyId = old.mob.id
         old.updateOwnership(now)
         if (old.own) ownership = RareMobOwnership.OWN
+        encounter = old.encounter
         damage = old.damage
         maxHealth = old.maxHealth
         announced = old.announced
