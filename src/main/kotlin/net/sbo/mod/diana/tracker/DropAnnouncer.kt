@@ -11,7 +11,8 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
-import net.sbo.mod.utils.medal.MedalIntegration
+import net.sbo.mod.utils.clips.Clips
+import net.sbo.mod.settings.categories.Drops.MedalDrop
 import kotlin.reflect.KProperty1
 import net.sbo.mod.diana.DropMessages
 import net.sbo.mod.utils.TextUtil
@@ -67,11 +68,11 @@ internal object DropAnnouncer {
             playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume)
 
             if (isCoG) {
-                MedalIntegration.saveCrownOfGreedClip()
+                Clips.onDrop(MedalDrop.CROWN_OF_GREED)
                 // CoG is no longer a treasure and instead dropped by Minos King; worth announcing
                 announceLootToParty("Crown of Greed", "Crown of Greed${amountText(amount)}$mfPrefix", amount = dianaTrackerMayorData.items.CROWN_OF_GREED + amount, dropped = amount) // we didn't call trackItem yet, so add it
             } else {
-                MedalIntegration.saveHiltOfRevelationsClip()
+                Clips.onDrop(MedalDrop.HILT_OF_REVELATIONS)
             }
         }
 

@@ -363,7 +363,7 @@ private val App = component<AppProps>("ConfigApp") { (config, onBack, whatsNew, 
                 if (pending != null) {
                     div(className = "cfg-warning-title") { +"⚠ Use at your own risk" }
                     description(pending.entry.warning.orEmpty(), "cfg-warning-text")
-                    div(className = "cfg-warning-text") { +"SBO does not guarantee that you won't get banned for using ${pending.entry.name}." }
+                    div(className = "cfg-warning-text") { +(pending.entry.risk ?: "SBO does not guarantee that you won't get banned for using ${pending.entry.name}.") }
                     div(className = "cfg-warning-buttons") {
                         button(className = "cfg-button", onClick = { warning = null }) { +"Cancel" }
                         button(className = "cfg-button cfg-warning-accept", onClick = {

@@ -167,6 +167,12 @@ body {
 .ach-card-head { display: flex; align-items: center; gap: 4px; }
 .ach-name { flex-grow: 1; min-width: 0; color: var(--rarity); font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ach-check { width: 7px; height: 7px; flex-shrink: 0; color: var(--ok); }
+/* Whether Medal and OBS clip it: dim when not, filled when picked by hand. 11px = 1px border + 1px + 7px icon on each side */
+.ach-clip { display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 11px; height: 11px; padding: 0; border-radius: 2px; background-color: transparent; color: var(--text-soft); opacity: 0.35; }
+.ach-clip:hover { opacity: 0.8; background-color: var(--panel-2); }
+.ach-clip.on { color: var(--ok); opacity: 1; }
+.ach-clip.picked { background-color: var(--panel-2); }
+.ach-clip-icon { width: 7px; height: 7px; }
 .ach-desc { flex-grow: 1; color: var(--subtle); font-size: 7px; }
 .ach-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; margin-top: 1px; }
 .ach-rarity { color: var(--rarity); font-size: 6px; font-weight: bold; margin-right: 2px; }

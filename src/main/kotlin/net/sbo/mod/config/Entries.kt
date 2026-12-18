@@ -125,6 +125,7 @@ class EntryProvider<T, B : TypeBuilder, E : ConfigEntry<T>> @PublishedApi intern
         val entry = create(id, built)
         entry.requirements = built.requirements
         entry.warning = built.warning
+        entry.risk = built.risk
         entry.caution = built.caution
         entry.recommended = built.recommended
         entry.wip = built.wip
@@ -156,6 +157,12 @@ open class TypeBuilder(val id: String) {
 
     /** Shown in a popup the player has to accept before the setting is turned on or its key is bound. Null: no popup. */
     var warning: String? = null
+
+    /**
+     * The last line of the [warning] popup, for a setting that is risky for another reason than a ban. Null: "SBO does
+     * not guarantee that you won't get banned for using it."
+     */
+    var risk: String? = null
 
     /** Shown in orange with a warning icon below the description. For a setting that can do harm while it is on. */
     var caution: String? = null

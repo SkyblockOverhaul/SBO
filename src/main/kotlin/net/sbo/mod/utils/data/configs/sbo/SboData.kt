@@ -28,6 +28,9 @@ data class SboData(
     var achievementsView: AchievementsView? = null,
     /** Set after an achievements upload, cleared once the server took the account out of the global numbers. */
     var achievementsShared: Boolean = false,
+    // Achievements clipped or skipped by hand in the achievements window, over the kinds and rarity of Achievement Clips
+    var clipAchievements: MutableSet<Int> = mutableSetOf(),
+    var skipAchievementClips: MutableSet<Int> = mutableSetOf(),
     var sboKey: String = "", // legacy, moved to ~/.sbo
     var cloudSync: MutableMap<String, CloudSyncState> = mutableMapOf(), // account uuid -> state
     var cloudSyncUiScale: Float? = null, // null = the global size, see UiScale
