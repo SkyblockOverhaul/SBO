@@ -201,6 +201,10 @@ if (enableErrorprone) {
     tasks.withType(JavaCompile).configureEach {
         def errorprone = ErrorProneOptionsKt.getErrorprone(options)
         errorprone.enabled.set(true)
+        // Restoring classes from the build cache would report a clean scan without running javac.
+        if (providers.environmentVariable("GITHUB_ACTIONS").isPresent()) {
+            outputs.doNotCacheIf("CI collects Error Prone diagnostics from javac output") { true }
+        }
 
         // Mixins usually result in unused methods (injections) and variables (forced parameter list).
         errorprone.disable("UnusedMethod", "UnusedVariable")
