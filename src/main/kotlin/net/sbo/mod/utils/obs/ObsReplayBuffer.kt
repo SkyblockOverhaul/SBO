@@ -78,12 +78,7 @@ object ObsReplayBuffer {
     private class Started(val address: String, val atMillis: Long)
 
     fun init() {
-        Register.command("sbotestobsclip", "sboobstest") { test() }
-        Register.command("sboobspassword") { args ->
-            // Minecraft saved the command in command_history.txt already, so it is not used
-            if (args.isNotEmpty()) Chat.chat("§6[SBO] §cNot saved: type the password in the window. Commands stay in Minecraft's command history.")
-            mc.schedule(::askPassword)
-        }
+        Register.command("sbotestobsclip") { test() }
         Register.onTick(20) { followTracker() }
     }
 

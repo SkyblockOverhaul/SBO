@@ -272,8 +272,7 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sboresetarchfiendyear` | - | Reset the Archfiend Helmet year tracker |
 | `/sbosounds` | - | Open the custom sounds window |
 | `/sbotestmedalclip [drop\|all]` | `/sbomedaltest` | Test Medal clip saving |
-| `/sbotestobsclip` | `/sboobstest` | Test saving the OBS replay buffer |
-| `/sboobspassword` | - | Opens a window for the OBS WebSocket password |
+| `/sbotestobsclip` | - | Test saving the OBS replay buffer |
 | `/sbocloud` | - | Open Cloud Sync |
 | `/sbocustomizer` | - | Open the SBO Customizer |
 | `/sboinforeport` | - | Send your SBO settings and mods that break SBO features to the SBO team |

@@ -323,7 +323,7 @@ object Drops : Category("Drops") {
         button {
             title = "WebSocket Password"
             text = "Set"
-            description = "The password from Tools > WebSocket Server Settings > Show Connect Info in OBS. Saved on this PC only, out of the settings and the chat. Also /sboobspassword."
+            description = "The password from Tools > WebSocket Server Settings > Show Connect Info in OBS. Saved on this PC only, out of the settings and the chat."
             condition = { obsEnabled }
             onClick { mc.schedule { ObsReplayBuffer.askPassword() } }
         }
