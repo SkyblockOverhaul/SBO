@@ -377,9 +377,12 @@ private fun NodeBuilder.anyOfInput(def: ReqDef, saved: JsonElement?, save: (Stri
             }
         }
         if (picks.size > 1) {
-            segmented(value = if (all) "all" else "any", onChange = { mode -> store(picks, mode == "all") }, className = "pf-match") {
-                option("any", "Any of these")
-                option("all", "All of these")
+            div(className = "pf-match") {
+                span(className = "pf-match-label") { +"Match" }
+                segmented(value = if (all) "all" else "any", onChange = { mode -> store(picks, mode == "all") }) {
+                    option("any", "Any")
+                    option("all", "All")
+                }
             }
         }
         picks.forEach { (id, minimum) ->
