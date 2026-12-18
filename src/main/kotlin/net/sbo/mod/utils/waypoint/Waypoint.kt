@@ -8,7 +8,6 @@ import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.burrows.ChainTracker
-import net.sbo.mod.diana.burrows.OpenBurrowFaces
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Warps
 import net.sbo.mod.utils.Player
@@ -326,32 +325,34 @@ class Waypoint(
 
     fun isOlderThan(duration: Duration): Boolean = this.creationNs + duration.toNanos() < System.nanoTime()
 
-    private fun getOpenFaces(): List<List<Vec3>>? {
+    private fun getOpenFaces(geometry: RenderUtils3D.WaypointGeometryBatch): List<List<Vec3>>? {
         if (!Burrows.avoidDeadMobHitbox) return null
         if (type != "burrow" && type != "guess" && type != "arrow") return null
-        return OpenBurrowFaces.find(pos.toBlockPos())
+        return geometry.openFaces(pos)
     }
 
-    fun render(context: LevelRenderContext) {
+    internal fun render(context: LevelRenderContext, geometry: RenderUtils3D.WaypointGeometryBatch) {
         if (!this.formatted || this.hidden) return
 
-        updateVisualText()
+        val textOpacity = if (hasText && Burrows.waypointText) Burrows.waypointTextOpacity else 0
+        if (textOpacity > 0) updateVisualText()
 
         RenderUtils3D.renderWaypoint(
             context,
-            this.hasText && Burrows.waypointText,
+            geometry,
+            textOpacity > 0,
             this.textWidth,
             visualOrderText,
             this.secondaryTextWidth,
             secondaryVisualOrderText,
             this.pos,
             getColor(),
-            (Burrows.waypointTextOpacity / 100.0).toFloat(),
+            (textOpacity / 100.0).toFloat(),
             this.dynamicOpacity,
             this.line,
             Burrows.dianaLineWidth.toFloat(),
             if (type == "subGuess") false else Burrows.showBeaconBeam,
-            getOpenFaces()
+            getOpenFaces(geometry)
         )
     }
 }

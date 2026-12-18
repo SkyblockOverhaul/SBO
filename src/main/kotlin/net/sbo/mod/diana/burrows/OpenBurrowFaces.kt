@@ -10,7 +10,9 @@ import net.minecraft.world.phys.Vec3
 import net.minecraft.world.phys.shapes.CollisionContext
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.math.ConvexPolygons
+import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.math.ConvexPolygons.Point
+import kotlin.math.abs
 
 /**
  * Finds the parts of a burrow block a click can reach while a dying mob, which still takes clicks, is in the way.
@@ -24,7 +26,7 @@ object OpenBurrowFaces {
     /** How much of the way to the eye the parts are moved, so boxes drawn on the same block do not cover them. */
     private const val OFFSET = 0.003
 
-    /** What was found for a burrow block while a dying mob is around, see [find]. */
+    /** What was found for a burrow block while a dying mob is around, see [View.find]. */
     private class Found {
         var tick = 0
         var eye: Vec3? = null
@@ -37,43 +39,63 @@ object OpenBurrowFaces {
 
     private val found = mutableMapOf<BlockPos, Found>()
 
-    /**
-     * The open parts of the burrow's faces.
-     * @param pos The burrow block.
-     * @return The parts, each one the corners of a convex shape, or null if no dying mob hides any of the block.
-     */
-    fun find(pos: BlockPos): List<List<Vec3>>? {
-        val player = mc.player ?: return null
-        val level = mc.level ?: return null
-        val eye = player.getEyePosition(mc.deltaTracker.getGameTimeDeltaPartialTick(true))
-        val block = AABB(pos)
-        val reach = player.blockInteractionRange()
-        if (block.distanceToSqr(eye) > reach * reach) return null
+    /** Reuse the same interpolated eye and reach for every waypoint in one render pass. */
+    class View {
+        private val player = mc.player
+        private val eye = player?.getEyePosition(mc.deltaTracker.getGameTimeDeltaPartialTick(true))
+        private val reach = player?.blockInteractionRange() ?: 0.0
 
-        val between = block.minmax(AABB(eye, eye))
-        val mobs = level.getEntities(player, between.inflate(1.0)) {
-            it is LivingEntity && it.isDeadOrDying && it.isPickable
-        }.map { it.boundingBox.inflate(it.pickRadius.toDouble()) }
-        if (mobs.isEmpty()) return null
+        // Packets can change hitboxes between frames in the same tick. Cache only within this view.
+        private var dying: List<LivingEntity>? = null
 
-        // Not looked at for a tick: what was found is from an earlier mob
-        found.values.removeIf { player.tickCount - it.tick !in 0..1 }
-        val last = found.getOrPut(pos) { Found() }
-        last.tick = player.tickCount
-        if (last.eye == eye && last.mobs == mobs) return last.parts
+        fun find(target: SboVec): List<List<Vec3>>? {
+            val eye = eye ?: return null
+            // A waypoint may be anywhere inside its block. Only floor nearby ones.
+            val limit = reach + 1.0
+            if (abs(target.x - eye.x) > limit || abs(target.z - eye.z) > limit ||
+                abs(target.y - eye.y) > limit
+            ) return null
+            val player = player ?: return null
+            val level = mc.level ?: return null
+            val pos = target.toBlockPos()
+            val block = AABB(pos)
+            if (block.distanceToSqr(eye) > reach * reach) return null
 
-        last.eye = eye
-        last.mobs = mobs
-        last.parts = openParts(block, eye, mobs) {
-            if (last.area?.let { it.contains(between.minPosition) && it.contains(between.maxPosition) } != true) {
-                // The eye can move on this far before they are looked up again
-                val area = between.inflate(1.0)
-                last.area = area
-                last.blockers = findBlockers(pos, area, level)
+            // Every reachable block extends at most one block beyond reach, plus one for search padding.
+            val nearby = dying ?: level.getEntitiesOfClass(LivingEntity::class.java, AABB(eye, eye).inflate(reach + 2.0)) {
+                it !== player && it.isDeadOrDying && it.isPickable
+            }.also { dying = it }
+            if (nearby.isEmpty()) return null
+
+            val between = AABB(
+                minOf(block.minX, eye.x), minOf(block.minY, eye.y), minOf(block.minZ, eye.z),
+                maxOf(block.maxX, eye.x), maxOf(block.maxY, eye.y), maxOf(block.maxZ, eye.z)
+            )
+            val searchArea = between.inflate(1.0)
+            val mobs = nearby.mapNotNull {
+                val box = it.boundingBox
+                if (box.intersects(searchArea)) box.inflate(it.pickRadius.toDouble()) else null
             }
-            last.blockers
-        }?.map { part -> part.map { it.lerp(eye, OFFSET) } }
-        return last.parts
+            if (mobs.isEmpty()) return null
+
+            // Not looked at for a tick: what was found is from an earlier mob
+            found.values.removeIf { player.tickCount - it.tick !in 0..1 }
+            val last = found.getOrPut(pos) { Found() }
+            last.tick = player.tickCount
+            if (last.eye == eye && last.mobs == mobs) return last.parts
+
+            last.eye = eye
+            last.mobs = mobs
+            last.parts = openParts(block, eye, mobs) {
+                if (last.area?.let { it.contains(between.minPosition) && it.contains(between.maxPosition) } != true) {
+                    // The eye can move on this far before they are looked up again
+                    last.area = searchArea
+                    last.blockers = findBlockers(pos, searchArea, level)
+                }
+                last.blockers
+            }?.map { part -> part.map { it.lerp(eye, OFFSET) } }
+            return last.parts
+        }
     }
 
     /**
@@ -103,15 +125,22 @@ object OpenBurrowFaces {
         // A mob around the eye takes every click
         if (mobs.any { it.contains(eye) }) return emptyList()
 
-        val faces = Direction.entries.map { Face(block, it, eye) }.filter { it.distance > EPSILON }
-        val shadows = faces.map { face -> mobs.mapNotNull(face::shadow).filter { face.isHitBy(it) } }
+        val faces = Direction.entries.mapNotNull { direction ->
+            val axis = direction.axis
+            val distance = if (direction.axisDirection.step > 0) eye.get(axis) - block.max(axis) else block.min(axis) - eye.get(axis)
+            if (distance > EPSILON) Face(block, direction, eye, distance) else null
+        }
+        val shadows = faces.map { face -> mobs.mapNotNull { face.shadow(it)?.takeIf(face::isHitBy) } }
         if (shadows.all { it.isEmpty() }) return null
 
         val blockers = findBlockers()
         val open = mutableListOf<List<Vec3>>()
         faces.forEachIndexed { i, face ->
             var parts = listOf(face.square)
-            for (shadow in shadows[i]) parts = parts.flatMap { ConvexPolygons.subtract(it, shadow) }
+            for (shadow in shadows[i]) {
+                if (parts.isEmpty()) break
+                parts = parts.flatMap { ConvexPolygons.subtract(it, shadow) }
+            }
             for (blocker in blockers) {
                 if (parts.isEmpty()) break
                 val shadow = face.shadow(blocker) ?: continue
@@ -123,7 +152,7 @@ object OpenBurrowFaces {
     }
 
     /** One face of the block as a plane, with u x v pointing along its axis. */
-    private class Face(block: AABB, direction: Direction, eye: Vec3) {
+    private class Face(block: AABB, direction: Direction, eye: Vec3, private val distance: Double) {
         private val axis = direction.axis
         private val uAxis = Direction.Axis.entries[(axis.ordinal + 1) % 3]
         private val vAxis = Direction.Axis.entries[(axis.ordinal + 2) % 3]
@@ -132,8 +161,6 @@ object OpenBurrowFaces {
         private val eyeU = eye.get(uAxis)
         private val eyeV = eye.get(vAxis)
 
-        /** How far the eye is in front of the face. */
-        val distance = sign * (eye.get(axis) - plane)
         val square = listOf(
             Point(block.min(uAxis), block.min(vAxis)),
             Point(block.max(uAxis), block.min(vAxis)),
@@ -149,13 +176,25 @@ object OpenBurrowFaces {
             val high = minOf(maxOf(a, b), distance - EPSILON)
             if (high - low <= EPSILON) return null
 
+            // Every ray to this face stays inside the bounds of the eye and the square.
+            if (box.max(uAxis) < minOf(eyeU, square[0].u) || box.min(uAxis) > maxOf(eyeU, square[2].u) ||
+                box.max(vAxis) < minOf(eyeV, square[0].v) || box.min(vAxis) > maxOf(eyeV, square[2].v)
+            ) return null
+
             val corners = ArrayList<Point>(8)
-            for (height in doubleArrayOf(low, high)) {
+            fun addRectangle(height: Double) {
                 val scale = distance / (distance - height)
-                for (u in doubleArrayOf(box.min(uAxis), box.max(uAxis))) for (v in doubleArrayOf(box.min(vAxis), box.max(vAxis))) {
-                    corners.add(Point(eyeU + (u - eyeU) * scale, eyeV + (v - eyeV) * scale))
-                }
+                val u0 = eyeU + (box.min(uAxis) - eyeU) * scale
+                val u1 = eyeU + (box.max(uAxis) - eyeU) * scale
+                val v0 = eyeV + (box.min(vAxis) - eyeV) * scale
+                val v1 = eyeV + (box.max(vAxis) - eyeV) * scale
+                corners.add(Point(u0, v0))
+                corners.add(Point(u0, v1))
+                corners.add(Point(u1, v0))
+                corners.add(Point(u1, v1))
             }
+            addRectangle(low)
+            addRectangle(high)
             return ConvexPolygons.hull(corners)
         }
 

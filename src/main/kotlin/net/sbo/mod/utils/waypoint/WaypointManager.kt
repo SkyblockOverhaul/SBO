@@ -694,9 +694,11 @@ object WaypointManager {
      * @param context The world render context.
      */
     fun renderAllWaypoints(context: LevelRenderContext) {
+        val geometry = RenderUtils3D.WaypointGeometryBatch(context)
         if (!World.isInHub() || !DianaState.hasSpade) {
-            getWaypointsOfType("world").forEach { waypoint -> waypoint.render(context) }
-            getWaypointsOfType("debug").forEach { waypoint -> waypoint.render(context) }
+            getWaypointsOfType("world").forEach { waypoint -> waypoint.render(context, geometry) }
+            getWaypointsOfType("debug").forEach { waypoint -> waypoint.render(context, geometry) }
+            geometry.flush()
             return
         }
 
@@ -704,17 +706,18 @@ object WaypointManager {
 
         val showSubGuesses = Burrows.showArrowSubGuesses
         this.forEachWaypoint { waypoint ->
-            if (showSubGuesses || waypoint.type != "subGuess") waypoint.render(context)
+            if (showSubGuesses || waypoint.type != "subGuess") waypoint.render(context, geometry)
             false
         }
 
-        if (showSubGuesses) renderSubGuessLines(context)
-        renderGuessChainLines(context)
+        if (showSubGuesses) renderSubGuessLines(geometry)
+        renderGuessChainLines(geometry)
+        geometry.flush()
     }
 
-    private fun renderSubGuessLines(context: LevelRenderContext) {
+    private fun renderSubGuessLines(geometry: RenderUtils3D.WaypointGeometryBatch) {
         preparedSubGuessLines.forEach { line ->
-            RenderUtils3D.drawLine(context, line.start, line.end, line.color, line.width)
+            RenderUtils3D.drawLine(geometry, line.start, line.end, line.color, line.width)
         }
     }
 
@@ -814,9 +817,9 @@ object WaypointManager {
         return chain
     }
 
-    private fun renderGuessChainLines(context: LevelRenderContext) {
+    private fun renderGuessChainLines(geometry: RenderUtils3D.WaypointGeometryBatch) {
         preparedGuessChainLines.forEach { line ->
-            RenderUtils3D.drawLine(context, line.start, line.end, line.color, line.width)
+            RenderUtils3D.drawLine(geometry, line.start, line.end, line.color, line.width)
         }
     }
 
