@@ -421,12 +421,16 @@ tasks.named("processResources", ProcessResources) {
             fabric_loader_constraint: project.property("fabricloader.constraint"),
             fabric_api_version: versionedProperty("fabricapi.version"),
             fabric_api_constraint: versionedProperty("fabricapi.version.constraint", "fabricapi.version"),
+            fabric_language_kotlin_version: project.property("fabriclanguagekotlin.version"),
             fabric_language_kotlin_constraint: project.property("fabriclanguagekotlin.constraint"),
             java_version_major: Integer.parseInt(versionedProperty("java.version")),
             hm_api_version: versionedProperty("hmapi.version"),
             render_chest_version: versionedProperty("renderchest.version"),
             weaveui_version: project.property("weaveui.version"),
-            modmenu_version: versionedProperty("modmenu.version")
+            modmenu_version: versionedProperty("modmenu.version"),
+            noammaddons_version: project.property("noammaddons.version"),
+            sodium_extra_version: project.property("sodiumextra.version"),
+            skysoft_version: project.property("skysoft.version")
     ])
 
     def expandProperties = [mc_version: mcVersion] + inputs.properties
