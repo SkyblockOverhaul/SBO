@@ -3,7 +3,9 @@ package net.sbo.mod.diana
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.gui.Font
+import net.minecraft.locale.Language
 import net.minecraft.network.chat.Component
+import net.minecraft.util.FormattedCharSequence
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.EntityAttachment
 import net.minecraft.world.entity.LivingEntity
@@ -28,8 +30,11 @@ import net.sbo.mod.utils.events.impl.entity.EntityLoadEvent
 import net.sbo.mod.utils.events.impl.entity.EntityUnloadEvent
 import net.sbo.mod.utils.events.impl.game.StartAttackingEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
+import net.sbo.mod.utils.render.FontMetrics
 import net.sbo.mod.utils.render.RenderUtils3D
 import net.sbo.mod.utils.math.NumberUtil.formatNumber
+import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.events.TickScheduler.sleep
@@ -43,7 +48,7 @@ private val ATTACK_WINDOW_NS = TimeUnit.MILLISECONDS.toNanos(900L)
  * enough damage for loot share (1% of the mob's max HP), aqua after that. Mobs you spawned yourself are skipped.
  *
  * Damage is counted from the damage splash armor stands that appear right after you hit the mob, like Skysoft does.
- * Only melee hits count, each one is matched to the first splash after it.
+ * Each melee attempt can consume only the first eligible critical splash after it.
  *
  * The label follows the real mob entity at its interpolated render position instead of the name armor stand,
  * so it does not lag behind when the mob moves. Only its height comes from the name stand, smoothed over time.
@@ -63,7 +68,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     private const val LABEL_GAP = 0.03
     // Where vanilla puts a name tag on top of an entity, used until the name stand is found
     private const val DEFAULT_NAME_TAG_HEIGHT = 0.5
-    private val RESPAWN_WINDOW_NS = TimeUnit.SECONDS.toNanos(3L)
+    internal val RESPAWN_WINDOW_NS = TimeUnit.SECONDS.toNanos(3L)
     private const val RESPAWN_MAX_DISTANCE_SQ = 8.0 * 8.0
     private const val MAX_RECENT_DIAGNOSTIC_TARGETS = 10
 
@@ -77,7 +82,26 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         ;
 
         val overlayText = format + text
-        val label: Component = Component.literal(text).withStyle { it.withColor(color).withStrikethrough(strikethrough) }
+        private val label: Component = Component.literal(text).withStyle { it.withColor(color).withStrikethrough(strikethrough) }
+        private var labelLanguage: Language? = null
+        private var labelFont: Font? = null
+        private var labelFontGeneration = -1
+        private var visualOrderText = FormattedCharSequence.EMPTY
+        private var labelWidth = 0
+
+        fun drawLabel(context: LevelRenderContext, pos: Vec3) {
+            val language = Language.getInstance()
+            val font = mc.font
+            val generation = FontMetrics.generation
+            if (language !== labelLanguage || font !== labelFont || generation != labelFontGeneration) {
+                visualOrderText = label.visualOrderText
+                labelWidth = font.width(visualOrderText)
+                labelLanguage = language
+                labelFont = font
+                labelFontGeneration = generation
+            }
+            RenderUtils3D.drawLabel(context, pos, visualOrderText, labelWidth, displayMode = Font.DisplayMode.NORMAL)
+        }
     }
 
     internal fun statusFor(ownership: RareMobOwnership?, damageMet: Boolean, debug: Boolean): LootshareStatus? = when {
@@ -91,7 +115,8 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             private set
         var deathConfirmed = false
             private set
-        private var reportConsumed = false
+        var reportConsumed = false
+            private set
         private val hits = ArrayDeque<Long>()
 
         val pendingHitCount: Int get() = hits.size
@@ -125,7 +150,36 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         }
     }
 
-    private class TargetDiagnostics {
+    internal class TargetDiagnostics {
+        private class Hit(val number: Int, val time: Long, var matched: Boolean = false)
+        private val hits = ArrayDeque<Hit>()
+        private val candidates = linkedMapOf<Long, String>()
+
+        fun recordHit(now: Long) {
+            if (hits.size == 32) hits.removeFirst()
+            hits.addLast(Hit(++meleeHits, now))
+        }
+
+        fun watching(now: Long) = hits.lastOrNull()?.let { now - it.time in 0..ATTACK_WINDOW_NS } == true
+
+        fun observe(loaded: Long, id: Int, name: String?, distanceSq: Double, removed: Boolean, result: String?) {
+            val pending = hits.firstOrNull { !it.matched && loaded - it.time in 0..ATTACK_WINDOW_NS }
+            val hit = pending ?: hits.lastOrNull { loaded - it.time in 0..ATTACK_WINDOW_NS } ?: return
+            if (result == "MATCHED") hit.matched = true
+            val reason = result ?: when {
+                distanceSq > SPLASH_MAX_DISTANCE_SQ -> "TOO_FAR"
+                pending == null -> "NO_PENDING_HIT"
+                else -> "UNMATCHED"
+            }
+            val delay = TimeUnit.NANOSECONDS.toMillis(loaded - hit.time)
+            val distance = String.format(Locale.ROOT, "%.2f", Math.sqrt(distanceSq))
+            val label = name?.take(80) ?: "<unnamed>"
+            candidates[loaded] = "Hit #${hit.number} +${delay}ms stand=#$id ${distance}m '$label' $reason removed=$removed"
+            if (candidates.size > 32) candidates.remove(candidates.keys.first())
+        }
+
+        fun trace() = candidates.values.joinToString("") { "\n  $it" }
+
         var meleeHits = 0
         var matchedSplashes = 0
         var previousBodyId: Int? = null
@@ -133,7 +187,6 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         var lastClick = ""
         var callbacksNearby = 0
         var lastCallback = ""
-        var lastSplashCandidate: String? = null
     }
 
     private class Target(val mob: LivingEntity, val type: RareMob) {
@@ -184,21 +237,28 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     // Targets whose entity just went away, in case the server replaces the mob with a new entity right after spawning
     private val removedTargets = mutableListOf<Target>()
     private fun trackedTargets() = targets.values.asSequence() + removedTargets.asSequence()
-    private var diagnosticsEnabled = false
+
+    internal fun awaitingDamage(stand: UUID): Boolean = trackedTargets().any {
+        it.nameStand?.uuid == stand && !it.damage.reportConsumed
+    }
+
+    // Separate from pendingSplashes so observing a consumed hit cannot create a match.
+    private var observedStands: MutableMap<ArmorStand, Long>? = null
+    private val diagnosticsEnabled get() = observedStands != null
     private val recentDiagnostics = ArrayDeque<String>()
 
     fun init() {
         Register.command("sbodebuglootshare", argName = "off", completions = { if (it.isEmpty()) listOf("off") else emptyList() }) { args ->
             when {
                 args.singleOrNull()?.equals("off", ignoreCase = true) == true -> {
-                    diagnosticsEnabled = false
+                    observedStands = null
                     trackedTargets().forEach { it.diagnostics = null }
                     recentDiagnostics.clear()
                     Chat.chat("§6[SBO] §eLootshare diagnostics disabled.")
                 }
                 args.isNotEmpty() -> Chat.chat("§6[SBO] §eUsage: /sbodebuglootshare [off]")
                 !diagnosticsEnabled -> {
-                    diagnosticsEnabled = true
+                    observedStands = mutableMapOf()
                     trackedTargets().forEach { it.diagnostics = TargetDiagnostics() }
                     Chat.chat("§6[SBO] §eLootshare diagnostics enabled. Reproduce the issue, then run /sbodebuglootshare again.")
                 }
@@ -222,6 +282,11 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             }
 
             checkPendingSplashes(now)
+            observedStands?.entries?.removeIf { (stand, loaded) ->
+                val expired = now - loaded > NAME_CHECK_TIMEOUT_NS || !stand.isValidEntityInHub()
+                observeSplash(stand, loaded, expired)
+                expired || stand !in pendingSplashes && stand.customName != null
+            }
             targets.values.forEach { it.announceLootshare() }
             for (target in trackedTargets()) {
                 val total = target.damage.takeDeathTotal(now) ?: continue
@@ -243,6 +308,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         pendingMobs.clear()
         pendingHits.clear()
         pendingSplashes.clear()
+        observedStands?.clear()
         removedTargets.clear()
     }
 
@@ -308,6 +374,11 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             if (trackedTargets().any { it.damage.hasHitFor(now) } || pendingHits.values.any { now - it.last() <= ATTACK_WINDOW_NS }) {
                 pendingSplashes[entity] = now
             }
+            observedStands?.let { stands ->
+                if (entity in pendingSplashes || trackedTargets().any { it.diagnostics?.watching(now) == true }) {
+                    stands[entity] = now
+                }
+            }
             return
         }
         if (entity !is LivingEntity) return
@@ -322,8 +393,9 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         pendingMobs.remove(event.entity)
         pendingHits.remove(event.entity)
         val stand = event.entity as? ArmorStand ?: return
-        val loaded = pendingSplashes.remove(stand) ?: return
-        if (System.nanoTime() - loaded <= NAME_CHECK_TIMEOUT_NS) matchDamageSplash(stand, loaded)
+        val loaded = pendingSplashes.remove(stand)
+        if (loaded != null && System.nanoTime() - loaded <= NAME_CHECK_TIMEOUT_NS) matchDamageSplash(stand, loaded)
+        observedStands?.remove(stand)?.let { observeSplash(stand, it, true) }
     }
 
     // Keep what vanilla aimed at separately from what Fabric reported, even if the attack hit a different entity.
@@ -373,7 +445,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             trackMob(mob, namedType ?: RareMob.SPHINX, now).also { it.nameStand = stand }
         }
         if (target.shouldRecordDamage) {
-            target.diagnostics?.let { it.meleeHits++ }
+            target.diagnostics?.recordHit(now)
             target.damage.recordHit(now)
         }
     }
@@ -394,7 +466,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         targets[mob.id] = target
         val hits = pendingHits.remove(mob)
         if (target.shouldRecordDamage) {
-            if (hits != null) target.diagnostics?.let { it.meleeHits += hits.size }
+            if (hits != null) target.diagnostics?.let { hits.forEach(it::recordHit) }
             hits?.forEach(target.damage::recordHit)
         }
         return target
@@ -405,8 +477,8 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         return "${type.display} body=${mob.debugHitName()}, own=$own, ownership=$ownership, stand=${nameStand?.id}, damage=${damage.total}, maxHealth=$maxHealth, damageMet=$damageMet, " +
             "meleeHits=${stats.meleeHits}, matchedSplashes=${stats.matchedSplashes}, pendingHits=${damage.pendingHitCount}, " +
             "previousBody=${stats.previousBodyId}, nearbyClicks=${stats.clicksNearby}(last=${stats.lastClick}), " +
-            "nearbyCallbacks=${stats.callbacksNearby}(last=${stats.lastCallback}), lastSplashCandidate=${stats.lastSplashCandidate}, " +
-            "announced=$announced, share=${type in RareMobs.ShareMobs}, receive=${type in RareMobs.ReceiveMobs}, shown=${isShown()}, message=${RareMobs.lootshareMessage}"
+            "nearbyCallbacks=${stats.callbacksNearby}(last=${stats.lastCallback}), " +
+            "announced=$announced, share=${type in RareMobs.ShareMobs}, receive=${type in RareMobs.ReceiveMobs}, shown=${isShown()}, message=${RareMobs.lootshareMessage}${stats.trace()}"
     }
 
     private fun rememberDiagnostics(target: Target) {
@@ -540,21 +612,50 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         }
     }
 
+    private fun hasCriticalMarker(name: String) = name.startsWith('✧') || name.startsWith('✯')
+
+    internal fun criticalSplashDamage(name: String): Double? {
+        if (!hasCriticalMarker(name)) return null
+        val match = damageSplashRegex.matchEntire(name.replace(",", "")) ?: return null
+        return parseNumber(match.groupValues[1])
+    }
+
     private fun matchDamageSplash(stand: ArmorStand, loadNanos: Long): Boolean {
         val name = stand.customName?.string?.removeFormatting() ?: return false
-        if (diagnosticsEnabled) {
-            trackedTargets().firstOrNull {
-                it.type == RareMob.SPHINX && it.damage.hasHitFor(loadNanos) && stand.distanceToSqr(it.mob) <= SPLASH_MAX_DISTANCE_SQ
-            }?.diagnostics?.lastSplashCandidate = name
-        }
-        val match = damageSplashRegex.matchEntire(name.replace(",", "")) ?: return false
-        val damage = parseNumber(match.groupValues[1]) ?: return false
+        val damage = criticalSplashDamage(name) ?: return false
         val target = trackedTargets()
             .filter { it.damage.hasHitFor(loadNanos) && stand.distanceToSqr(it.mob) <= SPLASH_MAX_DISTANCE_SQ }
             .minByOrNull { stand.distanceToSqr(it.mob) } ?: return false
         if (!target.damage.matchSplash(loadNanos, damage)) return false
-        target.diagnostics?.let { it.matchedSplashes++ }
+        target.diagnostics?.let {
+            it.matchedSplashes++
+            observedStands?.remove(stand)
+            observeSplash(stand, loadNanos, false, target)
+        }
         return true
+    }
+
+    private fun observeSplash(stand: ArmorStand, loaded: Long, finished: Boolean, winner: Target? = null) {
+        val name = stand.customName?.string?.removeFormatting()
+        if (name == null && !finished) return
+        val match = name?.let { damageSplashRegex.matchEntire(it.replace(",", "")) }
+        val rejection = when {
+            name == null -> "NO_NAME"
+            match == null -> "FORMAT"
+            parseNumber(match.groupValues[1]) == null -> "INVALID_NUMBER"
+            !hasCriticalMarker(name) -> "NON_CRITICAL"
+            else -> null
+        }
+        for (target in trackedTargets()) {
+            val distance = stand.distanceToSqr(target.mob)
+            if (distance > 100.0 && target !== winner) continue
+            val result = when {
+                target === winner -> "MATCHED"
+                winner != null -> "OTHER_TARGET=#${winner.mob.id}"
+                else -> rejection
+            }
+            target.diagnostics?.observe(loaded, stand.id, name, distance, target.removedNanos != 0L, result)
+        }
     }
 
     private fun parseNumber(raw: String): Double? {
@@ -576,12 +677,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
             if (target.mob.isInvisible || DianaMobBodies.skipVisuals(target.mob)) return@forEach
             val status = target.lootshareStatus ?: return@forEach
             val pos = target.mob.getPosition(partialTick)
-            RenderUtils3D.drawLabel(
-                context,
-                Vec3(pos.x, pos.y + target.labelHeight + LABEL_GAP, pos.z),
-                status.label,
-                displayMode = Font.DisplayMode.NORMAL,
-            )
+            status.drawLabel(context, Vec3(pos.x, pos.y + target.labelHeight + LABEL_GAP, pos.z))
         }
     }
 }
