@@ -9,6 +9,7 @@ import net.minecraft.world.phys.Vec3
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockState
 import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.RareMobHighlight
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.DianaMobDetect.RareMobScanStatus
@@ -695,6 +696,7 @@ object WaypointManager {
      */
     fun renderAllWaypoints(context: LevelRenderContext) {
         val geometry = RenderUtils3D.WaypointGeometryBatch(context)
+        RareMobHighlight.drawBoxes(context)
         if (!World.isInHub() || !DianaState.hasSpade) {
             getWaypointsOfType("world").forEach { waypoint -> waypoint.render(context, geometry) }
             getWaypointsOfType("debug").forEach { waypoint -> waypoint.render(context, geometry) }

@@ -2,6 +2,7 @@ package net.sbo.mod.diana
 
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet
+import net.minecraft.client.player.RemotePlayer
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand
@@ -67,6 +68,8 @@ object DianaMobDetect {
         var name: String,
     ) {
         var suppressSpawnAlert = false
+        var hpLine: OverlayTextLine? = null
+        var lootshareLine: OverlayTextLine? = null
     }
     internal class RareMobShare(val pos: SboVec, val partySession: Long?) {
         private var confirmed = false
@@ -118,6 +121,10 @@ object DianaMobDetect {
 
     private val mobHpOverlay: Overlay = Overlay(name = "mythosMobHp", x = 10f, y = 10f, exampleView = OverlayExamples.mythosMobHpExample).setCondition { RareMobs.mythosMobHp }
     private val noShurikenOverlay: Overlay = Overlay(name = "noShuriken", x = 10f, y = 10f, scale = 3f, exampleView = OverlayExamples.dianaStarlessMobExample).setCondition { RareMobs.noShurikenOverlay }
+    private val nextMobLines = ArrayList<OverlayTextLine>()
+    private val noShurikenLines = listOf(OverlayTextLine("§c§lNO SHURIKEN!"))
+    private var showingNoShuriken = false
+
 
     private val kingHitsRegex = """(?:§[0-9a-fk-or])*.*?(\d+)\s+Hits.*""".toRegex()
 
@@ -137,7 +144,7 @@ object DianaMobDetect {
         return kingHitsRegex.find(name)
     }
 
-    private fun isKingHitPhase(name: String) =
+    internal fun isKingHitPhase(name: String) =
         findKingHits(name) != null
 
     private class HealthCache(private val name: String) {
@@ -237,13 +244,18 @@ object DianaMobDetect {
 
         return "Entity with type ${javaClass.simpleName} " +
             "with name ${name.string} " +
-            "id=$id, " +
+            "id=$id, tickCount=$tickCount, " +
             "uuidVersion=${uuid.version()}, " +
             "dead=$dead, " +
             "isAlive=$isAlive, " +
             "isInvisible=$isInvisible" +
             "$health$passengers$rider " +
-            "at x=$x,y=$y,z=$z"
+            "at x=$x,y=$y,z=$z" + if (this is RemotePlayer && DianaMobBodies.isDianaPlayer(this)) {
+                " old=($xo,$yo,$zo) yaw=$yRot pitch=$xRot head=$yHeadRot hurtTime=$hurtTime deathTime=$deathTime" +
+                    " vehicle=${vehicle?.id} passengers=${this.passengers.map { it.id }} " + DianaMobBodies.debug(this)
+            } else if (this is ArmorStand && BleedCounter.matches(customName?.string)) {
+                " " + DianaMobBodies.debugBleeds(this)
+            } else ""
     }
 
     fun init() {
@@ -297,6 +309,7 @@ object DianaMobDetect {
             val inHub = World.isInHub()
 
             if (player == null || world == null || !inHub) {
+                DianaMobBodies.clear()
                 unconfirmed.clear()
                 tracked.clear()
                 pendingOwnSpawns.clear()
@@ -307,6 +320,7 @@ object DianaMobDetect {
                 warned.clear()
                 mobHpOverlay.clearLines()
                 noShurikenOverlay.clearLines()
+                showingNoShuriken = false
                 return@onTick
             }
 
@@ -326,6 +340,7 @@ object DianaMobDetect {
                 }
 
                 val name = entity.customName?.formattedString()
+                if (name != null && "Bleeds" in name) DianaMobBodies.observeBleeds(entity)
                 if (inHub && name != null && (hasMythoMobTypeChar(name) || isKingHitPhase(name))) {
                     tracked[id] = TrackedMob(entity, spawnTime, data.loadPos, now, name)
                     unconfirmedIterator.remove()
@@ -337,10 +352,10 @@ object DianaMobDetect {
             }
 
             matchOwnSpawns(now)
-            val overlayLines = mutableListOf<OverlayTextLine>()
 
             var closestStarlessMob: ArmorStand? = null
             var closestDistanceSq = Double.MAX_VALUE
+            DianaMobBodies.begin(world)
             val trackedIterator = tracked.int2ObjectEntrySet().fastIterator()
 
             while (trackedIterator.hasNext()) {
@@ -375,12 +390,18 @@ object DianaMobDetect {
                 }
 
                 mob.name = name
+                if (id !in defeated) DianaMobBodies.observe(armorStand, name, kingHitsMatch != null)
                 val health = HealthCache(name)
 
-                checkDianaMob(armorStand, name, id, hasMythoType, kingHitsMatch, health)?.let { line ->
-                    overlayLines.add(line)
-                    LootshareDisplay.overlayStatus(armorStand)?.let {
-                        overlayLines.add(OverlayTextLine(it, centered = true))
+                checkDianaMob(armorStand, name, id, hasMythoType, kingHitsMatch, health)?.let { text ->
+                    val line = mob.hpLine ?: OverlayTextLine(text, centered = true).also { mob.hpLine = it }
+                    line.text = text
+                    nextMobLines.add(line)
+                    LootshareDisplay.overlayStatus(armorStand)?.let { status ->
+                        val statusLine = mob.lootshareLine
+                            ?: OverlayTextLine(status, centered = true).also { mob.lootshareLine = it }
+                        statusLine.text = status
+                        nextMobLines.add(statusLine)
                     }
                 }
 
@@ -397,20 +418,22 @@ object DianaMobDetect {
                 closestDistanceSq = result.second
             }
 
-            mobHpOverlay.setLines(overlayLines)
+            DianaMobBodies.finish()
+            mobHpOverlay.setLinesIfChanged(nextMobLines)
+            nextMobLines.clear()
 
-            if (closestStarlessMob != null) {
-                noShurikenOverlay.setLines(listOf(
-                    OverlayTextLine("§c§lNO SHURIKEN!"),
-                ))
-            } else {
-                noShurikenOverlay.clearLines()
+            val showNoShuriken = closestStarlessMob != null
+            if (showNoShuriken != showingNoShuriken) {
+                showingNoShuriken = showNoShuriken
+                if (showNoShuriken) noShurikenOverlay.setLines(noShurikenLines)
+                else noShurikenOverlay.clearLines()
             }
         }
     }
 
     @SboEvent
     fun onWorldChange(event: WorldChangeEvent) {
+        DianaMobBodies.clear()
         pendingOwnSpawns.clear()
         ownStandUuids.clear()
         unresolvedOwnStandUuids.clear()
@@ -490,6 +513,7 @@ object DianaMobDetect {
 
     @SboEvent
     fun onEntityLoad(event: EntityLoadEvent) {
+        DianaMobBodies.load(event.entity)
         val entity = event.entity as? ArmorStand ?: return
         val id = entity.id
 
@@ -507,6 +531,7 @@ object DianaMobDetect {
 
     @SboEvent
     fun onEntityUnload(event: EntityUnloadEvent) {
+        DianaMobBodies.unload(event.entity)
         val stand = event.entity as? ArmorStand ?: return
         val id = stand.id
         val trackedStand = tracked.remove(id)
@@ -538,11 +563,11 @@ object DianaMobDetect {
         hasMythoType: Boolean,
         kingHitsMatch: MatchResult?,
         health: HealthCache
-    ): OverlayTextLine? {
+    ): String? {
         if (name.isEmpty()) return null
 
         kingHitsMatch?.groupValues?.getOrNull(1)?.toIntOrNull()?.let {
-            return OverlayTextLine("§6King Minos §7- §5$it Hits", centered = true)
+            return "§6King Minos §7- §5$it Hits"
         }
 
         if (!hasMythoType) return null
@@ -555,7 +580,7 @@ object DianaMobDetect {
             if (parsedHealth <= 0.0) emitDeath(entity, name)
         }
 
-        return OverlayTextLine(name, centered = true)
+        return name
     }
 
     private fun checkStarlessMob(

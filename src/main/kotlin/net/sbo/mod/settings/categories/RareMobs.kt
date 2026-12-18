@@ -109,6 +109,26 @@ object RareMobs : Category("Rare Mobs") {
         this.description = literal("Highlights rare mobs (King, Manti, Sphinx, Inq) with a glowing effect.")
     }
 
+    var filterDianaGhosts by boolean(false) {
+        this.name = literal("Filter Glitched Diana Mobs")
+        this.since = "0.8.1"
+        this.description = literal("Skip highlights and Lootshare labels on suspected leftover player models. Uses matched Diana nametags. Turn off to restore normal matching.")
+    }
+
+    var hideDianaGhosts by boolean(false) {
+        this.name = literal("Hide Glitched Diana Mobs")
+        this.since = "0.8.1"
+        this.description = literal("Hide stationary Diana player models missing their nametag for 5 seconds, lingering Harpy corpses and orphaned Bleeds counters. May hide real mobs. Turn off to show them immediately.")
+    }
+
+    var simpleMobHighlight by boolean(false) {
+        this.name = literal("Simple Highlight")
+        this.preview = { RareMobGlowPreview() }
+        this.since = "0.8.1"
+        this.description = literal("Draw a box around highlighted rare mobs and the hittable Siamese Lynx instead of using vanilla glow.")
+        dependsAny(::HighlightRareMobs, ::highlightLynx)
+    }
+
     var MinosInquisitorGlowColor by color(
         Color(1.0f, 0.35f, 0.75f).rgb
     ) {
@@ -333,7 +353,7 @@ object RareMobs : Category("Rare Mobs") {
         this.wip = true
     }
 
-    var noShurikenOverlay by boolean(true) {
+    var noShurikenOverlay by boolean(false) {
         this.name = literal("Shuriken Overlay")
         this.description = literal("Shows an overlay when the RareMob has no shuriken applied, /sboguis to move it.")
     }

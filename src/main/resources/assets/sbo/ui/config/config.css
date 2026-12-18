@@ -475,6 +475,8 @@ body {
 .sp-title-sub { font-size: 7px; }
 /* Highlight Rare Mobs, Siamese Lynx and Fade Players: entity models standing on the ground */
 .sp-glow-model { position: absolute; left: 48px; top: 8px; width: 54px; height: 82px; }
+.sp-glow-box { position: absolute; left: 59px; top: 6px; width: 32px; height: 84px; }
+.sp-lynx-box { position: absolute; left: 54px; top: 28px; width: 42px; height: 62px; }
 .sp-lynx-model { position: absolute; left: 35px; top: 30px; width: 80px; height: 60px; }
 .sp-fade-near, .sp-fade-mob, .sp-fade-far { position: absolute; top: 14px; width: 44px; height: 72px; }
 .sp-fade-near { left: 18px; }

@@ -295,7 +295,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     /** Lootshare status line shown under the mythos mob overlay line of [nameStand], null when that mob has no label. */
     fun overlayStatus(nameStand: ArmorStand): String? {
         if (!isShown()) return null
-        return targets.values.firstOrNull { it.nameStand === nameStand }?.lootshareStatus?.overlayText
+        return targets.values.firstOrNull { it.nameStand === nameStand && !DianaMobBodies.skipVisuals(it.mob) }?.lootshareStatus?.overlayText
     }
 
     @SboEvent
@@ -476,17 +476,19 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
     private fun Target.updateNameStand() {
         if (damage.deathConfirmed) return
+        // A tracked body with no match is a cached miss. Never let the legacy proximity
+        // search claim another body's stand in that case. Keep the old path for other entities.
+        val body = DianaMobBodies.filteredBody(mob)
         val cached = nameStand
-        val cachedHealth = cached?.takeIf { it.isValidEntityInHub() }?.let { healthOn(it, type) }
-        val stand = if (cached != null && cachedHealth != null) {
-            maxHealth = cachedHealth
-            cached
-        } else {
-            nameStand = findNameStand()
-            val found = nameStand ?: return
-            maxHealth = healthOn(found, type)
-            found
+        val cachedHealth = if (body == null && cached != null && cached.isValidEntityInHub()) healthOn(cached, type) else null
+        val stand = when {
+            body != null -> body.stand?.takeIf { it.isValidEntityInHub() }
+            cachedHealth != null -> cached
+            else -> findNameStand()
         }
+        nameStand = stand
+        if (stand == null) return
+        maxHealth = cachedHealth ?: healthOn(stand, type) ?: return
 
         // Smooth the height so the trailing stand can't make the label jitter, the position itself comes from the mob
         val nameTag = stand.attachments.get(EntityAttachment.NAME_TAG, 0, stand.yRot)
@@ -571,7 +573,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         val partialTick = mc.deltaTracker.getGameTimeDeltaPartialTick(true)
 
         targets.values.forEach { target ->
-            if (target.mob.isInvisible) return@forEach
+            if (target.mob.isInvisible || DianaMobBodies.skipVisuals(target.mob)) return@forEach
             val status = target.lootshareStatus ?: return@forEach
             val pos = target.mob.getPosition(partialTick)
             RenderUtils3D.drawLabel(
