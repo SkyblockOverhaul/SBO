@@ -307,8 +307,8 @@ open class Config(val file: String) : Category(file) {
             it.force(true)
         }
         // The last good file, loaded when config.jsonc can't be read
-        if (!skipBackup && !Files.notExists(path)) {
-            if (!preserveIfBroken(path)) Files.copy(path, backup, StandardCopyOption.REPLACE_EXISTING)
+        if (!skipBackup && !Files.notExists(path) && !preserveIfBroken(path)) {
+            Files.copy(path, backup, StandardCopyOption.REPLACE_EXISTING)
         }
         Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         skipBackup = false

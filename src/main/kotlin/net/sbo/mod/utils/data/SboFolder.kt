@@ -405,7 +405,7 @@ object SboFolder {
         } catch (_: RuntimeException) {
             false
         }
-        val newest = accounts.map { it.resolve(CONFIG) }.filter(::regularFileExists).filter(::valid)
+        val newest = accounts.asSequence().map { it.resolve(CONFIG) }.filter(::regularFileExists).filter(::valid)
             .maxByOrNull { Files.getLastModifiedTime(it) }
         val exists = regularFileExists(shared)
         val healthy = exists && newest != null && valid(shared)

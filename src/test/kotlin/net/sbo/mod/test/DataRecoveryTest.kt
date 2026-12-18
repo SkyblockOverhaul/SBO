@@ -221,7 +221,7 @@ class DataRecoveryTest {
         val original = """{/* comment */ "enabled":true,"unfinished":"""
         file.writeText(original)
         val config = object : Config("test") {
-            var enabled by boolean(false)
+            val enabled by boolean(false)
         }
         config.load(root)
         assertTrue(config.enabled)
