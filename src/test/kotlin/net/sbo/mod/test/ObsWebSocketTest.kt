@@ -8,7 +8,6 @@ import net.sbo.mod.utils.obs.sameReplayBufferRun
 import java.net.http.WebSocket
 import java.nio.ByteBuffer
 import java.util.concurrent.CompletableFuture
-import java.util.concurrent.CompletionStage
 import java.util.concurrent.LinkedBlockingQueue
 import java.io.File
 import java.nio.file.Files
@@ -135,11 +134,11 @@ class ObsWebSocketTest {
             override fun sendPing(message: ByteBuffer): CompletableFuture<WebSocket> = CompletableFuture.completedFuture(this)
             override fun sendPong(message: ByteBuffer): CompletableFuture<WebSocket> = CompletableFuture.completedFuture(this)
             override fun sendClose(statusCode: Int, reason: String): CompletableFuture<WebSocket> = CompletableFuture.completedFuture(this)
-            override fun request(n: Long) {}
+            override fun request(n: Long) = Unit
             override fun getSubprotocol(): String = ""
             override fun isOutputClosed(): Boolean = false
             override fun isInputClosed(): Boolean = false
-            override fun abort() {}
+            override fun abort() = Unit
         }
         return ObsWebSocket.Session(socket, queue)
     }

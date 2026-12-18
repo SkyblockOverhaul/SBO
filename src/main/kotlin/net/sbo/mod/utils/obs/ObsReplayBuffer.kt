@@ -20,6 +20,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.obs.ObsWebSocket.ObsException
 import net.sbo.mod.utils.obs.ObsWebSocket.Reason
+import net.sbo.mod.utils.time.TimeUtil
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDateTime
@@ -28,10 +29,12 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 private val CLIP_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm-ss")
+private val COLOR_CODE = Regex("§.")
+private val NOT_IN_FILE_NAMES = Regex("""[\\/:*?"<>|\p{Cntrl}]""")
 
 /** The file name of a clip of [what] without the extension: no color codes or characters a file name can't have. */
 internal fun clipName(what: String, time: LocalDateTime): String {
-    val clean = what.replace(Regex("§."), "").replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "").trim().ifEmpty { "Clip" }
+    val clean = what.replace(COLOR_CODE, "").replace(NOT_IN_FILE_NAMES, "").trim().ifEmpty { "Clip" }
     return "$clean ${CLIP_TIME.format(time)}"
 }
 
@@ -233,7 +236,7 @@ object ObsReplayBuffer {
     }
 
     private fun followTracker() {
-        val now = System.currentTimeMillis()
+        val now = TimeUtil.currentTimeMillis()
         val running = SboTimerManager.timerMayor.isRunning()
         if (running) lastTrackerRunAt = now
         val follow = Drops.obsEnabled && Drops.obsFollowTracker
@@ -256,7 +259,7 @@ object ObsReplayBuffer {
         startFailureShown = !started
         if (started) return
         following = false
-        retryStartAt = System.currentTimeMillis() + START_RETRY_MS
+        retryStartAt = TimeUtil.currentTimeMillis() + START_RETRY_MS
     }
 
     @SboEvent
@@ -279,7 +282,7 @@ object ObsReplayBuffer {
                 stoppedAt(address)
                 val started = session.request("StartReplayBuffer")
                 when {
-                    started.ok -> startedBySbo = Started(address, System.currentTimeMillis())
+                    started.ok -> startedBySbo = Started(address, TimeUtil.currentTimeMillis())
                     started.code == ObsWebSocket.OUTPUT_RUNNING -> {}
                     quiet -> SBO.logger.warn("OBS could not start the replay buffer: ${started.code} ${started.comment}")
                     else -> failed("start", started, false)
@@ -307,7 +310,7 @@ object ObsReplayBuffer {
         try {
             ObsWebSocket.session(address, store[PASSWORD_KEY]) { session ->
                 val runningFor = runningForMillis(session)
-                if (runningFor == null || !sameReplayBufferRun(runningFor, System.currentTimeMillis() - started.atMillis)) {
+                if (runningFor == null || !sameReplayBufferRun(runningFor, TimeUtil.currentTimeMillis() - started.atMillis)) {
                     return@session SBO.logger.info("OBS replay buffer was stopped or restarted since SBO started it, left it running")
                 }
                 val stopped = session.request("StopReplayBuffer")

@@ -330,12 +330,15 @@ object Drops : Category("Drops") {
         this.since = "0.8.1"
         dependsAny(::medalAchievementClips, ::obsAchievementClips)
         this.description = literal(
-            "What to clip when an achievement unlocks. The camera in /sboachievements changes single ones.\n\n" +
-                "- Back-to-Back: every b2b and b2b2b, also of mobs\n" +
-                "- Firsts: your first of each rare drop and rare mob\n" +
-                "- Rare drops: the rarest single drops, some secret\n" +
-                "- Big hauls: Chimera VIII, Got 'Em All and other counts\n" +
-                "- Everything else: milestones, bestiary, leaderboards, coins"
+            """
+            What to clip when an achievement unlocks. The camera in /sboachievements changes single ones.
+
+            - Back-to-Back: every b2b and b2b2b, also of mobs
+            - Firsts: your first of each rare drop and rare mob
+            - Rare drops: the rarest single drops, some secret
+            - Big hauls: Chimera VIII, Got 'Em All and other counts
+            - Everything else: milestones, bestiary, leaderboards, coins
+            """.trimIndent()
         )
     }
 

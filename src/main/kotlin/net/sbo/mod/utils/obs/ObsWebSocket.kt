@@ -35,7 +35,7 @@ internal object ObsWebSocket {
 
     private val client: HttpClient by lazy { HttpClient.newBuilder().connectTimeout(TIMEOUT).build() }
 
-    class ObsException(val reason: Reason, detail: String? = null) : Exception(detail ?: reason.name)
+    class ObsException(val reason: Reason, detail: String? = null, cause: Throwable? = null) : Exception(detail ?: reason.name, cause)
 
     enum class Reason { BAD_ADDRESS, NOT_REACHABLE, NEEDS_PASSWORD, WRONG_PASSWORD, TIMEOUT }
 
@@ -53,20 +53,7 @@ internal object ObsWebSocket {
 
     fun <T> session(address: String, password: String?, events: Int = 0, block: (Session) -> T): T {
         val messages = LinkedBlockingQueue<Any>()
-        // Like localhost:4455 or http://...: URI.create and buildAsync throw for these, or fail the future
-        val connecting = try {
-            client.newWebSocketBuilder().connectTimeout(TIMEOUT).buildAsync(URI.create(address), Listener(messages))
-        } catch (e: IllegalArgumentException) {
-            throw ObsException(Reason.BAD_ADDRESS, e.message)
-        }
-        val socket = try {
-            connecting.get(TIMEOUT.toMillis() + 500, TimeUnit.MILLISECONDS)
-        } catch (e: Exception) {
-            // A connection that only opens after the wait would stay open
-            connecting.thenAccept { it.abort() }
-            val reason = if ((e as? ExecutionException)?.cause is IllegalArgumentException) Reason.BAD_ADDRESS else Reason.NOT_REACHABLE
-            throw ObsException(reason, e.message)
-        }
+        val socket = connect(address, messages)
         try {
             val hello = next(messages, 0)
             val auth = hello.getAsJsonObject("authentication")
@@ -86,6 +73,26 @@ internal object ObsWebSocket {
         }
     }
 
+    /**
+     * Opens the connection to [address]. Addresses like localhost:4455 or http://... make URI.create and buildAsync
+     * throw or fail the future, they are a [Reason.BAD_ADDRESS]. A connection that only opens after the wait is aborted
+     * so it does not stay open.
+     */
+    private fun connect(address: String, messages: LinkedBlockingQueue<Any>): WebSocket {
+        val connecting = try {
+            client.newWebSocketBuilder().connectTimeout(TIMEOUT).buildAsync(URI.create(address), Listener(messages))
+        } catch (e: IllegalArgumentException) {
+            throw ObsException(Reason.BAD_ADDRESS, e.message, e)
+        }
+        return try {
+            connecting.get(TIMEOUT.toMillis() + 500, TimeUnit.MILLISECONDS)
+        } catch (e: Exception) {
+            connecting.thenAccept { it.abort() }
+            val reason = if ((e as? ExecutionException)?.cause is IllegalArgumentException) Reason.BAD_ADDRESS else Reason.NOT_REACHABLE
+            throw ObsException(reason, e.message, e)
+        }
+    }
+
     class Session internal constructor(private val socket: WebSocket, private val messages: LinkedBlockingQueue<Any>) {
         private var nextId = 0
         private val events = ArrayDeque<JsonObject>()
@@ -96,9 +103,10 @@ internal object ObsWebSocket {
         }
 
         fun event(type: String, waitMs: Long): JsonObject? {
-            val until = System.currentTimeMillis() + waitMs
+            val until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitMs)
             while (true) {
-                val event = events.removeFirstOrNull() ?: poll(messages, 5, until - System.currentTimeMillis()) ?: return null
+                val left = TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime())
+                val event = events.removeFirstOrNull() ?: poll(messages, 5, left) ?: return null
                 if (event.get("eventType")?.asString == type) return event.getAsJsonObject("eventData") ?: JsonObject()
             }
         }
@@ -108,9 +116,9 @@ internal object ObsWebSocket {
         poll(messages, op, TIMEOUT.toMillis(), events) ?: throw ObsException(Reason.TIMEOUT)
 
     private fun poll(messages: LinkedBlockingQueue<Any>, op: Int, waitMs: Long, events: ArrayDeque<JsonObject>? = null): JsonObject? {
-        val until = System.currentTimeMillis() + waitMs
+        val until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(waitMs)
         while (true) {
-            val left = until - System.currentTimeMillis()
+            val left = TimeUnit.NANOSECONDS.toMillis(until - System.nanoTime())
             when (val message = if (left > 0) messages.poll(left, TimeUnit.MILLISECONDS) else messages.poll()) {
                 null -> return null
                 is Int -> throw ObsException(if (message == CLOSE_AUTHENTICATION_FAILED) Reason.WRONG_PASSWORD else Reason.NOT_REACHABLE, "closed with $message")

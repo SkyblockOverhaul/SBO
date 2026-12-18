@@ -89,7 +89,7 @@ object AchievementsGui {
         }
 
         // The camera only shows while Medal or OBS clips achievements
-        val clipping = (Drops.medalEnabled && Drops.medalAchievementClips) || (Drops.obsEnabled && Drops.obsAchievementClips)
+        val clipping = Drops.medalEnabled && Drops.medalAchievementClips || Drops.obsEnabled && Drops.obsAchievementClips
         val onClip: (() -> Unit)? = if (clipping) forceUpdate else null
         val status = if (view.status == "clipped" && !clipping) "all" else view.status
 
