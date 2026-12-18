@@ -24,6 +24,12 @@ object Debug : Category("Debug") {
         this.description = literal("Log chunk installation timings and detailed Arrow Guess failures, including coordinates and particle samples. Enable only while troubleshooting.")
     }
 
+    var startedChainDiagnostics by boolean(false) {
+        this.name = literal("Started Chain Diagnostics")
+        this.since = "0.8.1"
+        this.description = literal("Include dig coordinates and candidate chains in the log when the started chain count would exceed seven.")
+    }
+
     var showInternalStateWaypoints by boolean(false) {
         this.name = literal("Show Internal State Waypoints")
         this.description = literal("Show debug waypoints for burrows and arrow guesses that do not have a regular waypoint. §cDo not enable unless you are fine with debug waypoints. §rDefault disabled.")
