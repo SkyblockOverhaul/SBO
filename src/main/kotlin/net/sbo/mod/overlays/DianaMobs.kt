@@ -207,9 +207,9 @@ object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLo
         val entries = shown.mapNotNull { mob ->
             val short = mob.short ?: return@mapNotNull null
             val kills = mob.kills(mobs)
-            val lsKills = mob.lsKills?.invoke(mobs)?.takeIf { it > 0 && !Trackers.hideLsStats }
+            val lsKills = mob.lsKills?.invoke(mobs)
             if (kills + (lsKills ?: 0) <= 0 && Trackers.hideUnobtainedItems) return@mapNotNull null
-            val ls = lsKills?.let { "+${NumberUtil.formatNumber(it, withCommas = true)}" }.orEmpty()
+            val ls = lsKills?.takeIf { it > 0 && !Trackers.hideLsStats }?.let { "+${NumberUtil.formatNumber(it, withCommas = true)}" }.orEmpty()
             Entry(short, mob.color, NumberUtil.formatNumber(kills, withCommas = true) + ls)
         }.toMutableList()
         // The common mobs in one entry
