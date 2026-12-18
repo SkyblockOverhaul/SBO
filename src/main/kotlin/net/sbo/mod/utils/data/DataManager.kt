@@ -165,6 +165,49 @@ object DataManager {
 
     // === GENERIC OPERATIONS ===
 
+    // Local, short-lived data, outside the registry used by backups and cloud sync.
+    internal fun <T : Any> readDianaChains(account: String, fileName: String, type: Class<T>): T? =
+        DATA_SAVER_EXECUTOR.submit<T?> {
+            val file = FabricLoader.getInstance().configDir.resolve(account).resolve(fileName).toFile()
+            if (!file.isFile) return@submit null
+            try {
+                file.bufferedReader().use { gson.fromJson(it, type) }
+            } catch (e: Exception) {
+                SBO.logger.warn("Could not read the saved Diana chains", e)
+                null
+            }
+        }.get()
+
+    internal fun writeDianaChains(account: String, fileName: String, snapshot: Any): Future<Boolean> =
+        DATA_SAVER_EXECUTOR.submit<Boolean> {
+            try {
+                    val folder = FabricLoader.getInstance().configDir.resolve(account).resolve(snapshot.network.directory).toFile()
+                    if (!File(folder, fileName.substringAfterLast('/')).exists()) pendingChainFiles(folder) { lastWritten.remove(it.path) }
+                }
+                write(account, snapshot, fileName, allowDirectWrite = false)
+            } catch (e: Exception) {
+                SBO.logger.warn("Could not save the active Diana chains", e)
+                false
+            }
+        }
+
+    // Queued behind the profile write on the same single-thread executor. Never discard
+    // recovery data if the destination could not be committed.
+    internal fun removePendingChains(account: String, path: String, committed: Future<Boolean>) {
+        DATA_SAVER_EXECUTOR.execute {
+            if (runCatching { committed.get() }.getOrDefault(false)) {
+                val file = FabricLoader.getInstance().configDir.resolve(account).resolve(path).toFile()
+                if (file.delete()) lastWritten.remove(file.path)
+            }
+        }
+    }
+
+    internal fun pendingChains(account: String, directory: String): List<String> =
+        DATA_SAVER_EXECUTOR.submit<List<String>> {
+            val folder = FabricLoader.getInstance().configDir.resolve(account).resolve(directory).toFile()
+            pendingChainFiles(folder) { lastWritten.remove(it.path) }.map { "$directory/${it.name}" }
+        }.get()
+
     fun <T : Any> load(modName: String, fileName: String, clazz: Class<T>, defaultSupplier: () -> T): T {
         val modConfigDir = File(FabricLoader.getInstance().configDir.toFile(), modName)
         modConfigDir.mkdirs()
@@ -192,16 +235,16 @@ object DataManager {
         }
     }
 
-    private fun <T> write(modName: String, data: T, fileName: String) {
+    private fun <T> write(modName: String, data: T, fileName: String, allowDirectWrite: Boolean = true): Boolean {
         val modConfigDir = File(FabricLoader.getInstance().configDir.toFile(), modName)
         val dataFile = File(modConfigDir, fileName)
         dataFile.parentFile.mkdirs()
         val tree = fileTree(data as Any, fileName)
         val content = tree.toString()
-        if (lastWritten[dataFile.path] == content && dataFile.exists()) return
-        if (writeJsonAtomically(dataFile, tree)) {
-            lastWritten[dataFile.path] = content
-        }
+        if (lastWritten[dataFile.path] == content && dataFile.exists()) return true
+        if (!writeJsonAtomically(dataFile, tree, allowDirectWrite)) return false
+        lastWritten[dataFile.path] = content
+        return true
     }
 
     /** What a data object looks like in its file: the Diana files also hold the other SkyBlock profiles, see ProfileData. */
@@ -1023,7 +1066,7 @@ object DataManager {
      * Includes retry logic to handle transient Windows lock errors (AV, indexing, etc.)
      */
     /** @return false when the file could not be written at all */
-    private fun writeJsonAtomically(file: File, data: Any): Boolean {
+    private fun writeJsonAtomically(file: File, data: Any, allowDirectWrite: Boolean = true): Boolean {
         // write() records its content after this returns, any other write leaves the file unknown
         lastWritten.remove(file.path)
         val parentDirectory = file.parentFile
@@ -1073,6 +1116,11 @@ object DataManager {
         }
 
         // Give up after retries: try direct write as last resort (not atomic, but better than nothing)
+        if (!allowDirectWrite) {
+            SBO.logger.warn("[sbo] Could not replace ${file.name}, leaving the previous snapshot in place")
+            Files.deleteIfExists(tempFile)
+            return false
+        }
         SBO.logger.warn("[sbo] Atomic move failed, attempting direct write for ${file.name}")
         try {
             BufferedWriter(FileWriter(file)).use { writer ->
@@ -1239,5 +1287,17 @@ object DataManager {
         save(::dianaTrackerTotalData)
         save(::dianaTrackerSessionData)
         save(::dianaTrackerMayorData)
+    }
+}
+
+private val recoveryFileName = Regex("[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\\.json")
+
+internal fun pendingChainFiles(folder: File, onDelete: (File) -> Unit = {}): List<File> {
+    val cutoff = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(30)
+    return folder.listFiles().orEmpty().filter { file ->
+        if (!file.isFile || !recoveryFileName.matches(file.name)) return@filter false
+        if (file.lastModified() >= cutoff) return@filter true
+        if (file.delete()) onDelete(file)
+        false
     }
 }
