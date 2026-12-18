@@ -755,7 +755,7 @@ object DianaMobDetect {
 
         val playerPos = SboPlayer.getLastPosition()
         val now = System.nanoTime()
-        val digPos = if (fromCocoon) null else DianaEvents.takeRecentSpadeClick(now)
+        val digPos = if (fromCocoon) null else DianaEvents.takeRareSpawnDigPosition(now)
         val spawn = OwnSpawn(mobType, digPos ?: playerPos, now, fromCocoon)
         latestRareSpawn = spawn
         pendingOwnSpawns.add(spawn)

@@ -313,7 +313,7 @@ object BurrowDetector {
 
     @SboEvent
     fun onBurrowDug(event: BurrowDugEvent) {
-        ChainTracker.onBurrowDug(event.currentBurrow, event.maxBurrow, DianaEvents.lastBlockClicked)
+        ChainTracker.onBurrowDug(event.currentBurrow, event.maxBurrow, DianaEvents.confirmedDigBlock(System.nanoTime()))
         when {
             event.currentBurrow == 1 -> chainStart()
 

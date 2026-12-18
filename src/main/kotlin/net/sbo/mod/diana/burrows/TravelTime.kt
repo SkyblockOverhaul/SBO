@@ -189,17 +189,20 @@ object TravelTime {
 
     @SboEvent
     fun onBurrowDug(event: BurrowDugEvent) {
-        val dug = DianaEvents.lastBlockClicked ?: return
-        tripFrom?.let { learn(it, dug) }
+        val now = System.nanoTime()
+        val dug = DianaEvents.confirmedDigBlock(now)
+        if (dug != null) tripFrom?.let { learn(it, dug) }
         // After the last burrow of a chain the spade is used to find the next one, that isn't a trip
-        tripFrom = dug.takeIf { event.currentBurrow < event.maxBurrow && World.isInHub() }
-        tripStartNanos = System.nanoTime()
+        tripFrom = dug?.takeIf { event.currentBurrow < event.maxBurrow && World.isInHub() }
+        tripStartNanos = now
         ticks = 0
         landedOn = null
     }
 
     @SboEvent
-    fun onWorldChange(event: WorldChangeEvent) {
+    fun onWorldChange(event: WorldChangeEvent) = cancelTrip()
+
+    internal fun cancelTrip() {
         tripFrom = null
     }
 
