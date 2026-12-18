@@ -5,10 +5,14 @@ import net.minecraft.world.scores.PlayerScoreEntry
 import net.minecraft.world.scores.PlayerTeam
 import net.sbo.mod.SBO
 import net.sbo.mod.utils.events.Register
+import net.sbo.mod.utils.events.annotations.SboEvent
+import net.sbo.mod.utils.events.impl.game.DisconnectEvent
+import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import java.lang.String.CASE_INSENSITIVE_ORDER
 
 object ScoreBoard {
+    private const val UNKNOWN_TITLE = "Unknown Scoreboard"
     private val COMPARATOR: Comparator<PlayerScoreEntry> = Comparator.comparing { obj: PlayerScoreEntry -> obj.value() }
         .reversed()
         .thenComparing({ obj: PlayerScoreEntry -> obj.owner() }, CASE_INSENSITIVE_ORDER)
@@ -17,7 +21,7 @@ object ScoreBoard {
     private var titleDirty = true
 
     private var lastLines: List<String> = emptyList()
-    private var lastTitle: String = "Unknown Scoreboard" // dummy
+    private var lastTitle: String = UNKNOWN_TITLE
 
     init {
         // Packet bursts only set dirty flags; rebuild each cache at most once per 4 ticks.
@@ -44,6 +48,18 @@ object ScoreBoard {
     fun markDirty() {
         markLinesDirty()
         markTitleDirty()
+    }
+
+    @SboEvent
+    fun onWorldChange(event: WorldChangeEvent) = reset()
+
+    @SboEvent
+    fun onDisconnect(event: DisconnectEvent) = reset()
+
+    private fun reset() {
+        lastLines = emptyList()
+        lastTitle = UNKNOWN_TITLE
+        markDirty()
     }
 
     /**
@@ -76,7 +92,7 @@ object ScoreBoard {
     fun getTitle(): String = lastTitle
 
     private fun fetchTitle(): String {
-        val scoreboard = SBO.mc.level?.scoreboard ?: return "Unknown Scoreboard"
+        val scoreboard = SBO.mc.level?.scoreboard ?: return UNKNOWN_TITLE
         val objective = scoreboard.getDisplayObjective(DisplaySlot.SIDEBAR) ?: return "No Objective"
 
         return objective.displayName.string
