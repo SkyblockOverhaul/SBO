@@ -120,6 +120,7 @@ object DianaState {
             name.contains("Sphinx") -> {
                 RareMobKillTime.onMobDeath("Sphinx", nearby)
                 removeNearbyRareMobWaypointAt(pos)
+                if (lsOverride) onLootShare() // makes the gotLootShareRecently condition below always pass
                 if (gotLootShareRecently() && !hasTrackedSphinx) {
                     hasTrackedSphinx = true
                     notifyUserOfLs("Sphinx")
