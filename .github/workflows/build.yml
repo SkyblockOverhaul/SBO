@@ -14,6 +14,19 @@ jobs:
   # One job per MC version, each on its own runner, so the jars are ready sooner
   build:
     needs: targets
+    # Each target index needs a manifest and four chunks here and in the merge step.
+    # Empty outputs from other matrix runners leave these values intact.
+    outputs:
+      report_0: ${{ steps.reports.outputs.report_0 }}
+      report_0_0: ${{ steps.reports.outputs.report_0_0 }}
+      report_0_1: ${{ steps.reports.outputs.report_0_1 }}
+      report_0_2: ${{ steps.reports.outputs.report_0_2 }}
+      report_0_3: ${{ steps.reports.outputs.report_0_3 }}
+      report_1: ${{ steps.reports.outputs.report_1 }}
+      report_1_0: ${{ steps.reports.outputs.report_1_0 }}
+      report_1_1: ${{ steps.reports.outputs.report_1_1 }}
+      report_1_2: ${{ steps.reports.outputs.report_1_2 }}
+      report_1_3: ${{ steps.reports.outputs.report_1_3 }}
     strategy:
       fail-fast: false
       matrix:
@@ -51,14 +64,6 @@ jobs:
           ./gradlew ":${{ matrix.version }}:build" --scan -PenableErrorprone=true -PenableTests=true "${args[@]}" 2>&1 |
             python3 -u .github/scripts/collect-error-prone.py \
               "versions/${{ matrix.version }}/build/reports/error-prone" "$RUNNER_TEMP/${{ matrix.version }}.sarif"
-      - name: capture Error Prone diagnostics
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: error-prone-${{ matrix.version }}
-          path: ${{ runner.temp }}/${{ matrix.version }}.sarif
-          retention-days: 30
-          if-no-files-found: error
       # Only the one jar is in build/versions, so it is uploaded as-is instead of zipped.
       # The artifact is named after the jar (SBO-<version>+<mc>-fabric.jar).
       - name: capture build artifacts
@@ -67,6 +72,10 @@ jobs:
           path: build/versions/*.jar
           archive: false
           if-no-files-found: error
+      - name: capture Error Prone diagnostics
+        id: reports
+        if: ${{ !cancelled() }}
+        run: python3 .github/scripts/error-prone-outputs.py pack "${{ strategy.job-index }}" "${{ matrix.version }}"
 
   error-prone:
     needs: [targets, build]
@@ -80,15 +89,22 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: error-prone-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/reports
       - name: merge Error Prone SARIF reports
         env:
           EXPECTED_VERSIONS: ${{ needs.targets.outputs.versions }}
-        run: python3 .github/scripts/merge-sarif.py "$RUNNER_TEMP/reports" "$EXPECTED_VERSIONS"
+          REPORT_0: ${{ needs.build.outputs.report_0 }}
+          REPORT_0_0: ${{ needs.build.outputs.report_0_0 }}
+          REPORT_0_1: ${{ needs.build.outputs.report_0_1 }}
+          REPORT_0_2: ${{ needs.build.outputs.report_0_2 }}
+          REPORT_0_3: ${{ needs.build.outputs.report_0_3 }}
+          REPORT_1: ${{ needs.build.outputs.report_1 }}
+          REPORT_1_0: ${{ needs.build.outputs.report_1_0 }}
+          REPORT_1_1: ${{ needs.build.outputs.report_1_1 }}
+          REPORT_1_2: ${{ needs.build.outputs.report_1_2 }}
+          REPORT_1_3: ${{ needs.build.outputs.report_1_3 }}
+        run: |
+          python3 .github/scripts/error-prone-outputs.py unpack "$RUNNER_TEMP/reports"
+          python3 .github/scripts/merge-sarif.py "$RUNNER_TEMP/reports" "$EXPECTED_VERSIONS"
       - name: upload Error Prone SARIF
         uses: github/codeql-action/upload-sarif@v4
         with:
