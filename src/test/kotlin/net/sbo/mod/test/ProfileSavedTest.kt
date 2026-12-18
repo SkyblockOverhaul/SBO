@@ -1,16 +1,18 @@
 package net.sbo.mod.test
 
-import com.google.gson.JsonSyntaxException
 import kotlinx.serialization.builtins.serializer
 import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.diana.guide.ProfileWrites
 import net.sbo.mod.utils.data.LocalStore
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
@@ -75,9 +77,54 @@ class ProfileSavedTest {
     }
 
     @Test
-    fun `unreadable existing data is never replaced with a single profile`(@TempDir dir: Path) {
-        val file = Files.writeString(dir.resolve("pets.json"), "{")
-        assertThrows(JsonSyntaxException::class.java) { LocalStore(file).writeProfile("one:A", "1") }
-        assertEquals("{", Files.readString(file))
+    fun `a truncated snapshot preserves complete profiles and backs up before resuming saves`(@TempDir dir: Path) {
+        val broken = """{"other:B":"2","one:A":"truncated"""
+        val file = Files.writeString(dir.resolve("equipment.json"), broken)
+        val backup = dir.resolve("equipment.json.corrupted")
+        val store = LocalStore(file)
+        assertEquals(mapOf("other:B" to "2"), store.readSnapshot())
+        assertFalse(Files.exists(backup))
+        assertEquals(broken, Files.readString(file))
+
+        store.writeProfile("one:A", "1")
+        store.writeProfile("three:C", "3")
+        assertEquals(broken, Files.readString(backup))
+        assertFalse(Files.exists(dir.resolve("equipment.json.1.corrupted")))
+        assertEquals(mapOf("one:A" to "1", "other:B" to "2", "three:C" to "3"), LocalStore(file).readSnapshot())
+    }
+
+    @Test
+    fun `empty null and malformed files resume saving without replacing earlier backups`(@TempDir dir: Path) {
+        val file = dir.resolve("pets.json")
+        val store = LocalStore(file)
+        val damaged = listOf("{".toByteArray(), byteArrayOf(), "null".toByteArray(), byteArrayOf(-1))
+        damaged.forEachIndexed { index, bytes ->
+            Files.write(file, bytes)
+            assertTrue(store.readSnapshot().isEmpty())
+            store.writeProfile("one:A", index.toString())
+            assertEquals(mapOf("one:A" to index.toString()), store.readSnapshot())
+        }
+        damaged.forEachIndexed { index, bytes ->
+            val suffix = if (index == 0) "" else ".$index"
+            assertArrayEquals(bytes, Files.readAllBytes(dir.resolve("pets.json$suffix.corrupted")))
+        }
+    }
+
+    @Test
+    fun `a bad value does not discard healthy profiles on either side`(@TempDir dir: Path) {
+        val text = """{"a":"1","b":{"unexpected":true},"c":"3"}"""
+        val file = Files.writeString(dir.resolve("pets.json"), text)
+        val store = LocalStore(file)
+        store.writeProfile("b", "2")
+        assertEquals(mapOf("a" to "1", "b" to "2", "c" to "3"), store.readSnapshot())
+        assertEquals(text, Files.readString(dir.resolve("pets.json.corrupted")))
+    }
+
+    @Test
+    fun `a filesystem error is not treated as corrupt JSON`(@TempDir dir: Path) {
+        val file = Files.createDirectory(dir.resolve("pets.json"))
+        assertThrows(IOException::class.java) { LocalStore(file).writeProfile("one:A", "1") }
+        assertTrue(Files.isDirectory(file))
+        assertFalse(Files.exists(dir.resolve("pets.json.corrupted")))
     }
 }

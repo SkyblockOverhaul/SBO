@@ -1,10 +1,17 @@
 package net.sbo.mod.utils.data
 
 import com.google.gson.Gson
+import com.google.gson.JsonSyntaxException
 import com.google.gson.reflect.TypeToken
+import com.google.gson.stream.JsonToken
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.SBO
+import org.slf4j.LoggerFactory
+import java.io.IOException
+import java.io.StringReader
 import java.nio.channels.FileChannel
+import java.nio.charset.CharacterCodingException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.Path
@@ -50,10 +57,59 @@ class LocalStore internal constructor(private val file: Path) {
     }
 
     // Profile readers can read the old or new atomic snapshot without waiting for the writer.
-    internal fun readSnapshot(): Map<String, String> = try {
-        requireNotNull(gson.fromJson<Map<String, String>>(Files.readString(file), mapType))
-    } catch (_: NoSuchFileException) {
-        emptyMap()
+    internal fun readSnapshot(): Map<String, String> = readSnapshot(beforeRecovery = {})
+
+    private fun readSnapshot(beforeRecovery: () -> Unit): Map<String, String> {
+        val text = try {
+            Files.readString(file)
+        } catch (_: NoSuchFileException) {
+            return emptyMap()
+        } catch (_: CharacterCodingException) {
+            beforeRecovery()
+            return emptyMap()
+        }
+        val values = try {
+            gson.fromJson<Map<String, String>>(text, mapType)
+        } catch (_: JsonSyntaxException) {
+            null
+        }
+        if (values != null) return values
+        beforeRecovery()
+        return recoverProfiles(text)
+    }
+
+    // Keep complete string entries even if a later value is truncated or has the wrong shape.
+    private fun recoverProfiles(text: String): Map<String, String> {
+        val recovered = mutableMapOf<String, String>()
+        val reader = gson.newJsonReader(StringReader(text))
+        try {
+            if (reader.peek() != JsonToken.BEGIN_OBJECT) return emptyMap()
+            reader.beginObject()
+            while (reader.hasNext()) {
+                val key = reader.nextName()
+                if (reader.peek() == JsonToken.STRING) recovered[key] = reader.nextString()
+                else reader.skipValue()
+            }
+        } catch (_: IOException) {
+            // The reader is backed by a string. A syntax error or EOF ends the recoverable prefix.
+        }
+        return recovered
+    }
+
+    // Copy under the writer lock before replacing anything. A failed backup must abort the write.
+    private fun backupCorrupted() {
+        var index = 0
+        while (true) {
+            val suffix = if (index == 0) "" else ".$index"
+            val backup = file.resolveSibling("${file.fileName}$suffix.corrupted")
+            try {
+                Files.copy(file, backup)
+                LoggerFactory.getLogger("sbo").warn("[sbo] Preserved damaged profile data in $backup")
+                return
+            } catch (_: FileAlreadyExistsException) {
+                index++
+            }
+        }
     }
 
     // Coordinate profile updates across game instances. Lock a stable sibling since the data file is replaced.
@@ -62,7 +118,7 @@ class LocalStore internal constructor(private val file: Path) {
         val lock = file.resolveSibling("${file.fileName}.lock")
         FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
             channel.lock().use {
-                val values = readSnapshot().toMutableMap()
+                val values = readSnapshot(::backupCorrupted).toMutableMap()
                 values[key] = text
                 replace(values)
             }
