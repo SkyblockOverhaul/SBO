@@ -1,0 +1,90 @@
+import java.nio.file.Files
+
+pluginManagement {
+    includeBuild("build-logic")
+
+    def kotlinVersion = providers.gradleProperty("kotlin.version").get()
+    def detektVersion = providers.gradleProperty("detekt.version").get()
+    def preprocessorVersion = providers.gradleProperty("preprocessor.version").get()
+
+    plugins {
+        id("org.jetbrains.kotlin.jvm") version kotlinVersion
+        id("org.jetbrains.kotlin.plugin.serialization") version kotlinVersion
+        id("com.replaymod.preprocess-root") version preprocessorVersion
+        id("dev.detekt") version detektVersion
+    }
+
+    repositories {
+        gradlePluginPortal()
+
+        exclusiveContent {
+            forRepository {
+                maven { url = uri("https://maven.fabricmc.net") }
+            }
+
+            filter {
+                includeGroupByRegex(/net\.fabricmc(\..*)?/)
+            }
+        }
+
+        exclusiveContent {
+            forRepository {
+                maven { url = uri("https://jitpack.io") }
+            }
+
+            filter {
+                includeGroupByRegex(/com\.github\.replaymod(\..*)?/)
+            }
+        }
+    }
+
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "com.replaymod.preprocess-root") {
+                useModule("com.github.replaymod:preprocessor:$preprocessorVersion")
+            }
+        }
+    }
+}
+
+if (providers.gradleProperty("enableDetekt").map { "true".equalsIgnoreCase(it) }.getOrElse(false)) {
+    includeBuild("detekt-rules")
+}
+
+rootProject.name = "SBO"
+rootProject.buildFileName = "root.gradle"
+
+include("event-processor")
+include(":sbo-common")
+project(":sbo-common").projectDir = file("versions/common")
+
+["26.2-fabric", "26.3-fabric"].each { version ->
+    include(":$version")
+    def versionProject = project(":$version")
+    versionProject.projectDir = file("versions/$version")
+    // A clean checkout can lack a version directory when it has no version-specific files.
+    Files.createDirectories(versionProject.projectDir.toPath())
+    versionProject.buildFileName = "../../build.gradle"
+}
+
+// WeaveUI (web-style UI library) lives in its own repository. It normally comes from the SkyblockOverhaul Maven repo;
+// when a checkout is found it is built from source instead (composite build). Disable with -Pweaveui.local=false.
+// The checkout is ../SBO-WeaveUI next to this repo by default. Elsewhere set weaveui.dir, e.g. in ~/.gradle/gradle.properties.
+// IntelliJ sync skips the composite build: the IDE would read WeaveUI's shared source with the Minecraft version of
+// WeaveUI's mainProject, not SBO's. The sync uses the checkout's version from mavenLocal instead, one jar per Minecraft
+// version (run publishToMavenLocal in the checkout after API changes). Builds and runs still use the source directly.
+def weaveUiDir = file(providers.gradleProperty("weaveui.dir").orNull ?: "../SBO-WeaveUI")
+def weaveUiLocal = weaveUiDir.isDirectory() && providers.gradleProperty("weaveui.local").orNull != "false"
+def ideSync = providers.systemProperty("idea.sync.active").orNull == "true"
+if (weaveUiLocal && ideSync) {
+    def props = new Properties()
+    new File(weaveUiDir, "gradle.properties").withInputStream { props.load(it) }
+    gradle.ext.weaveUiMavenLocalVersion = props.getProperty("mod.version")
+} else if (weaveUiLocal) {
+    includeBuild(weaveUiDir) {
+        dependencySubstitution {
+            substitute(module("net.sbo:weaveui-26.2-fabric")).using(project(":26.2-fabric"))
+            substitute(module("net.sbo:weaveui-26.3-fabric")).using(project(":26.3-fabric"))
+        }
+    }
+}

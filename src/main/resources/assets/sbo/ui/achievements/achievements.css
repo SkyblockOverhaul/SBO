@@ -52,39 +52,39 @@ body {
     --tint: rgba(255, 255, 255, 0.06);
     --tint-strong: rgba(255, 255, 255, 0.08);
     --star: #f0b232;
-    /* GuiLib's own controls, menus, tooltips and toasts in the theme colors */
-    --guilib-text: var(--text);
-    --guilib-text-strong: var(--text-strong);
-    --guilib-text-secondary: var(--text-soft);
-    --guilib-text-muted: var(--subtle);
-    --guilib-text-subtle: var(--dim);
-    --guilib-accent: var(--accent);
-    --guilib-accent-soft: var(--accent-soft);
-    --guilib-on-accent: var(--accent-text);
-    --guilib-surface: var(--menu);
-    --guilib-surface-2: var(--input-bg);
-    --guilib-surface-3: var(--popup);
-    --guilib-highlight: var(--highlight);
-    --guilib-tint: var(--tint);
-    --guilib-tint-strong: var(--tint-strong);
-    --guilib-backdrop: var(--backdrop);
-    --guilib-border: var(--input-border);
-    --guilib-border-hover: var(--input-border-hover);
-    --guilib-border-strong: var(--dim);
-    --guilib-border-subtle: var(--border);
-    --guilib-focus: var(--text-strong);
-    --guilib-button: var(--control);
-    --guilib-button-hover: var(--control-hover);
-    --guilib-button-active: var(--control-active);
-    --guilib-button-border: var(--control-border);
-    --guilib-track: var(--disabled);
-    --guilib-track-border: var(--input-border-hover);
-    --guilib-success: var(--toast-success);
-    --guilib-warning: var(--toast-warning);
-    --guilib-danger: var(--toast-error);
-    --guilib-danger-text: var(--menu-danger);
-    --guilib-scrollbar-thumb: var(--scrollbar-thumb);
-    --guilib-scrollbar-track: var(--scrollbar-track);
+    /* WeaveUI's own controls, menus, tooltips and toasts in the theme colors */
+    --weaveui-text: var(--text);
+    --weaveui-text-strong: var(--text-strong);
+    --weaveui-text-secondary: var(--text-soft);
+    --weaveui-text-muted: var(--subtle);
+    --weaveui-text-subtle: var(--dim);
+    --weaveui-accent: var(--accent);
+    --weaveui-accent-soft: var(--accent-soft);
+    --weaveui-on-accent: var(--accent-text);
+    --weaveui-surface: var(--menu);
+    --weaveui-surface-2: var(--input-bg);
+    --weaveui-surface-3: var(--popup);
+    --weaveui-highlight: var(--highlight);
+    --weaveui-tint: var(--tint);
+    --weaveui-tint-strong: var(--tint-strong);
+    --weaveui-backdrop: var(--backdrop);
+    --weaveui-border: var(--input-border);
+    --weaveui-border-hover: var(--input-border-hover);
+    --weaveui-border-strong: var(--dim);
+    --weaveui-border-subtle: var(--border);
+    --weaveui-focus: var(--text-strong);
+    --weaveui-button: var(--control);
+    --weaveui-button-hover: var(--control-hover);
+    --weaveui-button-active: var(--control-active);
+    --weaveui-button-border: var(--control-border);
+    --weaveui-track: var(--disabled);
+    --weaveui-track-border: var(--input-border-hover);
+    --weaveui-success: var(--toast-success);
+    --weaveui-warning: var(--toast-warning);
+    --weaveui-danger: var(--toast-error);
+    --weaveui-danger-text: var(--menu-danger);
+    --weaveui-scrollbar-thumb: var(--scrollbar-thumb);
+    --weaveui-scrollbar-track: var(--scrollbar-track);
     color: var(--text);
 }
 
@@ -128,11 +128,11 @@ body {
 .ach-search { flex: 1 1 80px; min-width: 60px; }
 /* Search, selects and segmented controls all as tall as the search field */
 .ach-toolbar > * { height: 18px; }
-.ach-toolbar .guilib-segmented { align-items: stretch; padding: 1px; }
-.ach-toolbar .guilib-segment { display: flex; align-items: center; padding: 0 6px; }
+.ach-toolbar .weaveui-segmented { align-items: stretch; padding: 1px; }
+.ach-toolbar .weaveui-segment { display: flex; align-items: center; padding: 0 6px; }
 .ach-rarities { padding: 4px 8px 0 8px; gap: 2px; }
-.ach-rarities .guilib-chip { font-size: 7px; padding: 0 4px; }
-.ach-rarities .guilib-chip.selected { color: var(--rarity); background-color: var(--tint-strong); border-color: var(--rarity); }
+.ach-rarities .weaveui-chip { font-size: 7px; padding: 0 4px; }
+.ach-rarities .weaveui-chip.selected { color: var(--rarity); background-color: var(--tint-strong); border-color: var(--rarity); }
 
 .ach-list { flex-grow: 1; min-height: 0; padding: 4px 8px 8px 8px; margin-top: 2px; }
 .ach-empty { padding: 20px 10px; text-align: center; color: var(--muted); }
@@ -172,6 +172,9 @@ body {
 .ach-rarity { color: var(--rarity); font-size: 6px; font-weight: bold; margin-right: 2px; }
 .ach-tag { padding: 0 3px; border-radius: 2px; background-color: var(--panel-2); color: var(--text-soft); font-size: 6px; white-space: nowrap; }
 .ach-tag.ok { background-color: var(--ok-soft); color: var(--ok); }
+.ach-global { margin-left: auto; color: var(--text-soft); font-size: 6px; white-space: nowrap; }
+/* Keeps the line breaks of the global numbers tooltip */
+.weaveui-tooltip { white-space: pre-wrap; }
 
 /* Hypixel rarity colors, the dark ones a bit lighter so they stay readable on the dark cards */
 .ach-r-common { --rarity: var(--text-strong); }
@@ -184,18 +187,18 @@ body {
 .ach-r-celestial { --rarity: #9b5cff; }
 .ach-r-impossible { --rarity: #e04545; }
 
-/* GuiLib widgets that scroll on their own, same idle-hiding scrollbar as .guilib-autohide (as in partyfinder.css) */
-.guilib-select-menu {
+/* WeaveUI widgets that scroll on their own, same idle-hiding scrollbar as .weaveui-autohide (as in partyfinder.css) */
+.weaveui-select-menu {
     scrollbar-color: transparent transparent;
     transition: scrollbar-color 300ms ease 600ms;
 }
 
 /*noinspection CssInvalidPseudoSelector*/
-.guilib-select-menu:scrolling, .guilib-select-menu:hover {
+.weaveui-select-menu:scrolling, .weaveui-select-menu:hover {
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
     transition: scrollbar-color 120ms;
 }
-.guilib-segmented .guilib-segment.selected { color: var(--accent-text); }
+.weaveui-segmented .weaveui-segment.selected { color: var(--accent-text); }
 
 @media (max-width: 420px) {
     .ach-bar { display: none; }

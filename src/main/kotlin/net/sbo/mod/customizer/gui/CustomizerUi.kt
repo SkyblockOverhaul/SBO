@@ -4,11 +4,11 @@ import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.Style
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.fabric.text
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.fabric.text
 import net.sbo.mod.customizer.CustomizerEffects
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.customizer.CustomizerEffect

@@ -4,7 +4,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
 import net.minecraft.world.level.ChunkPos;
-import net.sbo.mod.utils.hubcache.FakeChunkManager;
+import net.sbo.mod.utils.hubcache.ChunkStorageExt;
 import net.sbo.mod.utils.hubcache.FakeLightQueueExt;
 import net.sbo.mod.utils.hubcache.HubChunkCache;
 import org.jspecify.annotations.NonNull;
@@ -56,7 +56,7 @@ final class HubClientPacketListenerMixin implements FakeLightQueueExt {
     @Inject(method = "handleForgetLevelChunk", at = @At("RETURN"))
     private final void sbo$keepFakeChunkInSodium(@NonNull final ClientboundForgetLevelChunkPacket packet, @NonNull final CallbackInfo ci) {
         if (!HubChunkCache.sodiumLoaded) return;
-        final var manager = HubChunkCache.managerFor(this.level.getChunkSource());
+        final var manager = ((ChunkStorageExt) this.level.getChunkSource()).sbo_getFakeChunkManager();
         if (manager == null) return;
         final var pos = packet.pos();
         manager.refreshSodium(pos.x(), pos.z());

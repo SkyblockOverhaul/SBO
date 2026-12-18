@@ -1,8 +1,9 @@
 package net.sbo.mod.overlays
 
+import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.*
 import net.minecraft.world.item.ItemStack
-import net.sbo.guilib.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.nextOption
 import net.sbo.mod.diana.tracker.Tracker
@@ -138,12 +139,18 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         LootItemData("ANTIQUE_REMEDIES", "Antique Remedies", DARK_GREEN),
         LootItemData("CRETAN_BULL_SHARD", "Cretan Bull Shard", DARK_GREEN),
         LootItemData("HARPY_SHARD", "Harpy Shard", DARK_GREEN),
+        LootItemData("MINOS_HUNTER_SHARD", "Minos Hunter Shard", DARK_GREEN),
         LootItemData("HILT_OF_REVELATIONS", "Hilt of Revelations", BLUE),
         LootItemData("ANCIENT_CLAW", "Ancient Claw", BLUE),
         LootItemData("ENCHANTED_ANCIENT_CLAW", "Enchanted Ancient Claw", BLUE),
         LootItemData("ENCHANTED_GOLD", "Enchanted Gold", BLUE),
         LootItemData("FAKE_SHURIKEN", "Shuriken", RED, negativeValue = true),
     )
+
+    private val ITEM_COLORS = LOOT_ITEMS.associate { it.id to it.color }
+
+    /** The color of the Diana drop [itemId], null for items that are none. */
+    internal fun itemColor(itemId: String): ChatFormatting? = ITEM_COLORS[itemId]
 
     fun init() {
         initOverlays()
@@ -333,26 +340,47 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     }
 
     /** The loot lines in the order picked in "Loot Sort", ties keep the default order. */
-    private fun lootLines(tracker: DianaTracker): List<LootLine> {
-        val lines = LOOT_ITEMS.flatMap { data ->
-            when {
-                !data.combined -> listOf(LootLine(data))
-                Trackers.combineLootLines -> listOf(LootLine(data, combined = true))
-                else -> listOf(LootLine(data), LootLine(data, ls = true))
+    private fun lootLines(tracker: DianaTracker, compact: Boolean = false): List<LootLine> {
+        val combine = Trackers.combineLootLines
+        val lines = buildList {
+            for (data in LOOT_ITEMS) {
+                if (compact && !showInCompactLoot(data, tracker)) continue
+                add(LootLine(data, combined = data.combined && combine))
+                if (!compact && data.combined && !combine) add(LootLine(data, ls = true))
             }
         }
         return when (Trackers.lootSort) {
             Trackers.LootSort.DEFAULT -> lines
-            Trackers.LootSort.PRICE_DESC -> lines.sortedByDescending { worth(it, tracker) }
-            Trackers.LootSort.PRICE_ASC -> lines.sortedBy { worth(it, tracker) }
-            Trackers.LootSort.AMOUNT_DESC -> lines.sortedByDescending { amount(it, tracker) }
-            Trackers.LootSort.AMOUNT_ASC -> lines.sortedBy { amount(it, tracker) }
+            Trackers.LootSort.PRICE_DESC -> sortLootLines(lines, descending = true) { worth(it, tracker) }
+            Trackers.LootSort.PRICE_ASC -> sortLootLines(lines) { worth(it, tracker) }
+            Trackers.LootSort.AMOUNT_DESC -> sortLootLines(lines, descending = true) { amount(it, tracker) }
+            Trackers.LootSort.AMOUNT_ASC -> sortLootLines(lines) { amount(it, tracker) }
             // The lootshare line stays below its item
             Trackers.LootSort.CUSTOM -> {
                 val order = customOrder(ORDER, ITEM_IDS)
-                lines.sortedBy { order.indexOf(it.data.id) }
+                sortLootLines(lines) { order.indexOf(it.data.id) }
             }
         }
+    }
+
+    private fun <K : Comparable<K>> sortLootLines(
+        lines: List<LootLine>,
+        descending: Boolean = false,
+        key: (LootLine) -> K
+    ): List<LootLine> {
+        if (lines.size < 2) return lines
+        val keyedLines = lines.mapTo(ArrayList(lines.size)) { it to key(it) }
+        val comparator = compareBy<Pair<LootLine, K>> { it.second }
+        keyedLines.sortWith(if (descending) comparator.reversed() else comparator)
+        return keyedLines.map { it.first }
+    }
+
+    private fun showInCompactLoot(data: LootItemData, tracker: DianaTracker): Boolean {
+        if (data.short == null || data.id in DataManager.sboData.hideTrackerLines) return false
+        if (!Trackers.hideUnobtainedItems) return true
+        val amount = tracker.getAmountOf(data.id)
+        val lsAmount = if (data.combined) tracker.getAmountOf("${data.id}_LS") else 0
+        return amount + lsAmount > 0
     }
 
     private fun amount(line: LootLine, tracker: DianaTracker): Int {
@@ -477,13 +505,11 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         if (!Trackers.isCompact(Trackers.CompactTracker.LOOT)) return null
         val type = Trackers.lootTracker
         val tracker = getDianaTracker(type) ?: return emptyList()
-        val hidden = DataManager.sboData.hideTrackerLines
         // Only the main loot, the lootshare drops added after a +
-        val items = lootLines(tracker).asSequence().filter { !it.ls }.map { it.data }.filter { it.short != null && it.id !in hidden }.toList()
-        val entries = items.mapNotNull { data ->
+        val entries = lootLines(tracker, compact = true).map { line ->
+            val data = line.data
             val amount = tracker.getAmountOf(data.id)
             val lsAmount = if (data.combined) tracker.getAmountOf("${data.id}_LS") else 0
-            if (amount + lsAmount <= 0 && Trackers.hideUnobtainedItems) return@mapNotNull null
             val ls = if (lsAmount > 0) "+${NumberUtil.formatNumber(lsAmount, withCommas = true)}" else ""
             Entry(data.short, data.color, NumberUtil.formatNumber(amount, withCommas = true) + ls)
         }

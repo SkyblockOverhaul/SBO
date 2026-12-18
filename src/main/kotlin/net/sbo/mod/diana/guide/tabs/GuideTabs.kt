@@ -1,16 +1,16 @@
 package net.sbo.mod.diana.guide.tabs
 
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.a
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.details
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.item
-import net.sbo.guilib.core.dsl.li
-import net.sbo.guilib.core.dsl.p
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.ul
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.a
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.details
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.item
+import net.sbo.weaveui.core.dsl.li
+import net.sbo.weaveui.core.dsl.p
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.ul
 import net.sbo.mod.diana.guide.DianaGuide
 import net.sbo.mod.diana.guide.GearScan
 import net.sbo.mod.diana.guide.GuideData

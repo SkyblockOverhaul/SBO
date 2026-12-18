@@ -16,6 +16,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.serializer
 import net.sbo.mod.utils.data.SboFolder
 import java.io.IOException
 import java.io.StringReader
@@ -34,20 +37,20 @@ internal data class CustomizerPreset(
 )
 
 private object PresetSettingsSerializer : KSerializer<CustomizerSettings?> {
-    override val descriptor: SerialDescriptor = CustomizerSettings.serializer().descriptor.nullable
+    override val descriptor: SerialDescriptor = serializer<CustomizerSettings>().descriptor.nullable
 
     override fun deserialize(decoder: Decoder): CustomizerSettings? {
         val json = (decoder as? JsonDecoder)?.json ?: error("Preset settings require JSON.")
         val value = decoder.decodeSerializableValue(kotlinx.serialization.json.JsonElement.serializer())
         if (value is JsonObject && value.isEmpty()) return null
-        return json.decodeFromJsonElement(CustomizerSettings.serializer(), value)
+        return json.decodeFromJsonElement<CustomizerSettings>(value)
     }
 
     override fun serialize(encoder: Encoder, value: CustomizerSettings?) {
         val json = (encoder as? JsonEncoder)?.json ?: error("Preset settings require JSON.")
         encoder.encodeSerializableValue(
             kotlinx.serialization.json.JsonElement.serializer(),
-            value?.let { json.encodeToJsonElement(CustomizerSettings.serializer(), it) } ?: JsonObject(emptyMap()),
+            value?.let { json.encodeToJsonElement(it) } ?: JsonObject(emptyMap()),
         )
     }
 }
@@ -100,7 +103,7 @@ internal data class CustomizerPresets(val selectedPreset: Int, val presets: List
 
         /** The presets in [file]. Without the file the first preset starts with the [live] look from the server. */
         fun load(file: Path, live: CustomizerSettings): CustomizerPresets {
-            if (Files.exists(file)) return json.decodeFromString(serializer(), Files.readString(file))
+            if (Files.exists(file)) return json.decodeFromString<CustomizerPresets>(Files.readString(file))
             val slots = (1..COUNT).map { CustomizerPreset("Preset $it", if (it == 1) live else null) }
             return CustomizerPresets(1, slots).apply { write(file) }
         }
@@ -164,7 +167,7 @@ internal object PresetClipboard {
         val shared = try {
             JsonReader(StringReader(text)).use {
                 it.strictness = Strictness.STRICT
-                it.checkField(SharedPreset.serializer().descriptor)
+                it.checkField(serializer<SharedPreset>().descriptor)
                 require(it.peek() == JsonToken.END_DOCUMENT) { "Unexpected data after the preset." }
             }
             Json.decodeFromString<SharedPreset>(text)

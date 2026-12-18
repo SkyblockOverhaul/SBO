@@ -1,17 +1,17 @@
 package net.sbo.mod.guis
 
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.checkbox
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.useToast
-import net.sbo.guilib.fabric.GuiLib
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.checkbox
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.useToast
+import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
@@ -33,7 +33,7 @@ object ResetDataGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Reset Data") }
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Reset Data") }
     }
 
     private val App = component("ResetData") {
@@ -62,9 +62,9 @@ object ResetDataGui {
                 span(className = "cs-title") { +"Reset Data" }
                 div(className = "cs-spacer")
                 button(className = "cs-header-button", title = "Opens Cloud Sync", onClick = { CloudSyncGui.open() }) { +"Cloud Sync" }
-                closeButton("cs-close") { GuiLib.close() }
+                closeButton("cs-close") { WeaveUI.close() }
             }
-            scroll(className = "cs-body guilib-autohide") {
+            scroll(className = "cs-body weaveui-autohide") {
                 section("Where") {
                     if (alpha) {
                         div(className = "cs-hint") { +"Alpha Network: only your separate Alpha data. Your main data and your cloud save stay." }
@@ -99,12 +99,12 @@ object ResetDataGui {
                         option("this", "This profile", title = "Only the profile you are on right now")
                         option("all", "All profiles", title = "Every SkyBlock profile of this account")
                     }
-                    div(className = "cs-hint") { +"Only for the trackers, past events and drop counters. Everything else is the same on all profiles." }
+                    div(className = "cs-hint") { +"Only for the trackers, past events, drop counters and the Archfiend Helmet tracker. Everything else is the same on all profiles." }
                 }
             }
             div(className = "cs-footer") {
                 div(className = "cs-spacer")
-                button(onClick = { GuiLib.close() }) { +"Cancel" }
+                button(onClick = { WeaveUI.close() }) { +"Cancel" }
                 button(
                     className = "cs-danger-filled",
                     disabled = nothing || CloudSync.busy != null,
@@ -151,8 +151,8 @@ object ResetDataGui {
             } else {
                 val profiles = when {
                     parts.none { it.perProfile } -> ""
-                    allProfiles -> " The trackers, past events and drop counters go back to the start on all your SkyBlock profiles."
-                    else -> " The trackers, past events and drop counters only on the SkyBlock profile you are on."
+                    allProfiles -> " The trackers, past events, drop counters and the Archfiend Helmet tracker go back to the start on all your SkyBlock profiles."
+                    else -> " The trackers, past events, drop counters and the Archfiend Helmet tracker only on the SkyBlock profile you are on."
                 }
                 add("Locally: ${parts.sortedBy { it.ordinal }.joinToString(", ") { it.label }} go back to the start.$profiles")
                 add("Before that, SBO saves a backup on this PC. You can load it under Cloud Sync > Backups.")

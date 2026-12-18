@@ -23,7 +23,6 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.utils.events.annotations.SboModule
-import net.sbo.mod.settings.categories.Spade
 
 /**
  * Look For Max Chains: places to stand and use the spade to find a new chain.
@@ -56,7 +55,7 @@ import net.sbo.mod.settings.categories.Spade
 object SpadeGuessOptimizer {
     /** Every block a burrow can be on in the Hub, see [loadSpots] for the format. */
     private const val SPOTS_RESOURCE = "/assets/sbo/diana/hub_spots.bin.gz"
-    /** The waypoint type of the shown place, colored by [Spade.LookForMaxChainsColor]. */
+    /** The waypoint type of the shown place, colored by [Burrows.LookForMaxChainsColor]. */
     private const val WAYPOINT_TYPE = "spadeSpot"
     /** How far around where you held the spade every burrow showed, and the least reach a place needs. */
     private const val HOLD_SEARCH_RADIUS = BurrowParticleClock.SHOWN_RANGE
@@ -262,7 +261,7 @@ object SpadeGuessOptimizer {
     }
 
     /** Whether places to use the spade are shown: while Look For Max Chains is looking. Never without Spade Guess, spade uses are not seen then. */
-    private fun isActive() = Spade.spadeGuess && Spade.lookForMaxChains && startup
+    private fun isActive() = Burrows.spadeGuess && Burrows.lookForMaxChains && startup
 
     /**
      * Settles spade uses, searches around where the held spade's particles showed and updates the shown place. Shows the
@@ -448,7 +447,7 @@ object SpadeGuessOptimizer {
         val burrows = knownBurrows()
         val burrowsChanged = burrows != lastKnownBurrows
         lastKnownBurrows = burrows
-        if (startup && (!Spade.lookForMaxChains || burrows.size >= STARTUP_CHAINS)) startup = false
+        if (startup && (!Burrows.lookForMaxChains || burrows.size >= STARTUP_CHAINS)) startup = false
         if (!isActive()) return
         if (!pointsAtNearest) {
             spadeUsed = false

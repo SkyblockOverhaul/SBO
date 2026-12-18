@@ -17,12 +17,17 @@ data class SboData(
     var downloadMsg: Boolean = false,
     var hideTrackerLines: MutableSet<String> = mutableSetOf(),
     var collapsedOverlays: MutableSet<String> = mutableSetOf(), // overlay names collapsed with their eye, only in the inventory
+    var hudEditorGrid: Boolean = false, // /sboguis: grid lines, overlays dragged onto them
+    var hudEditorSnap: Boolean = true, // /sboguis: dragged overlays snap to the screen center and edges and to other overlays
+    var hudEditorBlur: Boolean = true, // /sboguis: blur the world behind like other menus, B turns it off
     var trackerOrder: MutableMap<String, MutableList<String>> = mutableMapOf(), // "loot"/"mobs"/"stats" -> line keys for the "Custom" sort, missing lines go last
     var suppressedMessages: MutableSet<String> = mutableSetOf(),
     var partyBlacklist: List<String> = emptyList(),
     var achievementFilter: String = "Locked",
     // null until the achievements window saves it, then achievementFilter is no longer used
     var achievementsView: AchievementsView? = null,
+    /** Set after an achievements upload, cleared once the server took the account out of the global numbers. */
+    var achievementsShared: Boolean = false,
     var sboKey: String = "", // legacy, moved to ~/.sbo
     var cloudSync: MutableMap<String, CloudSyncState> = mutableMapOf(), // account uuid -> state
     var cloudSyncUiScale: Float? = null, // null = the global size, see UiScale
@@ -74,6 +79,10 @@ data class SboData(
     var oldDataQuestionProfile: String = "",
     /** The names Hypixel shows for the SkyBlock profiles (like Papaya), by profile id. */
     var profileNames: MutableMap<String, String> = mutableMapOf(),
+    /** How long flying takes this player compared to the default, learned by TravelTime. */
+    var travelFlyScale: Double = 1.0,
+    /** What each warp costs this player over flying from where it lands, in seconds, learned by TravelTime. */
+    var travelWarpSeconds: MutableMap<String, Double> = mutableMapOf(),
 ) {
     fun save() = DataManager.save(DataManager::sboData)
 }

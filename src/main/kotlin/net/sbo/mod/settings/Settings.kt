@@ -16,7 +16,6 @@ object Settings : Config("config") {
         // Changes also go into the saved config that was saved or loaded last in the settings
         autosaveTo = { DataManager.sboData.configName }
         category(Burrows)
-        category(Spade)
         category(Warps)
         category(RareMobs)
         category(Trackers)
@@ -25,6 +24,7 @@ object Settings : Config("config") {
         category(Tools)
         category(Performance)
         category(General)
+        category(Privacy)
         category(Keybinds)
         category(Themes)
         category(Debug)

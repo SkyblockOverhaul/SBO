@@ -13,6 +13,7 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.game.hasSameItemAndComponents
 import net.sbo.mod.utils.time.TimeUtil
 
 /** A worn equipment piece with what the Loadout needs from it. */
@@ -117,8 +118,11 @@ internal object EquipmentReader {
         val now = TimeUtil.currentTimeMillis()
         held.removeIf { now - it.second > HELD_KEEP_MS }
         mc.player?.mainHandItem?.takeIf { !it.isEmpty }?.let { stack ->
-            held.removeIf { ItemStack.matches(it.first, stack) }
-            held += stack.copy() to now
+            val index = held.indexOfLast { (previous, _) ->
+                previous.count == stack.count && previous.hasSameItemAndComponents(stack)
+            }
+            val snapshot = if (index >= 0) held.removeAt(index).first else stack.copy()
+            held += snapshot to now
         }
         val screen = mc.gui.screen() as? AbstractContainerScreen<*>
         val title = screen?.title?.string?.removeFormatting()

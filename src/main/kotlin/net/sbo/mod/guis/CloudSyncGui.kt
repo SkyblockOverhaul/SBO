@@ -5,25 +5,25 @@ import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
-import net.sbo.guilib.core.dom.component
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.classNames
-import net.sbo.guilib.core.dsl.useEscapeBack
-import net.sbo.guilib.core.dsl.details
-import net.sbo.guilib.core.dsl.div
-import net.sbo.guilib.core.dsl.header
-import net.sbo.guilib.core.dsl.img
-import net.sbo.guilib.core.dsl.input
-import net.sbo.guilib.core.dsl.modal
-import net.sbo.guilib.core.dsl.scroll
-import net.sbo.guilib.core.dsl.segmented
-import net.sbo.guilib.core.dsl.select
-import net.sbo.guilib.core.dsl.span
-import net.sbo.guilib.core.dsl.switch
-import net.sbo.guilib.core.dsl.tooltip
-import net.sbo.guilib.core.dsl.useToast
-import net.sbo.guilib.fabric.GuiLib
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.useEscapeBack
+import net.sbo.weaveui.core.dsl.details
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.header
+import net.sbo.weaveui.core.dsl.img
+import net.sbo.weaveui.core.dsl.input
+import net.sbo.weaveui.core.dsl.modal
+import net.sbo.weaveui.core.dsl.scroll
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.select
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.dsl.switch
+import net.sbo.weaveui.core.dsl.tooltip
+import net.sbo.weaveui.core.dsl.useToast
+import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.utils.data.Backups
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.ProfileData
@@ -50,7 +50,7 @@ object CloudSyncGui {
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
-        ScreenBack.open { GuiLib.open(App, STYLES, title = "SBO Cloud Sync") }
+        ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Cloud Sync") }
     }
 
     private val App = component("CloudSync") {
@@ -130,7 +130,7 @@ object CloudSyncGui {
 
         div(className = "cs-window") {
             windowHeader("Cloud Sync", size, onBackups = onBackups, showProfile = true)
-            scroll(className = "cs-body guilib-autohide") {
+            scroll(className = "cs-body weaveui-autohide") {
                 statusCard(status, busy, refreshWait, nextUpload, refreshing || busy != null) { refresh() }
 
                 // Without supporter status nothing below works, only why and the steps to fix it
@@ -277,7 +277,7 @@ object CloudSyncGui {
                     val decided = r.comparison.auto.size
                     val count = areas.sumOf { it.fields.size }
                     val decidedText = "$decided ${if (decided == 1) "difference was" else "differences were"} decided automatically."
-                    scroll(className = "cs-body guilib-autohide") {
+                    scroll(className = "cs-body weaveui-autohide") {
                         div(className = "cs-setting cs-auto-merge") {
                             div(className = "cs-setting-text") {
                                 tooltip(content = {
@@ -349,7 +349,7 @@ object CloudSyncGui {
 
         div(className = "cs-window cs-wide") {
             windowHeader("Backups", size, onBack)
-            scroll(className = "cs-body guilib-autohide") {
+            scroll(className = "cs-body weaveui-autohide") {
                 div(className = "cs-hint cs-backups-hint") {
                     +"SBO makes a backup every time you close the game. The newest 10 are kept."
                 }
@@ -525,7 +525,7 @@ object CloudSyncGui {
                     option(UiScale.id(scale), UiScale.label(scale), title = title)
                 }
             }
-            closeButton("cs-close") { GuiLib.close() }
+            closeButton("cs-close") { WeaveUI.close() }
         }
         // A row of its own, so long profile names never push the header buttons out
         if (profile != null) div(className = "cs-profile", title = "Your Diana trackers are synced for this SkyBlock profile") {

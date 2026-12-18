@@ -6,7 +6,7 @@ import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.StatsReportAnswer
 import net.sbo.mod.partyfinder.api.StatsReportBody
-import net.sbo.mod.settings.categories.General
+import net.sbo.mod.settings.categories.Privacy
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.SboKey
 import net.sbo.mod.utils.chat.Chat
@@ -77,7 +77,7 @@ internal object StatReporter {
     internal val partyFinderText: String?
         get() = if (!sharing()) "off" else partyFinderBph?.let { "$it/h" }
 
-    private fun sharing(): Boolean = General.bphSharing == General.BphSharing.SHARE
+    private fun sharing(): Boolean = Privacy.bphSharing == Privacy.BphSharing.SHARE
 
     internal fun init() {
         Register.onTick(20) { tick() }
@@ -210,18 +210,25 @@ internal object StatReporter {
         }) { answer ->
             lastSent = next
             lastOkAt = now
-            onAnswer(answer, year)
+            onAnswer(answer, year, trigger)
             inFlight = null
             latch.countDown()
         }
     }
 
-    private fun onAnswer(answer: StatsReportAnswer, year: Int) {
+    private fun onAnswer(answer: StatsReportAnswer, year: Int, trigger: String) {
         paceMs = answer.nextReportSeconds?.let { maxOf(MIN_GAP_MS, it * 1000L) }
         partyFinderBph = answer.partyFinderBph
+        // The report at an hour of playtime loads the first verified bph value
+        if (trigger == TRIGGER_HOUR && answer.partyFinderBph != null) reloadOwnStats()
         // Once this profile has the playtime for a value, report right away instead of waiting for the next one
         val profile = ProfileData.current
         hourAt = answer.showsAfterMs[profile]?.let { profile to EventRecord.current(year).playtimeMs + it }
+    }
+
+    /** Loads the own stats again from SBO */
+    private fun reloadOwnStats() {
+        PlayerStatsCache.own(fromCache = false, onError = { logger.info("[SBO] Own stats not reloaded: ${it.code}") }) {}
     }
 
     private fun showOutdated() {

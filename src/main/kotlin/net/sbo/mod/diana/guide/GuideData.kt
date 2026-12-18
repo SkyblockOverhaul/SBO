@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.world.item.ItemStack
@@ -13,7 +12,7 @@ import net.sbo.mod.SBO.mc
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.profileviewer.BuiltItem
 import net.sbo.mod.profileviewer.DisplayItemStacks
-import net.sbo.mod.utils.data.LocalStore
+import net.sbo.mod.utils.data.LocalCache
 import net.sbo.mod.utils.http.SboApi
 import net.sbo.mod.utils.time.TimeUtil
 
@@ -366,9 +365,9 @@ internal data class GuideItemLook(
  */
 internal object GuideData {
     private const val CHECK_EVERY_MS = 30 * 60 * 1000L
-    private const val STORE_KEY = "data"
     private val DEV = FabricLoader.getInstance().isDevelopmentEnvironment
-    private val store = LocalStore("guide-data.json")
+    /** The last answer of GET /guide. A file in the old LocalStore form does not parse and the bundled copy is used. */
+    private val saved = LocalCache<JsonObject>("guide-data.json")
 
     /**
      * One full set of guide data.
@@ -419,8 +418,7 @@ internal object GuideData {
                 val next = parse(body) ?: return@toJsonObject
                 loaded = next
                 mc.execute { built.clear() }
-                runCatching { store[STORE_KEY] = body.toString() }
-                    .onFailure { SBO.logger.warn("[SBO] Could not save the Diana guide data", it) }
+                saved.save(body)
                 SBO.logger.info("[SBO] Diana guide data ${next.version} loaded from the backend")
             }
             .error {
@@ -434,11 +432,7 @@ internal object GuideData {
     }
 
     /** The last copy from the backend. */
-    private fun saved(): Loaded? {
-        val text = runCatching { store[STORE_KEY] }.getOrNull() ?: return null
-        val body = runCatching { PartyFinderApi.json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return null
-        return parse(body)
-    }
+    private fun saved(): Loaded? = saved.read()?.let(::parse)
 
     private fun bundled(): Loaded {
         val looks = runCatching { read<Map<String, GuideItemLook>>("/assets/sbo/guide/items.json") }

@@ -1,8 +1,8 @@
 package net.sbo.mod.guis.look
 
-import net.sbo.guilib.core.dsl.NodeBuilder
-import net.sbo.guilib.core.dsl.button
-import net.sbo.guilib.core.dsl.img
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.img
 
 /** The close button of every SBO window, panel and popup. It looks the same everywhere. Its style is sbo-close in themes.css. */
 object CloseButton {

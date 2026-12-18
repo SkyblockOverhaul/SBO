@@ -23,7 +23,6 @@ import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 import kotlin.math.*
 import net.sbo.mod.utils.events.annotations.SboModule
-import net.sbo.mod.settings.categories.Spade
 
 /**
  * Guesses the burrow the spade points at from its dripping lava trail, see [SpadeCurve]. Measured in game this gives the
@@ -103,7 +102,7 @@ object PreciseGuessBurrow {
     private fun removeGuessesWithoutParticles() {
         val guesses = WaypointManager.getWaypointsOfType("guess")
         // Where the server saw you while the particles showed, not where you are: after a teleport they didn't yet
-        val shownFrom = if (guesses.isEmpty() || !Spade.spadeGuess || !Burrows.closeBurrowDetection || !World.isInHub()) null
+        val shownFrom = if (guesses.isEmpty() || !Burrows.spadeGuess || !Burrows.closeBurrowDetection || !World.isInHub()) null
             else BurrowParticleClock.shownFrom()
         if (shownFrom == null) {
             ticksInParticleRange.clear()
@@ -129,7 +128,7 @@ object PreciseGuessBurrow {
 
     @SboEvent
     fun onWorldChange(event: WorldChangeEvent) {
-        if (!Spade.spadeGuess) return
+        if (!Burrows.spadeGuess) return
         this.particleLocations.clear()
         throwGuess = null
         ownsThrowGuess = false
@@ -140,7 +139,7 @@ object PreciseGuessBurrow {
     @SboEvent
     fun onReceiveParticle(event: ParticleReceiveEvent) {
         val packet = event.packet
-        if (!Spade.spadeGuess || !World.isInHub()) return
+        if (!Burrows.spadeGuess || !World.isInHub()) return
         if (packet.particle.type != ParticleTypes.DRIPPING_LAVA || packet.count != 2 || packet.maxSpeed != -0.5f) return
         val currLoc = SboVec(packet.x, packet.y, packet.z)
         val now = System.nanoTime()
@@ -167,7 +166,7 @@ object PreciseGuessBurrow {
 
     @SboEvent
     fun onUseSpade(event: PlayerInteractEvent) {
-        if (!Spade.spadeGuess || !World.isInHub()) return
+        if (!Burrows.spadeGuess || !World.isInHub()) return
         val action = event.action
         if (action != "useItem" && action != "useBlock") return
         val player = SBO.mc.player

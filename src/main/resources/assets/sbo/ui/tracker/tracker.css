@@ -1,5 +1,5 @@
 /*
- * Diana loot, mobs, stats, chains and lootshare overlays (overlays/DianaOverlay.kt), GuiLib HUD overlays drawn
+ * Diana loot, mobs, stats, chains and lootshare overlays (overlays/DianaOverlay.kt), WeaveUI HUD overlays drawn
  * every frame.
  * Same look as the CoA tracker (ui/coa/coa.css) and kept cheap to draw the same way: Minecraft's font by default, only
  * the outer box is rounded and everything inside is a plain fill. 8px is the Minecraft font's own size.
@@ -26,6 +26,7 @@
 .tracker.stats { --accent: #c77dff; }
 .tracker.chains { --accent: #5ec8ff; }
 .tracker.lootshare { --accent: #55ffff; }
+.tracker.archfiend { --accent: #ff7a3d; }
 
 .tracker-head {
     display: flex;
@@ -72,6 +73,38 @@
 
 .tracker-value.coins { color: #ffaa00; }
 .tracker-value.profit { color: #5ee08a; }
+.tracker-value.loss { color: #ff6b6b; }
+
+/* Lines with columns that line up (overlays/ScrollList.kt). The gap between columns is padding, so a click there counts too */
+.tracker-grid {
+    display: grid;
+    row-gap: 1px;
+}
+
+.tracker-cell {
+    padding-left: 4px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.tracker-cell.first {
+    margin-right: 0;
+    padding-left: 0;
+    text-align: left;
+}
+
+/* Only there to make its column wide enough */
+.tracker-cell.size {
+    height: 0;
+    margin-top: -1px;
+    visibility: hidden;
+}
+
+/* The doubled and deleted columns of the Archfiend Helmet tracker */
+.tracker-value.gain-count { color: #5ee08a; }
+.tracker-value.loss-count { color: #ff6b6b; }
+.tracker-coins { color: #ffaa00; }
+.tracker-coins.loss { color: #ff6b6b; }
 
 .tracker-extra { color: #6b6d74; }
 
@@ -93,7 +126,8 @@
 .tracker-row.hidden .tracker-name,
 .tracker-row.hidden .tracker-value,
 .tracker-row.hidden .tracker-extra,
-.tracker-row.hidden .tracker-price {
+.tracker-row.hidden .tracker-price,
+.tracker-cell.hidden {
     color: #55575d;
     text-decoration: line-through;
 }
@@ -157,6 +191,7 @@
 .mc-yellow { color: #ffff55; }
 .mc-dark_red { color: #aa0000; }
 .mc-aqua { color: #55ffff; }
+.mc-white { color: #ffffff; }
 
 /* Inter: smaller sizes and weights look right with it, unlike the Minecraft font */
 .tracker.inter { font-family: inter; font-size: 7px; }

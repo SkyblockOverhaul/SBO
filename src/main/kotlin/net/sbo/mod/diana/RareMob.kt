@@ -19,6 +19,24 @@ enum class RareMob(val display: String, override val label: String) : Option {
             SPHINX -> RareMobs.SphinxGlowColor
         }
 
+    /** The texture of the skin the mob has on Hypixel, for the models in the settings previews. */
+    val skinUrl: String
+        get() = "http://textures.minecraft.net/texture/" + when (this) {
+            INQ -> "3e1a601b1ad6409049a5fdf48047cfa52a1a7797a8ac5ee93fb0a2b1bb3bcd32"
+            MANTICORE -> "9e057e819907a638975760b9cd935cb8a57dbf2816954ac8d944196a4e8b02ca"
+            KING -> "c84cd85a049fa9b3256baa34894ec07d858c4f324c30ebd80435f2c4ca9869d5"
+            SPHINX -> "cbba3f3ae5e3577e0ae37c302e8bf838d344359a7c7698c236687b74bc573a1a"
+        }
+
+    /** The title shown when this mob spawns, also in the preview of Spawn Title. */
+    val spawnTitle: String
+        get() = when (this) {
+            INQ -> "§r§6§l<§b§l§kO§6§l> §d§lINQUISITOR! §6§l<§b§l§kO§6§l>"
+            MANTICORE -> "§r§6§l<§b§l§kO§6§l> §2§lMANTICORE! §6§l<§b§l§kO§6§l>"
+            KING -> "§r§6§l<§b§l§kO§6§l> §6§lKING MINOS! §6§l<§b§l§kO§6§l>"
+            SPHINX -> "§r§6§l<§b§l§kO§6§l> §9§lSPHINX! §6§l<§b§l§kO§6§l>"
+        }
+
     companion object {
         fun fromName(name: String): RareMob? {
             // Avoids Iterator object allocation, small optimization.

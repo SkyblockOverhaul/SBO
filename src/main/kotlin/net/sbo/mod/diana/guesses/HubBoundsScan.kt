@@ -23,7 +23,11 @@ import net.sbo.mod.utils.hubcache.HubIsland
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.overlay.CachedOverlayText
 import java.awt.image.BufferedImage
+import java.io.BufferedOutputStream
+import java.io.DataOutputStream
 import java.io.File
+import java.util.BitSet
+import java.util.zip.GZIPOutputStream
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -41,7 +45,8 @@ import net.sbo.mod.settings.categories.Performance
  *   island is cached.
  * - `/sbodebughubscan stop` (or no argument) scans all cached and loaded Hub chunks. The main island gets its grass
  *   extents in chat, a height histogram and the [HubIsland] chunk list in sbo_hubscan.txt, and sbo_hubscan.png in the
- *   game folder shows a top-down map of all grass.
+ *   game folder shows a top-down map of all grass. It also writes hub_spots.bin.gz and hub_surface.bin.gz to the game
+ *   folder, see [writeResourceFiles]. Copy them to src/main/resources/assets/sbo/diana to ship them.
  *
  * Needs the Chunk Cache with "Cache Hub Island Only" off, otherwise chunks outside [HubIsland] are never stored.
  * Grass counts like in [ArrowGuessBurrow]: a grass block with air directly above it.
@@ -59,6 +64,8 @@ object HubBoundsScan {
     private const val UPDATE_TICKS = 20
     /** Cached chunks read per HUD update, so starting the HUD does not freeze the game. */
     private const val NEW_CHUNKS_PER_UPDATE = 150
+    /** Highest y the resource files can hold, they store it in one unsigned byte. */
+    private const val MAX_STORED_Y = 255
 
     /** Clockwise from straight ahead, one per 45 degrees. */
     private val ARROWS = arrayOf("↑", "↗", "→", "↘", "↓", "↙", "←", "↖")
@@ -170,7 +177,7 @@ object HubBoundsScan {
     private fun solidColumns(chunk: LevelChunk, minY: Int): LongArray {
         val bits = LongArray(4)
         for (lx in 0..15) for (lz in 0..15) {
-            if (chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) - 1 < minY + 1) continue
+            if (chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) < minY + 1) continue
             val i = lz * 16 + lx
             bits[i shr 6] = bits[i shr 6] or (1L shl (i and 63))
         }
@@ -346,8 +353,8 @@ object HubBoundsScan {
             for (lx in 0..15) for (lz in 0..15) {
                 val x = cx * 16 + lx
                 val z = cz * 16 + lz
-                // The heightmap holds the first free y above the top block.
-                val topY = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz) - 1
+                // getHeight is the y of the top block, the heightmap itself holds the first free y above it.
+                val topY = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz)
                 if (topY < minY + 1) {
                     paint(image, x - originX, z - originZ, VOID_COLOR)
                     continue
@@ -443,6 +450,71 @@ object HubBoundsScan {
         txt.writeText(details.joinToString("\n"))
         Chat.chat("§6[SBO] §eHeight histogram: ${txt.absolutePath}")
         SBO.logger.info("[HubBoundsScan]\n" + report.joinToString("\n"))
+        if (gaps.isNotEmpty()) Chat.chat("§6[SBO] §cMissed chunks next to the island, the resource files below are incomplete")
+        writeResourceFiles(minY, chunks, mainGrass)
+    }
+
+    /**
+     * Writes hub_spots.bin.gz for [SpadeGuessOptimizer] and hub_surface.bin.gz for TravelTime to the game folder.
+     *
+     * The spots are every grass block with air above on the main island, covered ones too. Format: an int count, then
+     * per spot a short x, an unsigned byte y and a short z.
+     *
+     * The surface covers all [chunks]. Format: ints min x, min z, size x, size z, then per block (x first) the y of the
+     * top block (0 for void or unknown), then one bit per block that is set when the top block is leaves.
+     *
+     * @param minY Lowest y of the level. Columns without a block above it are void.
+     */
+    private fun writeResourceFiles(minY: Int, chunks: Map<Long, LevelChunk>, mainGrass: List<Grass>) {
+        val spots = mainGrass.filter { it.y in 0..MAX_STORED_Y }
+        val spotsFile = File(mc.gameDirectory, "hub_spots.bin.gz")
+        writeGzip(spotsFile) { out ->
+            out.writeInt(spots.size)
+            for (spot in spots) {
+                out.writeShort(spot.x)
+                out.writeByte(spot.y)
+                out.writeShort(spot.z)
+            }
+        }
+
+        val minX = chunks.keys.minOf { ChunkPos.getX(it) } * 16
+        val minZ = chunks.keys.minOf { ChunkPos.getZ(it) } * 16
+        val sizeX = chunks.keys.maxOf { ChunkPos.getX(it) } * 16 + 16 - minX
+        val sizeZ = chunks.keys.maxOf { ChunkPos.getZ(it) } * 16 + 16 - minZ
+        val topY = ByteArray(sizeX * sizeZ)
+        val treeTops = BitSet(topY.size)
+        for ((key, chunk) in chunks) {
+            val cx = ChunkPos.getX(key) * 16
+            val cz = ChunkPos.getZ(key) * 16
+            for (lx in 0..15) for (lz in 0..15) {
+                val y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, lx, lz)
+                if (y < minY + 1 || y !in 1..MAX_STORED_Y) continue
+                val index = (cz + lz - minZ) * sizeX + (cx + lx - minX)
+                topY[index] = y.toByte()
+                if (chunk.getBlockState(BlockPos(cx + lx, y, cz + lz)).`is`(BlockTags.LEAVES)) treeTops.set(index)
+            }
+        }
+        val surfaceFile = File(mc.gameDirectory, "hub_surface.bin.gz")
+        writeGzip(surfaceFile) { out ->
+            out.writeInt(minX)
+            out.writeInt(minZ)
+            out.writeInt(sizeX)
+            out.writeInt(sizeZ)
+            out.write(topY)
+            out.write(treeTops.toByteArray().copyOf((topY.size + 7) / 8))
+        }
+        Chat.chat("§6[SBO] §e${spots.size} spots and ${sizeX}x$sizeZ surface written to ${mc.gameDirectory.absolutePath}")
+    }
+
+    /** Writes [file] gzipped through [write]. */
+    private fun writeGzip(file: File, write: (DataOutputStream) -> Unit) {
+        file.outputStream().use { raw ->
+            GZIPOutputStream(raw).use { gzip ->
+                val out = DataOutputStream(BufferedOutputStream(gzip))
+                write(out)
+                out.flush()
+            }
+        }
     }
 
     /** All non-void columns connected to x 0 z 0. The islands around the Hub are separated from it by void. */

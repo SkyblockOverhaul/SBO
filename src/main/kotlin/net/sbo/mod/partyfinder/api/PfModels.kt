@@ -40,7 +40,9 @@ data class Problem(
     val name: String = "",
     val stat: String = "",
     val have: JsonElement = JsonNull,
-    val need: JsonElement = JsonNull
+    val need: JsonElement = JsonNull,
+    /** Own burrows per hour without a value: how much more playtime the running event needs before it shows one. */
+    val playtimeLeftMs: Long? = null
 )
 
 // GET /pf/categories
@@ -221,8 +223,12 @@ data class MemberView(
     val reported: Map<String, ReportedStat> = emptyMap()
 )
 
+/**
+ * scope says which event the value is from. For the player's own burrows per hour without a value it is "waiting" and
+ * playtimeLeftMs says how much more playtime the running event needs.
+ */
 @Serializable
-data class ReportedStat(val scope: String = "")
+data class ReportedStat(val scope: String = "", val playtimeLeftMs: Long? = null)
 
 @Serializable
 data class CheckData(
@@ -281,7 +287,14 @@ data class CheckScope(val subType: String, val options: Map<String, String>? = n
 
 /** Send either uuid or name. A uuid only works with a valid SBO key. */
 @Serializable
-data class OwnStatsBody(val uuid: String? = null, val name: String? = null, val refresh: Boolean? = null, val items: Boolean? = null)
+data class OwnStatsBody(
+    val uuid: String? = null,
+    val name: String? = null,
+    val refresh: Boolean? = null,
+    val items: Boolean? = null,
+    /** Loads this profile instead of the one the player is on, used by the profile viewer. */
+    val profileId: String? = null
+)
 
 @Serializable
 data class ProfileBody(val profileId: String)
@@ -293,7 +306,8 @@ data class ViewerStatsBody(
     val names: List<String>? = null,
     val refresh: Boolean? = null,
     // Only works when requesting data for one player
-    val items: Boolean? = null
+    val items: Boolean? = null,
+    val profileId: String? = null
 )
 
 @Serializable
@@ -307,6 +321,9 @@ data class PlayerStats(
     val uuid: String,
     val name: String = "",
     val profileName: String = "",
+    val profileId: String = "",
+    /** Every profile of the player, with all items. */
+    val profiles: List<ProfileEntry> = emptyList(),
     val dataAt: Long = 0,
     // seconds
     val refreshIn: Int = 0,
@@ -331,7 +348,7 @@ data class PlayerStats(
     fun member(partyType: String, subType: String, options: Map<String, String> = emptyMap()): MemberView? {
         val base = stats[partyType]?.get(subType) ?: return null
         val changes = byOption[partyType]?.get(subType).orEmpty()
-        val picked = options.entries.fold(base) { acc, (field, value) -> acc + changes[field]?.get(value).orEmpty() }
+        val picked = options.entries.fold(base) { acc, [field, value] -> acc + changes[field]?.get(value).orEmpty() }
         return MemberView(uuid, name, stats = picked, reported = reported)
     }
 }
@@ -342,6 +359,10 @@ data class Networth(val total: Double = 0.0, val unsoulbound: Double = 0.0, val 
 
 @Serializable
 data class LevelAndXp(val level: Int = 0, val xp: Double = 0.0)
+
+/** One profile of a player. The game mode is normal, ironman, Stranded or bingo, null when the server does not know it. */
+@Serializable
+data class ProfileEntry(val id: String, val name: String, val gameMode: String? = null)
 
 /** What the profile viewer shows. Coins are null when the API is off. */
 @Serializable

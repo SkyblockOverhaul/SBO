@@ -109,6 +109,7 @@ internal fun eventStats(data: DianaTracker, total: Boolean): Map<String, StatTab
         count("§bMinotaur Shards", i.MINOTAUR_SHARD, "MINOTAUR_SHARD"),
         count("§bCretan Bull Shards", i.CRETAN_BULL_SHARD, "CRETAN_BULL_SHARD"),
         count("§bHarpy Shards", i.HARPY_SHARD, "HARPY_SHARD"),
+        count("§bMinos Hunter Shards", i.MINOS_HUNTER_SHARD, "MINOS_HUNTER_SHARD"),
     )
     val coinLines = listOf(
         coins("§6Treasure", i.COINS - (i.FISH_COINS + i.SCAVENGER_COINS)),
@@ -154,7 +155,7 @@ internal fun eventStats(data: DianaTracker, total: Boolean): Map<String, StatTab
         i.FATEFUL_STINGER + i.FATEFUL_STINGER_LS + i.BRAIN_FOOD + i.BRAIN_FOOD_LS + i.LOOTING_7 + i.LOOTING_7_LS +
         i.DAEDALUS_STICK + i.MINOS_RELIC + i.BRAIDED_GRIFFIN_FEATHER
     val petItems = i.DWARF_TURTLE_SHELMET + i.ANTIQUE_REMEDIES + i.CROCHET_TIGER_PLUSHIE + i.WASHED_UP_SOUVENIR
-    val shardCount = i.KING_MINOS_SHARD + i.SPHINX_SHARD + i.MINOTAUR_SHARD + i.CRETAN_BULL_SHARD + i.HARPY_SHARD
+    val shardCount = i.KING_MINOS_SHARD + i.SPHINX_SHARD + i.MINOTAUR_SHARD + i.CRETAN_BULL_SHARD + i.HARPY_SHARD + i.MINOS_HUNTER_SHARD
     fun money(label: String, value: Long) = Stat(label, NumberUtil.formatNumber(value), value.toDouble())
     fun moneyRate(label: String, value: Long) = hourly(value).let { Stat(label, formatPerHour(it), it ?: Double.NaN) }
     fun rate(label: String, value: Int) = hourly(value).let { Stat(label, formatRate(it), it ?: Double.NaN) }
