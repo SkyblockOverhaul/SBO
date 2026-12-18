@@ -290,7 +290,7 @@ object Drops : Category("Drops") {
         this.name = literal("Run With Diana Tracker")
         this.since = "0.8.1-beta.10"
         depends(::obsEnabled)
-        this.description = literal("Starts the replay buffer when the Diana tracker starts running and stops it after a while without Diana. It only stops a replay buffer SBO started, not one you started yourself.")
+        this.description = literal("Starts the replay buffer when the Diana tracker starts running and stops it after a while without Diana. It only stops a replay buffer SBO started, not one you started yourself or one at another OBS address.")
     }
 
     var obsStopAfterMinutes by int(5) {
@@ -306,7 +306,7 @@ object Drops : Category("Drops") {
         this.name = literal("Clip Controls in Chat")
         this.since = "0.8.1-beta.10"
         depends(::obsEnabled)
-        this.description = literal("After each clip SBO names the file after the drop or achievement, like \"Daedalus Stick Drop #3 2026-12-16 20-12-31.mp4\", and posts [Open], [Folder] and [Delete] in chat. Only for OBS on this PC.")
+        this.description = literal("After each clip SBO names the file after the drop or achievement, like \"Daedalus Stick Drop #3 2026-12-16 20-12-31.mp4\", and posts [Open], [Folder] and [Delete] in chat. Only for OBS on this PC. A clip you save yourself at the same moment leaves both files as they are.")
         this.warning = "SBO renames the clips OBS saves and opens files and folders on your PC when you click [Open] or [Folder] in chat. [Delete] deletes the clip for good after you confirm, it does not go to the recycle bin."
         this.risk = "Only use it if you are fine with SBO touching your clip files."
     }

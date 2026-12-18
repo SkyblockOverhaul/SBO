@@ -8,14 +8,30 @@ import java.nio.file.attribute.BasicFileAttributes
 
 /**
  * Clip Controls in Chat only rename and delete what is surely an OBS clip on this PC: OBS on localhost, a video file
- * (not a folder or link) right in the recording folder of OBS, and for deleting still the file SBO clipped.
- * Anything else is left alone.
+ * (not a folder or link) right in the recording folder of OBS, saved by SBO's own request alone, and for deleting
+ * still the file SBO clipped. Anything else is left alone.
  */
 internal object ObsClipGuard {
+    private const val SAVED_EVENT = "ReplayBufferSaved"
+
     private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "mov", "flv", "ts")
     private val LOCAL_HOSTS = setOf("localhost", "127.0.0.1", "[::1]", "::1")
 
     data class Fingerprint(val size: Long, val modifiedMillis: Long)
+
+    data class NewClip(val path: Path?, val problem: String?)
+
+    /**
+     * The clip of the save SBO just asked for in [session] (subscribed to [ObsWebSocket.OUTPUT_EVENTS]). OBS doesn't
+     * tie a saved file to the request, so SBO only trusts the one save it saw: a second one within [settleMs] (or one
+     * that was on its way already, like a hotkey save around a drop) leaves both files alone.
+     */
+    fun newClip(session: ObsWebSocket.Session, waitMs: Long, settleMs: Long): NewClip {
+        val saved = session.event(SAVED_EVENT, waitMs) ?: return NewClip(null, "OBS did not name the new clip in time")
+        if (session.event(SAVED_EVENT, settleMs) != null) return NewClip(null, "OBS saved another clip at the same time")
+        val path = saved.get("savedReplayPath")?.takeUnless { it.isJsonNull }?.asString ?: return NewClip(null, "OBS did not name the new clip")
+        return runCatching { NewClip(Path.of(path), null) }.getOrElse { NewClip(null, "OBS named no valid path") }
+    }
 
     /** Whether [address] is an OBS on this PC. Another PC's paths don't point at this PC's files. */
     fun isLocal(address: String): Boolean {

@@ -4,6 +4,12 @@ import com.google.gson.JsonParser
 import net.sbo.mod.utils.obs.ObsClipGuard
 import net.sbo.mod.utils.obs.ObsWebSocket
 import net.sbo.mod.utils.obs.clipName
+import net.sbo.mod.utils.obs.sameReplayBufferRun
+import java.net.http.WebSocket
+import java.nio.ByteBuffer
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionStage
+import java.util.concurrent.LinkedBlockingQueue
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.Path
@@ -118,5 +124,73 @@ class ObsWebSocketTest {
         assertNull(ObsClipGuard.fingerprint(dir))
         Files.delete(clip)
         assertNull(ObsClipGuard.fingerprint(clip))
+    }
+
+    // A session on a socket that sends nothing anywhere: [messages] are what OBS "sent"
+    private fun session(vararg messages: String): ObsWebSocket.Session {
+        val queue = LinkedBlockingQueue<Any>(messages.toList())
+        val socket = object : WebSocket {
+            override fun sendText(data: CharSequence, last: Boolean): CompletableFuture<WebSocket> = CompletableFuture.completedFuture(this)
+            override fun sendBinary(data: ByteBuffer, last: Boolean): CompletableFuture<WebSocket> = CompletableFuture.completedFuture(this)
+            override fun sendPing(message: ByteBuffer): CompletableFuture<WebSocket> = CompletableFuture.completedFuture(this)
+            override fun sendPong(message: ByteBuffer): CompletableFuture<WebSocket> = CompletableFuture.completedFuture(this)
+            override fun sendClose(statusCode: Int, reason: String): CompletableFuture<WebSocket> = CompletableFuture.completedFuture(this)
+            override fun request(n: Long) {}
+            override fun getSubprotocol(): String = ""
+            override fun isOutputClosed(): Boolean = false
+            override fun isInputClosed(): Boolean = false
+            override fun abort() {}
+        }
+        return ObsWebSocket.Session(socket, queue)
+    }
+
+    private fun saved(path: String) = """{"op":5,"d":{"eventType":"ReplayBufferSaved","eventIntent":64,"eventData":{"savedReplayPath":"${path.replace("\\", "\\\\")}"}}}"""
+    private val saveOk = """{"op":7,"d":{"requestType":"SaveReplayBuffer","requestId":"sbo-0","requestStatus":{"result":true,"code":100}}}"""
+    private val otherEvent = """{"op":5,"d":{"eventType":"StreamStateChanged","eventIntent":64,"eventData":{"outputActive":true}}}"""
+
+    @Test
+    fun `identify subscribes to the events asked for`() {
+        val identify = JsonParser.parseString(ObsWebSocket.identify(null, ObsWebSocket.OUTPUT_EVENTS)).asJsonObject
+        assertEquals(64, identify.getAsJsonObject("d").get("eventSubscriptions").asInt)
+    }
+
+    @Test
+    fun `the one save SBO saw is its clip`() {
+        val session = session(saveOk, otherEvent, saved("C:/Videos/Replay 1.mp4"))
+        assertTrue(session.request("SaveReplayBuffer").ok)
+        val clip = ObsClipGuard.newClip(session, 200, 50)
+        assertNull(clip.problem)
+        assertEquals(Path.of("C:/Videos/Replay 1.mp4"), clip.path)
+    }
+
+    @Test
+    fun `a hotkey save around SBO's save leaves both files alone`() {
+        // The hotkey save finished while SBO waited for its response, then SBO's save
+        val before = session(saved("C:/Videos/Replay 1.mp4"), saveOk, saved("C:/Videos/Replay 2.mp4"))
+        assertTrue(before.request("SaveReplayBuffer").ok)
+        assertNull(ObsClipGuard.newClip(before, 200, 50).path)
+        // SBO's save, then a hotkey save right after
+        val after = session(saveOk, saved("C:/Videos/Replay 1.mp4"), saved("C:/Videos/Replay 2.mp4"))
+        assertTrue(after.request("SaveReplayBuffer").ok)
+        val clip = ObsClipGuard.newClip(after, 200, 50)
+        assertNull(clip.path)
+        assertNotNull(clip.problem)
+    }
+
+    @Test
+    fun `no save event means no clip`() {
+        val session = session(saveOk, otherEvent)
+        assertTrue(session.request("SaveReplayBuffer").ok)
+        assertNotNull(ObsClipGuard.newClip(session, 50, 50).problem)
+    }
+
+    @Test
+    fun `a replay buffer started again later is not the one SBO started`() {
+        val hour = 3_600_000L
+        assertTrue(sameReplayBufferRun(hour - 500, hour))
+        assertTrue(sameReplayBufferRun(hour - 5 * 60_000, hour)) // skipped frames
+        assertTrue(sameReplayBufferRun(30_000, 70_000)) // a slow start
+        assertFalse(sameReplayBufferRun(hour / 2, hour))
+        assertFalse(sameReplayBufferRun(10 * 60_000, 30 * 60_000))
     }
 }

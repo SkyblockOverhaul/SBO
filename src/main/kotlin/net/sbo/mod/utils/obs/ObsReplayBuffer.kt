@@ -1,5 +1,6 @@
 package net.sbo.mod.utils.obs
 
+import com.google.gson.JsonObject
 import net.minecraft.network.chat.Component
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
@@ -35,6 +36,13 @@ internal fun clipName(what: String, time: LocalDateTime): String {
 }
 
 /**
+ * Whether a replay buffer that has recorded [runningForMillis] is still the one SBO started [sinceStartMillis] ago. Its
+ * frame count runs a little behind the clock (start up, skipped frames), but one started again later is far behind.
+ */
+internal fun sameReplayBufferRun(runningForMillis: Long, sinceStartMillis: Long): Boolean =
+    runningForMillis >= sinceStartMillis - maxOf(60_000L, sinceStartMillis / 10)
+
+/**
  * Saves the OBS replay buffer on Diana drops and achievements (like the Medal clips), and can run it while the Diana
  * tracker runs. The password is kept in <game dir>/.sbo/obs.json, out of the settings that are shared and synced.
  */
@@ -44,7 +52,7 @@ object ObsReplayBuffer {
     private val store = LocalStore("obs.json")
 
     private const val CLIP_WAIT_MS = 15_000L
-    private const val CLIP_POLL_MS = 500L
+    private const val CLIP_SETTLE_MS = 2_000L
     // Like Medal: achievements unlock a moment after their drop, so even a Save Delay of 0 waits for them
     private const val MIN_MERGE_MS = 2_000L
     // Run With Diana Tracker tries again this long after OBS could not start the replay buffer
@@ -60,12 +68,14 @@ object ObsReplayBuffer {
 
     // SBO handled this run of the Diana tracker: started the replay buffer, or found it already running
     private var following = false
-    // SBO started the replay buffer, so SBO may stop it. Only on the OBS thread
-    private var startedBySbo = false
+    // Only on the OBS thread
+    private var startedBySbo: Started? = null
     private var lastTrackerRunAt = 0L
     // After a failed start: when Run With Diana Tracker tries again, and that the player was told already
     private var retryStartAt = 0L
     private var startFailureShown = false
+
+    private class Started(val address: String, val atMillis: Long)
 
     fun init() {
         Register.command("sbotestobsclip", "sboobstest") { test() }
@@ -92,7 +102,7 @@ object ObsReplayBuffer {
             ObsWebSocket.session(Drops.obsAddress.trim(), store[PASSWORD_KEY]) { session ->
                 val started = session.request("StartReplayBuffer")
                 if (started.ok || started.code == ObsWebSocket.OUTPUT_RUNNING) {
-                    startedBySbo = false
+                    startedBySbo = null
                     Chat.chat("§6[SBO] §aThe OBS replay buffer runs.")
                 } else failed("start", started, true)
             }
@@ -115,8 +125,13 @@ object ObsReplayBuffer {
     }
 
     private fun runSave(what: String, fromTest: Boolean) {
+        val address = Drops.obsAddress.trim()
+        val local = ObsClipGuard.isLocal(address)
+        if (Drops.obsChatControls && !local && fromTest) Chat.chat("§6[SBO] §eClip Controls in Chat only work with OBS on this PC (ws://localhost).")
+        val controls = Drops.obsChatControls && local
         try {
-            ObsWebSocket.session(Drops.obsAddress.trim(), store[PASSWORD_KEY]) { session -> saveIn(session, what, fromTest) }
+            val events = if (controls) ObsWebSocket.OUTPUT_EVENTS else 0
+            ObsWebSocket.session(address, store[PASSWORD_KEY], events) { session -> saveIn(session, address, what, controls, fromTest) }
         } catch (e: ObsException) {
             report(e, fromTest)
         } catch (e: Exception) {
@@ -124,29 +139,27 @@ object ObsReplayBuffer {
         }
     }
 
-    private fun saveIn(session: ObsWebSocket.Session, what: String, fromTest: Boolean) {
+    private fun saveIn(session: ObsWebSocket.Session, address: String, what: String, controls: Boolean, fromTest: Boolean) {
         val status = session.request("GetReplayBufferStatus")
         if (status.replayBufferOff) return failed("save", status, fromTest)
-        if (status.data?.get("outputActive")?.asBoolean == false) return notRunning(what, fromTest)
-        val local = ObsClipGuard.isLocal(Drops.obsAddress)
-        val controls = Drops.obsChatControls && local
-        if (Drops.obsChatControls && !local && fromTest) Chat.chat("§6[SBO] §eClip Controls in Chat only work with OBS on this PC (ws://localhost).")
-        // The last clip before this one, to know when OBS has written the new one
-        val before = if (controls) session.request("GetLastReplayBufferReplay").string("savedReplayPath") else null
+        if (status.data?.get("outputActive")?.asBoolean == false) {
+            stoppedAt(address)
+            return notRunning(what, fromTest)
+        }
         val saved = session.request("SaveReplayBuffer")
         when {
             saved.code == ObsWebSocket.OUTPUT_NOT_RUNNING -> notRunning(what, fromTest)
             !saved.ok -> failed("save", saved, fromTest)
-            controls -> withControls(session, what, before, fromTest)
+            controls -> withControls(session, what, fromTest)
             fromTest -> Chat.chat("§6[SBO] §aOBS saved the replay buffer.")
         }
     }
 
     // Only touches the file if ObsClipGuard is sure it is the new clip
-    private fun withControls(session: ObsWebSocket.Session, what: String, before: String?, fromTest: Boolean) {
-        val clip = waitForClip(session, before)
-        val recordDirectory = session.request("GetRecordDirectory").string("recordDirectory")
-        val problem = if (clip == null) "OBS did not name the new clip in time" else ObsClipGuard.problem(clip, recordDirectory)
+    private fun withControls(session: ObsWebSocket.Session, what: String, fromTest: Boolean) {
+        val new = ObsClipGuard.newClip(session, CLIP_WAIT_MS, CLIP_SETTLE_MS)
+        val clip = new.path
+        val problem = new.problem ?: clip?.let { ObsClipGuard.problem(it, session.request("GetRecordDirectory").string("recordDirectory")) }
         if (clip == null || problem != null) {
             SBO.logger.warn("Clip Controls in Chat left the clip alone: $problem")
             if (fromTest) Chat.chat("§6[SBO] §aOBS saved the replay buffer. §eNo clip controls: $problem.")
@@ -163,16 +176,6 @@ object ObsReplayBuffer {
         val message = "§6[SBO] §cOBS replay buffer is not running, $what was not clipped. Start it in OBS or turn on Run With Diana Tracker."
         if (fromTest) post("$message ", START_BUTTON, START_HOVER) { executor.execute(::startByPlayer) }
         else Chat.chat(message, true)
-    }
-
-    private fun waitForClip(session: ObsWebSocket.Session, before: String?): Path? {
-        val until = System.currentTimeMillis() + CLIP_WAIT_MS
-        while (System.currentTimeMillis() < until) {
-            Thread.sleep(CLIP_POLL_MS)
-            val path = session.request("GetLastReplayBufferReplay").string("savedReplayPath")
-            if (path != null && path != before) return Path.of(path)
-        }
-        return null
     }
 
     // "Replay 2026-12-16 20-12-31.mp4" -> "Daedalus Stick 2026-12-16 20-12-31.mp4"; the old path if the file can't be moved
@@ -276,14 +279,16 @@ object ObsReplayBuffer {
 
     /** True if the replay buffer runs now. [quiet]: only logs a failure, the player was told about the first one. */
     private fun start(quiet: Boolean): Boolean {
+        val address = Drops.obsAddress.trim()
         try {
-            return ObsWebSocket.session(Drops.obsAddress.trim(), store[PASSWORD_KEY]) { session ->
+            return ObsWebSocket.session(address, store[PASSWORD_KEY]) { session ->
                 val status = session.request("GetReplayBufferStatus")
                 // Started by the player: theirs to stop
                 if (status.data?.get("outputActive")?.asBoolean == true) return@session true
+                stoppedAt(address)
                 val started = session.request("StartReplayBuffer")
                 when {
-                    started.ok -> startedBySbo = true
+                    started.ok -> startedBySbo = Started(address, System.currentTimeMillis())
                     started.code == ObsWebSocket.OUTPUT_RUNNING -> {}
                     quiet -> SBO.logger.warn("OBS could not start the replay buffer: ${started.code} ${started.comment}")
                     else -> failed("start", started, false)
@@ -298,19 +303,38 @@ object ObsReplayBuffer {
         return false
     }
 
+    // The replay buffer at [address] is off, so the one SBO started there is gone: a new one is not SBO's to stop
+    private fun stoppedAt(address: String) {
+        if (startedBySbo?.address == address) startedBySbo = null
+    }
+
     private fun stop() {
-        if (!startedBySbo) return
-        startedBySbo = false
+        val started = startedBySbo ?: return
+        startedBySbo = null
+        val address = Drops.obsAddress.trim()
+        if (address != started.address) return SBO.logger.info("OBS address changed since SBO started the replay buffer, left it running")
         try {
-            val stopped = request("StopReplayBuffer").single()
-            if (!stopped.ok && stopped.code != ObsWebSocket.OUTPUT_NOT_RUNNING) failed("stop", stopped, false)
+            ObsWebSocket.session(address, store[PASSWORD_KEY]) { session ->
+                val runningFor = runningForMillis(session)
+                if (runningFor == null || !sameReplayBufferRun(runningFor, System.currentTimeMillis() - started.atMillis)) {
+                    return@session SBO.logger.info("OBS replay buffer was stopped or restarted since SBO started it, left it running")
+                }
+                val stopped = session.request("StopReplayBuffer")
+                if (!stopped.ok && stopped.code != ObsWebSocket.OUTPUT_NOT_RUNNING) failed("stop", stopped, false)
+            }
         } catch (e: Exception) {
             SBO.logger.warn("OBS replay buffer stop failed", e)
         }
     }
 
-    private fun request(vararg requests: String): List<ObsWebSocket.Response> =
-        ObsWebSocket.send(Drops.obsAddress.trim(), store[PASSWORD_KEY], *requests)
+    private fun runningForMillis(session: ObsWebSocket.Session): Long? {
+        val outputs = session.request("GetOutputList").data?.getAsJsonArray("outputs") ?: return null
+        val name = outputs.map { it.asJsonObject }.firstOrNull { it.get("outputKind")?.asString == "replay_buffer" }
+            ?.get("outputName")?.asString ?: return null
+        val status = session.request("GetOutputStatus", JsonObject().apply { addProperty("outputName", name) }).data ?: return null
+        if (status.get("outputActive")?.asBoolean != true) return null
+        return status.get("outputDuration")?.asLong
+    }
 
     private fun failed(action: String, response: ObsWebSocket.Response, fromTest: Boolean) {
         SBO.logger.warn("OBS could not $action the replay buffer: ${response.code} ${response.comment}")
