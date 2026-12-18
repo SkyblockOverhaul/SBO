@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.achievements.Achievement
+import net.sbo.mod.guis.PasswordGui
 import net.sbo.mod.openPath
 import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.utils.SboTimerManager
@@ -78,10 +79,10 @@ object ObsReplayBuffer {
 
     fun init() {
         Register.command("sbotestobsclip", "sboobstest") { test() }
-        Register.command("sboobspassword", argName = "password") { args ->
-            val password = args.joinToString(" ")
-            store[PASSWORD_KEY] = password.ifEmpty { null }
-            Chat.chat(if (password.isEmpty()) "§6[SBO] §aOBS password removed." else "§6[SBO] §aOBS password saved. Test it with /sbotestobsclip.")
+        Register.command("sboobspassword") { args ->
+            // Minecraft saved the command in command_history.txt already, so it is not used
+            if (args.isNotEmpty()) Chat.chat("§6[SBO] §cNot saved: type the password in the window. Commands stay in Minecraft's command history.")
+            mc.schedule(::askPassword)
         }
         Register.onTick(20) { followTracker() }
     }
@@ -342,10 +343,25 @@ object ObsReplayBuffer {
         val message = when (e.reason) {
             Reason.BAD_ADDRESS -> "${Drops.obsAddress} is no OBS WebSocket address. Set WebSocket Address in /sbo > Drops to one like ws://localhost:4455."
             Reason.NOT_REACHABLE -> "Could not reach OBS at ${Drops.obsAddress}. Open OBS and turn on Tools > WebSocket Server Settings > Enable WebSocket server."
-            Reason.NEEDS_PASSWORD -> "OBS wants a password. In OBS copy it from Tools > WebSocket Server Settings > Show Connect Info, then run /sboobspassword <password>."
-            Reason.WRONG_PASSWORD -> "OBS did not take the password. In OBS copy it again from Tools > WebSocket Server Settings > Show Connect Info, then run /sboobspassword <password>."
+            Reason.NEEDS_PASSWORD -> "OBS wants a password. In OBS copy it from Tools > WebSocket Server Settings > Show Connect Info, then"
+            Reason.WRONG_PASSWORD -> "OBS did not take the password. In OBS copy it again from Tools > WebSocket Server Settings > Show Connect Info, then"
             Reason.TIMEOUT -> "OBS did not answer in time."
         }
-        Chat.chat("§6[SBO] §c$message", !fromTest)
+        if (e.reason == Reason.NEEDS_PASSWORD || e.reason == Reason.WRONG_PASSWORD) {
+            mc.execute {
+                val id = ClickActionManager.registerRepeatableAction("sbo-obs-password") { askPassword() }
+                Chat.chat(Component.literal("§6[SBO] §c$message "), Chat.textComponent("§b[Set Password]", "Opens a window for the OBS password", "/__sbo_run_clickable_action $id"), dontShowAgain = !fromTest)
+            }
+        } else {
+            Chat.chat("§6[SBO] §c$message", !fromTest)
+        }
+    }
+
+    fun askPassword() = PasswordGui.open(
+        "OBS WebSocket Password",
+        "Copy it in OBS from Tools > WebSocket Server Settings > Show Connect Info. Saved on this PC only, an empty one removes it.",
+    ) { password ->
+        store[PASSWORD_KEY] = password.ifEmpty { null }
+        Chat.chat(if (password.isEmpty()) "§6[SBO] §aOBS password removed." else "§6[SBO] §aOBS password saved. Test it with /sbotestobsclip.")
     }
 }
