@@ -143,7 +143,7 @@ All trackers move with `/sboguis`.
 | **Stats Message** | Chat message like "Took 120 Mobs to get a Minos Inquisitor!" |
 | **Custom Drop Messages** | Own messages for Chimera, Manti-core, Fateful Stinger, Brain Food, Looting 7 and Shimmering Wool, with placeholders like `{since}` |
 | **Medal Clips** | Saves a Medal clip on the drops and achievements you pick, test with `/sbotestmedalclip` |
-| **OBS Replay Buffer** | Saves the OBS replay buffer on the drops and achievements you pick, one clip per moment, can run it while the Diana tracker runs. In OBS 28 or newer turn on the WebSocket server (Tools > WebSocket Server Settings), set its password with `/sboobspassword <password>` (Show Connect Info there) and turn on the replay buffer (Settings > Output > Replay Buffer), then test with `/sbotestobsclip` |
+| **OBS Replay Buffer** | Saves the OBS replay buffer on the drops and achievements you pick, one clip per moment, can run it while the Diana tracker runs. In OBS 28 or newer turn on the WebSocket server (Tools > WebSocket Server Settings), set its password with `/sboobspassword <password>` (Show Connect Info there) while nothing records and turn on the replay buffer (Settings > Output > Replay Buffer), then test with `/sbotestobsclip` |
 | **Clip Controls in Chat** | Names each OBS clip after the drop and posts [Open], [Folder] and [Delete] in chat (use at your own risk) |
 
 ### Rare Mob Features

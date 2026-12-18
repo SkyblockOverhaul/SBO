@@ -149,6 +149,14 @@ class ObsWebSocketTest {
     private val otherEvent = """{"op":5,"d":{"eventType":"StreamStateChanged","eventIntent":64,"eventData":{"outputActive":true}}}"""
 
     @Test
+    fun `an address that is no WebSocket address is reported as such`() {
+        for (address in listOf("localhost:4455", "http://localhost:4455", "ws://local host:4455")) {
+            val e = org.junit.jupiter.api.assertThrows<ObsWebSocket.ObsException>(address) { ObsWebSocket.session(address, null) { } }
+            assertEquals(ObsWebSocket.Reason.BAD_ADDRESS, e.reason, address)
+        }
+    }
+
+    @Test
     fun `identify subscribes to the events asked for`() {
         val identify = JsonParser.parseString(ObsWebSocket.identify(null, ObsWebSocket.OUTPUT_EVENTS)).asJsonObject
         assertEquals(64, identify.getAsJsonObject("d").get("eventSubscriptions").asInt)

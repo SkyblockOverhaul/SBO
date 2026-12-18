@@ -4,6 +4,7 @@ import net.sbo.mod.utils.clips.ClipMoment
 import net.sbo.mod.utils.clips.ClipPart
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -31,12 +32,51 @@ class ClipMomentTest {
         assertEquals("Clip", ClipPart.title(emptyList()))
     }
 
+    private var now = 0L
+    private val moment = ClipMoment<ClipPart> { now }
+
     @Test
     fun `only the first part of a moment starts it, taking ends it`() {
-        val moment = ClipMoment<ClipPart>()
         assertTrue(moment.add(chimera))
         assertFalse(moment.add(dye))
-        assertEquals(listOf(chimera, dye), moment.take())
+        now = 2_000
+        assertEquals(listOf(chimera, dye), moment.takeIfClosed()?.items)
         assertTrue(moment.add(dye))
+    }
+
+    @Test
+    fun `achievements a second apart stay in the moment of their drop`() {
+        moment.add(chimera)
+        for (second in 1..4) {
+            now = second * 1_000L
+            assertNull(moment.takeIfClosed(), "closed before the achievement at $second s")
+            moment.add(achievement("A$second"))
+        }
+        assertEquals(6_000, moment.closesAt())
+        now = 5_999
+        assertNull(moment.takeIfClosed())
+        now = 6_000
+        val closed = moment.takeIfClosed()
+        assertEquals(5, closed?.items?.size)
+        assertEquals(6_000, closed?.openMs)
+    }
+
+    @Test
+    fun `the hold of the first part keeps it open, a long chain closes at the cap`() {
+        moment.add(chimera, holdMs = 5_000)
+        assertEquals(5_000, moment.closesAt())
+        now = 5_000
+        assertEquals(1, moment.takeIfClosed()?.items?.size)
+        now = 10_000
+        moment.add(chimera)
+        for (second in 1..20) {
+            now = 10_000 + second * 1_000L
+            moment.add(achievement("A$second"))
+        }
+        assertEquals(10_000 + ClipMoment.MAX_MS, moment.closesAt())
+        assertEquals(21, moment.takeIfClosed()?.items?.size)
+        now = 40_000
+        moment.add(dye, holdMs = 30_000)
+        assertEquals(70_000, moment.closesAt())
     }
 }

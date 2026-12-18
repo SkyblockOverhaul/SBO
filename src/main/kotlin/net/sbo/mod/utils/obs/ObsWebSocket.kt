@@ -9,6 +9,7 @@ import java.security.MessageDigest
 import java.time.Duration
 import java.util.Base64
 import java.util.concurrent.CompletionStage
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -36,7 +37,7 @@ internal object ObsWebSocket {
 
     class ObsException(val reason: Reason, detail: String? = null) : Exception(detail ?: reason.name)
 
-    enum class Reason { NOT_REACHABLE, NEEDS_PASSWORD, WRONG_PASSWORD, TIMEOUT }
+    enum class Reason { BAD_ADDRESS, NOT_REACHABLE, NEEDS_PASSWORD, WRONG_PASSWORD, TIMEOUT }
 
     /** @property code The protocol's RequestStatus, 100 for success. */
     data class Response(val code: Int, val comment: String?, val data: JsonObject?) {
@@ -52,13 +53,19 @@ internal object ObsWebSocket {
 
     fun <T> session(address: String, password: String?, events: Int = 0, block: (Session) -> T): T {
         val messages = LinkedBlockingQueue<Any>()
-        val connecting = client.newWebSocketBuilder().connectTimeout(TIMEOUT).buildAsync(URI.create(address), Listener(messages))
+        // Like localhost:4455 or http://...: URI.create and buildAsync throw for these, or fail the future
+        val connecting = try {
+            client.newWebSocketBuilder().connectTimeout(TIMEOUT).buildAsync(URI.create(address), Listener(messages))
+        } catch (e: IllegalArgumentException) {
+            throw ObsException(Reason.BAD_ADDRESS, e.message)
+        }
         val socket = try {
             connecting.get(TIMEOUT.toMillis() + 500, TimeUnit.MILLISECONDS)
         } catch (e: Exception) {
             // A connection that only opens after the wait would stay open
             connecting.thenAccept { it.abort() }
-            throw ObsException(Reason.NOT_REACHABLE, e.message)
+            val reason = if ((e as? ExecutionException)?.cause is IllegalArgumentException) Reason.BAD_ADDRESS else Reason.NOT_REACHABLE
+            throw ObsException(reason, e.message)
         }
         try {
             val hello = next(messages, 0)

@@ -21,7 +21,6 @@ import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Why Medal did not clip, null if it did. Medal answers HTTP 200 also when it refuses, with an errorCode like
@@ -49,8 +48,6 @@ object MedalIntegration {
         connectTimeout(Duration.ofSeconds(2))
     }
 
-    // A drop and the achievements it unlocks come within a few ticks, so at least this long even without a capture delay
-    private const val MIN_MERGE_MS = 2000
     private val moment = ClipMoment<MedalEvent>()
     private val merger = Executors.newSingleThreadScheduledExecutor { Thread(it, "SBO Medal").apply { isDaemon = true } }
 
@@ -358,17 +355,22 @@ object MedalIntegration {
         if (!event.enabled) return
         if (showSuccess) return send(event, showSuccess = true)
 
-        // Everything until Medal would capture makes one clip, sent then without a delay so it ends at the same time
-        if (!moment.add(event)) return
-        val window = maxOf(event.captureDelayMs, MIN_MERGE_MS)
-        merger.schedule({ send(merged(moment.take()), showSuccess = false) }, window.toLong(), TimeUnit.MILLISECONDS)
+        // The whole moment makes one clip, sent when it closes without a delay
+        if (!moment.add(event, event.captureDelayMs.toLong())) return
+        moment.takeWhenClosed(merger) { send(merged(it), showSuccess = false) }
     }
 
-    // Named and filed after the first drop, see ClipPart.title
-    private fun merged(events: List<MedalEvent>): MedalEvent {
+    // Named and filed after the first drop, see ClipPart.title. Longer by the wait past the capture delay, so it starts
+    // as early before the drop as one sent right away
+    private fun merged(moment: ClipMoment.Closed<MedalEvent>): MedalEvent {
+        val events = moment.items
         val lead = events.firstOrNull { it.drop != null } ?: events.first()
         val title = ClipPart.title(events.map { it.part })
-        return lead.copy(eventName = "[YEAR $mayorElectedYear] $title", displayName = title, captureDelayMs = 0)
+        val extraSeconds = ((moment.openMs - lead.captureDelayMs).coerceAtLeast(0) + 500) / 1000
+        return lead.copy(
+            eventName = "[YEAR $mayorElectedYear] $title", displayName = title,
+            durationSeconds = lead.durationSeconds + extraSeconds.toInt(), captureDelayMs = 0,
+        )
     }
 
     private fun send(event: MedalEvent, showSuccess: Boolean) {

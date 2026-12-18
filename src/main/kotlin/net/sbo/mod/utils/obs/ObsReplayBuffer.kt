@@ -53,8 +53,6 @@ object ObsReplayBuffer {
 
     private const val CLIP_WAIT_MS = 15_000L
     private const val CLIP_SETTLE_MS = 2_000L
-    // Like Medal: achievements unlock a moment after their drop, so even a Save Delay of 0 waits for them
-    private const val MIN_MERGE_MS = 2_000L
     // Run With Diana Tracker tries again this long after OBS could not start the replay buffer
     private const val START_RETRY_MS = 30_000L
 
@@ -114,9 +112,8 @@ object ObsReplayBuffer {
     }
 
     private fun save(part: ClipPart) {
-        if (!moment.add(part)) return
-        val delay = maxOf(TimeUnit.SECONDS.toMillis(Drops.obsSaveDelaySeconds.toLong()), MIN_MERGE_MS)
-        executor.schedule({ runSave(ClipPart.title(moment.take()), fromTest = false) }, delay, TimeUnit.MILLISECONDS)
+        if (!moment.add(part, TimeUnit.SECONDS.toMillis(Drops.obsSaveDelaySeconds.toLong()))) return
+        moment.takeWhenClosed(executor) { runSave(ClipPart.title(it.items), fromTest = false) }
     }
 
     private fun test() {
@@ -174,7 +171,10 @@ object ObsReplayBuffer {
     // A test offers to start it; for a real drop it stays one line the player can hide
     private fun notRunning(what: String, fromTest: Boolean) {
         val message = "§6[SBO] §cOBS replay buffer is not running, $what was not clipped. Start it in OBS or turn on Run With Diana Tracker."
-        if (fromTest) post("$message ", START_BUTTON, START_HOVER) { executor.execute(::startByPlayer) }
+        if (fromTest) mc.execute {
+            val id = ClickActionManager.registerRepeatableAction("sbo-obs-start") { executor.execute(::startByPlayer) }
+            Chat.chat(Component.literal("$message "), Chat.textComponent(START_BUTTON, START_HOVER, "/__sbo_run_clickable_action $id"))
+        }
         else Chat.chat(message, true)
     }
 
@@ -228,10 +228,6 @@ object ObsReplayBuffer {
                 SBO.logger.warn("Could not delete the OBS clip $clip", it)
                 Chat.chat("§6[SBO] §cCould not delete ${clip.fileName}: ${it.message}")
             }
-    }
-
-    private fun post(message: String, button: String, hover: String, onClick: () -> Unit) = mc.execute {
-        Chat.chat(Component.literal(message), action(button, hover, onClick))
     }
 
     // Only on the game thread, ClickActionManager isn't thread safe
@@ -346,6 +342,7 @@ object ObsReplayBuffer {
     private fun report(e: ObsException, fromTest: Boolean) {
         SBO.logger.warn("OBS request failed: ${e.reason} ${e.message}")
         val message = when (e.reason) {
+            Reason.BAD_ADDRESS -> "${Drops.obsAddress} is no OBS WebSocket address. Set OBS Address in /sbo > Drops to one like ws://localhost:4455."
             Reason.NOT_REACHABLE -> "Could not reach OBS at ${Drops.obsAddress}. Open OBS and turn on Tools > WebSocket Server Settings > Enable WebSocket server."
             Reason.NEEDS_PASSWORD -> "OBS wants a password. In OBS copy it from Tools > WebSocket Server Settings > Show Connect Info, then run /sboobspassword <password>."
             Reason.WRONG_PASSWORD -> "OBS did not take the password. In OBS copy it again from Tools > WebSocket Server Settings > Show Connect Info, then run /sboobspassword <password>."

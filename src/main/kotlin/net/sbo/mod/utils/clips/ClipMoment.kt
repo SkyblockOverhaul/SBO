@@ -1,5 +1,8 @@
 package net.sbo.mod.utils.clips
 
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.TimeUnit
+
 /** One drop or achievement of a clip. [title] leads the clip name, [short] lists it after another drop. */
 data class ClipPart(val title: String, val short: String, val isDrop: Boolean) {
     companion object {
@@ -27,17 +30,52 @@ data class ClipPart(val title: String, val short: String, val isDrop: Boolean) {
     }
 }
 
-/** The drops and achievements of one moment, so they make one clip. Thread safe. */
-class ClipMoment<T> {
+/**
+ * The drops and achievements of one moment, so they make one clip. Achievements unlock one a second after their drop,
+ * so the moment stays open [QUIET_MS] after its latest part, at least the hold of its first and at most [MAX_MS].
+ * Thread safe.
+ */
+class ClipMoment<T>(private val clock: () -> Long = System::currentTimeMillis) {
     private val items = mutableListOf<T>()
+    private var firstAt = 0L
+    private var lastAt = 0L
+    private var holdMs = 0L
 
-    /** Adds [item], true if it is the first one: the caller then takes the clip later. */
+    /** [openMs]: how long after the first part it closed. */
+    data class Closed<T>(val items: List<T>, val openMs: Long)
+
+    /** Adds [item], true if it opens the moment: the caller then calls [takeWhenClosed]. */
     @Synchronized
-    fun add(item: T): Boolean {
+    fun add(item: T, holdMs: Long = 0): Boolean {
+        val now = clock()
         items.add(item)
-        return items.size == 1
+        lastAt = now
+        if (items.size > 1) return false
+        firstAt = now
+        this.holdMs = holdMs
+        return true
     }
 
     @Synchronized
-    fun take(): List<T> = items.toList().also { items.clear() }
+    fun closesAt(): Long = maxOf(firstAt + holdMs, minOf(lastAt + QUIET_MS, firstAt + MAX_MS))
+
+    /** The parts if the moment has closed, null while it is still open. */
+    @Synchronized
+    fun takeIfClosed(): Closed<T>? {
+        val now = clock()
+        if (now < closesAt()) return null
+        return Closed(items.toList(), now - firstAt).also { items.clear() }
+    }
+
+    fun takeWhenClosed(executor: ScheduledExecutorService, onClosed: (Closed<T>) -> Unit) {
+        executor.schedule({
+            val closed = takeIfClosed() ?: return@schedule takeWhenClosed(executor, onClosed)
+            onClosed(closed)
+        }, maxOf(0L, closesAt() - clock()), TimeUnit.MILLISECONDS)
+    }
+
+    companion object {
+        const val QUIET_MS = 2_000L
+        const val MAX_MS = 10_000L
+    }
 }

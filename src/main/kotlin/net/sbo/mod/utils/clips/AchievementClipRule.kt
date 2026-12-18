@@ -19,13 +19,17 @@ object AchievementClipRule {
     fun picked(achievement: Achievement): Boolean =
         achievement.id in DataManager.sboData.clipAchievements || achievement.id in DataManager.sboData.skipAchievementClips
 
-    /** Flips whether [achievement] is clipped. Only a choice the settings wouldn't make is kept as a pick. */
+    /**
+     * Flips whether [achievement] is clipped. Only a choice the settings wouldn't make is kept as a pick. Swaps in new
+     * sets instead of changing them: [clips] reads them on the achievement thread.
+     */
     fun toggle(achievement: Achievement) {
         val data = DataManager.sboData
+        val id = achievement.id
         val clip = !clips(achievement)
-        data.clipAchievements.remove(achievement.id)
-        data.skipAchievementClips.remove(achievement.id)
-        if (clip != byRule(achievement)) (if (clip) data.clipAchievements else data.skipAchievementClips).add(achievement.id)
+        val pick = clip != byRule(achievement)
+        data.clipAchievements = (data.clipAchievements - id).toMutableSet().apply { if (pick && clip) add(id) }
+        data.skipAchievementClips = (data.skipAchievementClips - id).toMutableSet().apply { if (pick && !clip) add(id) }
         DataManager.save(DataManager::sboData)
     }
 

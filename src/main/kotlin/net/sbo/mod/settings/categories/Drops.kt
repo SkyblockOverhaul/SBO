@@ -240,7 +240,7 @@ object Drops : Category("Drops") {
         this.slider = true
         this.name = literal("Capture Delay")
         depends(::medalEnabled)
-        this.description = literal("Delay before Medal captures clips. Drops and achievements within it (at least 2 seconds) make one clip, named after the first drop.")
+        this.description = literal("Delay before Medal captures clips. Drops and achievements within it, or less than 2 seconds apart (up to 10 seconds), make one clip, named after the first drop.")
     }
 
     var medalAchievementClips by boolean(false) {
@@ -253,7 +253,7 @@ object Drops : Category("Drops") {
     init {
         sub {
             this.title = "OBS Replay Buffer"
-            this.description = "Saves the OBS replay buffer on Diana drops and achievements. Needs OBS 28 or newer. In OBS: turn on Tools > WebSocket Server Settings > Enable WebSocket server, copy the password from Show Connect Info there and run /sboobspassword <password>, and turn on Settings > Output > Replay Buffer > Enable Replay Buffer. Then test it with /sbotestobsclip."
+            this.description = "Saves the OBS replay buffer on Diana drops and achievements. Needs OBS 28 or newer. In OBS: turn on Tools > WebSocket Server Settings > Enable WebSocket server, copy the password from Show Connect Info there and run /sboobspassword <password> while nothing records (the command stays in your chat history), and turn on Settings > Output > Replay Buffer > Enable Replay Buffer. Then test it with /sbotestobsclip."
         }
     }
 
@@ -283,7 +283,7 @@ object Drops : Category("Drops") {
         this.name = literal("Save Delay")
         this.since = "0.8.1-beta.10"
         depends(::obsEnabled)
-        this.description = literal("Seconds to wait after the drop before saving, so the clip also shows what came after it. Drops and achievements within this time (at least 2 seconds) make one clip, named after the first drop.")
+        this.description = literal("Seconds to wait after the drop before saving, so the clip also shows what came after it. Drops and achievements within this time, or less than 2 seconds apart (up to 10 seconds), make one clip, named after the first drop.")
     }
 
     var obsFollowTracker by boolean(false) {
@@ -315,7 +315,7 @@ object Drops : Category("Drops") {
         this.name = literal("WebSocket Address")
         this.since = "0.8.1-beta.10"
         depends(::obsEnabled)
-        this.description = literal("Where the OBS WebSocket server listens, ws://localhost:4455 by default. Set the password with /sboobspassword <password>, it is kept out of the settings.")
+        this.description = literal("Where the OBS WebSocket server listens, ws://localhost:4455 by default. Set the password with /sboobspassword <password> while nothing records, it is kept out of the settings but stays in your chat history.")
     }
 
     init {
