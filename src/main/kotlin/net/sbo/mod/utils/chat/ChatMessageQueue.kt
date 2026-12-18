@@ -3,8 +3,11 @@ package net.sbo.mod.utils.chat
 import net.minecraft.client.player.LocalPlayer
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.settings.categories.ChatSettings
+import net.sbo.mod.utils.Player
+import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
+import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.events.impl.game.SentCommandEvent
 import net.sbo.mod.utils.events.impl.game.SentMessageEvent
 import java.util.ArrayDeque
@@ -15,10 +18,11 @@ private fun String.isPartyChat(): Boolean {
     return command.startsWith("pchat ", ignoreCase = true) || command.startsWith("pc ", ignoreCase = true)
 }
 
+@SboModule
 object ChatMessageQueue {
     private const val DELAY_NANOS = 200_000_000L
-    // Leave room for network jitter when a drop, kill time and damage report arrive together.
-    private const val PARTY_DELAY_NANOS = 1_100_000_000L
+    // A rejected or filtered message may never echo. This is only a fallback for that case.
+    private const val PARTY_ECHO_TIMEOUT_NANOS = 2_000_000_000L
     private const val DUPLICATE_WINDOW_NANOS = 2_000_000_000L
     private const val MAX_RETRIES = 2
 
@@ -39,20 +43,25 @@ object ChatMessageQueue {
     internal class PendingMessages {
         private val messages = ArrayDeque<Message>()
         private var lastSentAt: Long? = null
-        private var lastPartyAt: Long? = null
+        private var partyReadyAt: Long? = null
 
         fun add(message: Message) {
             messages.addLast(message)
         }
 
-        fun sent(now: Long, partyChat: Boolean) {
+        /** The send mixins see player input and other mods' sends too. */
+        fun sent(now: Long, command: String? = null) {
             lastSentAt = now
-            if (partyChat) lastPartyAt = now
+            if (command?.isPartyChat() == true) partyReadyAt = now + PARTY_ECHO_TIMEOUT_NANOS
+        }
+
+        fun partyEcho(now: Long) {
+            partyReadyAt = now + DELAY_NANOS
         }
 
         fun next(now: Long): Message? {
             if (messages.isEmpty() || lastSentAt?.let { now - it < DELAY_NANOS } == true) return null
-            val partyCoolingDown = lastPartyAt?.let { now - it < PARTY_DELAY_NANOS } == true
+            val partyCoolingDown = partyReadyAt?.let { now - it < 0 } == true
             val iterator = messages.iterator()
             while (iterator.hasNext()) {
                 val message = iterator.next()
@@ -60,7 +69,6 @@ object ChatMessageQueue {
                 if (partyCoolingDown && message.partyChat) continue
                 iterator.remove()
                 if (!message.sendIf()) continue
-                sent(now, message.partyChat)
                 return message
             }
             return null
@@ -69,23 +77,35 @@ object ChatMessageQueue {
 
     private val pending = PendingMessages()
     private val duplicatePattern: Pattern = Pattern.compile("^You cannot say the same message twice!$")
+    // Match the blue party prefix in any Hypixel language. Stop at the first colon to exclude the message body.
+    internal val partyEchoPattern: Pattern = Pattern.compile("^(?:§9[^§:>]+ §[0-9a-fk-or]|Party )> ([^:]+):")
 
     private var lastRetryable: Message? = null
     private var lastRetryableAt = 0L
 
-    init {
+    fun init() {
         Register.onTick { flush() }
+        // Cancelable handlers also see party lines that SBO hides or replaces, such as kill and stats messages.
+        Register.onChatMessageCancelable(partyEchoPattern) { _, match ->
+            if (!Chat.isOwnMessage && isOwnPartySender(match.group(1), Player.getName())) {
+                pending.partyEcho(System.nanoTime())
+            }
+            true
+        }
         Register.onChatMessageCancelable(duplicatePattern, noFormatting = true) { _, _ -> !retryDuplicate() }
     }
 
+    internal fun isOwnPartySender(sender: String, playerName: String?): Boolean =
+        sender.removeFormatting().trim().substringAfterLast(' ').equals(playerName, ignoreCase = true)
+
     @SboEvent
     fun onMessageSent(event: SentMessageEvent) {
-        pending.sent(System.nanoTime(), partyChat = false)
+        pending.sent(System.nanoTime())
     }
 
     @SboEvent
     fun onCommandSent(event: SentCommandEvent) {
-        pending.sent(System.nanoTime(), event.content.isPartyChat())
+        pending.sent(System.nanoTime(), event.content)
     }
 
     private fun send(player: LocalPlayer, message: Message) {
@@ -109,6 +129,8 @@ object ChatMessageQueue {
         val retry = message.retry ?: return false
         if (!ChatSettings.resendRefusedMessages) return false
         if (message.attempt >= MAX_RETRIES || System.nanoTime() - lastRetryableAt > DUPLICATE_WINDOW_NANOS) return false
+        // The refusal replaces the expected echo. Allow the retry after the normal party delay.
+        if (message.partyChat) pending.partyEcho(System.nanoTime())
         val attempt = message.attempt + 1
         submit(Message(retry(attempt), message.sendIf, message.onSent, retry, attempt))
         return true
