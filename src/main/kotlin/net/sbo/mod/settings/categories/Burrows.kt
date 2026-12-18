@@ -42,6 +42,7 @@ object Burrows : Category("Burrows") {
 
     var showArrowSubGuesses by boolean(false) {
         this.name = literal("Arrow Sub Guesses")
+        this.recommended = true
         depends(::arrowGuess)
         this.description = literal("Shows the other blocks the arrow guess could point at as grey waypoints, until the guess moves on. Off by default, it can be confusing for new players.")
     }
@@ -57,6 +58,7 @@ object Burrows : Category("Burrows") {
 
     var showTextOnSubGuess by boolean(false) {
         this.name = literal("Text")
+        this.recommended = true
         depends(::showArrowSubGuesses)
         this.description = literal("Writes Possible on sub guesses too, not only the block highlight. Easier to see, but more clutter.")
     }
@@ -118,6 +120,7 @@ object Burrows : Category("Burrows") {
 
     var avoidDeadMobHitbox by boolean(false) {
         this.name = literal("Avoid Dead Mob Hitbox")
+        this.recommended = true
         this.since = "0.8.1-beta.2"
         this.description = literal("While a dying mob still takes your clicks, only the parts of the burrow you can hit past it are highlighted, including sides in the ground.")
     }
@@ -148,6 +151,7 @@ object Burrows : Category("Burrows") {
 
     var showChainStep by boolean(false) {
         this.name = literal("Chain number")
+        this.recommended = true
         this.preview = { WaypointPreview(WaypointScene.GUESSES) }
         this.since = "0.7.2-beta.2"
         this.description = literal("Shows which burrow of the chain a spade or arrow guess is, like 3/10. Known once you dig the burrow before it.")
@@ -195,10 +199,11 @@ object Burrows : Category("Burrows") {
         this.description = literal("The Title on Chain End only shows with no guess or burrow this close to you. 0 always shows it.")
     }
 
-    var showTitleWhenFailure by boolean(false) {
+    var showTitleWhenFailure by boolean(true) {
         this.name = literal("Arrow Fail Title")
+        this.recommended = true
         depends(::spadeTitles)
-        this.description = literal("Tells you to use your spade when the arrow guess can not find the next burrow. Mostly not needed, the arrow guess tries again right after. Off by default.")
+        this.description = literal("Tells you to use your spade when the arrow guess can not find the next burrow. Useful if the arrow guess ever fails.")
     }
 
     init {

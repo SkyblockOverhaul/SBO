@@ -37,7 +37,8 @@ object DianaEvents {
         AttackBlockCallback.EVENT.register { player, _, _, pos, _ ->
             if (player === SBO.mc.player && World.isInHub()) {
                 val blockPos = pos.toSboVec()
-                ArrowGuessBurrow.recentClickedBlocks.add(blockPos)
+                ArrowGuessBurrow.recentAttackedBlocks.add(blockPos)
+                ArrowGuessBurrow.recentArrowOriginCandidates.add(blockPos)
                 processBlockInteraction(blockPos)
                 val item = player.mainHandItem
                 if (!item.isEmpty && ItemLookup(item).isDianaSpade()) recordSpadeClick(blockPos)
@@ -58,6 +59,7 @@ object DianaEvents {
         if (event.pos ==  null) return
 
         val pos = event.pos.toSboVec()
+        ArrowGuessBurrow.recentArrowOriginCandidates.add(pos)
         processBlockInteraction(pos)
         recordSpadeClick(pos)
     }
