@@ -10,6 +10,7 @@ import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import org.slf4j.LoggerFactory
 import java.io.File
 import java.io.IOException
+import java.io.UncheckedIOException
 import java.nio.file.*
 import java.nio.file.attribute.BasicFileAttributes
 import java.time.LocalDateTime
@@ -148,24 +149,39 @@ object SboFolder {
         uuid = next
     }
 
-    /**
-     * A missing account folder can mean a pending migration. Never create an empty one on failure: the loaders would
-     * write defaults there and the next start would mistake it for a finished copy.
-     */
+    // Files.list and Files.walk can wrap failures encountered while iterating.
+    private inline fun cleanup(description: String, action: () -> Unit) {
+        try {
+            action()
+        } catch (e: IOException) {
+            logger.warn("[sbo] Could not $description", e)
+        } catch (e: UncheckedIOException) {
+            logger.warn("[sbo] Could not $description", e)
+        }
+    }
+
+    /** A pending legacy copy must finish before the loaders can write defaults into its destination. */
     internal fun migrate(root: Path, uuid: String, knownAccounts: () -> Set<String> = { emptySet() }): Path {
         Files.createDirectories(root)
-        tidy(root, uuid, knownAccounts)
         val target = root.resolve(uuid)
-        if (directoryExists(target)) return target
-
         val migration = accountFolders(root)
+        val ready = directoryExists(target)
+        if (ready || directoryExists(migration)) {
+            // An established account or published archive does not depend on cleaning up leftovers.
+            cleanup("tidy $root") { tidy(root, uuid, knownAccounts) }
+        } else {
+            tidy(root, uuid, knownAccounts)
+        }
+        if (ready) return target
+
         if (!directoryExists(migration) || uuid !in uuidsIn(migration.resolve(ACCOUNTS))) {
             return Files.createDirectory(target)
         }
 
         val copied = migration.resolve(COPIED)
         val owners = uuidsIn(copied)
-        if (uuid in owners) throw IOException("Previously migrated SBO account folder is missing: $target")
+        // A deleted account is a reset. Never replay an obsolete snapshot from the first migration.
+        if (uuid in owners) return Files.createDirectory(target)
         copyLegacy(root, migration.resolve(FILES_ZIP), uuid)
         val temp = migration.resolve("$COPIED.tmp")
         Files.writeString(temp, (owners + uuid).joinToString("\n"))
@@ -198,7 +214,7 @@ object SboFolder {
                 Files.writeString(dir.resolve(ACCOUNTS), accounts.joinToString("\n"))
                 Files.writeString(dir.resolve(COPIED), copied.joinToString("\n"))
             }
-            oldLists.forEach { Files.deleteIfExists(it) }
+            cleanup("remove old migration lists") { oldLists.forEach { Files.deleteIfExists(it) } }
         } else if (old.isNotEmpty()) {
             val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))
             archive(root, root.resolve(MIGRATIONS).resolve("leftovers-$time"), old, leftoversReadme(date()))
@@ -221,7 +237,9 @@ object SboFolder {
         Files.writeString(building.resolve(README), readme.replace("\n", System.lineSeparator()))
         extra(building)
         Files.move(building, dir)
-        files.forEach { if (Files.isDirectory(it)) deleteRecursively(it) else Files.deleteIfExists(it) }
+        cleanup("remove files already archived in $dir") {
+            files.forEach { if (Files.isDirectory(it)) deleteRecursively(it) else Files.deleteIfExists(it) }
+        }
         if (files.isNotEmpty()) logger.info("[sbo] Moved old SBO files into $dir")
     }
 
@@ -349,7 +367,7 @@ object SboFolder {
      * and own themes are copied over unless a theme of that name is there already. Then they leave the account folders
      * for a zip in `migration-backups`, nothing reads them there anymore.
      */
-    internal fun shareSettings(root: Path) {
+    internal fun shareSettings(root: Path) = cleanup("share settings in $root") {
         val accounts = Files.list(root).use { dirs ->
             dirs.filter { ACCOUNT_FOLDER.matches(it.fileName.toString()) && directoryExists(it) }.toList()
         }
@@ -375,7 +393,7 @@ object SboFolder {
                 files.filter { it.fileName.toString().let { name -> name.startsWith("config.") || name == THEMES } }.toList()
             }
         }
-        if (settings.isEmpty()) return
+        if (settings.isEmpty()) return@cleanup
         val migrations = root.resolve(MIGRATIONS)
         val time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))
         val dir = migrations.resolve(ACCOUNT_SETTINGS).takeUnless { Files.exists(it) } ?: migrations.resolve("$ACCOUNT_SETTINGS-$time")

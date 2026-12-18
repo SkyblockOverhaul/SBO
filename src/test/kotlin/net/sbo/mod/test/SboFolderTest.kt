@@ -179,6 +179,31 @@ class SboFolderTest {
     }
 
     @Test
+    fun `deleting a migrated account starts empty without replaying the old archive`() {
+        file("SboData.json", "legacy")
+        val account = SboFolder.migrate(root, accountA)
+        Files.delete(account.resolve("SboData.json"))
+        Files.delete(account)
+
+        assertEquals(account, SboFolder.migrate(root, accountA))
+        assertTrue(names(account).isEmpty())
+        assertTrue(SboFolder.ownsLegacyFiles(root, accountA))
+        assertEquals(setOf("SboData.json"), zipEntries(migration.resolve("files.zip")))
+        file("$accountA/SboData.json", "new progress")
+        assertEquals("new progress", SboFolder.migrate(root, accountA).resolve("SboData.json").readText())
+    }
+
+    @Test
+    fun `failed cleanup does not block a ready account or overwrite its data`() {
+        file("$accountA/SboData.json", "progress")
+        file("migration-backups", "blocked")
+        val leftover = file("SboData.json", "old")
+        val account = SboFolder.migrate(root, accountA)
+        assertEquals("progress", account.resolve("SboData.json").readText())
+        assertEquals("old", leftover.readText())
+    }
+
+    @Test
     fun `a failed archive does not create an empty account or redirect saves to the shared folder`() {
         oldInstall()
         val blocker = file("migration-backups", "blocked")
@@ -300,7 +325,7 @@ class SboFolderTest {
         val newer = file("$accountA/config.jsonc", "newer")
         file("config.jsonc.migrating/blocked")
 
-        assertThrows(IOException::class.java) { SboFolder.shareSettings(root) }
+        SboFolder.shareSettings(root)
         assertEquals("original", shared.readText())
         assertEquals("newer", newer.readText())
     }
