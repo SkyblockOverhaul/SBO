@@ -136,11 +136,6 @@ object SoundHandler {
         val soundFile = if (SUPPORTED_EXTENSIONS.none { sound.endsWith(it, ignoreCase = true) }) "$sound.ogg" else sound
 
         val file = File(SOUND_DIR_PATH, soundFile)
-        if (!file.exists()) {
-            logger.warn("[$MOD_ID] Sound file not found: ${file.absolutePath}")
-            return
-        }
-
         submitAudioTask(file, volumePercent, soundFile.endsWith(".mp3", ignoreCase = true))
     }
 
@@ -148,7 +143,9 @@ object SoundHandler {
         try {
             // Dispatch to appropriate player using thread pool
             AUDIO_EXECUTOR.execute {
-                if (isMp3) {
+                if (!file.exists()) {
+                    logger.warn("[$MOD_ID] Sound file not found: ${file.absolutePath}")
+                } else if (isMp3) {
                     playMp3WithVolume(file, volumePercent)
                 } else {
                     playStandardAudio(file, volumePercent)
