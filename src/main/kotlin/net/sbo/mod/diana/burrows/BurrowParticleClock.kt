@@ -10,6 +10,7 @@ import net.sbo.mod.utils.game.ServerStats
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -61,6 +62,8 @@ object BurrowParticleClock {
 
     /** The last burrow particle, one after [QUIET_NANOS] without any is a start. */
     private var lastParticle = 0L
+    /** The last start. */
+    private var lastStart = 0L
     /** The first burrow particle since the spade was taken out, older than that when none came yet. */
     private var firstShown = 0L
     /** A point on the clock near the last start seen, 0 when none is known. */
@@ -101,6 +104,7 @@ object BurrowParticleClock {
         val now = System.nanoTime()
         val quiet = now - lastParticle > QUIET_NANOS
         lastParticle = now
+        if (quiet) lastStart = now
         val spadeOut = InventoryUtils.dianaSpadeHeldSince() ?: return
         if (firstShown < spadeOut) firstShown = now
         if (!quiet) return
@@ -134,32 +138,39 @@ object BurrowParticleClock {
     private fun offBy(time: Long, point: Long, period: Long): Long =
         Math.floorMod(time - point + period / 2, period) - period / 2
 
-    /** When the clock says the particles of a spade taken out at [spadeOut] started, they're due [MARGIN_NANOS] later. */
-    private fun clockStart(spadeOut: Long): Long {
+    /**
+     * When the clock says the particles of a burrow there since [since] started with a spade taken out at [spadeOut],
+     * they're due [MARGIN_NANOS] later.
+     */
+    private fun clockStart(spadeOut: Long, since: Long): Long {
         val clock = clock(spadeOut)
-        // Without a clock: the point after taking out the spade can be a whole period and the lead away
-        if (!clock.known) return spadeOut + clock.period + LEAD_NANOS
-        val cycles = Math.floorDiv(spadeOut + LEAD_NANOS - clock.point + clock.period - 1, clock.period)
+        val from = max(spadeOut + LEAD_NANOS, since)
+        // Without a clock: the point after that can be a whole period away
+        if (!clock.known) return from + clock.period
+        val cycles = Math.floorDiv(from - clock.point + clock.period - 1, clock.period)
         return clock.point + cycles * clock.period
     }
 
-    /** When the particles of a spade taken out at [spadeOut] are due: [clockStart] or the first burrow particle. */
-    private fun dueTime(spadeOut: Long, clockStart: Long): Long {
-        val due = clockStart + MARGIN_NANOS
-        return if (firstShown >= spadeOut) min(due, firstShown + SHOWN_SLACK_NANOS) else due
+    /** The first burrow particle of a spade taken out at [spadeOut], not before [since]. Null when none came yet. */
+    private fun firstShownSince(spadeOut: Long, since: Long): Long? {
+        if (since <= spadeOut) return firstShown.takeIf { it >= spadeOut }
+        // A burrow that is new while the particles are on shows at once
+        return if (lastParticle >= since) max(lastStart, since) else null
     }
 
     /**
      * Where you were a round trip ([LEAD_NANOS]) ago, when the server saw you there while the particles of the held spade
      * showed: every burrow within [SHOWN_RANGE] of it has shown by now. Null when there is no such place.
+     * @param since Only for burrows that are there since then, like the next one of a chain since the dig.
      */
-    fun shownFrom(): SboVec? {
+    fun shownFrom(since: Long = Long.MIN_VALUE): SboVec? {
         val spadeOut = InventoryUtils.dianaSpadeHeldSince() ?: return null
-        val clockStart = clockStart(spadeOut)
+        val clockStart = clockStart(spadeOut, since)
+        val first = firstShownSince(spadeOut, since)
         val now = System.nanoTime()
-        if (now < dueTime(spadeOut, clockStart)) return null
+        if (now < clockStart + MARGIN_NANOS && (first == null || now < first + SHOWN_SLACK_NANOS)) return null
         // The particles started at the clock point or with the first one
-        val shownSince = if (firstShown >= spadeOut) min(clockStart, firstShown) else clockStart
+        val shownSince = min(clockStart, first ?: clockStart)
         for (i in positions.indices.reversed()) {
             val position = positions[i]
             if (now - position.time < LEAD_NANOS) continue
@@ -189,6 +200,7 @@ object BurrowParticleClock {
         clockTick = Double.NaN
         offClockStart = 0L
         lastParticle = 0L
+        lastStart = 0L
         firstShown = 0L
         positions.clear()
     }
