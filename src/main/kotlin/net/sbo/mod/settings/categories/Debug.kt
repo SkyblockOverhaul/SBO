@@ -18,6 +18,12 @@ object Debug : Category("Debug") {
         this.description = literal("Enable debug only messages for development purposes. §cDo not enable unless you are instructed to do so. §rDefault disabled.")
     }
 
+    var chunkAndArrowDiagnostics by boolean(false) {
+        this.name = literal("Chunk Cache and Arrow Guess Diagnostics")
+        this.since = "0.8.1"
+        this.description = literal("Log chunk installation timings and detailed Arrow Guess failures, including coordinates and particle samples. Enable only while troubleshooting.")
+    }
+
     var showInternalStateWaypoints by boolean(false) {
         this.name = literal("Show Internal State Waypoints")
         this.description = literal("Show debug waypoints for burrows and arrow guesses that do not have a regular waypoint. §cDo not enable unless you are fine with debug waypoints. §rDefault disabled.")

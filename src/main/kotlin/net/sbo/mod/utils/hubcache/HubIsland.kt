@@ -44,10 +44,15 @@ object HubIsland {
     )
 
     // Bounds of [ISLAND_CHUNKS] plus the ring around it
-    private val minX = ISLAND_CHUNKS.values.flatten().minOf { it.first } - 1
-    private val minZ = ISLAND_CHUNKS.keys.min() - 1
-    private val width = ISLAND_CHUNKS.values.flatten().maxOf { it.last } + 1 - minX + 1
-    private val depth = ISLAND_CHUNKS.keys.max() + 1 - minZ + 1
+    val minX = ISLAND_CHUNKS.values.flatten().minOf { it.first } - 1
+    val minZ = ISLAND_CHUNKS.keys.min() - 1
+    val maxX = ISLAND_CHUNKS.values.flatten().maxOf { it.last } + 1
+    val maxZ = ISLAND_CHUNKS.keys.max() + 1
+    private val width = maxX - minX + 1
+    private val depth = maxZ - minZ + 1
+
+    fun coveredBy(x: Int, z: Int, radius: Int): Boolean =
+        x - radius <= minX && x + radius >= maxX && z - radius <= minZ && z + radius >= maxZ
 
     /**
      * [ISLAND_CHUNKS] plus one chunk around them (vanilla only renders a chunk once its neighbors are there), as a grid
@@ -59,11 +64,40 @@ object HubIsland {
         }
     }
 
+    /** Only the scanned island can contribute geometry. The neighbor ring may contain other islands. */
+    @JvmStatic
+    fun containsTerrain(chunkX: Int, chunkZ: Int): Boolean =
+        ISLAND_CHUNKS[chunkZ]?.any { chunkX in it } == true
+
     /** True for chunks of the Hub island and the ring around it. Runs for every chunk lookup. */
     @JvmStatic
     fun contains(chunkX: Int, chunkZ: Int): Boolean {
         val x = chunkX - minX
         val z = chunkZ - minZ
         return x in 0 until width && z in 0 until depth && chunks[z * width + x]
+    }
+
+    /**
+     * Sodium traverses adjacent render sections outwards from the camera. A sightline across a
+     * bay can leave the island and re-enter it without a path through those sections. Fill the
+     * gaps between row ends for visibility only, including the same one-column neighbor margin.
+     */
+    fun forEachVisibilityGap(visit: (Int, Int) -> Unit) {
+        val covered = chunks.copyOf()
+        for ((a, first) in ISLAND_CHUNKS) for ((b, last) in ISLAND_CHUNKS) {
+            if (a >= b) continue
+            for (z in a..b) {
+                // Round outwards so the staircase between rows stays connected on diagonals.
+                val left = Math.floorDiv(first.first().first * (b - z) + last.first().first * (z - a), b - a)
+                val right = Math.ceilDiv(first.last().last * (b - z) + last.last().last * (z - a), b - a)
+                for (row in z - 1..z + 1) {
+                    val offset = (row - minZ) * width - minX
+                    covered.fill(true, offset + left - 1, offset + right + 2)
+                }
+            }
+        }
+        for (i in covered.indices) {
+            if (covered[i] && !chunks[i]) visit(i % width + minX, i / width + minZ)
+        }
     }
 }
