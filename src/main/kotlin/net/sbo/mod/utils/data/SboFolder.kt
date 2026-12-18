@@ -1,6 +1,7 @@
 package net.sbo.mod.utils.data
 
-import com.google.gson.JsonParser
+import com.google.gson.JsonObject
+import net.sbo.mod.config.Config
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.chat.Chat
@@ -161,7 +162,7 @@ object SboFolder {
     }
 
     /** A pending legacy copy must finish before the loaders can write defaults into its destination. */
-    internal fun migrate(root: Path, uuid: String, knownAccounts: () -> Set<String> = { emptySet() }): Path {
+    internal fun migrate(root: Path, uuid: String, knownAccounts: () -> Set<String>? = { emptySet() }): Path {
         Files.createDirectories(root)
         val target = root.resolve(uuid)
         val migration = accountFolders(root)
@@ -195,7 +196,7 @@ object SboFolder {
      * get their copy from, and who gets one is decided here, once. Files an older SBO writes there later (a downgrade)
      * belong to nobody and go into a folder of their own.
      */
-    private fun tidy(root: Path, uuid: String, knownAccounts: () -> Set<String>) {
+    private fun tidy(root: Path, uuid: String, knownAccounts: () -> Set<String>?) {
         val old = legacyFiles(root)
         val migration = accountFolders(root)
         val oldLists = listOf(OLD_COPIED, OLD_ACCOUNTS).map { root.resolve(it) }.filterNot { Files.notExists(it) }
@@ -207,7 +208,10 @@ object SboFolder {
                 old.isEmpty() -> emptySet<String>() to setOf(uuid)
                 else -> {
                     val known = knownAccounts()
-                    (if ((known - uuid).isEmpty()) setOf(uuid) else known) to emptySet()
+                    // No reliable owner: keep the original zip for manual recovery. Do not give
+                    // another account the trackers just because it happened to log in first.
+                    if (known == null) emptySet<String>() to emptySet()
+                    else known.ifEmpty { setOf(uuid) } to emptySet()
                 }
             }
             archive(root, migration, old, accountFoldersReadme(old.isNotEmpty(), date())) { dir ->
@@ -328,24 +332,45 @@ object SboFolder {
      * Accounts that used SBO on this PC before the account folders: the ones in `<game dir>/.sbo` (SBO key, cloud keys,
      * saved menus per `uuid:profile`) and in the old SBO Data (cloud sync state and customizer access per account).
      */
-    internal fun knownAccounts(root: Path, gameDir: Path): Set<String> {
+    internal fun knownAccounts(root: Path, gameDir: Path): Set<String>? {
         val found = mutableSetOf<String>()
-        fun keysOf(file: Path, vararg objects: String): List<String> {
-            if (Files.notExists(file)) return emptyList()
-            val text = Files.readString(file)
-            return runCatching {
-                val json = JsonParser.parseString(text).asJsonObject
-                val maps = if (objects.isEmpty()) listOf(json) else objects.mapNotNull { json.getAsJsonObject(it) }
-                maps.flatMap { it.keySet() }
-            }.getOrDefault(emptyList())
+        var uncertain = false
+        fun inspect(file: Path, vararg objects: String) {
+            if (Files.notExists(file)) return
+            try {
+                val json = readObject(Files.readString(file)) { uncertain = true }
+                if (objects.isEmpty()) {
+                    for ((key, value) in json.entrySet()) {
+                        if (value.isJsonPrimitive && value.asJsonPrimitive.isString) found += key.substringBefore(':')
+                        else uncertain = true
+                    }
+                } else for (key in objects) {
+                    val map = json.get(key) ?: continue
+                    if (map is JsonObject) found.addAll(map.keySet()) else uncertain = true
+                }
+            } catch (e: IOException) {
+                logger.warn("[sbo] Cannot identify accounts in $file", e)
+                uncertain = true
+            }
         }
         val store = gameDir.resolve(".sbo")
-        if (directoryExists(store)) {
-            Files.list(store).use { files -> files.filter { it.fileName.toString().endsWith(".json") }.toList() }
-                .forEach { file -> keysOf(file).forEach { found += it.substringBefore(':') } }
+        try {
+            if (directoryExists(store)) {
+                Files.list(store).use { files ->
+                    files.filter { it.fileName.toString().endsWith(".json") }.forEach { inspect(it) }
+                }
+            }
+        } catch (e: Exception) {
+            logger.warn("[sbo] Cannot list account stores in $store", e)
+            uncertain = true
         }
-        keysOf(root.resolve("SboData.json"), "cloudSync", "customizerAccess", "badgeAccess").forEach { found += it }
-        return found.map { it.replace("-", "").lowercase() }.filter { ACCOUNT_FOLDER.matches(it) }.toSet()
+        inspect(root.resolve("SboData.json"), "cloudSync", "customizerAccess", "badgeAccess")
+        val ids = found.map { it.replace("-", "").lowercase() }.filter { ACCOUNT_FOLDER.matches(it) }.toSet()
+        if (uncertain && ids.isEmpty()) {
+            logger.warn("[sbo] Unknown legacy owner. Recover files manually from ${accountFolders(root)}")
+            return null
+        }
+        return ids
     }
 
     private fun legacyFiles(root: Path): List<Path> = Files.list(root).use { files ->
@@ -372,10 +397,23 @@ object SboFolder {
             dirs.filter { ACCOUNT_FOLDER.matches(it.fileName.toString()) && directoryExists(it) }.toList()
         }
         val shared = root.resolve(CONFIG)
-        val newest = accounts.map { it.resolve(CONFIG) }.filter(::regularFileExists).maxByOrNull { Files.getLastModifiedTime(it) }
-        if (newest != null && (!regularFileExists(shared) || Files.getLastModifiedTime(newest) > Files.getLastModifiedTime(shared))) {
+        fun valid(path: Path): Boolean = try {
+            Config.parse(Files.readString(path))
+            true
+        } catch (_: java.nio.charset.CharacterCodingException) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        }
+        val newest = accounts.map { it.resolve(CONFIG) }.filter(::regularFileExists).filter(::valid)
+            .maxByOrNull { Files.getLastModifiedTime(it) }
+        val exists = regularFileExists(shared)
+        val healthy = exists && newest != null && valid(shared)
+        if (newest != null && (!healthy || Files.getLastModifiedTime(newest) > Files.getLastModifiedTime(shared))) {
+            if (exists) preserveOriginal(shared, if (healthy) "previous" else "corrupted")
             val temp = root.resolve("$CONFIG.migrating")
             Files.copy(newest, temp, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES)
+            if (!valid(temp)) throw IOException("Invalid migrated settings in $temp")
             Files.move(temp, shared, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
             logger.info("[sbo] Settings of $newest are now the settings of every account")
         }

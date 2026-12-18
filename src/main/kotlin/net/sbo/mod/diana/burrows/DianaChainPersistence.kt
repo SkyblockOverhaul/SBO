@@ -1,11 +1,14 @@
 package net.sbo.mod.diana.burrows
 
+import com.google.gson.Gson
+import com.google.gson.JsonObject
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.GuessEntry
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.NewerDataVersion
 import net.sbo.mod.utils.data.SkyBlockProfile
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
@@ -54,6 +57,56 @@ internal object DianaChainPersistence {
     }
 
     internal data class Record(val version: Int, val network: Network, val name: String?, val progress: PendingChains.Recovery)
+
+    // Gson can create Kotlin objects with missing non-null members. Validate before presenting
+    // a recovery button or touching any live solver state, including on the second read at click time.
+    internal fun <T : Any> decode(gson: Gson, tree: JsonObject, type: Class<T>): T {
+        val version = tree.get("version").asInt
+        if (version > VERSION) throw NewerDataVersion("Newer Diana chain version $version")
+        require(version == VERSION)
+        val result = gson.fromJson(tree, type)
+        when (result) {
+            is Snapshot -> {
+                result.started.possibilities.forEach { chains ->
+                    chains.forEach { chain -> chain.targets.forEach { it.checkPosition() } }
+                }
+                validate(result.waypointChains, result.waypoints, result.arrows)
+            }
+            is Record -> {
+                require(tree.getAsJsonObject("network").getAsJsonPrimitive("alpha").isBoolean)
+                require(result.network.account.isNotBlank())
+                val progress = result.progress
+                require(progress.startedAt > 0)
+                progress.events.forEach { event ->
+                    requireNotNull(event.kind)
+                    if (event.kind == PendingChains.Kind.DIG) {
+                        requireNotNull(event.owner)
+                        require(event.step in 1..requireNotNull(event.total))
+                    }
+                    event.block?.checkPosition()
+                    event.targets.forEach { it.checkPosition() }
+                }
+                validate(progress.chains, progress.waypoints, progress.arrows)
+            }
+        }
+        return result
+    }
+
+    private fun SboVec.checkPosition() {
+        require(x.isFinite() && y.isFinite() && z.isFinite())
+    }
+
+    private fun validate(chains: ChainTracker.Snapshot, points: List<SavedWaypoint>, arrows: List<SavedArrow>) {
+        chains.deadlines.forEach { (id, deadline) -> requireNotNull(id); requireNotNull(deadline) }
+        chains.steps.forEach { step -> step.positions.forEach { it.checkPosition() } }
+        points.forEach { point ->
+            requireNotNull(point.type)
+            requireNotNull(point.text)
+            point.pos.checkPosition()
+            point.owners.forEach { requireNotNull(it) }
+        }
+        arrows.forEach { arrow -> arrow.candidates.forEach { it.checkPosition() } }
+    }
 
     private val session = Session(
         read = { DataManager.readDianaChains(it.account, it.fileName, Snapshot::class.java) },
@@ -232,8 +285,8 @@ internal object DianaChainPersistence {
                 record.network != Network(target.account, target.alpha)) return false
             val before = capture(clock)
             val now = DianaChainClock()
-            if (!record.progress.canRecover(before, now)) return false
             try {
+                if (!record.progress.canRecover(before, now)) return false
                 record.progress.applyTo(before, now)
                 clock = now
                 save()

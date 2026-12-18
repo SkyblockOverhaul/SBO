@@ -296,8 +296,8 @@ object CloudSync {
     fun saveSignKey(signKey: String) {
         val text = signKey.trim()
         if (text.isEmpty()) {
-            CloudSyncKeys.removeKey()
-            notify("info", "Sign key removed from this PC.")
+            if (CloudSyncKeys.removeKey()) notify("info", "Sign key removed from this PC.")
+            else notify("error", "Could not remove the sign key from this PC.")
             changed()
             return
         }
@@ -819,6 +819,7 @@ object CloudSync {
      */
     private fun pausedReason(): String? = when {
         DataManager.alphaActive -> ALPHA_PAUSED
+        SBO.settings.writesBlocked || DataManager.hasBlockedData() -> "Cloud Sync paused because local files could not be read or backed up."
         !SboFolder.sameAccount() -> OTHER_ACCOUNT
         else -> null
     }

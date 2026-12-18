@@ -322,12 +322,12 @@ class SboFolderTest {
     fun `failed settings migration leaves both copies intact`() {
         val shared = file("config.jsonc", "original")
         shared.toFile().setLastModified(1_000_000L)
-        val newer = file("$accountA/config.jsonc", "newer")
+        val newer = file("$accountA/config.jsonc", """{"newer":true}""")
         file("config.jsonc.migrating/blocked")
 
         SboFolder.shareSettings(root)
         assertEquals("original", shared.readText())
-        assertEquals("newer", newer.readText())
+        assertEquals("""{"newer":true}""", newer.readText())
     }
 
     @Test
@@ -341,6 +341,7 @@ class SboFolderTest {
 
         SboFolder.shareSettings(root)
         assertEquals("{\"b\":1}", root.resolve("config.jsonc").readText())
+        assertEquals("""{"old":1}""", root.resolve("config.jsonc.previous").readText())
         assertTrue(root.resolve("themes/kept.json").exists())
         assertTrue(root.resolve("themes/mine.json").exists())
         // The account folders' own ones go into a zip
@@ -358,5 +359,34 @@ class SboFolderTest {
         file("config.jsonc", "{\"shared\":1}").toFile().setLastModified(4_000_000L)
         SboFolder.shareSettings(root)
         assertEquals("{\"shared\":1}", root.resolve("config.jsonc").readText())
+    }
+
+    @Test
+    fun `invalid newest settings cannot replace healthy shared settings`() {
+        val shared = file("config.jsonc", """{"shared":true}""")
+        shared.toFile().setLastModified(1_000_000L)
+        file("$accountA/config.jsonc", "{")
+        SboFolder.shareSettings(root)
+        assertEquals("""{"shared":true}""", shared.readText())
+        val zip = root.resolve("migration-backups/account-settings/files.zip")
+        assertTrue("$accountA/config.jsonc" in zipEntries(zip))
+    }
+
+    @Test
+    fun `uncertain legacy ownership keeps the archive without assigning the current player`(@TempDir game: Path) {
+        val store = Files.createDirectories(game.resolve(".sbo"))
+        Files.write(store.resolve("broken.json"), byteArrayOf(-1))
+        file("SboData.json", """{"coins":42}""")
+        val target = SboFolder.migrate(root, accountA) { SboFolder.knownAccounts(root, game) }
+        assertTrue(names(target).isEmpty())
+        assertFalse(SboFolder.ownsLegacyFiles(root, accountA))
+        assertTrue("SboData.json" in zipEntries(migration.resolve("files.zip")))
+    }
+
+    @Test
+    fun `complete account IDs survive a truncated store`(@TempDir game: Path) {
+        val store = Files.createDirectories(game.resolve(".sbo"))
+        store.resolve("pets.json").writeText("""{"$accountB:profile":"{}","other":""")
+        assertEquals(setOf(accountB), SboFolder.knownAccounts(root, game))
     }
 }

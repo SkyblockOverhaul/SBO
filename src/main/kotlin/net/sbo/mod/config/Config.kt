@@ -11,8 +11,12 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
+import net.sbo.mod.utils.data.preserveOriginal
+import net.sbo.mod.utils.data.readObject
 import org.slf4j.LoggerFactory
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.nio.charset.CharacterCodingException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.nio.file.Files
@@ -47,20 +51,30 @@ open class Category(val id: String) : EntriesBuilder() {
     val entries: List<ConfigEntry<*>> get() = elements.filterIsInstance<ConfigEntry<*>>()
     val children: Collection<Category> get() = categories.values
 
+    internal var invalidEntries = false
+        private set
+
     // Missing, unknown or invalid values leave the entry as it is
     open fun load(json: JsonObject) {
+        invalidEntries = false
         // Before the entries, so their change listeners already see the right substate
-        (json.get(DISABLED_SUBS_KEY) as? JsonArray)?.let { array ->
-            val disabled = array.asSequence().mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.asString }
-                .toSet()
+        val disabledSubs = json.get(DISABLED_SUBS_KEY)
+        if (disabledSubs is JsonArray) {
+            val disabled = disabledSubs.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.asString }
+            if (disabled.size != disabledSubs.size()) invalidEntries = true
             subs.forEach { it.setEnabled(it.title !in disabled) }
-        }
+        } else if (disabledSubs != null) invalidEntries = true
         for (entry in entries) {
             val data = json.get(entry.id) ?: continue
-            if (!entry.load(data)) logger.warn("Invalid value for config entry {}: {}", entry.id, data)
+            if (!entry.load(data)) {
+                invalidEntries = true
+                logger.warn("Invalid value for config entry {}: {}", entry.id, data)
+            }
         }
         for ((id, category) in categories) {
-            (json.get(id) as? JsonObject)?.let(category::load)
+            val child = json.get(id) ?: continue
+            if (child is JsonObject) category.load(child)
+            if (child !is JsonObject || category.invalidEntries) invalidEntries = true
         }
     }
 
@@ -201,28 +215,66 @@ open class Config(val file: String) : Category(file) {
     var existed: Boolean = false
         private set
 
+    @Volatile
+    internal var writesBlocked = false
+        private set
+    private var skipBackup = false
+
     fun load(configDir: Path) {
         this.configDir = configDir
         linkRequirements()
-        existed = Files.exists(path)
-        if (existed) {
-            val current = read(path)
-            val json = current ?: read(backup)
-            if (current == null) {
-                // Moved away so the save below doesn't copy it over the good backup; kept for a manual rescue
-                Files.move(path, path.resolveSibling("${path.fileName}.broken"), StandardCopyOption.REPLACE_EXISTING)
-                if (json != null) logger.warn("{} is broken, restored the settings from {}", path, backup.fileName)
-                else logger.error("{} is broken and there is no usable backup, using defaults", path)
+        writesBlocked = true
+        skipBackup = false
+        existed = !Files.notExists(path)
+        try {
+            if (existed) {
+                val text = try {
+                    Files.readString(path)
+                } catch (_: CharacterCodingException) {
+                    ""
+                }
+                try {
+                    load(parse(text))
+                    if (invalidEntries) {
+                        preserveOriginal(path)
+                        skipBackup = true
+                    }
+                } catch (e: RuntimeException) {
+                    logger.warn("Cannot load $path, checking the last good settings", e)
+                    preserveOriginal(path)
+                    resetAll()
+                    val saved = read(backup) ?: readObject(text, comments = true) {}
+                    runCatching { load(saved) }.onFailure {
+                        logger.warn("Could not restore settings for $path", it)
+                        resetAll()
+                    }
+                    // Never rotate the broken file into the last good backup.
+                    skipBackup = true
+                }
             }
-            json?.let(::load)
+            writesBlocked = false
+            save(autosave = false)
+        } catch (e: IOException) {
+            logger.error("Leaving $path untouched for this session", e)
         }
-        // Not into the saved config: this can be the settings of another account
-        save(autosave = false)
     }
 
     private fun read(file: Path): JsonObject? =
         if (!Files.exists(file)) null
         else runCatching { parse(Files.readString(file)) }.onFailure { logger.error("Could not read {}", file, it) }.getOrNull()
+
+    // Only a parse failure allows recovery. If the file is inaccessible, abort the write.
+    private fun preserveIfBroken(file: Path): Boolean {
+        try {
+            parse(Files.readString(file))
+            return false
+        } catch (_: CharacterCodingException) {
+            preserveOriginal(file)
+        } catch (_: RuntimeException) {
+            preserveOriginal(file)
+        }
+        return true
+    }
 
     fun reload() {
         load(checkNotNull(configDir) { "Config $file was never loaded" })
@@ -238,6 +290,15 @@ open class Config(val file: String) : Category(file) {
     var autosaveTo: () -> String? = { null }
 
     fun save(autosave: Boolean = true) {
+        if (writesBlocked) return
+        try {
+            saveSettings(autosave)
+        } catch (e: IOException) {
+            logger.error("Could not save $path", e)
+        }
+    }
+
+    private fun saveSettings(autosave: Boolean) {
         Files.createDirectories(path.parent)
         val temp = path.resolveSibling("${path.fileName}.tmp")
         // On disk before the rename, otherwise a power cut can leave an empty config.jsonc behind
@@ -246,8 +307,11 @@ open class Config(val file: String) : Category(file) {
             it.force(true)
         }
         // The last good file, loaded when config.jsonc can't be read
-        if (read(path) != null) Files.copy(path, backup, StandardCopyOption.REPLACE_EXISTING)
+        if (!skipBackup && !Files.notExists(path)) {
+            if (!preserveIfBroken(path)) Files.copy(path, backup, StandardCopyOption.REPLACE_EXISTING)
+        }
         Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        skipBackup = false
         if (autosave) autosave()
     }
 
@@ -256,7 +320,7 @@ open class Config(val file: String) : Category(file) {
         runCatching {
             val name = autosaveTo() ?: return
             val file = savedDir.resolve(savedFileName(name))
-            if (Files.exists(file)) Files.writeString(file, toJsonc())
+            if (Files.exists(file)) writePreset(file)
         }.onFailure { logger.error("Could not autosave the config", it) }
     }
 
@@ -265,7 +329,14 @@ open class Config(val file: String) : Category(file) {
     /** Writes the settings like config.jsonc to configs/<name>.jsonc next to it, the file of that name is replaced. */
     fun saveAs(name: String) {
         Files.createDirectories(savedDir)
-        Files.writeString(savedDir.resolve(savedFileName(name)), toJsonc())
+        writePreset(savedDir.resolve(savedFileName(name)))
+    }
+
+    private fun writePreset(file: Path) {
+        if (!Files.notExists(file)) preserveIfBroken(file)
+        val temp = file.resolveSibling("${file.fileName}.tmp")
+        Files.writeString(temp, toJsonc())
+        Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
     /** The names of the configs [saveAs] wrote, A to Z. */

@@ -1,6 +1,8 @@
 package net.sbo.mod.utils.data.cloud
 
 import com.google.gson.Gson
+import com.google.gson.JsonParser
+import net.sbo.mod.utils.data.recoverData
 import net.sbo.mod.SBO
 import net.sbo.mod.utils.data.LocalStore
 import net.sbo.mod.utils.time.TimeUtil
@@ -18,11 +20,15 @@ object CloudChanges {
     )
 
     // uuid -> Saved as json
-    private val store = LocalStore("cloud-changes.json")
     private val gson = Gson()
+    private fun decode(text: String): Saved = gson.recoverData(JsonParser.parseString(text).asJsonObject, Saved::class.java) {
+        error("Invalid cloud metadata")
+    }
+
+    private val store = LocalStore("cloud-changes.json").apply { validatePayload = { decode(it) } }
 
     private fun load(uuid: String): Saved =
-        runCatching { gson.fromJson(store[uuid] ?: return Saved(), Saved::class.java) }.getOrNull() ?: Saved()
+        runCatching { decode(store[uuid] ?: return Saved()) }.getOrNull() ?: Saved()
 
     private fun write(uuid: String, saved: Saved) {
         runCatching { store[uuid] = gson.toJson(saved) }

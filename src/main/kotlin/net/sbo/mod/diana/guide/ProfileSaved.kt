@@ -23,6 +23,10 @@ internal class ProfileSaved<T>(
     private val writes: ProfileWrites = ProfileWrites.shared,
     private val key: () -> String? = { SkyBlockProfile.id?.let { "${OwnStats.uuid()}:$it" } },
 ) {
+    init {
+        store.validatePayload = { PartyFinderApi.json.decodeFromString(serializer, it) }
+    }
+
     private var loadedKey: String? = null
 
     @Volatile

@@ -98,7 +98,7 @@ object MojangAuth {
                 if (SboKey.get() == key) return@result done(key, null)
                 // The key is written before anyone waiting sends a request with it
                 SBO.mc.execute {
-                    SboKey.set(key)
+                    if (!SboKey.set(key)) return@execute fail(Failure("STORAGE", "Could not save the SBO key on this PC."))
                     tell(SET_UP_TEXT)
                     done(key, null)
                 }

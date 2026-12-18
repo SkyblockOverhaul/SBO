@@ -6,7 +6,6 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonSyntaxException
-import com.google.gson.reflect.TypeToken
 import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.SBO
 import net.sbo.mod.diana.burrows.DianaChainPersistence
@@ -82,6 +81,7 @@ object DataManager {
     var soundSettingsData: SoundSettingsData = SoundSettingsData()
 
     private val gson: Gson = GsonBuilder().setPrettyPrinting().create()
+    private val recovery = DataRecovery()
     private const val MAX_BACKUPS = 10
 
     private fun jsonTree(data: Any): JsonElement = TrackerLock.toJson(gson, data)
@@ -169,13 +169,9 @@ object DataManager {
     // Local, short-lived data, outside the registry used by backups and cloud sync.
     internal fun <T : Any> readDianaChains(account: String, fileName: String, type: Class<T>): T? =
         DATA_SAVER_EXECUTOR.submit<T?> {
-            val file = FabricLoader.getInstance().configDir.resolve(account).resolve(fileName).toFile()
-            if (!file.isFile) return@submit null
-            try {
-                file.bufferedReader().use { gson.fromJson(it, type) }
-            } catch (e: Exception) {
-                SBO.logger.warn("Could not read the saved Diana chains", e)
-                null
+            val file = FabricLoader.getInstance().configDir.resolve(account).resolve(fileName)
+            recovery.read(file, allowPartial = false) { tree, _ ->
+                DianaChainPersistence.decode(gson, tree, type)
             }
         }.get()
 
@@ -184,9 +180,9 @@ object DataManager {
             try {
                 if (snapshot is DianaChainPersistence.Record) {
                     val folder = FabricLoader.getInstance().configDir.resolve(account).resolve(snapshot.network.directory).toFile()
-                    if (!File(folder, fileName.substringAfterLast('/')).exists()) pendingChainFiles(folder) { lastWritten.remove(it.path) }
+                    if (!File(folder, fileName.substringAfterLast('/')).exists()) pendingChainFiles(folder, { canSave(it.toPath()) }) { lastWritten.remove(it.path) }
                 }
-                write(account, snapshot, fileName, allowDirectWrite = false)
+                write(account, snapshot, fileName)
             } catch (e: Exception) {
                 SBO.logger.warn("Could not save the active Diana chains", e)
                 false
@@ -207,44 +203,24 @@ object DataManager {
     internal fun pendingChains(account: String, directory: String): List<String> =
         DATA_SAVER_EXECUTOR.submit<List<String>> {
             val folder = FabricLoader.getInstance().configDir.resolve(account).resolve(directory).toFile()
-            pendingChainFiles(folder) { lastWritten.remove(it.path) }.map { "$directory/${it.name}" }
+            pendingChainFiles(folder, { canSave(it.toPath()) }) { lastWritten.remove(it.path) }.map { "$directory/${it.name}" }
         }.get()
 
-    fun <T : Any> load(modName: String, fileName: String, clazz: Class<T>, defaultSupplier: () -> T): T {
-        val modConfigDir = File(FabricLoader.getInstance().configDir.toFile(), modName)
-        modConfigDir.mkdirs()
-        val dataFile = File(modConfigDir, fileName)
+    private fun canSave(file: Path) = recovery.writable(file)
 
-        if (!dataFile.exists()) {
-            SBO.logger.info("[$modName] $fileName not found. Creating with default data.")
-            val data = defaultSupplier()
-            writeJsonAtomically(dataFile, data)
-            return data
-        }
-
-        return try {
-            BufferedReader(FileReader(dataFile)).use { reader ->
-                gson.fromJson(reader, clazz)
-            }
-        } catch (_: JsonSyntaxException) {
-            SBO.logger.error("[$modName] Error parsing JSON in $fileName, resetting to default data.")
-            writeJsonAtomically(dataFile, defaultSupplier())
-            defaultSupplier()
-        } catch (e: Exception) {
-            SBO.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
-            writeJsonAtomically(dataFile, defaultSupplier())
-            defaultSupplier()
-        }
+    internal fun hasBlockedData(): Boolean = DataRegistry.entries.any {
+        !canSave(SboFolder.account.resolve(pathOf(it.fileName)))
     }
 
-    private fun <T> write(modName: String, data: T, fileName: String, allowDirectWrite: Boolean = true): Boolean {
+    private fun <T> write(modName: String, data: T, fileName: String): Boolean {
         val modConfigDir = File(FabricLoader.getInstance().configDir.toFile(), modName)
         val dataFile = File(modConfigDir, fileName)
+        if (!canSave(dataFile.toPath())) return false
         dataFile.parentFile.mkdirs()
         val tree = fileTree(data as Any, fileName)
         val content = tree.toString()
         if (lastWritten[dataFile.path] == content && dataFile.exists()) return true
-        if (!writeJsonAtomically(dataFile, tree, allowDirectWrite)) return false
+        if (!writeJsonAtomically(dataFile, tree)) return false
         lastWritten[dataFile.path] = content
         return true
     }
@@ -284,99 +260,48 @@ object DataManager {
     /**
      * Loads data for a specific file, using special loaders for certain files.
      */
-    @Suppress("UNCHECKED_CAST", "USELESS_CAST")
     private fun loadDataForFile(modName: String, fileName: String, fieldType: Class<*>, defaultSupplier: () -> Any): Any {
-        return when (fileName.substringAfterLast('/')) {
-            "sbo_achievements.json" -> loadAchievementsData(modName, fileName)
-            "dianaTrackerTotal.json", "dianaTrackerSession.json", "dianaTrackerMayor.json" -> {
-                loadDianaTrackerData(modName, fileName, fieldType as Class<DianaTracker>, defaultSupplier as () -> DianaTracker)
+        val file = FabricLoader.getInstance().configDir.resolve(modName).resolve(fileName)
+        val name = file.fileName.toString()
+        val profiled = ProfileData.isProfileFile(name)
+        if (profiled) ProfileData.clearOthers(name)
+        return recovery.read(file) { tree, damaged ->
+            when {
+                name == "SboData.json" -> {
+                    moveStatsOutOfSboData(file, tree, damaged)
+                    gson.recoverData(tree, fieldType, damaged)
+                }
+                name == "sbo_achievements.json" -> gson.loadAchievementsData(tree, damaged)
+                profiled -> {
+                    if (DianaTracker::class.java.isAssignableFrom(fieldType) && !ProfileData.hasProfiles(tree)) {
+                        val items = tree.get("items") as? JsonObject
+                        if (items != null) {
+                            val oldTime = listOf("totalTime", "sessionTime", "mayorTime").maxOf { key ->
+                                val value = items.get(key) ?: return@maxOf 0L
+                                runCatching { value.asLong }.getOrElse { damaged(); 0L }
+                            }
+                            if (oldTime > 0) items.addProperty("time", oldTime)
+                        }
+                    }
+                    val (mine, rest) = gson.decodeProfiles(tree, fieldType, ProfileData.current, damaged)
+                    ProfileData.othersOf(name).putAll(rest)
+                    mine
+                }
+                else -> gson.recoverData(tree, fieldType, damaged)
             }
-            ProfileData.PAST_EVENTS, ProfileData.HELMET -> loadProfileFile(modName, fileName, fieldType as Class<Any>, defaultSupplier)
-            ProfileData.STATS -> {
-                moveStatsOutOfSboData(modName, fileName)
-                loadProfileFile(modName, fileName, fieldType as Class<Any>, defaultSupplier)
-            }
-            else -> load(modName, fileName, fieldType as Class<Any>, defaultSupplier)
-        }
+        } ?: defaultSupplier()
     }
 
     /**
      * The drop counters were in SBO Data before dianaStats.json, the first start moves them (see ProfileData). SBO Data
      * keeps its copy until its next save, older SBO versions never read the account folders.
      */
-    private fun moveStatsOutOfSboData(modName: String, fileName: String) {
-        val folder = File(File(FabricLoader.getInstance().configDir.toFile(), modName), fileName).parentFile
-        val statsFile = File(folder, ProfileData.STATS)
-        val sboFile = File(folder, "SboData.json")
-        if (statsFile.exists() || !sboFile.exists()) return
-        runCatching {
-            val sbo = BufferedReader(FileReader(sboFile)).use { JsonParser.parseReader(it).asJsonObject }
-            val stats = ProfileData.statsFromSboData(sbo) ?: return
-            writeJsonAtomically(statsFile, stats)
-            SBO.logger.info("[$modName] Moved the Diana drop counters from SboData.json to ${ProfileData.STATS}")
-        }.onFailure { SBO.logger.error("[$modName] Could not move the Diana drop counters to ${ProfileData.STATS}", it) }
-    }
-
-    /** The past events, drop counters and the Archfiend Helmet: like any other file, but with one tree per SkyBlock profile. */
-    private fun loadProfileFile(modName: String, fileName: String, clazz: Class<Any>, defaultSupplier: () -> Any): Any {
-        val dataFile = File(File(FabricLoader.getInstance().configDir.toFile(), modName), fileName)
-        if (!dataFile.exists()) {
-            ProfileData.clearOthers(fileName)
-            return load(modName, fileName, clazz, defaultSupplier)
-        }
-        return try {
-            val tree = BufferedReader(FileReader(dataFile)).use { JsonParser.parseReader(it).asJsonObject }
-            gson.fromJson(ProfileData.split(fileName, tree), clazz)
-        } catch (e: Exception) {
-            SBO.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
-            ProfileData.clearOthers(fileName)
-            defaultSupplier().also { writeJsonAtomically(dataFile, fileTree(it, fileName)) }
-        }
-    }
-
-    private fun <T : DianaTracker> loadDianaTrackerData(modName: String, fileName: String, clazz: Class<T>, defaultSupplier: () -> T): T {
-        val modConfigDir = File(FabricLoader.getInstance().configDir.toFile(), modName)
-        modConfigDir.mkdirs()
-        val dataFile = File(modConfigDir, fileName)
-
-        if (!dataFile.exists()) {
-            ProfileData.clearOthers(fileName)
-            val data = defaultSupplier()
-            writeJsonAtomically(dataFile, fileTree(data, fileName))
-            return data
-        }
-
-        return try {
-            var tree = BufferedReader(FileReader(dataFile)).use { reader ->
-                JsonParser.parseReader(reader).asJsonObject
-            }
-
-            // Legacy migration: convert old time format (items.totalTime) to new (items.TIME), only files from before the profiles have it
-            (tree.get("items") as? JsonObject)?.let { itemsObject ->
-                val totalTime = itemsObject.get("totalTime")?.asLong ?: 0
-                val sessionTime = itemsObject.get("sessionTime")?.asLong ?: 0
-                val mayorTime = itemsObject.get("mayorTime")?.asLong ?: 0
-                val oldTime = maxOf(totalTime, sessionTime, mayorTime)
-                if (oldTime > 0 && !ProfileData.hasProfiles(tree)) {
-                    tree = tree.deepCopy().apply { remove("seal"); getAsJsonObject("items").addProperty("time", oldTime) }
-                    SBO.logger.info("[$modName] Old DianaTracker time format detected and migrated.")
-                    writeJsonAtomically(dataFile, tree)
-                }
-            }
-
-            gson.fromJson(ProfileData.split(fileName, tree), clazz)
-        } catch (_: JsonSyntaxException) {
-            SBO.logger.error("[$modName] Error parsing JSON in $fileName, resetting to default tracker data.")
-            ProfileData.clearOthers(fileName)
-            val data = defaultSupplier()
-            writeJsonAtomically(dataFile, fileTree(data, fileName))
-            data
-        } catch (e: Exception) {
-            SBO.logger.error("[$modName] Error reading $fileName, resetting to default data.", e)
-            ProfileData.clearOthers(fileName)
-            val data = defaultSupplier()
-            writeJsonAtomically(dataFile, fileTree(data, fileName))
-            data
+    private fun moveStatsOutOfSboData(file: Path, tree: JsonObject, damaged: () -> Unit) {
+        val stats = ProfileData.statsFromSboData(tree) ?: return
+        val destination = file.resolveSibling(ProfileData.STATS)
+        if (!Files.notExists(destination, LinkOption.NOFOLLOW_LINKS) || !writeJsonAtomically(destination.toFile(), stats)) {
+            // The normal SboData serializer omits legacy counters. Preserve them if migration cannot commit.
+            damaged()
         }
     }
 
@@ -446,7 +371,7 @@ object DataManager {
         if (alpha == alphaActive) return
         val fields = this::class.java.declaredFields.filter {
             it.isAnnotationPresent(DataField::class.java) && it.getAnnotation(DataField::class.java).fileName in ALPHA_FILES
-        }
+        }.sortedBy { it.getAnnotation(DataField::class.java).fileName != "SboData.json" }
         fields.forEach { it.isAccessible = true }
         dirtyConfigs.removeAll(fields.asSequence().map { it.name.replaceFirstChar { c -> c.uppercase() } }.toSet())
 
@@ -460,7 +385,7 @@ object DataManager {
                 val fileName = field.getAnnotation(DataField::class.java).fileName
                 val path = pathOf(fileName)
                 // Seed the alpha copy from the main data the first time
-                if (alpha && !File(folder, path).exists() && !(oldAlphaData && fileName == ProfileData.STATS)) {
+                if (alpha && Files.notExists(File(folder, path).toPath(), LinkOption.NOFOLLOW_LINKS) && !(oldAlphaData && fileName == ProfileData.STATS)) {
                     write(dataDir, field.get(this), path)
                 }
                 @Suppress("UNCHECKED_CAST")
@@ -604,11 +529,7 @@ object DataManager {
     fun switchProfile(id: String, takesOldData: Boolean? = true) {
         // Repeated confirmations of the same profile should not repeat the migration prompt.
         val arrived = id != joinedProfile
-        joinedProfile = id
         val old = ProfileData.current
-        // Like an answer "Other profile": no data from before the profiles and no question there. Unless it already
-        // has that data from a version that did not tell Bingo profiles apart, then the question still lets it go.
-        if (takesOldData == false && id != sboData.oldDataQuestionProfile && sboData.notOldDataProfiles.add(id)) sboData.save()
         val fields = profileFields().associateBy { it.getAnnotation(DataField::class.java).fileName }
         // The data of a profile, the one that is loaded is in the fields and not among the others
         fun dataOf(profile: String, file: String): JsonObject? =
@@ -617,11 +538,18 @@ object DataManager {
             files.any { file -> dataOf(profile, file)?.let { !ProfileData.isEmpty(file, it) } == true }
         val takeOver = takesOldData == true && id != ProfileData.UNASSIGNED && id !in sboData.notOldDataProfiles &&
             hasData(ProfileData.UNASSIGNED) && !hasData(id, fields.keys.filter(ProfileData::countsAsOwnData))
-        if (id == old && !takeOver) {
+        val switching = id != old || takeOver
+        val tookOver = if (switching) {
+            moveProfiles(keepOwn = takeOver) { _, _ -> Triple(old, id, if (takeOver) ProfileData.UNASSIGNED else id) } ?: return
+        } else false
+        joinedProfile = id
+        // Like an answer "Other profile": no data from before the profiles and no question there. Unless it already
+        // has that data from a version that did not tell Bingo profiles apart, then the question still lets it go.
+        if (takesOldData == false && id != sboData.oldDataQuestionProfile && sboData.notOldDataProfiles.add(id)) sboData.save()
+        if (!switching) {
             if (arrived) askAboutOldData(id)
             return
         }
-        val tookOver = moveProfiles(keepOwn = takeOver) { _, _ -> Triple(old, id, if (takeOver) ProfileData.UNASSIGNED else id) }
         SBO.logger.info("[sbo] Diana data of SkyBlock profile $id loaded${if (tookOver) ", it took over the data from before the profiles" else ""}")
         if (tookOver && !Counters.isEmpty(dianaTrackerTotalData)) {
             sboData.oldDataQuestionProfile = id
@@ -775,10 +703,10 @@ object DataManager {
             Chat.chat("§6[SBO] §eThis profile has Diana trackers of its own now, so nothing was moved.")
             return false
         }
+        moveProfiles(keepOwn = true) { old, _ -> Triple(old, old, from) } ?: return false
         sboData.oldDataQuestionProfile = ""
         // The other profile does not take data from before the profiles again
         sboData.notOldDataProfiles += from
-        moveProfiles(keepOwn = true) { old, _ -> Triple(old, old, from) }
         CloudSync.onProfilesChanged()
         return true
     }
@@ -792,14 +720,14 @@ object DataManager {
             Chat.chat("§6[SBO] §eThose trackers are on another profile now, so nothing was added.")
             return null
         }
-        val (own, old, added) = swapTrackers { fields, files ->
+        val (own, old, added) = swapTrackers { fields, files, staged ->
             val own = fields.map { trackerTree(it.get(this)) }
-            val old = files.map { ProfileData.othersOf(it).remove(ProfileData.UNASSIGNED) }
+            val old = files.map { staged.getValue(it).remove(ProfileData.UNASSIGNED) }
             val loaded = files.indices.map { i ->
-                gson.fromJson(old[i]?.let { ProfileData.merge(files[i], own[i], it) } ?: own[i], fields[i].type)
+                checkedData(old[i]?.let { ProfileData.merge(files[i], own[i], it) } ?: own[i], fields[i].type)
             }
             loaded to Triple(own, old, loaded.map(::trackerTree))
-        }
+        } ?: return null
         CloudSync.onProfilesChanged()
         return { takeOldDataOut(own, old, added) }
     }
@@ -811,10 +739,10 @@ object DataManager {
     private fun takeOldDataOut(own: List<JsonObject>, old: List<JsonObject?>, added: List<JsonObject>): Boolean {
         fun counts(tree: JsonObject) = tree.deepCopy().apply { getAsJsonObject("items")?.apply { remove("time"); remove("CoA Time") } }
         if (profileFields().map { trackerTree(it.get(this)) }.zip(added).any { (now, then) -> counts(now) != counts(then) }) return false
-        swapTrackers { fields, files ->
-            files.zip(old).forEach { (file, tree) -> tree?.let { ProfileData.othersOf(file)[ProfileData.UNASSIGNED] = it } }
-            fields.zip(own).map { (field, tree) -> gson.fromJson(tree, field.type) } to Unit
-        }
+        swapTrackers { fields, files, staged ->
+            files.zip(old).forEach { (file, tree) -> tree?.let { staged.getValue(file)[ProfileData.UNASSIGNED] = it } }
+            fields.zip(own).map { (field, tree) -> checkedData(tree, field.type) } to Unit
+        } ?: return false
         CloudSync.onProfilesChanged()
         return true
     }
@@ -822,8 +750,8 @@ object DataManager {
     /** Undo of moveOldDataHere: the loaded data goes back to [to], as long as that profile got nothing new since. */
     private fun moveOldDataBack(to: String): Boolean {
         if (hasOtherData(to)) return false
+        moveProfiles { old, _ -> Triple(to, old, null) } ?: return false
         sboData.notOldDataProfiles -= to
-        moveProfiles { old, _ -> Triple(to, old, null) }
         return true
     }
 
@@ -834,10 +762,10 @@ object DataManager {
             Chat.chat("§6[SBO] §eOther trackers are still waiting for a profile. Join the profile they belong to first.")
             return false
         }
+        moveProfiles { old, _ -> Triple(ProfileData.UNASSIGNED, old, null) } ?: return false
         // This profile does not take them over again
         sboData.notOldDataProfiles += ProfileData.current
         sboData.oldDataQuestionProfile = ""
-        moveProfiles { old, _ -> Triple(ProfileData.UNASSIGNED, old, null) }
         return true
     }
 
@@ -846,8 +774,8 @@ object DataManager {
      */
     private fun takeOldDataBack(): Boolean {
         if (!hasOtherData(ProfileData.UNASSIGNED) || hasOwnData()) return false
+        moveProfiles { old, _ -> Triple(old, old, ProfileData.UNASSIGNED) } ?: return false
         sboData.notOldDataProfiles -= ProfileData.current
-        moveProfiles { old, _ -> Triple(old, old, ProfileData.UNASSIGNED) }
         return true
     }
 
@@ -859,21 +787,24 @@ object DataManager {
      * what it did before SBO knew the profile goes to the one that takes the old data.
      * True when the loaded data came from the data without a profile.
      */
-    private fun moveProfiles(keepOwn: Boolean = false, pick: (old: String, files: List<String>) -> Triple<String, String, String?>): Boolean =
-        swapTrackers { fields, files ->
+    private fun moveProfiles(keepOwn: Boolean = false, pick: (old: String, files: List<String>) -> Triple<String, String, String?>): Boolean? =
+        swapTrackers(onCommit = { (id, _) ->
+            ProfileData.current = id
+            sboData.lastProfileId = if (id == ProfileData.UNASSIGNED) "" else id
+        }) { fields, files, staged ->
             val (storeAs, newId, loadFrom) = pick(ProfileData.current, files)
             val current = ProfileData.current
             files.zip(fields).forEach { (file, field) ->
                 val tree = jsonTree(field.get(this)).asJsonObject
                 val owner = if (file == ProfileData.HELMET) current else storeAs
                 // Empty data without a profile is not worth keeping
-                if (owner != ProfileData.UNASSIGNED || !ProfileData.isEmpty(file, tree)) ProfileData.othersOf(file)[owner] = tree
+                if (owner != ProfileData.UNASSIGNED || !ProfileData.isEmpty(file, tree)) staged.getValue(file)[owner] = tree
             }
             val trees = files.map { file ->
                 val helmet = file == ProfileData.HELMET
                 val from = if (helmet && loadFrom != ProfileData.UNASSIGNED) newId else loadFrom
-                val taken = from?.let { ProfileData.othersOf(file).remove(it) }
-                val own = ProfileData.othersOf(file)[newId]
+                val taken = from?.let { staged.getValue(file).remove(it) }
+                val own = staged.getValue(file)[newId]
                 when {
                     !keepOwn && !helmet || own == null -> taken ?: JsonObject()
                     taken == null || ProfileData.isEmpty(file, taken) -> own
@@ -883,27 +814,39 @@ object DataManager {
                 }
             }
             // The new profile is loaded now, an empty copy of it among the others would only come back later
-            files.forEach { file -> ProfileData.othersOf(file).remove(newId) }
-            ProfileData.current = newId
-            sboData.lastProfileId = if (newId == ProfileData.UNASSIGNED) "" else newId
-            fields.zip(trees).map { (field, tree) -> gson.fromJson(tree, field.type) } to (loadFrom == ProfileData.UNASSIGNED && newId != ProfileData.UNASSIGNED)
-        }
+            files.forEach { file -> staged.getValue(file).remove(newId) }
+            val loaded = fields.zip(trees).map { (field, tree) -> checkedData(tree, field.type) }
+            loaded to (newId to (loadFrom == ProfileData.UNASSIGNED && newId != ProfileData.UNASSIGNED))
+        }?.second
 
     /**
      * Replaces the loaded Diana data with the data [change] returns for the profile fields. [change] runs on the data
      * saver thread, so the old data is written first, and its second value is what this function returns.
      */
-    private fun <T> swapTrackers(change: (fields: List<Field>, files: List<String>) -> Pair<List<Any>, T>): T {
+    private fun <T : Any> swapTrackers(
+        onCommit: (T) -> Unit = {},
+        change: (List<Field>, List<String>, Map<String, MutableMap<String, JsonObject>>) -> Pair<List<Any>, T>
+    ): T? {
         val fields = profileFields()
         val files = fields.map { it.getAnnotation(DataField::class.java).fileName }
         dirtyConfigs.removeAll(fields.map { it.name.replaceFirstChar { c -> c.uppercase() } }.toSet() + "SboData")
         // The timers write their playtime into the trackers, so they have to move over to the new ones
         SboTimerManager.beforeTrackerSwap()
-        val (loaded, result) = DATA_SAVER_EXECUTOR.submit<Pair<List<Any>, T>> { change(fields, files) }.get()
-        fields.zip(loaded).forEach { (field, data) -> field.set(this, data) }
-        SboTimerManager.afterTrackerSwap()
-        fields.forEach { dirtyConfigs.add(it.name.replaceFirstChar { c -> c.uppercase() }) }
-        dirtyConfigs.add("SboData")
+        val result = try {
+            DATA_SAVER_EXECUTOR.submit<T> {
+                val (loaded, result) = stageProfiles(files, ProfileData::othersOf) { change(fields, files, it) }
+                fields.zip(loaded).forEach { (field, data) -> field.set(this, data) }
+                onCommit(result)
+                result
+            }.get()
+        } catch (e: ExecutionException) {
+            SBO.logger.error("[sbo] Could not switch tracker data, keeping previous profile", e)
+            return null
+        } finally {
+            SboTimerManager.afterTrackerSwap()
+            fields.forEach { dirtyConfigs.add(it.name.replaceFirstChar { c -> c.uppercase() }) }
+            dirtyConfigs.add("SboData")
+        }
         DianaLoot.updateLines()
         DianaMobs.updateLines()
         DianaStats.updateLines()
@@ -911,6 +854,9 @@ object DataManager {
         CrownOfAvarice.updateLines()
         return result
     }
+
+    private fun checkedData(tree: JsonObject, type: Class<*>): Any =
+        gson.recoverData(tree, type) { throw JsonSyntaxException("Invalid ${type.simpleName}") }
 
     // === CLOUD SYNC ===
 
@@ -941,15 +887,17 @@ object DataManager {
                     ProfileData.isProfileFile(fileName) -> {
                         val tree = JsonParser.parseString(json).asJsonObject
                         // Saved by SBO 0.8 or older: it only knows all profiles added up. Profiles on this PC stay as they are.
-                        if (!ProfileData.hasProfiles(tree) && (ProfileData.othersOf(fileName).isNotEmpty() || ProfileData.current != ProfileData.UNASSIGNED)) {
+                        if (!tree.has("profiles") && (ProfileData.othersOf(fileName).isNotEmpty() || ProfileData.current != ProfileData.UNASSIGNED)) {
                             return@mapNotNull null
                         }
-                        val (mine, rest) = ProfileData.splitTree(tree, ProfileData.current)
+                        val (mine, rest) = gson.decodeProfiles(tree, field.type, ProfileData.current) {
+                            throw JsonSyntaxException("Invalid profile in $fileName")
+                        }
                         otherProfiles[fileName] = rest
-                        gson.fromJson(mine, field.type)
+                        mine
                     }
-                    else -> gson.fromJson(json, field.type)
-                } ?: throw JsonSyntaxException("${field.name} is empty")
+                    else -> checkedData(JsonParser.parseString(json).asJsonObject, field.type)
+                }
                 field to value
             }
             .toList()
@@ -975,6 +923,7 @@ object DataManager {
     // snapshot: file name to json, null backs up the current data
     private fun createBackup(modName: String, snapshot: Map<String, String>? = null) {
         try {
+            if (hasBlockedData()) return
             val modConfigDir = File(FabricLoader.getInstance().configDir.toFile(), modName)
             val backupDir = File(modConfigDir, "backup")
 
@@ -1056,7 +1005,7 @@ object DataManager {
     }
 
     private fun <T> saveToFolder(folder: File, data: T, fileName: String) {
-        writeJsonAtomically(File(folder, fileName), fileTree(data as Any, fileName))
+        if (!writeJsonAtomically(File(folder, fileName), fileTree(data as Any, fileName))) throw IOException("Incomplete backup: $fileName")
     }
 
     // === ATOMIC WRITE ===
@@ -1069,7 +1018,17 @@ object DataManager {
      * Includes retry logic to handle transient Windows lock errors (AV, indexing, etc.)
      */
     /** @return false when the file could not be written at all */
-    private fun writeJsonAtomically(file: File, data: Any, allowDirectWrite: Boolean = true): Boolean {
+    private fun writeJsonAtomically(file: File, data: Any): Boolean {
+        if (!canSave(file.toPath())) return false
+        return try {
+            replaceJson(file, data)
+        } catch (e: Exception) {
+            SBO.logger.error("[sbo] Could not save $file", e)
+            false
+        }
+    }
+
+    private fun replaceJson(file: File, data: Any): Boolean {
         // write() records its content after this returns, any other write leaves the file unknown
         lastWritten.remove(file.path)
         val parentDirectory = file.parentFile
@@ -1118,108 +1077,12 @@ object DataManager {
             }
         }
 
-        // Give up after retries: try direct write as last resort (not atomic, but better than nothing)
-        if (!allowDirectWrite) {
-            SBO.logger.warn("[sbo] Could not replace ${file.name}, leaving the previous snapshot in place")
-            Files.deleteIfExists(tempFile)
-            return false
-        }
-        SBO.logger.warn("[sbo] Atomic move failed, attempting direct write for ${file.name}")
-        try {
-            BufferedWriter(FileWriter(file)).use { writer ->
-                gson.toJson(data, writer)
-            }
-            SBO.logger.info("[sbo] Direct write succeeded for ${file.name}")
-            return true
-        } catch (e: IOException) {
-            SBO.logger.error("[sbo] Direct write also failed for ${file.name}", e)
-            return false
-        } finally {
-            // Clean up temp file regardless of direct write outcome
-            try {
-                Files.deleteIfExists(tempFile)
-            } catch (_: IOException) {
-            }
-        }
+        SBO.logger.warn("[sbo] Could not replace ${file.name}, leaving the previous snapshot in place")
+        Files.deleteIfExists(tempFile)
+        return false
     }
 
     // === ACHIEVEMENTS SPECIAL ===
-
-    private fun loadAchievementsData(modName: String, fileName: String = "sbo_achievements.json"): AchievementsData {
-        val modConfigDir = File(FabricLoader.getInstance().configDir.toFile(), modName)
-        val dataFile = File(modConfigDir, fileName)
-        val defaultData = AchievementsData()
-
-        if (!dataFile.exists()) {
-            SBO.logger.info("[$modName] sbo_achievements.json not found. Creating with default data.")
-            writeJsonAtomically(dataFile, defaultData)
-            return defaultData
-        }
-
-        return try {
-            val typeToken = object : TypeToken<Map<String, Any>>() {}.type
-            val rawData: Map<String, Any> = BufferedReader(FileReader(dataFile)).use { reader ->
-                gson.fromJson(reader, typeToken)
-            }
-
-            val foundUnlockedIds = mutableSetOf<Int>()
-            var needsMigration = false
-
-            // migration 1: id keys ("1": true)
-            for ((key, value) in rawData) {
-                val id = key.toIntOrNull()
-                if (id != null && value is Boolean && value) {
-                    foundUnlockedIds.add(id)
-                    needsMigration = true
-                }
-            }
-
-            // migration 2: "unlocked" list ("unlocked": [1, 2, 3])
-            val existingUnlockedList = (rawData["unlocked"] as? List<*>)?.mapNotNull {
-                (it as? Number)?.toInt() ?: it.toString().toIntOrNull()
-            }.orEmpty()
-
-            if (existingUnlockedList.isNotEmpty()) {
-                foundUnlockedIds.addAll(existingUnlockedList)
-                needsMigration = true
-            }
-
-            // migration 3: "achievements" map ("achievements": { "10": true })
-            val oldAchievementsMap = rawData["achievements"] as? Map<*, *>
-            oldAchievementsMap?.forEach { (key, value) ->
-                val id = key.toString().toIntOrNull()
-                if (id != null && value == true) {
-                    foundUnlockedIds.add(id)
-                    needsMigration = true
-                }
-            }
-
-            if (rawData.containsKey("totalAchievements")) {
-                load(modName, fileName, AchievementsData::class.java) { AchievementsData() }
-            } else if (needsMigration) {
-                SBO.logger.info("[$modName] Legacy achievement format detected. Migrating...")
-
-                val newAchievementsData = AchievementsData()
-                foundUnlockedIds.forEach { id ->
-                    newAchievementsData.totalAchievements[id] = 1
-                }
-
-                writeJsonAtomically(dataFile, newAchievementsData)
-                SBO.logger.info("[$modName] Successfully migrated ${foundUnlockedIds.size} achievements.")
-                newAchievementsData
-            } else {
-                load(modName, fileName, AchievementsData::class.java) { AchievementsData() }
-            }
-        } catch (e: Exception) {
-            SBO.logger.error("[$modName] Error reading sbo_achievements.json, resetting to default data.", e)
-            try {
-                writeJsonAtomically(dataFile, defaultData)
-            } catch (saveError: Exception) {
-                SBO.logger.error("[$modName] Also failed to save default achievements data", saveError)
-            }
-            defaultData
-        }
-    }
 
     // === HELPER FUNCTIONS ===
 
@@ -1295,13 +1158,13 @@ object DataManager {
 
 private val recoveryFileName = Regex("[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\\.json")
 
-internal fun pendingChainFiles(folder: File, onDelete: (File) -> Unit = {}): List<File> {
+internal fun pendingChainFiles(folder: File, canDelete: (File) -> Boolean = { true }, onDelete: (File) -> Unit = {}): List<File> {
     @Suppress("NoWallClockTime") // File.lastModified() uses the system clock without TimeUtil’s NTP correction.
     val cutoff = System.currentTimeMillis() - TimeUnit.MINUTES.toMillis(30)
     return folder.listFiles().orEmpty().filter { file ->
         if (!file.isFile || !recoveryFileName.matches(file.name)) return@filter false
         if (file.lastModified() >= cutoff) return@filter true
-        if (file.delete()) onDelete(file)
+        if (canDelete(file) && file.delete()) onDelete(file)
         false
     }
 }

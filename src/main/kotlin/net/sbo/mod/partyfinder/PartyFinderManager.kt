@@ -274,14 +274,12 @@ object PartyFinderManager {
             } else if (!args[0].startsWith("sbo")) {
                 Chat.chat("§6[SBO] §cInvalid key format! get one in our Discord")
             } else {
-                SboKey.set(args[0])
-                Chat.chat("§6[SBO] §aKey has been set")
+                Chat.chat(if (SboKey.set(args[0])) "§6[SBO] §aKey has been set" else "§6[SBO] §cCould not save the key")
             }
         }
 
         Register.command("sboClearKey") {
-            SboKey.clear()
-            Chat.chat("§6[SBO] §aKey has been cleared")
+            Chat.chat(if (SboKey.clear()) "§6[SBO] §aKey has been cleared" else "§6[SBO] §cCould not clear the key")
         }
 
         Register.onChatMessageCancelable(

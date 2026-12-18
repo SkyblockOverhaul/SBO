@@ -73,6 +73,7 @@ object SkyBlockProfile {
         if (previous != key || oldName != lookup.name) rememberName()
         if (previous != key) {
             DataManager.switchProfile(key, takesOldData = null)
+            if (ProfileData.current != key) return
             DianaChainPersistence.onProfile()
             whenKindKnown(lookup.name) { side ->
                 if (ProfileData.current == key) DataManager.switchProfile(key, takesOldData = !side)
