@@ -58,7 +58,7 @@ object PortalBlocker {
     // Keep the exact heading and position within the F3 block. Rounding either to a block step
     // lets shallow approaches slip past the corners of the staircase.
     internal fun filterSpiderInput(pos: Vec3, yaw: Float, forward: Float, sideways: Float): Movement? {
-        if (pos.y < SPIDER_MIN_Y || pos.y >= SPIDER_MAX_Y_EXCLUSIVE || forward == 0f && sideways == 0f) return null
+        if (pos.y !in (SPIDER_MIN_Y ..< SPIDER_MAX_Y_EXCLUSIVE) || forward == 0f && sideways == 0f) return null
         if (spiderPad.none { it.withinReach(pos, CLEARANCE + MAX_BRAKING_DISTANCE + 1) }) return null
         val angle = Math.toRadians(yaw.toDouble())
         val sinYaw = sin(angle)

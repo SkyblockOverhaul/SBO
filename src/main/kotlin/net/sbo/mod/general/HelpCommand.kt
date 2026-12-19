@@ -1,23 +1,12 @@
 package net.sbo.mod.general
 
-import com.mojang.brigadier.arguments.StringArgumentType
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.put
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands
-import net.fabricmc.loader.api.FabricLoader
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.DianaDropChances
 import net.sbo.mod.guis.HubGui
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
-import java.util.Locale
 import net.sbo.mod.utils.events.annotations.SboModule
-import net.sbo.mod.utils.http.Http
-import net.sbo.mod.utils.http.Http.getString
-import java.nio.file.Files
+import java.util.Locale
 
 @SboModule
 object HelpCommand {
@@ -137,6 +126,7 @@ object HelpCommand {
         Register.command(
             "sbocopylogs",
             argName = "log",
+            asyncCompletions = true,
             completions = {
                 if (it.isEmpty()) LogsCopier.getLogFiles().keys.toList() // The last 5 logs, we shouldn't need to go further back
                 else emptyList()

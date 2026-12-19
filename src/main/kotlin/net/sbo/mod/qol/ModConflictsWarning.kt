@@ -3,7 +3,7 @@ package net.sbo.mod.qol
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import net.fabricmc.loader.api.FabricLoader
@@ -11,58 +11,55 @@ import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.HoverEvent
 import net.minecraft.network.chat.Style
+import net.sbo.mod.SBO
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.RareMobs
-import net.sbo.mod.settings.categories.Spade
 import net.sbo.mod.utils.chat.Chat
-import net.sbo.mod.utils.chat.Chat.createDontShowAgainAction
-import java.nio.file.Path
-import kotlin.io.path.isRegularFile
+import net.sbo.mod.utils.data.DataManager
+import java.io.IOException
 import kotlin.io.path.readText
 
 object ModConflictsWarning {
-    private val SKYHANNI_CONFIG = FabricLoader.getInstance().configDir.resolve("skyhanni/config.json")
-
-    fun checks() {
-        checkSkyhanni()
+    internal enum class Conflict(val message: String, val command: String) {
+        GUESS(
+            "§6[SBO] §cBoth SBO and SkyHanni have burrow guessing enabled, which may cause conflicts. You can disable SkyHanni's feature with ",
+            "/sh Guess Next Burrow"
+        ),
+        SHARING(
+            "§6[SBO] §cBoth SBO and SkyHanni have Rare Diana mob sharing enabled, which may result in duplicate messages. You can disable SkyHanni's feature with ",
+            "/sh Rare Diana Mob Waypoint"
+        )
     }
 
-    private fun checkSkyhanni() {
-        val config = readJsonConfig(SKYHANNI_CONFIG) ?: return
+    fun checks() {
+        val loader = FabricLoader.getInstance()
+        val enabled = readSkyHanni(
+            loader.isModLoaded("skyhanni"),
+            read = { loader.configDir.resolve("skyhanni/config.json").readText() },
+            warn = { SBO.logger.warn(it) }
+        )
 
-        val spadeGuess = config.getNested("event", "diana", "guess")?.jsonPrimitive?.booleanOrNull ?: false
-        val arrowGuess = config.getNested("event", "diana", "guessFromArrow")?.jsonPrimitive?.booleanOrNull ?: false
-        val rareMobs = config.getNested("event", "diana", "rareMobsSharing", "enabled")?.jsonPrimitive?.booleanOrNull ?: false
-
-        if ((spadeGuess || arrowGuess) && (Burrows.arrowGuess || Spade.spadeGuess)) { // Only warn if they use our guess & skyhanni's
-            val message: Component = createWarning(
-                "§6[SBO] §cBoth SBO and SkyHanni have burrow guessing enabled, which may cause conflicts. You can disable SkyHanni's feature with ",
-                redirectToSetting("§b/sh Guess Next Burrow§c.", "/sh Guess Next Burrow")
-            )
-
-            Chat.chat(message)
+        if (Conflict.GUESS in enabled && (Burrows.arrowGuess || Burrows.spadeGuess)) { // Only warn if they use our guess & skyhanni's
+            show(Conflict.GUESS)
         }
 
-        if (rareMobs && RareMobs.shareRareMob) { // Only warn if they use our rare mobs share & skyhanni's
-            val message: Component = createWarning(
-                "§6[SBO] §cBoth SBO and SkyHanni have Rare Diana mob sharing enabled, which may result in duplicate messages. You can disable SkyHanni's feature with ",
-                redirectToSetting("§b/sh Rare Diana Mob Waypoint§c.", "/sh Rare Diana Mob Waypoint")
-            )
-
-            Chat.chat(message)
+        if (Conflict.SHARING in enabled && RareMobs.shareRareMob) { // Only warn if they use our rare mobs share & skyhanni's
+            show(Conflict.SHARING)
         }
+    }
+
+    private fun show(conflict: Conflict) {
+        val warning = createWarning(conflict, DataManager.sboData.suppressedMessages) ?: return
+        Chat.chat(warning, dontShowAgain = true)
     }
 
     /**
      * Made for most of the message to disable having this message again
      */
-    private fun createWarning(message: String, setting: Component): Component {
-        val (clickEvent, hoverEvent) = createDontShowAgainAction(message)
-        return Component.literal(message).setStyle(
-            Style.EMPTY
-                .withClickEvent(clickEvent)
-                .withHoverEvent(hoverEvent)
-        ).append(setting)
+    internal fun createWarning(conflict: Conflict, suppressed: Set<String>): Component? {
+        val setting = redirectToSetting("§b${conflict.command}§c.", conflict.command)
+        val warning = Component.literal(conflict.message).append(setting)
+        return warning.takeUnless { conflict.message in suppressed || it.string in suppressed }
     }
 
     /**
@@ -76,16 +73,34 @@ object ModConflictsWarning {
         )
     }
 
-    private fun readJsonConfig(path: Path): JsonObject? {
-        if (!path.isRegularFile()) return null
+    internal fun readSkyHanni(loaded: Boolean, read: () -> String, warn: (String) -> Unit): Set<Conflict> {
+        if (!loaded) return emptySet()
+        val diana = try {
+            Json.parseToJsonElement(read()).jsonObject["event"]?.jsonObject?.get("diana")?.jsonObject
+        } catch (_: IOException) {
+            warn("Could not read the SkyHanni configuration.")
+            return emptySet()
+        } catch (_: IllegalArgumentException) {
+            warn("Invalid SkyHanni configuration.")
+            return emptySet()
+        } ?: return emptySet()
 
-        val config = Json.parseToJsonElement(path.readText()).jsonObject
-        return config
+        return buildSet {
+            if (diana.enabled(warn, "guess") || diana.enabled(warn, "guessFromArrow")) add(Conflict.GUESS)
+            if (diana.enabled(warn, "rareMobsSharing", "enabled")) add(Conflict.SHARING)
+        }
     }
 
-    private fun JsonObject.getNested(vararg keys: String): JsonElement? {
-        return keys.fold(this as JsonElement?) { current, key ->
-            (current as? JsonObject)?.get(key)
+    private fun JsonObject.enabled(warn: (String) -> Unit, vararg keys: String): Boolean {
+        return try {
+            var value: JsonElement = this
+            for (key in keys) value = value.jsonObject[key] ?: return false
+            val flag = value.jsonPrimitive
+            require(!flag.isString)
+            flag.boolean
+        } catch (_: IllegalArgumentException) {
+            warn("Invalid SkyHanni setting: ${keys.joinToString(".")}.")
+            false
         }
     }
 }

@@ -4,14 +4,12 @@ import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
 import net.sbo.mod.settings.categories.Tools.HubPortal
-import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.game.ItemLookup
 import java.awt.geom.Rectangle2D
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
-@SboModule
 object RiftAccessBlocker {
 
     private const val AOTV = "ASPECT_OF_THE_VOID"
@@ -29,8 +27,6 @@ object RiftAccessBlocker {
         MAX_X - MIN_X + PLAYER_RADIUS * 2,
         MAX_Z - MIN_Z + PLAYER_RADIUS * 2
     )
-
-    fun init() {}
 
     internal fun portalBlocks() = (MIN_X.toInt() until MAX_X.toInt()).flatMap { x ->
         (MIN_Z.toInt() until MAX_Z.toInt()).map { z -> BlockPos(x, 118, z) }

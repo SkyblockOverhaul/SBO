@@ -363,9 +363,8 @@ object PartyCommands {
         }
     }
 
-    private fun isTargetedPlayer(target: String, user: String? = Player.getName()): Boolean {
-        return target.equals(user, ignoreCase = true)
-    }
+    private fun isTargetedPlayer(target: String, user: String? = Player.getName()): Boolean =
+        target.equals(user, ignoreCase = true)
 
     internal fun sinceResponse(secondArg: String?, dianaStatsData: DianaStatsData): String? {
         return when (secondArg?.lowercase()) {

@@ -45,6 +45,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 
 @SboModule
 object AchievementManager {
+    internal const val DIVINE_GIFT_V = 133
     private val kingSoulRegex = Regex("^§aYou added a §2Empyrean King Minos §7Lv1750 §asoul to your §9Summoning Ring§a!$")
 
     val rarityColorDict = mapOf(
@@ -497,7 +498,7 @@ object AchievementManager {
     }
 
     private fun addAllAchievements() {
-        // Last added achievement id: 132
+        // Last added achievement id: 133
 
         // inquisitor
         addAchievement(1, "Back-to-Back Chimera", "Get 2 Chimera in a row", "Mythic")
@@ -596,7 +597,7 @@ object AchievementManager {
         addAchievement(40, "Blessed by fortune", "Get a Diana drop with 180 Magic Find", "Epic", 39)
         addAchievement(41, "Greed knows no bounds", "Get a Diana drop with 210 Magic Find", "Mythic", 40)
         addAchievement(42, "The principle of luck", "Get a Diana drop with 240 Magic Find", "Divine", 41)
-        addAchievement(54, "Divine Gift V", "Obtain Divine Gift V (open /stats to update)", "Legendary", repeatable = false)
+        addAchievement(DIVINE_GIFT_V, "Divine Gift V", "Obtain Divine Gift V (open /stats to update)", "Legendary", repeatable = false)
 
         // Bestiary
         addAchievement(45, "Inquisitor Slayer", "Max the Inquisitor Bestiary", "Epic", repeatable = false)
