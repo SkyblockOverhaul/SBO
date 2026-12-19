@@ -1,11 +1,15 @@
 package net.sbo.mod.diana.guide.attributes
 
+//#if MC < 26.4
 import com.mojang.blaze3d.platform.InputConstants
+//#endif
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen
+//#if MC < 26.4
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
+//#endif
 import net.minecraft.world.inventory.ChestMenu
 import net.sbo.weaveui.core.dom.Element
 import net.sbo.weaveui.core.dsl.NodeBuilder
@@ -41,7 +45,9 @@ internal object AttributeShopping {
     private const val GAP = 4
     private const val SIGN_HALF_WIDTH = 52
     private const val SIGN_TOP = 40
+    //#if MC < 26.4
     private const val CLEAR_PRESSES = 16
+    //#endif
     private const val PANEL_WIDTH = 190
     private const val LINE_HEIGHT = 12
     private const val PANEL_EXTRA_HEIGHT = 68

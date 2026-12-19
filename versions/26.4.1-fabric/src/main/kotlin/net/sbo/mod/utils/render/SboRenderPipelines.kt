@@ -37,7 +37,7 @@ object SboRenderPipelines {
 
     // Vanilla debug primitives always depth-test. Override depth after applying each OIT snippet.
     private fun throughWalls(stage: OitStage?): RenderPipeline {
-        val suffix = stage?.let { "_${it.name.lowercase()}" } ?: ""
+        val suffix = stage?.let { "_${it.name.lowercase()}" }.orEmpty()
         val builder = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath("sbo", "pipeline/quads_through_walls$suffix"))
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
