@@ -3,6 +3,7 @@ package net.sbo.mod.settings.categories
 import net.sbo.mod.config.Category
 import net.sbo.mod.config.Option
 import net.sbo.mod.utils.chat.Chat
+import net.sbo.mod.utils.obs.ObsReplayBuffer
 import net.sbo.mod.diana.DropMessages
 import net.sbo.mod.settings.previews.MessageKind
 import net.sbo.mod.settings.previews.MessagePreview
@@ -253,7 +254,7 @@ object Drops : Category("Drops") {
     init {
         sub {
             this.title = "OBS Replay Buffer"
-            this.description = "Saves the OBS replay buffer on Diana drops and achievements. Needs OBS 28 or newer. In OBS: turn on Tools > WebSocket Server Settings > Enable WebSocket server, copy the password from Show Connect Info there and run /sboobspassword <password> while nothing records (the command stays in your chat history), and turn on Settings > Output > Replay Buffer > Enable Replay Buffer. Then test it with /sbotestobsclip."
+            this.description = "Saves the OBS replay buffer on Diana drops and achievements. Needs OBS 28 or newer. In OBS: turn on Tools > WebSocket Server Settings > Enable WebSocket server, copy the password from Show Connect Info there into WebSocket Password below, and turn on Settings > Output > Replay Buffer > Enable Replay Buffer. Then test it with /sbotestobsclip."
         }
     }
 
@@ -315,7 +316,17 @@ object Drops : Category("Drops") {
         this.name = literal("WebSocket Address")
         this.since = "0.8.1"
         depends(::obsEnabled)
-        this.description = literal("Where the OBS WebSocket server listens, ws://localhost:4455 by default. Set the password with /sboobspassword <password> while nothing records, it is kept out of the settings but stays in your chat history.")
+        this.description = literal("Where the OBS WebSocket server listens, ws://localhost:4455 by default.")
+    }
+
+    init {
+        button {
+            title = "WebSocket Password"
+            text = "Set"
+            description = "The password from Tools > WebSocket Server Settings > Show Connect Info in OBS. Saved on this PC only, out of the settings and the chat."
+            condition = { obsEnabled }
+            onClick { mc.schedule { ObsReplayBuffer.askPassword() } }
+        }
     }
 
     init {

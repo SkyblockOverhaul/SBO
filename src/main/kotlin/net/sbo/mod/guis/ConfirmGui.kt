@@ -59,7 +59,7 @@ object ConfirmGui {
      * the player's inventory, and none for a server container (a chest, a SkyBlock menu) since the server closed that
      * when the window opened.
      */
-    private fun screenAfter(previous: Screen?): Screen? = when (previous) {
+    internal fun screenAfter(previous: Screen?): Screen? = when (previous) {
         is InventoryScreen -> mc.player?.let(::InventoryScreen)
         is AbstractContainerScreen<*> -> null
         else -> previous

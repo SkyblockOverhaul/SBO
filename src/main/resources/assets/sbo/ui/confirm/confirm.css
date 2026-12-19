@@ -109,6 +109,7 @@ body {
 
 .cf-title { font-weight: bold; color: var(--text-strong); }
 .cf-text { color: var(--subtle); white-space: pre-wrap; }
+.cf-input { width: auto; }
 .cf-buttons { display: flex; justify-content: flex-end; gap: 4px; margin-top: 2px; }
 .cf-confirm { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .cf-confirm:hover { background-color: var(--accent-hover); }
