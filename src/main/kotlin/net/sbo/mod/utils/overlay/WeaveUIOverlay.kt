@@ -10,7 +10,6 @@ import net.sbo.weaveui.fabric.WeaveUIHud
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.render.RenderUtils2D
-import java.awt.Color
 import java.util.function.BooleanSupplier
 import kotlin.math.ceil
 
@@ -30,6 +29,12 @@ class WeaveUIOverlay(
 ) : HudElement(name, x, y, scale, allowedScreens) {
     // Made on first draw, WeaveUI documents can't be made while the game is still starting
     private var hud: WeaveUIHud? = null
+    internal val editorBox: Element?
+        get() {
+            val wrapper = hud?.root?.document?.body?.children?.firstOrNull() as? Element ?: return null
+            return wrapper.children.singleOrNull() as? Element
+        }
+
     private var content: (NodeBuilder.() -> Unit)? = null
     private var contentChanged = false
 
@@ -129,15 +134,7 @@ class WeaveUIOverlay(
         measuredWidth = ceil(hud.width).toInt()
         measuredHeight = ceil(hud.height).toInt()
 
-        if (!inEditingScreen()) {
-            drawTooltip(drawContext, mouseX, mouseY)
-            return
-        }
-        val width = (contentWidth() * scale).toInt()
-        val height = (contentHeight() * scale).toInt()
-        val left = renderX.toInt()
-        val top = renderY.toInt()
-        if (isOverOverlay(mouseX, mouseY)) drawContext.fill(left, top, left + width, top + height, Color(0, 0, 0, 100).rgb)
+        if (!inEditingScreen()) drawTooltip(drawContext, mouseX, mouseY)
     }
 
     private fun drawTooltip(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {

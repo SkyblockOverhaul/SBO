@@ -1,13 +1,14 @@
 package net.sbo.mod.utils.overlay
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.locale.Language
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.collection.fastForEach
 import net.sbo.mod.utils.game.World
-import java.awt.Color
+import net.sbo.mod.utils.render.FontMetrics
 import java.util.function.BooleanSupplier
 
 fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.gui.screen())
@@ -55,10 +56,12 @@ class Overlay(
     fun addLine(line: OverlayTextLine) {
         line.updateCondition()
         lines.add(line)
+        invalidateMeasurement()
     }
 
     fun setLines(newLines: List<OverlayTextLine>) {
         lines = newLines.toMutableList()
+        invalidateMeasurement()
         lines.fastForEach { it.updateCondition() }
     }
 
@@ -67,15 +70,16 @@ class Overlay(
     }
 
     fun removeLine(line: OverlayTextLine) {
-        lines.remove(line)
+        if (lines.remove(line)) invalidateMeasurement()
     }
 
     fun removeLines(linesToRemove: List<OverlayTextLine>) {
-        lines.removeAll(linesToRemove)
+        if (lines.removeAll(linesToRemove)) invalidateMeasurement()
     }
 
     fun clearLines() {
         lines.clear()
+        invalidateMeasurement()
     }
 
     private fun getLines(): List<OverlayTextLine> {
@@ -87,7 +91,7 @@ class Overlay(
 
     override fun overlayClicked(mouseX: Double, mouseY: Double) {
         if (!World.isInSkyblock()) return
-        if (!allowedScreens.any { it(mc.gui.screen()) }) return
+        if (!allows(mc.gui.screen())) return
         if (!isOverOverlay(mouseX, mouseY)) return
 
         forEachVisibleLine(contentWidth()) { line, x, y ->
@@ -112,6 +116,9 @@ class Overlay(
         }
     }
 
+    private var measuredLines: List<OverlayTextLine>? = null
+    private var measuredLanguage: Language? = null
+    private var measuredGeneration = -1
     private var measuringFrame = false
     private var measured = false
     private var measuredWidth = 0
@@ -126,13 +133,30 @@ class Overlay(
         measuringFrame = false
     }
 
+    internal fun invalidateMeasurement() {
+        measuredLines = null
+        measured = false
+    }
+
+    /** Unchanged content costs one identity check for the lines and language plus a font generation check per frame. */
     private fun measureContent() {
         if (measuringFrame && measured) return
 
+        val content = getLines()
+        val language = Language.getInstance()
+        val generation = FontMetrics.generation
+        if (measuredLines === content && measuredLanguage === language && measuredGeneration == generation) {
+            measured = true
+            return
+        }
+        measuredLines = content
+        measuredLanguage = language
+        measuredGeneration = generation
         var maxWidth = 0
         var rowWidth = 0
         var height = 0
-        getLines().fastForEach { line ->
+        content.fastForEach { line ->
+            line.trackMeasurement(this)
             if (!line.checkCondition()) return@fastForEach
             rowWidth += line.width
             if (line.linebreak) {
@@ -182,10 +206,11 @@ class Overlay(
         measureContent()
         val totalWidth = measuredWidth
         val totalHeight = measuredHeight
+        if (totalWidth <= 0 || totalHeight <= 0) return
         updateRenderPosition(totalWidth, totalHeight)
 
         val screen = mc.gui.screen()
-        val hover = if (allowedScreens.any { it(screen) }) {
+        val hover = if (allows(screen)) {
             (hoverLines ?: HoverLines()).also { hoverLines = null }
         } else {
             null
@@ -197,9 +222,6 @@ class Overlay(
             try {
                 pose.translate(renderX, renderY)
                 pose.scale(scale, scale)
-                if (inEditingScreen() && isOverOverlay(mouseX, mouseY, totalWidth, totalHeight)) {
-                    drawContext.fill(0, 0, totalWidth, totalHeight, Color(0, 0, 0, 100).rgb)
-                }
                 val textBatch = OverlayTextBatch(drawContext, textRenderer)
                 forEachVisibleLine(totalWidth) { line, x, y ->
                     if (hover != null && line.hasMouseInteraction()) hover.add(line, x, y)
@@ -218,7 +240,7 @@ class Overlay(
                         textRenderer, scale, drawContext
                     )
                     // Enter/leave handlers can change line text before the inventory eye is placed.
-                    if (hoverChanged) measured = false
+                    if (hoverChanged) invalidateMeasurement()
                 }
             }
         } finally {

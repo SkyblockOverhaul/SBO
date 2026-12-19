@@ -11,6 +11,7 @@ import net.minecraft.resources.Identifier
 import net.minecraft.util.Util
 //#endif
 import net.sbo.mod.settings.Settings
+import net.sbo.mod.utils.overlay.TapestryOverlays
 import net.sbo.mod.utils.SoundHandler
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.SboFolder
@@ -85,6 +86,7 @@ object SBO : ClientModInitializer {
 		DataManager.init()
 		SBOEvent.init()
 		SboModules.initAll()
+		TapestryOverlays.init()
 		logger.info("SBO initialized successfully!")
 	}
 }

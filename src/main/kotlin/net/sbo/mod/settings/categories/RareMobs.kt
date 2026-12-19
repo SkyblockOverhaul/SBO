@@ -311,7 +311,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var lootsharePartyOverlay by boolean(false) {
         this.name = literal("Lootshare Party Overlay")
-        this.description = literal("While a rare mob is around, lists your party in red until they sent the SBO lootshare message, then aqua. /sboguis to move it.")
+        this.description = literal("While a rare mob is around, lists your party in red until they sent the SBO lootshare message, then aqua. /sbohud to move it.")
         depends(::lootshareDisplay, ::lootshareMessage)
     }
 
@@ -362,7 +362,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var noShurikenOverlay by boolean(false) {
         this.name = literal("Shuriken Overlay")
-        this.description = literal("Shows an overlay when the RareMob has no shuriken applied, /sboguis to move it.")
+        this.description = literal("Shows an overlay when the RareMob has no shuriken applied, /sbohud to move it.")
     }
 
     var NoShurikenMobs by options(RareMob.INQ, RareMob.MANTICORE, RareMob.KING, RareMob.SPHINX) {
@@ -373,7 +373,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var mythosMobHp by boolean(true) {
         this.name = literal("Mob Info")
-        this.description = literal("Displays HP and your lootshare status of mythological mobs near you, /sboguis to move it.")
+        this.description = literal("Displays HP and your lootshare status of mythological mobs near you, /sbohud to move it.")
     }
 
     init {
@@ -469,7 +469,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var killTimerOverlay by boolean(false) {
         this.name = literal("Kill Timer Overlay")
-        this.description = literal("Shows a timer from the spawn of a rare mob you spawned until it dies. The kill time stays for a few seconds after. /sboguis to move it.")
+        this.description = literal("Shows a timer from the spawn of a rare mob you spawned until it dies. The kill time stays for a few seconds after. /sbohud to move it.")
         this.since = "0.8.1-beta.5"
     }
 

@@ -21,7 +21,8 @@ import java.nio.file.Files
 
 // Moves the values of an older config.jsonc to where the settings are now, before the categories load it
 internal object SettingsMigration {
-    const val VERSION = 9
+    /** Version 10 imports HUD data on first activation once the account and GUI size are known. */
+    const val VERSION = 10
 
     fun migrate(json: JsonObject) {
         val version = (json.get(Config.VERSION_KEY) as? JsonPrimitive)?.takeIf { it.isNumber }?.asInt ?: 0

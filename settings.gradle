@@ -91,3 +91,20 @@ if (weaveUiLocal && ideSync) {
         }
     }
 }
+
+// Tapestry (HUD editor) lives in its own repository and works like WeaveUI: Maven release by default, a checkout at
+// ../Tapestry (or tapestry.dir) is built from source. Disable with -Ptapestry.local=false.
+def tapestryDir = file(providers.gradleProperty("tapestry.dir").orNull ?: "../Tapestry")
+def tapestryLocal = tapestryDir.isDirectory() && providers.gradleProperty("tapestry.local").orNull != "false"
+if (tapestryLocal && ideSync) {
+    def props = new Properties()
+    new File(tapestryDir, "gradle.properties").withInputStream { props.load(it) }
+    gradle.ext.tapestryMavenLocalVersion = props.getProperty("mod.version")
+} else if (tapestryLocal) {
+    includeBuild(tapestryDir) {
+        dependencySubstitution {
+            substitute(module("net.sbo:tapestry-26.2-fabric")).using(project(":26.2-fabric"))
+            substitute(module("net.sbo:tapestry-26.3-fabric")).using(project(":26.3-fabric"))
+        }
+    }
+}

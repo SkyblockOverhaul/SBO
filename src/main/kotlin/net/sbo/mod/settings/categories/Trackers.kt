@@ -17,7 +17,7 @@ import net.sbo.mod.settings.previews.TrackerLookPreview
 
 object Trackers : Category("Trackers") {
     override val section = "Diana"
-    override val description = "The loot, mob, stats and magic find trackers. You can interact with the trackers in the inventory, /sboguis moves them."
+    override val description = "The loot, mob, stats and magic find trackers. You can interact with the trackers in the inventory, /sbohud moves them."
 
     // Saved as the lower case names, the migration turns the names saved before into those
 
@@ -112,7 +112,7 @@ object Trackers : Category("Trackers") {
             this.name = literal("Loot Tracker")
             this.description = literal(
                 """
-                Shows your Diana loot, /sboguis to move the overlay.
+                Shows your Diana loot, /sbohud to move the overlay.
                 §bNOTE!: You can interact with the tracker in the inventory!!!§r
                 By clicking on a loot line you can hide/unhide it.
                 Hovering over some lines may display additional information.
@@ -143,7 +143,7 @@ object Trackers : Category("Trackers") {
             this.name = literal("Mob Tracker")
             this.description = literal(
                 """
-                Shows your Diana mob kills, /sboguis to move the overlay.
+                Shows your Diana mob kills, /sbohud to move the overlay.
                 §bNOTE!: You can interact with the tracker in the inventory!!!§r
                 By clicking on a mob line you can hide/unhide it.
                 Hovering over some lines may display additional information.
@@ -162,7 +162,7 @@ object Trackers : Category("Trackers") {
             this.since = "0.7.2-beta.1"
             this.description = literal(
                 "Shows a tracker for the Crown of Avarice. \n" +
-                    "/sboguis to move the overlay.\n"
+                    "/sbohud to move the overlay.\n"
             )
         }
     ) { old, new ->
@@ -177,7 +177,7 @@ object Trackers : Category("Trackers") {
             this.since = "0.8.1"
             this.description = literal(
                 "Shows how many items your High Class Archfiend Helmet doubled and deleted, and the coins that made or cost you at current prices. A tracker of its own: it counts every drop, not only Diana loot, and has its own resets (/sboresetarchfiendsession, /sboresetarchfiendyear). Only shown while you wear it. \n" +
-                    "/sboguis to move the overlay.\n"
+                    "/sbohud to move the overlay.\n"
             )
         }
     ) { old, new ->
@@ -251,12 +251,12 @@ object Trackers : Category("Trackers") {
 
     var statsTracker by boolean(false) {
         this.name = literal("Diana Stats Tracker")
-        this.description = literal("Shows stats like Mobs since Inquisitor, Inquisitors since Chimera, /sboguis to move the overlay.")
+        this.description = literal("Shows stats like Mobs since Inquisitor, Inquisitors since Chimera, /sbohud to move the overlay.")
     }
 
     var magicFindTracker by boolean(false) {
         this.name = literal("Magic Find Tracker")
-        this.description = literal("Shows your highest magic find for sticks and chimeras (only after you dropped it once), /sboguis to move the overlay.")
+        this.description = literal("Shows your highest magic find for sticks and chimeras (only after you dropped it once), /sbohud to move the overlay.")
     }
 
     init {

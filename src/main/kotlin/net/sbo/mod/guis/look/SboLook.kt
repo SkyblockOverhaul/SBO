@@ -59,12 +59,13 @@ fun ComponentScope.useSboTheme(
     window: String,
     ownId: String? = null,
     ownFont: String? = null,
-    showProblems: Boolean = true
+    showProblems: Boolean = true,
+    backgroundBlur: Boolean = Themes.backgroundBlur
 ): SboThemes.Theme {
     val id = ownId ?: Themes.theme
     val theme = useMemo(id) { SboThemes.find(id) }
     val font = SboFonts.resolve(ownFont)
-    useBackgroundBlur(Themes.backgroundBlur)
+    useBackgroundBlur(backgroundBlur)
     useBodyClass("sbo")
     useBodyClass("sbo-window-$window")
     SboThemes.BASES.forEach { base -> useBodyClass("sbo-theme-$base", theme.base == base) }

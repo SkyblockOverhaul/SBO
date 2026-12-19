@@ -1,6 +1,5 @@
 package net.sbo.mod.utils.overlay
 
-import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.renderer.RenderPipelines
@@ -10,11 +9,9 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.overlayData
 import net.sbo.mod.utils.data.configs.overlay.OverlayValues
 import net.sbo.mod.utils.game.World
+import net.sbo.tapestry.api.HudBounds as SourceBounds
 import java.awt.Color
-import java.util.Locale
 import java.util.function.BooleanSupplier
-import kotlin.math.ceil
-import kotlin.math.floor
 
 internal const val HUD_IN_HUB = 1
 internal const val HUD_HAS_SPADE = 2
@@ -45,15 +42,27 @@ abstract class HudElement(
     var scale: Float,
     val allowedScreens: List<(screen: Screen?) -> Boolean>
 ) {
-    var selected: Boolean = false
-        set(value) {
-            field = value
-            if (!value) positionLabelSource = null
+    internal val editorTarget by lazy { OverlayTarget(this) }
+    internal var source: OverlaySource? = null
+    internal var hiddenByLayout = false
+
+    /** Reuse one bounds object and the existing frame measurement for both dimensions. */
+    internal fun measureSource(bounds: SourceBounds): SourceBounds? {
+        if (this is WeaveUIOverlay) prepareLayout()
+        if (this is Overlay) beginFrameMeasurement()
+        try {
+            bounds.width = contentWidth()
+            bounds.height = contentHeight()
+            return if (bounds.width > 0 && bounds.height > 0) bounds else null
+        } finally {
+            if (this is Overlay) endFrameMeasurement()
         }
+    }
 
     // The position it was made with, for /sboresethudpositions
     private val defaultX = x
     private val defaultY = y
+    private val defaultScale = scale
 
     internal val atDefaultPosition: Boolean get() = x == defaultX && y == defaultY
 
@@ -79,10 +88,6 @@ abstract class HudElement(
     var label: String = defaultLabel(name)
         private set
     private val shortLabel = CachedOverlayText(defaultShortLabel(label))
-    private data class PositionLabelSource(val x: Int, val y: Int, val scale: Float)
-    private var positionLabelSource: PositionLabelSource? = null
-    private val positionLabel = CachedOverlayText("")
-
     // Where the eye was drawn this frame (GUI px), valid only while the eye is drawn
     private val eyeBounds = FloatArray(4)
     private var eyeDrawn = false
@@ -191,7 +196,7 @@ abstract class HudElement(
     internal fun overlayScrolled(mouseX: Double, mouseY: Double, amount: Double): Boolean {
         val action = scrollAction ?: return false
         if (amount == 0.0 || !World.isInSkyblock() || isCollapsed()) return false
-        if (!allowedScreens.any { it(mc.gui.screen()) } || !isOverOverlay(mouseX, mouseY)) return false
+        if (!allows(mc.gui.screen()) || !isOverOverlay(mouseX, mouseY)) return false
         return action(amount)
     }
 
@@ -202,12 +207,16 @@ abstract class HudElement(
 
     // Reads the stored position, or stores the current one if missing
     fun loadPosition() {
+        if (source != null) return
         val data = overlayData.overlays[name]
         if (data != null) {
             x = data.x
             y = data.y
             scale = data.scale
         } else {
+            x = defaultX
+            y = defaultY
+            scale = defaultScale
             overlayData.overlays[name] = OverlayValues(x, y, scale)
         }
     }
@@ -215,6 +224,10 @@ abstract class HudElement(
     fun resetPosition() {
         x = defaultX
         y = defaultY
+        if (source != null) {
+            TapestryOverlays.edit(this)
+            return
+        }
         val values = overlayData.overlays[name]
         if (values != null) {
             values.x = defaultX
@@ -232,44 +245,15 @@ abstract class HudElement(
             (extraCondition == null || extraCondition.asBoolean)
     }
 
-    /**
-     * The outline of the selected element in /sboguis, a pixel outside it so it doesn't cover the text, and its position
-     * above it (below it at the top of the screen). Drawn without the element's scale, so the line stays thin.
-     */
-    fun drawSelection(context: GuiGraphicsExtractor) {
-        val (left, top, bottom) = drawOutline(context, SELECTED_COLOR).let { Triple(it[0], it[1], it[3]) }
-        val font = mc.font
-        val labelY = if (top - font.lineHeight - 1 >= 0) top - font.lineHeight - 1 else bottom + 2
-        drawPositionLabel(context, font, left + 1, labelY)
-    }
-
-    /** An outline a pixel outside the visible preview, returns its left, top, right and bottom. */
-    fun drawOutline(context: GuiGraphicsExtractor, color: Int): IntArray {
-        val left = floor(renderX).toInt() - 1
-        val top = floor(renderY).toInt() - 1
-        val right = ceil(renderX + drawnWidth).toInt() + 1
-        val bottom = ceil(renderY + drawnHeight).toInt() + 1
-        context.outline(left, top, right - left, bottom - top, color)
-        return intArrayOf(left, top, right, bottom)
-    }
-
-    protected fun drawPositionLabel(context: GuiGraphicsExtractor, font: Font, x: Int, y: Int) {
-        val labelX = renderX.toInt()
-        val labelY = renderY.toInt()
-        val last = positionLabelSource
-        if (last == null || last.x != labelX || last.y != labelY || last.scale != scale) {
-            positionLabelSource = PositionLabelSource(labelX, labelY, scale)
-            positionLabel.text = "X: $labelX Y: $labelY Scale: ${String.format(Locale.ROOT, "%.1f", scale)}"
-        }
-        // Moved left for an element at the right edge, so the whole label is on the screen
-        val text = positionLabel.orderedText
-        val shownX = x.coerceAtMost(mc.window.guiScaledWidth - font.width(text) - 1).coerceAtLeast(0)
-        val shownY = y.coerceIn(0, (mc.window.guiScaledHeight - font.lineHeight).coerceAtLeast(0))
-        context.text(font, text, shownX, shownY, POSITION_LABEL_COLOR, true)
-    }
-
     // Never cache an editor preview as visible in gameplay or chat.
-    fun checkCondition(editing: Boolean = inEditingScreen()): Boolean = enabled && (meetsRequirements || editing)
+    fun checkCondition(editing: Boolean = inEditingScreen()): Boolean = enabled && (meetsRequirements || editing) && !hiddenByLayout
+
+    internal fun editorAvailable() = enabled
+
+    internal fun allows(screen: Screen?): Boolean {
+        for (i in allowedScreens.indices) if (allowedScreens[i](screen)) return true
+        return false
+    }
 
     protected fun inEditingScreen(): Boolean = mc.gui.screen() is OverlayEditScreen
 
@@ -301,9 +285,10 @@ abstract class HudElement(
         pushY = 0f
     }
 
-    internal fun resize(newScale: Float, saved: OverlayValues? = overlayData.overlays[name]) {
+    internal fun resize(newScale: Float, saved: OverlayValues? = if (source == null) overlayData.overlays[name] else null) {
         scale = newScale.coerceIn(0.5f, 5f)
         saved?.scale = scale
+        if (source != null) TapestryOverlays.edit(this)
     }
 
     /** Moves the saved position onto the screen, so it can't be moved off it while editing. */
@@ -311,6 +296,10 @@ abstract class HudElement(
         updateRenderPosition(contentWidth(), contentHeight())
         x = renderX
         y = renderY
+        if (source != null) {
+            TapestryOverlays.edit(this)
+            return
+        }
         overlayData.overlays[name]?.let {
             it.x = x
             it.y = y
@@ -319,8 +308,6 @@ abstract class HudElement(
     }
 
     companion object {
-        private val POSITION_LABEL_COLOR = Color(255, 255, 255, 200).rgb
-        private val SELECTED_COLOR = Color(255, 0, 0, 170).rgb
         private const val EYE_SIZE = 8f
         internal const val EYE_SPACE = EYE_SIZE + 3f
         internal const val COLLAPSED_HEIGHT = 10f

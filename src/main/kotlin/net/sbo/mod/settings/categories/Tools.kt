@@ -82,24 +82,24 @@ object Tools : Category("Tools") {
 
     var bobberOverlay by boolean(false) {
         this.name = literal("Bobber Overlay")
-        this.description = literal("Tracks the number of bobbers near you /sboguis to move the overlay.")
+        this.description = literal("Tracks the number of bobbers near you /sbohud to move the overlay.")
     }
 
     var legionOverlay by boolean(false) {
         this.name = literal("Legion Overlay")
-        this.description = literal("Tracks the players near you for legion buff /sboguis to move the overlay.")
+        this.description = literal("Tracks the players near you for legion buff /sbohud to move the overlay.")
     }
 
     var pickuplogOverlay by boolean(false) {
         this.name = literal("Pickup Log Overlay")
-        this.description = literal("Displays a pickup log in an overlay like sba. /sboguis to move the overlay.")
+        this.description = literal("Displays a pickup log in an overlay like sba. /sbohud to move the overlay.")
     }
 
     init {
         button {
-            title = "Move GUI's"
-            text = "Move GUI's"
-            description = "Opens Move GUI's Menu, you can also use /sboguis to open it."
+            title = "HUD Editor"
+            text = "Open Editor"
+            description = "Move and resize HUD elements with /sbohud."
             onClick {
                 mc.schedule {
                     ScreenBack.open { OverlayEditScreen().also { mc.gui.setScreen(it) } }

@@ -17,17 +17,45 @@ import java.util.function.BooleanSupplier
  * Item icons cost more to draw than text, so only use them on a few lines.
  */
 class OverlayTextLine(
-    var text: String,
+    text: String,
     private var shadow: Boolean = true,
-    var linebreak: Boolean = true,
+    linebreak: Boolean = true,
     var centered: Boolean = false,
-    var icon: ItemStack? = null,
+    icon: ItemStack? = null,
     private var iconSize: Int = ICON_SMALL,
     /** At least this wide, so lines without a [linebreak] can be the cells of a table. */
     private val minWidth: Int = 0,
     /** Puts the text at the right end of [minWidth]. */
     private val alignRight: Boolean = false
 ) {
+    private var measuredBy: Overlay? = null
+
+    /** A shared line invalidates the previous reader before switching to the next overlay. */
+    internal fun trackMeasurement(overlay: Overlay) {
+        if (measuredBy === overlay) return
+        measuredBy?.invalidateMeasurement()
+        measuredBy = overlay
+    }
+
+    var text = text
+        set(value) {
+            if (field != value) measuredBy?.invalidateMeasurement()
+            field = value
+        }
+
+    var linebreak = linebreak
+        set(value) {
+            if (field != value) measuredBy?.invalidateMeasurement()
+            field = value
+        }
+
+    var icon = icon
+        set(value) {
+            val hadIcon = field != null
+            if (hadIcon != (value != null)) measuredBy?.invalidateMeasurement()
+            field = value
+        }
+
     private var orderedText: FormattedCharSequence? = null
     private var orderedTextSource: String? = null
     private var orderedTextLanguage: Language? = null
@@ -107,7 +135,9 @@ class OverlayTextLine(
 
     fun updateCondition() {
         val condition = condition ?: return
-        cachedCondition = condition.asBoolean
+        val visible = condition.asBoolean
+        if (visible != cachedCondition) measuredBy?.invalidateMeasurement()
+        cachedCondition = visible
     }
 
     /**

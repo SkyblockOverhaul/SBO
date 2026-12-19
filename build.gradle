@@ -70,6 +70,7 @@ def mcProject = project.name
 def mcVersion = mcProject.replace("-fabric", "")
 // The local WeaveUI version from mavenLocal during IntelliJ sync (see settings.gradle), otherwise the release
 def weaveUiVersion = gradle.ext.has("weaveUiMavenLocalVersion") ? gradle.ext.weaveUiMavenLocalVersion : project.property("weaveui.version")
+def tapestryVersion = gradle.ext.has("tapestryMavenLocalVersion") ? gradle.ext.tapestryMavenLocalVersion : project.property("tapestry.version")
 
 String versionedProperty(String name, String fallbackName = null) {
     def version = project.name.replace("-fabric", "")
@@ -263,7 +264,7 @@ repositories {
     }
 
     def sboRepositories = []
-    if (gradle.ext.has("weaveUiMavenLocalVersion")) sboRepositories.add(mavenLocal())
+    if (gradle.ext.has("weaveUiMavenLocalVersion") || gradle.ext.has("tapestryMavenLocalVersion")) sboRepositories.add(mavenLocal())
     sboRepositories.add(maven { url = uri("https://skyblockoverhaul.github.io/maven") })
 
     exclusiveContent {
@@ -444,6 +445,7 @@ tasks.named("processResources", ProcessResources) {
             hm_api_version: versionedProperty("hmapi.version"),
             render_chest_version: versionedProperty("renderchest.version"),
             weaveui_version: project.property("weaveui.version"),
+            tapestry_version: project.property("tapestry.version"),
             modmenu_version: versionedProperty("modmenu.version"),
             noammaddons_version: project.property("noammaddons.version"),
             sodium_extra_version: project.property("sodiumextra.version"),
@@ -475,6 +477,9 @@ dependencies {
 
     // WeaveUI (see settings.gradle for building it from a local checkout).
     implementation(include("net.sbo:weaveui-$mcProject:$weaveUiVersion"))
+
+    // Tapestry, bundled jar-in-jar. A standalone install wins when it is newer (see settings.gradle for a local checkout).
+    implementation(include("net.sbo:tapestry-$mcProject:$tapestryVersion"))
 
     implementation(include("net.azureaaron:hm-api:${versionedProperty('hmapi.version')}"))
     implementation(include("net.azureaaron:render-chest:${versionedProperty('renderchest.version')}"))

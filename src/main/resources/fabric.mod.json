@@ -58,7 +58,8 @@
     "fabric-language-kotlin": ">=${fabric_language_kotlin_constraint}",
     "hm-api": ">=${hm_api_version}",
     "render-chest": ">=${render_chest_version}",
-    "weaveui": ">=${weaveui_version}"
+    "weaveui": ">=${weaveui_version}",
+    "tapestry": ">=${tapestry_version}"
   },
   "recommends": {
     "fabricloader": ">=${fabric_loader_version}",

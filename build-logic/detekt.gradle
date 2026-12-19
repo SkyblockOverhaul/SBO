@@ -17,7 +17,7 @@ dependencies.add('detektPlugins', 'net.sbo:sbo-detekt-rules:1.0')
 
 detekt {
     parallel.set(true)
-    ignoreFailures.set(true)
+    ignoreFailures.set(false)
     buildUponDefaultConfig.set(true)
     basePath.set(repositoryDir)
     config.setFrom(new File(repositoryDir, 'detekt.yml'))
