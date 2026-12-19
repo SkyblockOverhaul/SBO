@@ -250,11 +250,18 @@ def safe_row(row):
             and type(line) is int and 1 <= line <= MAX_LINE)
 
 
+def merge_base(merge, head):
+    # GitHub's PR base.sha can lag behind a regenerated test merge.
+    base, parent = api(f"git/commits/{merge}")["parents"]
+    if parent["sha"] != head or not SHA.fullmatch(base["sha"]):
+        raise ValueError("Stale test merge")
+    return base["sha"]
+
+
 def compare(run):
     pr = pull_request(run)
-    base, head, merge = pr["base"]["sha"], pr["head"]["sha"], pr["merge_commit_sha"]
-    if [p["sha"] for p in api(f"git/commits/{merge}")["parents"]] != [base, head]:
-        raise ValueError("Stale test merge")
+    head, merge = pr["head"]["sha"], pr["merge_commit_sha"]
+    base = merge_base(merge, head)
     current = reports(run["id"], merge)
     new = comparison(base, merge, current)["New"]
     blocked = excluded_lines(run, pr["number"])
@@ -288,7 +295,7 @@ def comment(run, report):
     if report["truncated"]:
         lines.extend(["", f"Showing the first {MAX_ROWS} locations."])
     url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{run['id']}"
-    lines.extend(["", f"[Full PR build summary]({url}) · Compared with dev at {code(pr['base']['sha'][:8])}."])
+    lines.extend(["", f"[Full PR build summary]({url}) · Compared with dev at {code(merge_base(report['merge'], run['head_sha'])[:8])}."])
     body = "\n".join(lines)
     live = api(f"pulls/{number}")
     if (live["state"] != "open" or live["merge_commit_sha"] != report["merge"]
@@ -315,6 +322,7 @@ def main():
         groups = {"Current": current}
         if base_sha:
             try:
+                base_sha = merge_base(sha, event["pull_request"]["head"]["sha"])
                 groups = comparison(base_sha, sha, current)
             except (ValueError, KeyError, subprocess.SubprocessError, zipfile.BadZipFile):
                 pass  # Older or expired dev builds may have no usable baseline.

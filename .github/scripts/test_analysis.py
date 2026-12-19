@@ -122,7 +122,13 @@ class Reporting(unittest.TestCase):
         a.comment(self.run_data, report)
         self.assertEqual(self.writes, [("DELETE", "issues/comments/42", None)])
 
+    def test_stale_pr_base(self):
+        self.pr["base"]["sha"] = "9" * 40
+        a.comment(self.run_data, a.compare(self.run_data))
+        self.assertIn(BASE[:8], self.writes[0][2])
+
     def test_summary_and_missing_baseline(self):
+        self.pr["base"]["sha"] = "9" * 40
         with tempfile.TemporaryDirectory() as temp:
             event, output = Path(temp, "event"), Path(temp, "summary")
             event.write_text(json.dumps({"pull_request": self.pr}))
@@ -189,7 +195,7 @@ class Reporting(unittest.TestCase):
             payload = report.removeprefix("report=")
             self.assertEqual(json.loads(payload)["rows"], [["detekt", "Rule", KT, 34]])
             # The writer must never request any artifacts or checks.
-            self.data = {k: v for k, v in self.data.items() if k.startswith(("pulls", "issues"))}
+            self.data = {k: v for k, v in self.data.items() if k.startswith(("pulls", "issues", "git/commits/"))}
             with patch.dict(os.environ, REPORT=payload), patch.object(sys, "argv", ["analysis.py", "comment"]):
                 a.main()
             self.assertEqual(self.writes.pop()[:2], ("POST", "issues/405/comments"))
