@@ -48,7 +48,7 @@ def main() -> None:
 
     rules = {}
     results = []
-    first_targets = {}
+    targets_by_finding = {}
     merged = None
     for target, report in reports:
         document = json.loads(report.read_text())
@@ -66,7 +66,11 @@ def main() -> None:
                 key = finding_key(result)
                 # Preserve repeated findings from the first target while
                 # skipping copies reported by other Minecraft versions.
-                if first_targets.setdefault(key, target) == target:
+                targets = targets_by_finding.setdefault(key, [])
+                if target not in targets:
+                    targets.append(target)
+                if targets[0] == target:
+                    result.setdefault("properties", {})["sboTargets"] = targets
                     results.append(result)
 
     run = merged["runs"][0]

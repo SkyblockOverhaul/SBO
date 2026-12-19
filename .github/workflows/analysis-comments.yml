@@ -1,0 +1,57 @@
+name: Static analysis comments
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  compare:
+    if: >-
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.path == '.github/workflows/build.yml' &&
+      github.event.workflow_run.repository.id == github.event.repository.id
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      pull-requests: read
+    outputs:
+      report: ${{ steps.compare.outputs.report }}
+      number: ${{ steps.compare.outputs.number }}
+    steps:
+      # Only trusted default-branch code. Never check out the PR or restore caches here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/analysis.py compare
+
+  comment:
+    needs: compare
+    if: needs.compare.outputs.report != ''
+    concurrency: analysis-comment-${{ needs.compare.outputs.number }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: update the supplementary comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ needs.compare.outputs.report }}
+        run: python3 -I .github/scripts/analysis.py comment
