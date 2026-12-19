@@ -200,6 +200,9 @@ jobs:
           for jar in jars/*.jar; do
             mc=$(sed -E 's/.*\+(.*)-fabric\.jar/\1/' <<< "$(basename "$jar")")
             game_versions="[\"$mc\"]"
+            if [[ "$mc" == "26.4.1" ]]; then
+              game_versions='["26.4", "26.4.1"]'
+            fi
 
             data=$(jq -n \
               --arg project "$PROJECT_ID" \
