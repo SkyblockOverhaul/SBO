@@ -96,6 +96,7 @@ WeaveUI, HM API and Render Chest are bundled with the SBO jar.
 | **Colors** | Own colors for closest guess, other guesses, sub guesses, start, mob and treasure burrows, rare mobs and other waypoints |
 | **Waypoint Look** | Dynamic or fixed opacity, text opacity, scale and shadow, times dug and a distance cutoff. Look Alike copies the SkyHanni look |
 | **Waypoints From Chat** | Creates waypoints from coordinates in chat (`x: 20, y: 60, z: 80`) |
+| **Kept Over Restarts** | Burrows, guesses and running chains resume on the same SkyBlock profile with their original 30-minute deadlines. Main and Alpha progress are separate. |
 | **Hide Own Waypoints** | Hides waypoints from coordinates or rare mobs you sent yourself |
 
 ### Diana Warp
@@ -141,7 +142,9 @@ All trackers move with `/sboguis`.
 | **Loot Party Announcer** | Shares Chimera, Wool, Stinger and Brain Food drops in party chat |
 | **Stats Message** | Chat message like "Took 120 Mobs to get a Minos Inquisitor!" |
 | **Custom Drop Messages** | Own messages for Chimera, Manti-core, Fateful Stinger, Brain Food, Looting 7 and Shimmering Wool, with placeholders like `{since}` |
-| **Medal Clips** | Saves a Medal clip on the drops you pick, test with `/sbotestmedalclip` |
+| **Medal Clips** | Saves a Medal clip on the drops and achievements you pick, test with `/sbotestmedalclip` |
+| **OBS Replay Buffer** | Saves the OBS replay buffer on the drops and achievements you pick, one clip per moment, can run it while the Diana tracker runs. In OBS 28 or newer turn on the WebSocket server (Tools > WebSocket Server Settings), put its password (Show Connect Info there) into WebSocket Password and turn on the replay buffer (Settings > Output > Replay Buffer), then test with `/sbotestobsclip` |
+| **Clip Controls in Chat** | Names each OBS clip after the drop and posts [Open], [Folder] and [Delete] in chat (use at your own risk) |
 
 ### Rare Mob Features
 
@@ -151,6 +154,8 @@ All trackers move with `/sboguis`.
 | **Receive Rare-Mob** | Creates waypoints when someone shares a rare mob, per mob |
 | **Scan World for Rare-Mob** | Creates waypoints for rare mobs in loaded chunks |
 | **Highlight Rare Mobs** | Glow on King, Manticore, Sphinx and Inquisitor, with a color per mob |
+| **Extra Highlight** | Big solid box and a line for your Harpies, Siamese Lynxes, rare mobs or every mob you dug out. With a preview for color, box, line widths and tracers |
+| **Fade Players Near Rare Mobs** | Makes other players see-through or hides them close to a rare mob |
 | **Lootshare Display** | Shows above rare mobs whether you hit them enough to lootshare |
 | **Lootshare Message** | Party message once you dealt enough damage to lootshare |
 | **Lootshare Party Overlay** | Lists who in your party sent the lootshare message |
@@ -203,6 +208,7 @@ Open it with `/sbopf`. Its settings are inside the party finder window.
 | **Assume Muted** | Sends mod messages only to yourself instead of party chat |
 | **Phoenix Announcer** | On-screen alert when you drop a Phoenix pet |
 | **Fast AOTV** | Uses the Aspect of the Void faster while you hold right click |
+| **Century Cake Reminders** | Chat message and toast on join and every hour while your Magic Find or Tracking cake is missing |
 | **Loadout Keybinds** | Keys to equip loadouts and change pages in the `/loadouts` menu |
 | **Achievements** | SBO achievements with a pause menu button (`/sboachievements`) |
 | **What's New** | New settings are listed at the top of the settings after an update. Disable All New Settings starts them off |
@@ -252,6 +258,7 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sbobacktrackachievements` | - | Unlock achievements you already earned |
 | `/sboresetachievements` | `/sbolockachievements` | Reset all achievements (asks first) |
 | `/sboclearburrows` | `/sbocb` | Clear all burrow waypoints |
+| `/sborecoverchains` | | Review Diana progress saved before profile confirmation. Only recover entries you recognize on the current profile. Original expiry times still apply. |
 | `/sbodc <mf> <griffinrarity>` | `/sbodropchances` | Diana drop chances |
 | `/sbosc [tracking]` | `/sbospawnchances` | Diana spawn chances |
 | `/sbopartycommands` | `/sbopcom` | List the Diana party commands |
@@ -266,6 +273,7 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sboresetarchfiendyear` | - | Reset the Archfiend Helmet year tracker |
 | `/sbosounds` | - | Open the custom sounds window |
 | `/sbotestmedalclip [drop\|all]` | `/sbomedaltest` | Test Medal clip saving |
+| `/sbotestobsclip` | - | Test saving the OBS replay buffer |
 | `/sbocloud` | - | Open Cloud Sync |
 | `/sbocustomizer` | - | Open the SBO Customizer |
 | `/sboinforeport` | - | Send your SBO settings and mods that break SBO features to the SBO team |
@@ -321,7 +329,7 @@ Set them in the **Keybinds** category of the SBO settings. All are unbound by de
 - **Account Data**: `config/sbo/<account UUID>/`, trackers and the rest of the data of each Minecraft account
 - **Sounds Folder**: `config/sbo/sounds/`
 - **Old Files**: `config/sbo/migration-backups/`, the files of older SBO versions as a zip, with a README on how to go back
-- **Overlays**: move them with `/sboguis`
+- **Overlays**: move them with `/sboguis`, they snap to the screen center and to each other (S), G shows a grid, B turns the blur of the world behind off, hold Alt or turn snapping off with S to place them freely
 
 All settings are in:
 - `/sbo` or `/sbosettings`

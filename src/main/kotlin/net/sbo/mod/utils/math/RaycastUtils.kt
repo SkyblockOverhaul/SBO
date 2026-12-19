@@ -58,8 +58,10 @@ object RaycastUtils {
             }
         }
 
-        val entry = ray.origin.plus(ray.direction.times(tmin))
-        val exit = ray.origin.plus(ray.direction.times(tmax))
+        if (tmax < 0.0) return null
+
+        val entry = ray.origin + ray.direction * tmin
+        val exit = ray.origin + ray.direction * tmax
         return entry to exit
     }
 

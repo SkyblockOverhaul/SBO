@@ -1,5 +1,6 @@
 package net.sbo.mod.test
 
+import net.sbo.mod.mixinbase.MixinHealth
 import net.sbo.mod.mixinbase.SBOMixinPlugin
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
@@ -27,6 +28,7 @@ class MixinTest {
         val environment = MixinEnvironment.getCurrentEnvironment()
         Assertions.assertInstanceOf(IMixinTransformer::class.java, environment.activeTransformer)
         environment.audit()
+        Assertions.assertEquals(emptyList<MixinHealth.FailedHook>(), MixinHealth.failedHooks())
     }
 
     @Test

@@ -18,11 +18,22 @@ object ExpiredChains {
     private const val MAX_TARGETS = 100
     private const val MAX_CHAINS = 7
 
+    internal fun clear() = save(emptyList())
+
     /** Called when the arrow of a dug burrow shows where the chain goes on. */
-    fun onArrowGuess(candidates: List<SboVec>, step: Int, max: Int) {
+    fun onArrowGuess(candidates: List<SboVec>, step: Int, max: Int, digAgeMillis: Long): Long {
         val now = TimeUtil.currentTimeMillis()
-        val added = candidates.map { ChainTarget(it.x.toInt(), it.y.toInt(), it.z.toInt(), step, max, now) }
-        save(withoutOldOnes(DataManager.sboData.chainTargets + added, now).takeLast(MAX_TARGETS))
+        val targets = DataManager.sboData.chainTargets
+        // The timestamp also identifies all candidates from this arrow.
+        var time = now - digAgeMillis
+        while (targets.any { it.time == time }) time--
+        val added = candidates.map { ChainTarget(it.x.toInt(), it.y.toInt(), it.z.toInt(), step, max, time) }
+        save(withoutOldOnes(targets + added, now).takeLast(MAX_TARGETS))
+        return time
+    }
+
+    internal fun onFailure(arrowTime: Long) {
+        save(DataManager.sboData.chainTargets.filter { it.time != arrowTime })
     }
 
     /** Called when a burrow is dug, its chain no longer goes on there. */

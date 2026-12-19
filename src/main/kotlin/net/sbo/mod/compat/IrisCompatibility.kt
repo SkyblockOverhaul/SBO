@@ -17,5 +17,7 @@ object IrisCompatibility {
     private fun assignPipelines() {
         IrisApi.getInstance().assignPipeline(SboRenderPipelines.LINES_THROUGH_WALLS, IrisProgram.LINES)
         IrisApi.getInstance().assignPipeline(SboRenderPipelines.QUADS_THROUGH_WALLS, IrisProgram.BASIC)
+        IrisApi.getInstance().assignPipeline(SboRenderPipelines.LINES_DEPTH_TESTED, IrisProgram.LINES)
+        IrisApi.getInstance().assignPipeline(SboRenderPipelines.QUADS_DEPTH_TESTED, IrisProgram.BASIC)
     }
 }

@@ -12,6 +12,7 @@ import net.sbo.mod.utils.data.AhItemsAllResponse
 import net.sbo.mod.utils.data.HypixelBazaarResponse
 import net.sbo.mod.utils.data.HypixelItem
 import net.sbo.mod.utils.data.HypixelItemsResponse
+import net.sbo.mod.utils.data.LocalCache
 import net.sbo.mod.utils.data.configs.npcSellValueMap
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.TickScheduler.sleep
@@ -31,10 +32,13 @@ object ItemPrices {
     private var lastAhFetchNanos: Long? = null
     @Volatile private var priceDataBazaar: HypixelBazaarResponse? = null
 
-    /** /ahItems/all allows one request per 30 minutes. */
+    /** /ahItems/all allows two requests per 30 minutes. */
     private val ALL_AH_REFRESH_NANOS = TimeUnit.MINUTES.toNanos(30)
     private val HELMET_RETRY_NANOS = TimeUnit.MINUTES.toNanos(5)
     private val HELMET_GRACE_NANOS = TimeUnit.MINUTES.toNanos(30)
+
+    /** The prices of the last /ahItems/all answer. Saved prices older than a day are not used. */
+    private val savedAllAhPrices = LocalCache<Map<String, Long>>("ah-prices.json", TimeUnit.HOURS.toMillis(24))
 
     /**
      * The price of every AH item, only while the Archfiend Helmet needs it, see [ArchfiendHelmet.needsPrices]. Not with
@@ -105,20 +109,35 @@ object ItemPrices {
     }
 
     /**
-     * The average lowest BIN of the last 5 hours of every AH item, with the SBO key. An answer without an update time
-     * comes before the server loaded the prices. It counts as failed, so the next try comes after the retry time and
-     * not after 30 minutes. The server allows one load per 30 minutes (HTTP 429) and answers HTTP 503 while it has no
-     * prices yet. Neither is an error.
+     * The average lowest BIN of the last 5 hours of every AH item, with the SBO key. Every answer is saved to disk.
+     * The server allows two loads per 30 minutes (HTTP 429) and answers HTTP 503 while it has no prices yet. An answer
+     * without an update time also comes before the server loaded the prices. In these cases the saved prices are used.
+     * Without saved prices the load counts as failed, so the next try comes after the retry time.
      */
     private fun loadAllAhPrices(onLoaded: (Map<String, Long>) -> Unit) {
         SboApi.ahItemsAll()
             .toJson<AhItemsAllResponse>(true) { json ->
-                if (json.updatedAt <= 0L) SBO.logger.info("The SBO server has no AH prices yet, trying again later")
-                else onLoaded(json.items.mapValues { it.value.price.roundToLong() })
+                if (json.updatedAt <= 0L) {
+                    loadCachedAhPrices("The SBO server has no AH prices yet", onLoaded)
+                } else {
+                    val prices = json.items.mapValues { it.value.price.roundToLong() }
+                    onLoaded(prices)
+                    savedAllAhPrices.save(prices)
+                }
             }.error { error ->
-                if (isTryLater(error)) SBO.logger.info("The prices of all AH items can not be loaded right now, trying again later: ${error.message}")
+                if (isTryLater(error)) loadCachedAhPrices("The prices of all AH items can not be loaded right now: ${error.message}", onLoaded)
                 else SBO.logger.error("Unexpected error while fetching the prices of all AH items", error)
             }
+    }
+
+    private fun loadCachedAhPrices(reason: String, onLoaded: (Map<String, Long>) -> Unit) {
+        val cached = savedAllAhPrices.read()
+        if (cached == null) {
+            SBO.logger.info("$reason, trying again later")
+        } else {
+            SBO.logger.info("$reason, using the saved prices")
+            onLoaded(cached)
+        }
     }
 
     private fun isTryLater(error: Exception): Boolean =

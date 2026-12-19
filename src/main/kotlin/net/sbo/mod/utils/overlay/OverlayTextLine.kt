@@ -148,14 +148,6 @@ class OverlayTextLine(
         return this
     }
 
-    private fun mouseEnter() {
-        mouseEnterAction?.invoke()
-    }
-
-    private fun mouseLeave() {
-        mouseLeaveAction?.invoke()
-    }
-
     private fun hover(drawContext: GuiGraphicsExtractor, textRenderer: Font) {
         if (isHovered) hoverAction?.invoke(drawContext, textRenderer)
     }
@@ -174,24 +166,26 @@ class OverlayTextLine(
         return mouseX >= x && mouseX <= x + lineWidth && mouseY >= y && mouseY <= y + lineHeight
     }
 
-    fun updateMouseInteraction(mouseX: Double, mouseY: Double, x: Float, y: Float, textRenderer: Font, scale: Float, drawContext: GuiGraphicsExtractor) {
-        if (text.isEmpty()) return
-        if (mouseEnterAction == null && mouseLeaveAction == null && hoverAction == null) {
-            return
-        }
+    internal fun hasMouseInteraction(): Boolean =
+        mouseEnterAction != null || mouseLeaveAction != null || hoverAction != null
+
+    internal fun updateMouseInteraction(mouseX: Double, mouseY: Double, x: Float, y: Float, textRenderer: Font, scale: Float, drawContext: GuiGraphicsExtractor): Boolean {
+        if (text.isEmpty() || !hasMouseInteraction()) return false
         val wasHovered = isHovered
         val isNowHovered = isMouseOver(mouseX, mouseY, x, y, scale)
         isHovered = isNowHovered
 
-        if (isNowHovered && !wasHovered) {
-            mouseEnter()
-        } else if (!isNowHovered && wasHovered) {
-            mouseLeave()
+        val action = if (isNowHovered != wasHovered) {
+            if (isNowHovered) mouseEnterAction else mouseLeaveAction
+        } else {
+            null
         }
+        action?.invoke()
 
         if (isNowHovered) {
             hover(drawContext, textRenderer)
         }
+        return action != null
     }
 
     fun draw(drawContext: GuiGraphicsExtractor, x: Int, y: Int, textRenderer: Font) =

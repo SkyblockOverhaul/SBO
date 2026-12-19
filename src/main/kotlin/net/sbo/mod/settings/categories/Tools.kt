@@ -8,7 +8,7 @@ import net.sbo.mod.utils.overlay.OverlayEditScreen
 
 object Tools : Category("Tools") {
 
-    override val description = "Fast AOTV and the overlays."
+    override val description = "Fast AOTV, Century Cake reminders and the overlays."
 
     override val section = "Quality of Life"
     override val sharedByDefault = false
@@ -65,6 +65,31 @@ object Tools : Category("Tools") {
         this.name = literal("Blocked Portals")
         this.description = literal("Choose which portals to avoid. Spider's Den keeps you one block from the launch pad and its rear barriers.")
         depends(::preventRiftEntry)
+    }
+
+    init {
+        sub {
+            this.title = "Century Cake"
+        }
+    }
+
+    var cakeReminder by boolean(false) {
+        this.name = literal("Century Cake Reminder")
+        this.since = "0.8.1"
+        this.description = literal("Reminds you in chat and with a toast when your Magic Find or Tracking Century Cake ran out.")
+    }
+
+    // Both without a since: Disable All New Settings would turn them off too, then the reminder does nothing once it is turned on
+    var cakeReminderOnJoin by boolean(true) {
+        this.name = literal("On Join")
+        depends(::cakeReminder)
+        this.description = literal("Reminds you when you join SkyBlock. Also when SBO does not know when you ate the cake.")
+    }
+
+    var cakeReminderHourly by boolean(true) {
+        this.name = literal("Hourly")
+        depends(::cakeReminder)
+        this.description = literal("Reminds you when a cake runs out and then every hour until you eat a new one.")
     }
 
     init {

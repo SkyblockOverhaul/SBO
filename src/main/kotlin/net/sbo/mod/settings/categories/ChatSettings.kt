@@ -133,7 +133,7 @@ object ChatSettings : Category("Chat") {
     var transferCommand by boolean(false) {
         depends(::partyCommands)
         this.name = literal("!transfer")
-        this.description = literal("Enables !transfer [Player] command. (if no player is defined it transfers the party to the command writer)")
+        this.description = literal("Enables !transfer [Player] command, also known as !ptme. (if no player is defined it transfers the party to the command writer)")
     }
 
     var moteCommand by boolean(false) {

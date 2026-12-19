@@ -79,6 +79,9 @@ object BurrowMap {
         counted.remove(digOf(pos))
     }
 
+    /** New burrows can reuse any block. Keep the observations already queued for upload. */
+    internal fun forgetAll() = counted.clear()
+
     private fun digOf(pos: SboVec) = Dig(floor(pos.x).toInt(), floor(pos.y).toInt(), floor(pos.z).toInt())
 
     @SboEvent

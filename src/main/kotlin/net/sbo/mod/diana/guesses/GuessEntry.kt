@@ -1,9 +1,16 @@
 package net.sbo.mod.diana.guesses
 
+import net.sbo.mod.diana.burrows.DianaChainClock
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.WaypointManager
 
-class GuessEntry(private val guesses: MutableList<SboVec>) {
+class GuessEntry internal constructor(
+    private val guesses: MutableList<SboVec>,
+    internal val chainId: Int? = null,
+    internal val observationDeadline: Long = System.nanoTime() + DianaChainClock.LIFETIME_NANOS
+) {
+    /** When the arrow was solved, its burrow is only there since the dig. */
+    val time = System.nanoTime()
     private var currentIndex = 0
 
     fun getCurrent(): SboVec = guesses[currentIndex]
@@ -27,7 +34,7 @@ class GuessEntry(private val guesses: MutableList<SboVec>) {
         }
 
         guesses.removeAt(index)
-        WaypointManager.removeArrowSubGuess(pos)
+        WaypointManager.removeArrowWaypoint(pos, "subGuess", chainId)
     }
 
     fun pruneSubGuesses(isValid: (SboVec) -> Boolean) {
@@ -36,7 +43,7 @@ class GuessEntry(private val guesses: MutableList<SboVec>) {
             val pos = remaining.next()
             if (!isValid(pos)) {
                 remaining.remove()
-                WaypointManager.removeArrowSubGuess(pos)
+                WaypointManager.removeArrowWaypoint(pos, "subGuess", chainId)
             }
         }
     }
@@ -50,14 +57,14 @@ class GuessEntry(private val guesses: MutableList<SboVec>) {
         val left = guesses.subList(currentIndex, guesses.size)
         left.clear()
         left.add(pos)
-        WaypointManager.addArrowGuess(pos)
+        WaypointManager.addArrowGuess(pos, chainId, observationDeadline)
     }
 
     fun removeAllWaypoints() {
-        WaypointManager.removeWaypointAt(getCurrent(), "arrow")
+        WaypointManager.removeArrowWaypoint(getCurrent(), "arrow", chainId)
 
         getRemaining().forEach {
-            WaypointManager.removeWaypointAt(it, "subGuess")
+            WaypointManager.removeArrowWaypoint(it, "subGuess", chainId)
         }
     }
 
@@ -66,12 +73,12 @@ class GuessEntry(private val guesses: MutableList<SboVec>) {
         val currentWaypoint = WaypointManager.getWaypointAt(current, "arrow")
 
         if (currentWaypoint != null) {
-            if (currentWaypoint.userInteractedWith) {
+            if (currentWaypoint.userInteractedWith && currentWaypoint.dianaChainIds.size <= 1) {
                 // If the user interacted with the waypoint, we queue it to be removed when we get the "You dug out a Griffin Burrow!" chat message (dug 2 times).
-                ArrowGuessBurrow.queueRemoval(currentWaypoint) { currentWaypoint.timesDug != 1 }
+                ArrowGuessBurrow.queueRemoval(currentWaypoint, chainId) { currentWaypoint.timesDug != 1 }
             } else {
                 // Otherwise, we directly remove it (most likely a waypoint that was in a wrong position, so moveToNext was called before player can do any interaction, since this is checked every tick)
-                WaypointManager.removeWaypoint(currentWaypoint)
+                WaypointManager.removeArrowWaypoint(current, "arrow", chainId)
             }
         }
 
@@ -81,8 +88,8 @@ class GuessEntry(private val guesses: MutableList<SboVec>) {
             val next = guesses[nextIndex]
             currentIndex = nextIndex
 
-            WaypointManager.removeArrowSubGuess(next)
-            WaypointManager.addArrowGuess(next)
+            WaypointManager.removeArrowWaypoint(next, "subGuess", chainId)
+            WaypointManager.addArrowGuess(next, chainId, observationDeadline)
 
             return true
         }

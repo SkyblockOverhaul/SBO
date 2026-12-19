@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback
 import net.minecraft.world.InteractionResult
+import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.entity.EntityHitEvent
 import net.sbo.mod.utils.events.impl.entity.EntityLoadEvent
@@ -101,7 +102,8 @@ object SBOEvent {
          * Action bar updates (overlay) come all the time and no feature reads them, so they are skipped.
          */
         ClientReceiveMessageEvents.ALLOW_GAME.register { message, overlay ->
-            if (overlay) return@register true
+            // Let Fabric deliver local messages to other mods without feeding them back into SBO.
+            if (overlay || Chat.isOwnMessage) return@register true
             emit(ChatMessageEvent(message))
             val event = ChatMessageAllowEvent(message, true)
             emit(event)

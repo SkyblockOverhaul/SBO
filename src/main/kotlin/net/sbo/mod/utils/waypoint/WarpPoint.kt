@@ -19,19 +19,15 @@ data class WarpPoint(
     val warpType: AdditionalHubWarps? = null,
     val preferWarpAgainstCompetitive: AdditionalHubWarps? = null, // null for hub, set for all others
     val extraBlocks: Int = 0
-)
+) {
+    val label: String get() = warpType?.label ?: "Hub"
+    val commandName: String get() = warpType?.lowercaseName ?: "hub"
+}
 
 val hubWarpPoint = WarpPoint(
     pos = SboVec(0.50, 77.00, -0.50),
     unlocked = true
 )
-
-val hubWarps: Map<String, WarpPoint> = mapOf(
-    "hub" to hubWarpPoint
-)
-
-val additionalHubWarps: Map<String, WarpPoint> =
-    AdditionalHubWarps.entries.associate { it.lowercaseName to it.warpPoint }
 
 /**
  * Priority is only used in case of ties in distance, lower priority wins before higher in case of a tie in distance. The Hub has priority 0 implicitly, so it always wins in case of ties with any other warps.

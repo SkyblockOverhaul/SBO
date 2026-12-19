@@ -9,6 +9,7 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.chat.Chat.textComponent
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.achievementsData
+import net.sbo.mod.utils.clips.Clips
 
 class Achievement(
     val id: Int,
@@ -72,6 +73,7 @@ class Achievement(
         DataManager.save(DataManager::achievementsData)
 
         if (!General.disableAchievements) showUnlockEffects(isRepeat = currentTotal > 0)
+        Clips.onAchievement(this)
     }
 
     fun loadState() {

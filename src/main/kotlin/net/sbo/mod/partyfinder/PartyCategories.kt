@@ -130,6 +130,7 @@ data class PartyTarget(val category: CategoryDef, val sub: SubcategoryDef?, val 
     val options: List<PartyOption> = mergeBy({ it.id }, category.options, sub?.options.orEmpty())
     val display: List<String> = (category.display + sub?.display.orEmpty()).distinct()
     val roles: List<RoleDef> get() = sub?.roles ?: category.roles
+    val islands: List<String> get() = sub?.islands ?: category.islands
     val roleLimit: Int? get() = sub?.roleLimit ?: category.roleLimit
     val roleWeightLimit: Int? get() = sub?.roleWeightLimit
 

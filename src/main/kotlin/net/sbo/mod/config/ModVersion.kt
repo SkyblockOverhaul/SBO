@@ -25,7 +25,10 @@ class ModVersion private constructor(private val numbers: List<Int>, val beta: I
             val diff = numbers.getOrElse(i) { 0 } - other.numbers.getOrElse(i) { 0 }
             if (diff != 0) return diff
         }
-        return (beta ?: Int.MAX_VALUE).compareTo(other.beta ?: Int.MAX_VALUE)
+        if (beta == other.beta) return 0
+        if (beta == null) return 1
+        if (other.beta == null) return -1
+        return beta.compareTo(other.beta)
     }
 
     override fun equals(other: Any?) = other is ModVersion && compareTo(other) == 0

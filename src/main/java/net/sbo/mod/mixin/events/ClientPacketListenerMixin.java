@@ -15,6 +15,8 @@ import net.minecraft.network.protocol.game.ClientboundSetPlayerTeamPacket;
 import net.minecraft.network.protocol.game.ClientboundSetScorePacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
+import net.sbo.mod.utils.data.SkyBlockProfile;
 import net.sbo.mod.utils.events.SBOEvent;
 import net.sbo.mod.utils.events.impl.game.SentCommandEvent;
 import net.sbo.mod.utils.events.impl.game.SentMessageEvent;
@@ -33,6 +35,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ClientPacketListener.class)
 final class ClientPacketListenerMixin {
+    // After the client-thread check, before other mods can suppress a /profileid reply at handleSystemMessage.
+    @Inject(method = "handleSystemChat", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/network/protocol/game/ClientboundSystemChatPacket;overlay()Z", ordinal = 0))
+    private final void sbo$onProfilePacket(@NonNull final ClientboundSystemChatPacket packet, @NonNull final CallbackInfo ci) {
+        if (!packet.overlay()) SkyBlockProfile.INSTANCE.onMessage(packet.content());
+    }
+
     @Inject(method = "sendChat", at = @At("HEAD"))
     private final void sbo$onSendMessage(@NonNull final String content, @NonNull final CallbackInfo ci) {
         SBOEvent.INSTANCE.emit(new SentMessageEvent());

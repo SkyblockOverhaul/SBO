@@ -195,8 +195,8 @@ object ProblemText {
     fun playtimeLeft(ms: Long): String = "${ceil(ms / 60_000.0).toLong().coerceAtLeast(1)} min more playtime for verified BPH"
 
     fun number(value: Double): String =
-        if (value == floor(value) && !value.isInfinite()) String.format(Locale.US, "%,d", value.toLong())
-        else String.format(Locale.US, "%,.1f", value)
+        if (value == floor(value) && !value.isInfinite()) String.format(Locale.ROOT, "%,d", value.toLong())
+        else String.format(Locale.ROOT, "%,.1f", value)
 
     fun title(text: String): String = text.lowercase().split('_', ' ').joinToString(" ") { part ->
         part.replaceFirstChar { it.titlecase(Locale.US) }

@@ -270,6 +270,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val excluded = if (row.extra != null) " $GRAY[${RED}EXCLUDED$GRAY]" else ""
         val price = if (row.price == "-") "$DARK_GRAY  -  " else "$GOLD${row.price}"
         val text = "$price $GRAY| ${GOLD}${row.name}: $AQUA${row.value}$excluded"
+        val details = coaDetails(tracker)
         val line = OverlayTextLine(text).onClick { toggleHidden(COA_ID) }
             .setCondition {
                 (coins > 0 || !Trackers.hideUnobtainedItems) &&
@@ -279,7 +280,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
                 val scaleFactor = mc.window.guiScale
                 val mouseX = mc.mouseHandler.xpos() / scaleFactor
                 val mouseY = mc.mouseHandler.ypos() / scaleFactor
-                RenderUtils2D.drawHoveringString(drawContext, coaDetails(tracker), mouseX, mouseY, textRenderer)
+                RenderUtils2D.drawHoveringString(drawContext, details, mouseX, mouseY, textRenderer)
             }
         if (row.hidden) {
             line.text = "$GRAY$STRIKETHROUGH${text.removeFormatting()}"
@@ -313,6 +314,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         )}$percentLsText"
         val combinedText = "$baseText $GRAY[${AQUA}LS$GRAY:$AQUA${NumberUtil.formatNumber(amountLs, withCommas = true)}$GRAY]"
 
+        val details = "$YELLOW${TextUtil.toTitleCase(itemNameBase.replace("_", " ").lowercase())} LS Details:\n$lsText"
         val line = OverlayTextLine(combinedText).onClick { toggleHidden(itemNameBase) }
             .setCondition {
                 (totalAmount > 0 || !Trackers.hideUnobtainedItems) &&
@@ -325,8 +327,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
                 RenderUtils2D.drawHoveringString(
                     drawContext,
-                    "$YELLOW${TextUtil.toTitleCase(itemNameBase.replace("_", " ").lowercase())} LS Details:\n" +
-                            lsText,
+                    details,
                     mouseX, mouseY, textRenderer
                 )
             }
@@ -417,7 +418,10 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val reorder: Boolean
     )
 
+    private val modernTooltips = HashMap<String, String>()
+
     override fun view(): View {
+        modernTooltips.clear()
         val type = Trackers.lootTracker
         val inventory = isCraftingScreenOpen()
         val sellType = TextUtil.toTitleCase(Trackers.bazaarSettingDiana.name)
@@ -474,6 +478,9 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val totalProfit = shownProfit(tracker)
         val burrowsPerHr = DianaRates.getBurrowsPerHr(tracker, timer)
         val profitPerHr = profitPerHour(tracker, totalProfit)
+        modernTooltips["profit"] = profitBreakdown(
+            NumberUtil.formatNumber(profitPerHr), profitPerBurrow(tracker, totalProfit), tracker
+        )
         val rows = mutableListOf(
             Row("burrows", "Burrows", null, NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS, withCommas = true), if (burrowsPerHr.isNaN()) null else "$burrowsPerHr/h"),
             Row("coins", "Raw Coins", null, NumberUtil.formatNumber(tracker.items.COINS), null, valueClass = "coins"),
@@ -557,18 +564,18 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
 
     override fun tooltip(id: String): String? {
         val tracker = getDianaTracker(Trackers.lootTracker) ?: return null
-        return when (val row = rowId(id)) {
-            "burrows" -> verifiedBph()
+        val row = rowId(id) ?: return null
+        if (row == "burrows") return verifiedBph()
+        modernTooltips[row]?.let { return it }
+        val details = when (row) {
             "coins" -> coinBreakdown(tracker)
-            "profit" -> {
-                val totalProfit = shownProfit(tracker)
-                profitBreakdown(NumberUtil.formatNumber(profitPerHour(tracker, totalProfit)), profitPerBurrow(tracker, totalProfit), tracker)
-            }
-            null -> null
-            // The lootshare count of a combined line
+            "profit" -> return null
             COA_ID -> coaDetails(tracker)
-            else -> LOOT_ITEMS.find { it.id == row && it.combined && Trackers.combineLootLines }?.let { lsDetails(it, tracker) }
+            else -> LOOT_ITEMS.find { it.id == row && it.combined && Trackers.combineLootLines }
+                ?.let { lsDetails(it, tracker) } ?: return null
         }
+        modernTooltips[row] = details
+        return details
     }
 
     private fun timer(type: Trackers.TrackerMode) = when (type) {
@@ -703,6 +710,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
                 line.combined -> createCombinedLootLine(line.data, tracker)
                 line.ls -> createLootLine(line.data.copy(
                     id = line.id,
+                    dropMobId = line.data.dropMobLsId,
                     name = "${line.data.name} $GRAY[${AQUA}LS$GRAY]",
                     combined = false,
                     isRarerDrop = true
@@ -743,6 +751,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     }
 
     private fun createCoinLine(tracker: DianaTracker): OverlayTextLine {
+        val details = coinBreakdown(tracker)
         return OverlayTextLine("${GOLD}Raw Coins: $AQUA${NumberUtil.formatNumber(tracker.items.COINS)}")
             .onHover { drawContext, textRenderer ->
                 val scaleFactor = mc.window.guiScale
@@ -750,20 +759,21 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
                 val mouseY = mc.mouseHandler.ypos() / scaleFactor
                 RenderUtils2D.drawHoveringString(
                     drawContext,
-                    coinBreakdown(tracker),
+                    details,
                     mouseX, mouseY, textRenderer
                 )
             }
     }
 
     private fun createProfitLine(totalProfitValue: Long, profitPerHr: Any, profitPerBurrow: Any, tracker: DianaTracker): OverlayTextLine {
+        val details = profitBreakdown(profitPerHr, profitPerBurrow, tracker)
         val pphText = if (profitPerHr == "NaN" || profitPerHr == "0.0") "" else "$GRAY[$AQUA$profitPerHr$GRAY/${AQUA}hr$GRAY]"
         return OverlayTextLine("${YELLOW}Profit: $AQUA${NumberUtil.formatNumber(totalProfitValue)} $pphText")
             .onHover { drawContext, textRenderer ->
                 val scaleFactor = mc.window.guiScale
                 val mouseX = mc.mouseHandler.xpos() / scaleFactor
                 val mouseY = mc.mouseHandler.ypos() / scaleFactor
-                RenderUtils2D.drawHoveringString(drawContext, profitBreakdown(profitPerHr, profitPerBurrow, tracker), mouseX, mouseY, textRenderer)
+                RenderUtils2D.drawHoveringString(drawContext, details, mouseX, mouseY, textRenderer)
             }
     }
 

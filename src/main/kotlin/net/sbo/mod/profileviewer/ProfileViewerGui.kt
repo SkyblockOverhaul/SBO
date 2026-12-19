@@ -4,8 +4,6 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.Component
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.aside
@@ -71,6 +69,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.guis.look.closeButton
 import net.sbo.mod.guis.look.CloseButton
 import net.sbo.mod.guis.ScreenBack
+import net.sbo.mod.utils.overlay.HudToast
 
 @SboModule
 object ProfileViewerGui {
@@ -146,10 +145,7 @@ object ProfileViewerGui {
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open(name: String? = null, party: Boolean = false) {
         if (!World.isInSkyblock()) {
-            SBO.toast(
-                Component.literal("SBO").withStyle(ChatFormatting.GOLD),
-                Component.literal("Join Skyblock before opening Profile Viewer!").withStyle(ChatFormatting.RED)
-            )
+            HudToast.show("Join Skyblock before opening Profile Viewer!", "error")
             return
         }
         startName = name
@@ -1112,14 +1108,14 @@ object ProfileViewerGui {
 
     private fun dianaRank(profile: ViewedProfile): List<Piece> {
         val rank = (profile.anyStat("dianaRank") as? JsonPrimitive)?.content?.toDoubleOrNull()?.toLong()
-        return listOf(if (rank == null || rank <= 0) Piece("no data") else Piece("#${String.format(Locale.US, "%,d", rank)}"))
+        return listOf(if (rank == null || rank <= 0) Piece("no data") else Piece("#${String.format(Locale.ROOT, "%,d", rank)}"))
     }
 
     private fun numberPieces(statId: String, value: Number?): List<Piece> =
         StatView.valuePieces(statId, value?.let { JsonPrimitive(it) })
 
     private fun skillAverage(profile: ViewedProfile): List<Piece> =
-        listOf(profile.skillAverage?.let { Piece(String.format(Locale.US, "%.2f", it)) } ?: missingPiece(profile, "skills"))
+        listOf(profile.skillAverage?.let { Piece(String.format(Locale.ROOT, "%.2f", it)) } ?: missingPiece(profile, "skills"))
 
     /** "API off" instead of "no data" when the player's API settings hide the value. */
     private fun missingPiece(profile: ViewedProfile, api: String): Piece = Piece(if (api in profile.apisOff) API_OFF else "no data")
@@ -1131,7 +1127,7 @@ object ProfileViewerGui {
     }
 
     private fun number(value: Double): String =
-        if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.US, "%.1f", value)
+        if (value % 1.0 == 0.0) value.toLong().toString() else String.format(Locale.ROOT, "%.1f", value)
 
     private fun minutesSeconds(ms: Long): String {
         val seconds = ms / 1000

@@ -70,7 +70,7 @@ internal val PET_TIERS = listOf("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY
  * That way a stored item is not shown as missing. Island chests are not in the profile so an item in one counts as missing.
  */
 internal object GearScan {
-    private const val EQUIPMENT = "Equipment"
+    const val EQUIPMENT = "Equipment"
     private const val ARMOR = "Armor"
     private val ARMOR_SLOTS = listOf(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)
     private val PROFILE_GROUPS = setOf(EQUIPMENT, "Pets")

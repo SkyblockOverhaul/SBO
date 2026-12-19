@@ -13,6 +13,8 @@ import net.sbo.mod.utils.game.World
 import java.awt.Color
 import java.util.Locale
 import java.util.function.BooleanSupplier
+import kotlin.math.ceil
+import kotlin.math.floor
 
 internal const val HUD_IN_HUB = 1
 internal const val HUD_HAS_SPADE = 2
@@ -53,16 +55,19 @@ abstract class HudElement(
     private val defaultX = x
     private val defaultY = y
 
+    internal val atDefaultPosition: Boolean get() = x == defaultX && y == defaultY
+
     protected var condition: BooleanSupplier? = null
     protected var extraCondition: BooleanSupplier? = null
     internal var requiredConditions = 0
-    private var cachedCondition = true
+    private var enabled = false
+    private var meetsRequirements = false
 
     // Where it is drawn: its position, moved back onto the screen if it would be partly off it (like a modpack
     // config made for another resolution). The saved position is left as it is.
-    protected var renderX = x
+    internal var renderX = x
         private set
-    protected var renderY = y
+    internal var renderY = y
         private set
 
     // Moved by this while a screen is open, where overlays grow (hidden lines, buttons) and could cover each
@@ -78,16 +83,13 @@ abstract class HudElement(
     private var positionLabelSource: PositionLabelSource? = null
     private val positionLabel = CachedOverlayText("")
 
-    // Where the eye was drawn this frame (GUI px), null while it isn't
-    private var eyeBounds: FloatArray? = null
+    // Where the eye was drawn this frame (GUI px), valid only while the eye is drawn
+    private val eyeBounds = FloatArray(4)
+    private var eyeDrawn = false
 
     /** Width and height on screen, at its scale (collapsed: the bar). */
     val drawnWidth: Float get() = if (isCollapsed() && !isEmpty()) collapsedWidth() else contentWidth() * scale
     val drawnHeight: Float get() = if (isCollapsed() && !isEmpty()) COLLAPSED_HEIGHT else contentHeight() * scale
-
-    /** Where it is drawn without [pushX] and [pushY]. */
-    val baseX: Float get() = x.coerceIn(0f, (mc.window.guiScaledWidth - drawnWidth).coerceAtLeast(0f))
-    val baseY: Float get() = y.coerceIn(0f, (mc.window.guiScaledHeight - drawnHeight).coerceAtLeast(0f))
 
     // Shown but with nothing in it (like the pickup log without pickups): no eye or collapsed bar either
     private fun isEmpty(): Boolean = contentWidth() <= 0 || contentHeight() <= 0
@@ -100,6 +102,8 @@ abstract class HudElement(
     /** Collapsed with its eye: in the inventory only a tiny bar with [shortLabel] is drawn, so it doesn't cover the items. */
     fun isCollapsed(): Boolean = isCraftingScreenOpen() && name in DataManager.sboData.collapsedOverlays
 
+    internal var eyeOnLeft = false
+
     private fun collapsedWidth(): Float = EYE_SIZE + 5f + shortLabel.width(mc.font)
 
     /** Draws it in the inventory: collapsed as the bar, else as usual with the eye next to it. */
@@ -110,7 +114,7 @@ abstract class HudElement(
             if (isEmpty()) return
             // Right of its top right corner, left of the top left one when that is off the screen
             val right = renderX + contentWidth() * scale + 1f
-            val left = if (right + EYE_SIZE + 2f <= mc.window.guiScaledWidth) right else renderX - EYE_SIZE - 3f
+            val left = if (eyeOnLeft) renderX - EYE_SPACE else right
             drawEye(drawContext, left, renderY, EYE_SIZE + 2f, false)
             return
         }
@@ -127,7 +131,11 @@ abstract class HudElement(
         drawContext.fill(left.toInt(), top.toInt(), (left + width).toInt(), (top + height).toInt(), Color(14, 14, 16, 200).rgb)
         val color = if (closed) Color(107, 109, 116).rgb else Color(232, 233, 236).rgb
         drawIcon(drawContext, if (closed) EYE_CLOSED else EYE_OPEN, left + 1f, top + (height - EYE_SIZE) / 2f, EYE_SIZE, color)
-        eyeBounds = floatArrayOf(left, top, left + width, top + height)
+        eyeBounds[0] = left
+        eyeBounds[1] = top
+        eyeBounds[2] = left + width
+        eyeBounds[3] = top + height
+        eyeDrawn = true
     }
 
     // The SVG at [src] [size] GUI px big, rasterized by WeaveUI at the screen's real pixel size; [color] is its currentColor
@@ -145,12 +153,13 @@ abstract class HudElement(
 
     /** Whether the eye (or the collapsed bar) drawn this frame is under the mouse. */
     fun isOverEye(mouseX: Double, mouseY: Double): Boolean {
-        val bounds = eyeBounds ?: return false
+        if (!eyeDrawn) return false
+        val bounds = eyeBounds
         return mouseX >= bounds[0] && mouseX < bounds[2] && mouseY >= bounds[1] && mouseY < bounds[3]
     }
 
     internal fun hideEye() {
-        eyeBounds = null
+        eyeDrawn = false
     }
 
     fun toggleCollapsed() {
@@ -217,13 +226,31 @@ abstract class HudElement(
 
     internal open fun updateConditions(unmetRequirements: Int, editing: Boolean) {
         val condition = condition
-        val enabled = condition == null || condition.asBoolean
+        enabled = condition == null || condition.asBoolean
         val extraCondition = extraCondition
-        val meetsRequirements = requiredConditions and unmetRequirements == 0 &&
+        meetsRequirements = requiredConditions and unmetRequirements == 0 &&
             (extraCondition == null || extraCondition.asBoolean)
-        // The HUD editor bypasses runtime requirements while still respecting config toggles.
-        cachedCondition = enabled && (meetsRequirements || editing)
+    }
 
+    /**
+     * The outline of the selected element in /sboguis, a pixel outside it so it doesn't cover the text, and its position
+     * above it (below it at the top of the screen). Drawn without the element's scale, so the line stays thin.
+     */
+    fun drawSelection(context: GuiGraphicsExtractor) {
+        val (left, top, bottom) = drawOutline(context, SELECTED_COLOR).let { Triple(it[0], it[1], it[3]) }
+        val font = mc.font
+        val labelY = if (top - font.lineHeight - 1 >= 0) top - font.lineHeight - 1 else bottom + 2
+        drawPositionLabel(context, font, left + 1, labelY)
+    }
+
+    /** An outline a pixel outside the visible preview, returns its left, top, right and bottom. */
+    fun drawOutline(context: GuiGraphicsExtractor, color: Int): IntArray {
+        val left = floor(renderX).toInt() - 1
+        val top = floor(renderY).toInt() - 1
+        val right = ceil(renderX + drawnWidth).toInt() + 1
+        val bottom = ceil(renderY + drawnHeight).toInt() + 1
+        context.outline(left, top, right - left, bottom - top, color)
+        return intArrayOf(left, top, right, bottom)
     }
 
     protected fun drawPositionLabel(context: GuiGraphicsExtractor, font: Font, x: Int, y: Int) {
@@ -234,17 +261,22 @@ abstract class HudElement(
             positionLabelSource = PositionLabelSource(labelX, labelY, scale)
             positionLabel.text = "X: $labelX Y: $labelY Scale: ${String.format(Locale.ROOT, "%.1f", scale)}"
         }
-        context.text(font, positionLabel.orderedText, x, y, POSITION_LABEL_COLOR, true)
+        // Moved left for an element at the right edge, so the whole label is on the screen
+        val text = positionLabel.orderedText
+        val shownX = x.coerceAtMost(mc.window.guiScaledWidth - font.width(text) - 1).coerceAtLeast(0)
+        val shownY = y.coerceIn(0, (mc.window.guiScaledHeight - font.lineHeight).coerceAtLeast(0))
+        context.text(font, text, shownX, shownY, POSITION_LABEL_COLOR, true)
     }
 
-    fun checkCondition(): Boolean = cachedCondition
+    // Never cache an editor preview as visible in gameplay or chat.
+    fun checkCondition(editing: Boolean = inEditingScreen()): Boolean = enabled && (meetsRequirements || editing)
 
     protected fun inEditingScreen(): Boolean = mc.gui.screen() is OverlayEditScreen
 
     fun isOverOverlay(mouseX: Double, mouseY: Double): Boolean = isOverOverlay(mouseX, mouseY, contentWidth(), contentHeight())
 
     protected fun isOverOverlay(mouseX: Double, mouseY: Double, width: Int, height: Int): Boolean {
-        if (!checkCondition()) return false
+        if (width <= 0 || height <= 0 || !checkCondition()) return false
         val totalWidth = width * scale
         val totalHeight = height * scale
 
@@ -254,11 +286,24 @@ abstract class HudElement(
     protected fun updateRenderPosition(width: Int, height: Int) = placeAt(width * scale, height * scale)
 
     // [width] and [height] on screen
-    private fun placeAt(width: Float, height: Float) {
-        val maxX = (mc.window.guiScaledWidth - width).coerceAtLeast(0f)
-        val maxY = (mc.window.guiScaledHeight - height).coerceAtLeast(0f)
+    internal fun placeAt(width: Float, height: Float, screenWidth: Int = mc.window.guiScaledWidth, screenHeight: Int = mc.window.guiScaledHeight) {
+        val maxX = (screenWidth - width).coerceAtLeast(0f)
+        val maxY = (screenHeight - height).coerceAtLeast(0f)
         renderX = (x.coerceIn(0f, maxX) + pushX).coerceIn(0f, maxX)
         renderY = (y.coerceIn(0f, maxY) + pushY).coerceIn(0f, maxY)
+    }
+
+    // Start an actual edit at the preview position. Selecting alone must never save a temporary offset.
+    internal fun beginEdit() {
+        x = renderX
+        y = renderY
+        pushX = 0f
+        pushY = 0f
+    }
+
+    internal fun resize(newScale: Float, saved: OverlayValues? = overlayData.overlays[name]) {
+        scale = newScale.coerceIn(0.5f, 5f)
+        saved?.scale = scale
     }
 
     /** Moves the saved position onto the screen, so it can't be moved off it while editing. */
@@ -275,8 +320,10 @@ abstract class HudElement(
 
     companion object {
         private val POSITION_LABEL_COLOR = Color(255, 255, 255, 200).rgb
+        private val SELECTED_COLOR = Color(255, 0, 0, 170).rgb
         private const val EYE_SIZE = 8f
-        private const val COLLAPSED_HEIGHT = 10f
+        internal const val EYE_SPACE = EYE_SIZE + 3f
+        internal const val COLLAPSED_HEIGHT = 10f
         private const val EYE_OPEN = "sbo:ui/overlay/eye.svg"
         private const val EYE_CLOSED = "sbo:ui/overlay/eye-off.svg"
         private val camelCaseBoundary = Regex("([a-z])([A-Z])")

@@ -13,13 +13,15 @@ object CloudSyncKeys {
     const val MIN_SIGN_KEY_LENGTH = 3
     private const val ITERATIONS = 600_000
 
+    private fun decode(text: String) = Base64.getDecoder().decode(text).also { require(it.size == 32) }
+
     // uuid -> base64 key
-    private val store = LocalStore("cloud-auth.json")
+    private val store = LocalStore("cloud-auth.json").apply { validatePayload = { decode(it) } }
     // uuid -> sign key as typed, so the window can show it
     private val texts = LocalStore("cloud-sign-key.json")
 
     fun key(uuid: String = Player.accountUuid()): ByteArray? =
-        store[uuid]?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() }
+        store[uuid]?.let { runCatching { decode(it) }.getOrNull() }
 
     fun hasKey(): Boolean = key() != null
 
@@ -28,14 +30,12 @@ object CloudSyncKeys {
 
     // Slow (key derivation), call off the render thread
     fun setSignKey(signKey: String, uuid: String = Player.accountUuid()) {
-        store[uuid] = Base64.getEncoder().encodeToString(derive(signKey.toCharArray(), uuid))
-        texts[uuid] = signKey
+        check(store.update(uuid, Base64.getEncoder().encodeToString(derive(signKey.toCharArray(), uuid)))) { "Could not store the key" }
+        check(texts.update(uuid, signKey)) { "Could not store the key text" }
     }
 
-    fun removeKey(uuid: String = Player.accountUuid()) {
-        store[uuid] = null
-        texts[uuid] = null
-    }
+    fun removeKey(uuid: String = Player.accountUuid()): Boolean =
+        store.update(uuid, null) && texts.update(uuid, null)
 
     private fun derive(signKey: CharArray, uuid: String): ByteArray {
         val spec = PBEKeySpec(signKey, "sbo-cloud-sync:$uuid".toByteArray(), ITERATIONS, 256)

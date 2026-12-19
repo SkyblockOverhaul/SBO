@@ -387,7 +387,8 @@ button.primary:disabled { background-color: var(--disabled); border-color: var(-
 .pf-any-of { display: flex; flex-direction: column; gap: 2px; }
 .pf-any-of select.multiple { width: 100%; }
 /* The column would stretch the toggle to the width of the dropdown */
-.pf-any-of .pf-match { align-self: flex-start; }
+.pf-any-of .pf-match { align-self: flex-start; display: flex; align-items: center; gap: 4px; }
+.pf-match-label { font-size: 6px; font-weight: bold; color: var(--muted); letter-spacing: 0.3px; text-transform: uppercase; }
 .pf-tier-row { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 7px; }
 .pf-own { color: var(--muted); font-size: 7px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-own.ok { color: var(--ok); }

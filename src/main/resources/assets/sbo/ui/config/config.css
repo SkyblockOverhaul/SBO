@@ -416,6 +416,75 @@ body {
 .cfg-options .cfg-row.stacked .cfg-row-control > * { flex-grow: 1; min-width: 0; }
 .cfg-options .cfg-row.stacked .cfg-textarea, .cfg-options .cfg-row.stacked .cfg-text { width: auto; flex-grow: 1; min-width: 0; }
 .cfg-options .cfg-row.stacked .cfg-select { max-width: none; }
+/* The Minos Inquisitor of Extra Highlight (diana/highlight/ExtraHighlightPreview.kt). */
+.extra-highlight-stage {
+    position: relative;
+    height: 90px;
+    flex-shrink: 0;
+    margin-bottom: 4px;
+    background: linear-gradient(180deg, #2c4a6b, #7fa3c8);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.extra-highlight-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 9px; background: linear-gradient(180deg, #4f7a3a, #3b5e2b); }
+.extra-highlight-note { margin-top: 38px; text-align: center; font-size: 7px; color: var(--text); }
+.extra-highlight-scene { position: relative; width: 100%; max-width: 120px; height: 100%; margin: 0 auto; }
+.extra-highlight-model { position: absolute; right: -4px; top: 8px; width: 54px; height: 78px; }
+.extra-highlight-box { position: absolute; right: 7px; top: 6px; width: 32px; height: 79px; }
+.extra-highlight-fill, .extra-highlight-outline { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.extra-highlight-corner { position: absolute; }
+.extra-highlight-tracer { position: absolute; left: 9px; right: 23px; top: 45px; }
+.extra-highlight-crosshair { position: absolute; left: 6px; top: 40px; font-family: minecraft; font-size: 8px; color: #ffffff; }
+
+/* The previews of settings (settings/previews/): a scene of 150 by 100 px on sky and ground. */
+.sp-stage {
+    position: relative;
+    height: 100px;
+    flex-shrink: 0;
+    margin-bottom: 4px;
+    background: linear-gradient(180deg, #2c4a6b, #7fa3c8);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.sp-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: linear-gradient(180deg, #4f7a3a, #3b5e2b); }
+.sp-scene { position: relative; left: 50%; width: 150px; height: 100px; margin-left: -75px; }
+.sp-game { font-family: minecraft; white-space: pre; }
+.sp-note { margin-top: 44px; text-align: center; font-size: 7px; color: var(--text); }
+.sp-crosshair { position: absolute; font-family: minecraft; font-size: 8px; color: #ffffff; }
+.sp-block, .sp-beam, .sp-line { position: absolute; }
+.sp-beam { top: 0; }
+.sp-waypoint-text { position: absolute; width: 150px; display: flex; flex-direction: column; align-items: center; }
+.sp-waypoint-text.shadow { text-shadow: 0.5px 0.5px 0 rgba(0, 0, 0, 0.75); }
+/* Tracker Look: the tracker of the picked tab over bright ground, so the background opacity shows */
+.sp-tabs { display: flex; gap: 2px; margin-bottom: 2px; }
+.sp-tab { flex-grow: 1; padding: 1px 0; font-size: 7px; }
+.sp-tab.on { color: var(--title); border-color: var(--accent); }
+.sp-trackers { height: auto; min-height: 100px; background: linear-gradient(180deg, #7fa3c8, #c9dcef); }
+.sp-tracker-spot { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 4px 4px 16px; }
+.sp-legacy { display: flex; flex-direction: column; font-size: 8px; text-shadow: 1px 1px 0 #3f3f3f; }
+/* Message settings: the message as chat shows it, also in the big text editor */
+.sp-chat { display: flex; flex-direction: column; gap: 1px; flex-shrink: 0; margin-bottom: 4px; padding: 3px 4px; background-color: rgba(0, 0, 0, 0.55); border: 1px solid var(--border); border-radius: 4px; }
+.sp-chat-label { margin-top: 1px; font-size: 6px; color: var(--dim); }
+.sp-chat-note { font-size: 6px; color: var(--subtle); }
+.sp-chat-line { font-size: 8px; white-space: normal; text-shadow: 1px 1px 0 #3f3f3f; }
+/* Spawn Title: the title in the middle of the scene, the subtitle below it */
+.sp-title-box { position: absolute; left: 0; right: 0; top: 30px; display: flex; flex-direction: column; align-items: center; gap: 3px; text-shadow: 1px 1px 0 #3f3f3f; }
+.sp-title-main { font-size: 11px; }
+.sp-title-sub { font-size: 7px; }
+/* Highlight Rare Mobs, Siamese Lynx and Fade Players: entity models standing on the ground */
+.sp-glow-model { position: absolute; left: 48px; top: 8px; width: 54px; height: 82px; }
+.sp-glow-box { position: absolute; left: 59px; top: 6px; width: 32px; height: 84px; }
+.sp-lynx-box { position: absolute; left: 54px; top: 28px; width: 42px; height: 62px; }
+.sp-lynx-model { position: absolute; left: 35px; top: 30px; width: 80px; height: 60px; }
+.sp-fade-near, .sp-fade-mob, .sp-fade-far { position: absolute; top: 14px; width: 44px; height: 72px; }
+.sp-fade-near { left: 18px; }
+.sp-fade-mob { left: 53px; top: 8px; width: 50px; height: 80px; }
+.sp-fade-far { left: 108px; top: 26px; width: 34px; height: 56px; }
+.sp-fade-label { position: absolute; bottom: 1px; font-size: 6px; color: #ffffff; }
+.sp-fade-label.near { left: 20px; }
+.sp-fade-label.far { left: 112px; }
 .cfg-details-footer { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 5px; border-top: 1px solid var(--border); }
 .cfg-details-since { flex-grow: 1; font-size: 6px; color: var(--dim); }
 .cfg-details-reset { margin-left: auto; padding: 0 6px; font-size: 7px; }
@@ -601,6 +670,22 @@ body {
 @media (max-width: 460px) {
     .cfg-sidebar { width: 84px; }
     .cfg-details { width: 96px; }
+    /* The previews keep their 150 px scene and are drawn smaller */
+    .sp-stage { height: 62px; }
+    .sp-scene { transform: scale(0.6); transform-origin: 50% 0; }
+    .sp-trackers { height: auto; min-height: 62px; }
+    .sp-tracker-spot { padding: 2px 2px 8px; }
+    .sp-tracker-spot { align-items: stretch; }
+    .sp-tracker-spot .tracker, .sp-tracker-spot .tracker.inter, .sp-legacy { min-width: 0; max-width: 100%; font-size: 5px; }
+    .sp-tracker-spot .tracker { padding: 2px 3px 3px; }
+    .sp-tracker-spot .tracker-row, .sp-tracker-spot .tracker-cline { flex-wrap: wrap; gap: 1px 2px; }
+    .sp-tracker-spot .tracker-name { min-width: 0; margin-right: 1px; }
+    .sp-tracker-spot .tracker-price { min-width: 0; }
+    .sp-legacy .sp-game { white-space: normal; }
+    .sp-chat-line { font-size: 6px; }
+    .sp-title-box { top: 20px; }
+    .sp-title-main { font-size: 6px; }
+    .sp-title-sub { font-size: 5px; }
     .cfg-row { flex-wrap: wrap; gap: 4px; }
     .cfg-row-control { max-width: none; }
 }

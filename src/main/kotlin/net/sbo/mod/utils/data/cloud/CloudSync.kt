@@ -5,8 +5,6 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.serialization.json.Json
-import net.minecraft.ChatFormatting
-import net.minecraft.network.chat.Component
 import net.sbo.mod.SBO
 import net.sbo.mod.guis.CloudSyncGui
 import net.sbo.mod.guis.ResetDataGui
@@ -38,12 +36,14 @@ import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Base64
+import java.util.Locale
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.overlay.HudToast
 
 @SboModule
 object CloudSync {
@@ -180,7 +180,7 @@ object CloudSync {
     @Volatile var busy: String? = null
         private set
 
-    // Set by the open window, toasts go there instead of Minecraft's toasts
+    // Set by the open window, toasts go there instead of to HudToast
     @Volatile var toaster: ((kind: String, title: String, message: String) -> Unit)? = null
 
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
@@ -260,18 +260,7 @@ object CloudSync {
 
     private fun notify(kind: String, message: String) {
         toaster?.let { return it(kind, TITLE, message) }
-        val color = when (kind) {
-            "error" -> ChatFormatting.RED
-            "warning" -> ChatFormatting.YELLOW
-            "success" -> ChatFormatting.GREEN
-            else -> ChatFormatting.WHITE
-        }
-        SBO.mc.schedule {
-            SBO.toast(
-                Component.literal("SBO $TITLE").withStyle(ChatFormatting.GOLD),
-                Component.literal(message).withStyle(color)
-            )
-        }
+        HudToast.show(message, kind, "SBO $TITLE")
     }
 
     // Shows the question in the window, outside of it a toast points there
@@ -307,8 +296,8 @@ object CloudSync {
     fun saveSignKey(signKey: String) {
         val text = signKey.trim()
         if (text.isEmpty()) {
-            CloudSyncKeys.removeKey()
-            notify("info", "Sign key removed from this PC.")
+            if (CloudSyncKeys.removeKey()) notify("info", "Sign key removed from this PC.")
+            else notify("error", "Could not remove the sign key from this PC.")
             changed()
             return
         }
@@ -380,7 +369,7 @@ object CloudSync {
         SboApi.cloudDownload(OLD_SLOT)
             .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { old ->
                 if (old.success && old.data.isNotEmpty()) runCatching {
-                    File(DataManager.backupDir(), "CloudSaveOld_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.json")
+                    File(DataManager.backupDir(), "CloudSaveOld_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))}.json")
                         .apply { parentFile.mkdirs() }.writeText(old.data)
                 }.onFailure { SBO.logger.warn("[CloudSync] copy of the old save failed: ${it.message}") }
             }
@@ -393,7 +382,7 @@ object CloudSync {
                         return@schedule notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${friendly(response.error)}")
                     }
                     val copy = runCatching {
-                        val file = File(DataManager.backupDir(), "CloudSave_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"))}.json")
+                        val file = File(DataManager.backupDir(), "CloudSave_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))}.json")
                         file.parentFile.mkdirs()
                         file.writeText(response.data)
                         file
@@ -471,9 +460,8 @@ object CloudSync {
     }
 
     /**
-     * The check after the first SkyBlock join of a game with the main data loaded, called when Hypixel names the profile
-     * (see OwnStats). Only then SBO knows which profile's Diana data to compare. Auto uploads wait for it, so they never
-     * skip a newer cloud save.
+     * SkyBlockProfile starts the first comparison once the main profile ID is confirmed.
+     * Auto uploads wait for this check so they never skip a newer cloud save.
      */
     fun onSkyBlockProfile() {
         if (checkedThisSession || !autoActive() || pausedReason() != null) return
@@ -831,6 +819,7 @@ object CloudSync {
      */
     private fun pausedReason(): String? = when {
         DataManager.alphaActive -> ALPHA_PAUSED
+        SBO.settings.writesBlocked || DataManager.hasBlockedData() -> "Cloud Sync paused because local files could not be read or backed up."
         !SboFolder.sameAccount() -> OTHER_ACCOUNT
         else -> null
     }

@@ -1,6 +1,8 @@
 package net.sbo.mod.utils.game
 
 import net.sbo.mod.utils.events.annotations.SboEvent
+import net.sbo.mod.utils.events.impl.game.DisconnectEvent
+import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.events.impl.packets.LoginReceiveEvent
 import net.sbo.mod.utils.events.impl.packets.SetTimeReceiveEvent
 import java.util.Locale
@@ -17,6 +19,7 @@ object ServerStats {
     private var tpsCount = 0
 
     var lastPacket = 0L
+        private set
 
     /** A time packet this much off the server tick from the ones before is a jump, the tick is set to it. */
     private const val TICK_JUMP = 5.0
@@ -29,7 +32,8 @@ object ServerStats {
     /** The game time of the last time packet, -1 before one came. */
     private var lastGameTime = -1L
     /** How long a server tick takes, from the time packets. */
-    var nanosPerTick = TimeUnit.MILLISECONDS.toNanos(50L).toDouble()
+    private const val DEFAULT_NANOS_PER_TICK = 50_000_000.0
+    var nanosPerTick = DEFAULT_NANOS_PER_TICK
         private set
 
     private fun addTpsSample(tps: Float) {
@@ -102,9 +106,19 @@ object ServerStats {
     }
 
     @SboEvent
-    fun onLoginReceive(event: LoginReceiveEvent) {
+    fun onLoginReceive(event: LoginReceiveEvent) = reset()
+
+    @SboEvent
+    fun onWorldChange(event: WorldChangeEvent) = reset()
+
+    @SboEvent
+    fun onDisconnect(event: DisconnectEvent) = reset()
+
+    private fun reset() {
         averageTps = 20f
         prevTime = 0L
+        lastPacket = 0L
+        nanosPerTick = DEFAULT_NANOS_PER_TICK
         tickBase = Double.NaN
         tickBaseTime = 0L
         lastGameTime = -1L

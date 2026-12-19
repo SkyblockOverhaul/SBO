@@ -46,7 +46,7 @@ object ArchfiendHelmet {
     /** What the helmet did to a dye comes right after its broadcast and does not name it. */
     private val dyeMessage = Pattern.compile("^(?:Miraculously|Tragically), this item was (DOUBLED|DELETED) by their High Class Archfiend Helmet!")
 
-    private val dyePlayer = Regex("^(?:\\[[^]]*]\\s*)*(\\w+)")
+    private val dyePlayer = Regex("""^(?:\[[^]]*]\s*)*(\w+)""")
 
     private val book = Regex("^Enchanted Book \\((.+)\\)$")
     private val enchantLevel = Regex("^(.+?) ([IVX]+|\\d+)$")

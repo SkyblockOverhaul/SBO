@@ -20,6 +20,7 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.game.ServerStats
+import net.sbo.mod.utils.version.UpdateChecker
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
@@ -275,7 +276,7 @@ object PartyCommands {
             val value = count.toDouble() / denominator * 100
             var decimals = 3
             do {
-                val format = DecimalFormat("0.${"0".repeat(decimals)}", DecimalFormatSymbols.getInstance(Locale.US)).apply {
+                val format = DecimalFormat("0.${"0".repeat(decimals)}", DecimalFormatSymbols.getInstance(Locale.ROOT)).apply {
                     roundingMode = java.math.RoundingMode.HALF_UP
                 }
                 percent = format.format(value)
@@ -328,7 +329,7 @@ object PartyCommands {
                     if (settings.moteCommand && TextUtil.isPlayerName(name)) sendCommand("p promote $name")
                 }
                 "!c", "!carrot" -> if (settings.carrotCommand) sendResponse(carrot.random())
-                "!time" -> if (settings.timeCommand) sendResponse(SimpleDateFormat("HH:mm:ss").format(Date()))
+                "!time" -> if (settings.timeCommand) sendResponse(SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date()))
                 "!tps" -> if (settings.tpsCommand) sendResponse(ServerStats.getTpsString())
                 "!q" -> if (PartyFinderManager.isLeader) {
                     sendResponse(if (PartyFinderManager.inQueue) "Party is in queue." else "Party is not in queue.")
@@ -345,7 +346,10 @@ object PartyCommands {
                         "!sessionstats", "!sessionstat" -> send(DianaStats.playerStatsMessage(null))
                     }
                 }
-                "!version" -> sendResponse("SBO version: ${SBO.version} | Minecraft version: ${SBO.mcVersion}")
+                "!version" -> {
+                    val suffix = if (UpdateChecker.isAheadOfLatestPublishedVersion) " (development version)" else ""
+                    sendResponse("SBO version: ${SBO.version}$suffix | Minecraft version: ${SBO.mcVersion}")
+                }
                 "!help" -> if (settings.dianaPartyCommands) {
                     help()
                 }

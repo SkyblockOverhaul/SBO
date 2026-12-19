@@ -2,7 +2,6 @@ package net.sbo.mod.utils.events
 
 import net.fabricmc.fabric.api.event.player.AttackBlockCallback
 import net.sbo.mod.SBO
-import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.diana.BurrowDugEvent
@@ -21,22 +20,25 @@ import net.sbo.mod.utils.events.annotations.SboModule
 
 @SboModule
 object DianaEvents {
+    internal const val CHAIN_FINISH_PREFIX = "§eYou finished the Griffin burrow chain!"
     private val SPADE_CLICK_WINDOW_NS = TimeUnit.SECONDS.toNanos(2L)
     private data class SpadeClick(val pos: SboVec, val timeNs: Long)
 
-    var lastBlockClicked: SboVec? = null
-        private set
-    var lastWaypointClicked: SboVec? = null
-        private set
-    private var lastBurrowClicked: SboVec? = null
+    private var lastDigClick: SpadeClick? = null
     private var lastSpadeClick: SpadeClick? = null
+    private var lastSpawnWaypointClick: SpadeClick? = null
+
+    // Dig confirmation can arrive after the player has clicked another block without a waypoint.
+    internal var lastWaypointClicked: SboVec? = null
+        private set
 
     internal fun init() {
         registerBurrowDug()
         AttackBlockCallback.EVENT.register { player, _, _, pos, _ ->
             if (player === SBO.mc.player && World.isInHub()) {
                 val blockPos = pos.toSboVec()
-                ArrowGuessBurrow.recentClickedBlocks.add(blockPos)
+                ArrowGuessBurrow.recentAttackedBlocks.add(blockPos)
+                ArrowGuessBurrow.recentArrowOriginCandidates.add(blockPos)
                 processBlockInteraction(blockPos)
                 val item = player.mainHandItem
                 if (!item.isEmpty && ItemLookup(item).isDianaSpade()) recordSpadeClick(blockPos)
@@ -57,36 +59,52 @@ object DianaEvents {
         if (event.pos ==  null) return
 
         val pos = event.pos.toSboVec()
+        ArrowGuessBurrow.recentArrowOriginCandidates.add(pos)
         processBlockInteraction(pos)
         recordSpadeClick(pos)
     }
 
     @SboEvent
     fun onWorldChange(event: WorldChangeEvent) {
+        clearDigClick()
+    }
+
+    internal fun clearDigClick() {
+        lastWaypointClicked = null
         lastSpadeClick = null
+        lastDigClick = null
+        lastSpawnWaypointClick = null
     }
 
     private fun recordSpadeClick(pos: SboVec) {
-        lastSpadeClick = SpadeClick(pos.center(), System.nanoTime())
+        val now = System.nanoTime()
+        val click = SpadeClick(pos, now)
+        lastSpadeClick = click
+        lastDigClick = click
     }
 
-    internal fun takeRecentSpadeClick(now: Long): SboVec? {
-        val click = lastSpadeClick ?: return null
+    internal fun takeRareSpawnDigPosition(now: Long): SboVec? {
+        val waypointClick = lastSpawnWaypointClick
+        val spadeClick = lastSpadeClick
+        lastSpawnWaypointClick = null
         lastSpadeClick = null
-        return click.pos.takeIf { now - click.timeNs in 0..SPADE_CLICK_WINDOW_NS }
+        return (waypointClick.recentBlock(now) ?: spadeClick.recentBlock(now))?.center()
     }
+
+    // Confirmations can arrive after another spade click on the grass in front of the burrow.
+    internal fun confirmedDigBlock(now: Long): SboVec? =
+        lastWaypointClicked?.roundLocationToBlock() ?: lastDigClick.recentBlock(now)
+
+    private fun SpadeClick?.recentBlock(now: Long): SboVec? =
+        this?.takeIf { now - it.timeNs in 0..SPADE_CLICK_WINDOW_NS }?.pos
 
     private fun processBlockInteraction(pos: SboVec) {
         val waypoint = WaypointManager.getWaypointAt(pos, "burrow") ?: WaypointManager.getWaypointAt(pos, "arrow") ?: WaypointManager.getWaypointAt(pos, "guess") ?: WaypointManager.getWaypointAt(pos, "subGuess")
         if (waypoint != null) {
             waypoint.userInteractedWith = true
             lastWaypointClicked = waypoint.pos
+            lastSpawnWaypointClick = SpadeClick(pos, System.nanoTime())
         }
-
-        if (BurrowDetector.hasKnownBurrowAt(pos)) {
-            lastBurrowClicked = pos
-        }
-        lastBlockClicked = pos
     }
 
     private fun registerBurrowDug() {
@@ -95,7 +113,8 @@ object DianaEvents {
             val maxBurrow = matchResult.group(4).toIntOrNull() ?: return@onChatMessageCancelable true
             SBOEvent.emit(BurrowDugEvent(
                 currentBurrow,
-                maxBurrow
+                maxBurrow,
+                matchResult.group().startsWith(CHAIN_FINISH_PREFIX)
             ))
             true
         }

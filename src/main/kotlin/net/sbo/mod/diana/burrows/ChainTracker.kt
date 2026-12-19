@@ -1,5 +1,7 @@
 package net.sbo.mod.diana.burrows
 
+import net.sbo.mod.diana.guesses.ArrowGuessBurrow
+import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
@@ -18,27 +20,36 @@ import java.util.concurrent.TimeUnit
  * A burrow found by its particles takes the step of the guess it replaces: the nearest one within [MATCH_DISTANCE]
  * blocks, as arrow guesses can be that far off.
  *
- * Several chains can run at once. A dig is matched to its chain by the step it dug: of the steps with its number, the one
- * closest to the block dug (a wrong guess can be farther off than [MATCH_DISTANCE]). The chain's steps are dropped then,
- * the ones not dug were wrong guesses. A step is also dropped once no guess or burrow is left near it (a wrong guess that
- * was removed, or a burrow removed by its smoke), and after [EXPIRE_NANOS].
+ * Several chains can run at once. A dig is matched by its step number and by ownership, an exact target,
+ * or a single chain within [MATCH_DISTANCE]. Each confirmed dig owns the targets for its next step,
+ * with a deadline shared by their waypoints and arrow candidates.
  */
 object ChainTracker {
     private const val MATCH_DISTANCE = 10.0
     /** The arrow shows up at the dug burrow, SBO reads it within 7 blocks of it. */
     private const val ARROW_ORIGIN_DISTANCE = 8.0
     private val LINK_NANOS = TimeUnit.SECONDS.toNanos(5)
-    /** Chains run out after 30 minutes without a dig. */
-    private val EXPIRE_NANOS = TimeUnit.MINUTES.toNanos(30)
     private const val PRUNE_TICKS = 20
 
-    class Step(val positions: List<SboVec>, val step: Int, val max: Int, val chain: Int, val time: Long) {
+    class Step(val positions: List<SboVec>, val step: Int, val max: Int, val chain: Int, internal val arrowTime: Long? = null) {
         val isChainEnd: Boolean get() = step == max
 
         fun distanceTo(pos: SboVec): Double = positions.minOf { it.distanceTo(pos) }
     }
 
+    // Particle packets can change the winning waypoint between two renders in the same tick.
+    internal var chainEndVersion = 0L
+        private set
+
+    internal fun invalidateChainEnds() {
+        chainEndVersion++
+    }
+
     private val steps = mutableListOf<Step>()
+    private val deadlines = mutableMapOf<Int, Long>()
+
+    internal data class SavedStep(val positions: List<SboVec>, val step: Int, val total: Int, val chain: Int, val arrowTime: Long? = null)
+    internal data class Snapshot(val deadlines: Map<Int, Long>, val steps: List<SavedStep>)
 
     private class Dig(val pos: SboVec, val step: Int, val max: Int, val chain: Int, val time: Long)
 
@@ -58,22 +69,21 @@ object ChainTracker {
      * @param max The chain's total.
      * @param pos The block dug, if known.
      */
-    fun onBurrowDug(current: Int, max: Int, pos: SboVec?) {
-        if (current > 1 && pos != null) ExpiredChains.onBurrowDug(current, max, pos)
-        val now = System.nanoTime()
-        val dug = if (current > 1 && pos != null) {
-            steps.asSequence().filter { it.step == current && it.max == max }.minByOrNull { it.distanceTo(pos) }
-        } else null
-        // A chain's first burrow starts a new one, as does a dig whose step was not tracked
-        val chain = dug?.chain ?: nextChain++
-        // The chain moved on or finished: its other steps were wrong guesses
-        steps.removeAll { it.chain == chain }
+    fun onBurrowDug(current: Int, max: Int, pos: SboVec?, now: Long = System.nanoTime()): Int? {
+        expire(now)
+        val previous = if (current > 1 && pos != null) ownerAt(pos) { it.step == current && it.max == max } else null
+        // A new generation gives every target from this dig the same deadline. The caller retires the old
+        // generation after processing the dug waypoint and any pending arrow removals.
+        val chain = nextChain++
+        DianaChainPersistence.pending?.record(PendingChains.Kind.DIG, pos, now, current, max, chain)
+        if (current < max) deadlines[chain] = now + DianaChainClock.LIFETIME_NANOS
         lastDigStep = current
         lastDigMax = max
         lastDigChain = chain
         spadeStep = null
         digsWaitingForArrow.removeAll { now - it.time > LINK_NANOS }
         if (pos != null && current < max) digsWaitingForArrow.add(Dig(pos, current, max, chain, now))
+        return previous
     }
 
     /**
@@ -81,32 +91,49 @@ object ChainTracker {
      * @param origin Where the arrow starts, at the burrow that was dug.
      * @param candidates The blocks along the arrow the burrow can be on, the best first.
      */
-    fun onArrowGuess(origin: SboVec, candidates: List<SboVec>) {
-        if (candidates.isEmpty()) return
+    fun onArrowGuess(origin: SboVec, candidates: List<SboVec>): Int? {
+        if (candidates.isEmpty()) return null
         val now = System.nanoTime()
+        expire(now)
         digsWaitingForArrow.removeAll { now - it.time > LINK_NANOS }
-        val dig = digsWaitingForArrow.asSequence().filter { it.pos.distanceTo(origin) <= ARROW_ORIGIN_DISTANCE }.minByOrNull { it.pos.distanceTo(origin) } ?: return
+        val dig = digsWaitingForArrow.asSequence().filter { it.pos.distanceTo(origin) <= ARROW_ORIGIN_DISTANCE }.minByOrNull { it.pos.distanceTo(origin) } ?: return null
         digsWaitingForArrow.remove(dig)
         // A spade guess for the same burrow made before the arrow showed is replaced
-        spadeStep?.takeIf { s -> candidates.any { it.distanceTo(s.positions[0]) <= MATCH_DISTANCE } }?.let {
+        spadeStep?.takeIf { it.chain == dig.chain }?.let {
             steps.remove(it)
+            invalidateChainEnds()
             spadeStep = null
         }
-        add(candidates, dig.step + 1, dig.max, dig.chain)
-        ExpiredChains.onArrowGuess(candidates, dig.step + 1, dig.max)
+        val arrowTime = ExpiredChains.onArrowGuess(candidates, dig.step + 1, dig.max, TimeUnit.NANOSECONDS.toMillis(now - dig.time))
+        DianaChainPersistence.pending?.record(PendingChains.Kind.ARROW, origin, now, owner = dig.chain, targets = candidates)
+        add(candidates, dig.step + 1, dig.max, dig.chain, arrowTime)
+        BurrowDetector.startedChains.onArrowTargets(dig.pos, dig.step, dig.max, candidates, dig.time)
+        candidates.mapNotNull { WaypointManager.getWaypointAt(it, "burrow") }
+            .distinct().singleOrNull()?.takeIf { it.text != "Start" }?.let { it.dianaChainIds = setOf(dig.chain) }
+        return dig.chain
     }
 
     /**
      * Called every time the spade guess changes.
      * @param pos The burrow it points at.
      */
-    fun onSpadeGuess(pos: SboVec) {
+    fun onSpadeGuess(pos: SboVec): Int? {
         // Only after a dig that did not finish its chain does the spade point at that chain's next burrow
-        if (lastDigStep == 0 || lastDigStep >= lastDigMax) return
-        spadeStep?.let { steps.remove(it) }
+        expire(System.nanoTime())
+        DianaChainPersistence.pending?.record(PendingChains.Kind.SPADE, pos)
+        return replaySpade(pos)
+    }
+
+    internal fun replaySpade(pos: SboVec): Int? {
+        if (lastDigStep == 0 || lastDigStep >= lastDigMax || lastDigChain !in deadlines) return null
+        spadeStep?.let {
+            steps.remove(it)
+            invalidateChainEnds()
+        }
         spadeStep = null
-        if (nearest(pos) != null) return
+        nearest(pos)?.let { return it.chain.takeIf { chain -> chain == lastDigChain } }
         spadeStep = add(listOf(pos), lastDigStep + 1, lastDigMax, lastDigChain)
+        return lastDigChain
     }
 
     /** After a lobby swap the spade points at the nearest burrow, so its guesses are no longer the last chain's next step. */
@@ -114,45 +141,182 @@ object ChainTracker {
     fun onWorldChange(event: WorldChangeEvent) {
         lastDigStep = 0
         spadeStep = null
+        digsWaitingForArrow.clear()
     }
 
     @SboEvent
     fun onTick(event: TickEvent) {
+        expire(System.nanoTime())
         if (steps.isEmpty() || ++ticks % PRUNE_TICKS != 0) return
-        val now = System.nanoTime()
-        val waypoints = WaypointManager.getAllGuessesAndBurrows()
-        steps.removeAll { step ->
-            now - step.time > EXPIRE_NANOS || waypoints.none { it.text != "Start" && step.distanceTo(it.pos) <= MATCH_DISTANCE }
-        }
+        val owners = DianaChainPersistence.waypointTypes.flatMap { WaypointManager.getWaypointsOfType(it) }
+            .flatMapTo(mutableSetOf()) { it.dianaChainIds }
+        if (steps.removeAll { it.chain !in owners }) invalidateChainEnds()
         val currentSpadeStep = spadeStep
         if (currentSpadeStep != null && currentSpadeStep !in steps) spadeStep = null
     }
 
-    /** Whether the waypoint ends its chain. A Start burrow always begins a chain. */
+    /**
+     * Whether [waypoint] is the end of its chain. Burrows are often close together, so of the known burrows only the one
+     * closest to the chain end step is it, and none while an arrow guess is closer (arrows hit the burrow's block, it
+     * isn't seen yet). A start burrow is always the first of its chain, never the end.
+     */
     fun isChainEnd(waypoint: Waypoint): Boolean {
-        val step = nearest(waypoint.pos)?.takeIf { it.isChainEnd } ?: return false
+        val step = stepAt(waypoint)?.takeIf { it.isChainEnd } ?: return false
         if (waypoint.type != "burrow") return true
         if (waypoint.text == "Start") return false
         val distance = step.distanceTo(waypoint.pos)
         return WaypointManager.getWaypointsOfType("burrow").none {
             it.text != "Start" && step.distanceTo(it.pos) < distance
+        } && WaypointManager.getWaypointsOfType("arrow").none { step.distanceTo(it.pos) < distance }
+    }
+
+    /** Use ownership first so a nearby waypoint from a different chain cannot change this label. */
+    fun stepAt(waypoint: Waypoint): Step? {
+        val owners = waypoint.dianaChainIds
+        if (owners.isEmpty()) return nearest(waypoint.pos)
+
+        // A single matching step needs no distance calculation. Keep the first on ties.
+        var best: Step? = null
+        var bestDistance = Double.NaN
+        for (step in steps) {
+            if (step.chain !in owners) continue
+            if (best == null) {
+                best = step
+                continue
+            }
+            val distance = step.distanceTo(waypoint.pos)
+            if (bestDistance.isNaN()) bestDistance = best.distanceTo(waypoint.pos)
+            if (distance < bestDistance) {
+                best = step
+                bestDistance = distance
+            }
+        }
+        return best
+    }
+
+    internal fun ownerAt(pos: SboVec, allowNearby: Boolean = true, matches: (Step) -> Boolean = { true }): Int? {
+        val marked = DianaChainPersistence.waypointTypes.flatMap { type ->
+            WaypointManager.getWaypointAt(pos, type)?.dianaChainIds.orEmpty()
+        }.toSet()
+        val candidates = steps.filter(matches)
+        if (marked.isNotEmpty()) return candidates.asSequence().map { it.chain }.distinct().singleOrNull { it in marked }
+        val block = pos.roundLocationToBlock()
+        val exact = candidates.filter { step -> step.positions.any { it.roundLocationToBlock() == block } }
+        if (exact.isNotEmpty()) return exact.map { it.chain }.distinct().singleOrNull()
+        if (!allowNearby) return null
+        return candidates.asSequence().filter { it.distanceTo(pos) <= MATCH_DISTANCE }.map { it.chain }.distinct().singleOrNull()
+    }
+
+    internal fun failureTarget(pos: SboVec, now: Long = System.nanoTime()): Step? {
+        expire(now)
+        val owner = ownerAt(pos, allowNearby = false) ?: return null
+        return steps.firstOrNull { it.chain == owner && it.arrowTime != null }
+            ?: steps.firstOrNull { it.chain == owner }
+    }
+
+    internal fun onFailure(step: Step) {
+        step.arrowTime?.let(ExpiredChains::onFailure)
+        retire(step.chain)
+    }
+
+    internal fun onFinish(total: Int?, pos: SboVec?) {
+        if (total != null && pos != null) ExpiredChains.onBurrowDug(total, total, pos)
+        val now = System.nanoTime()
+        DianaChainPersistence.pending?.record(PendingChains.Kind.FINISH, pos, now, total = total)
+        finish(total, pos, now)
+    }
+
+    internal fun finish(total: Int?, pos: SboVec?, now: Long) {
+        expire(now)
+        val matches: (Step) -> Boolean = { it.isChainEnd && (total == null || total == it.max) }
+        val owner = if (pos == null) steps.asSequence().filter(matches).map { it.chain }.distinct().singleOrNull()
+            else ownerAt(pos, matches = matches)
+        owner?.let(::retire)
+        lastDigStep = 0
+    }
+
+    internal fun retire(chain: Int) {
+        deadlines.remove(chain)
+        if (steps.removeAll { it.chain == chain }) invalidateChainEnds()
+        digsWaitingForArrow.removeAll { it.chain == chain }
+        ArrowGuessBurrow.allGuesses.removeAll { it.chainId == chain }
+        for (type in DianaChainPersistence.waypointTypes) {
+            WaypointManager.getWaypointsOfType(type).filter { chain in it.dianaChainIds }.forEach { waypoint ->
+                waypoint.dianaChainIds -= chain
+                if (waypoint.dianaChainIds.isEmpty()) {
+                    WaypointManager.removeWaypoint(waypoint)
+                    if (type == "burrow") BurrowDetector.removeFromInternalState(waypoint.pos)
+                }
+            }
         }
     }
 
-    /** The step of the guess at [pos], if known. */
-    fun stepAt(pos: SboVec): Step? = nearest(pos)
+    internal fun expire(now: Long) {
+        if (deadlines.values.any { now - it >= 0 }) {
+            val expired = deadlines.filterValues { now - it >= 0 }.keys
+            if (lastDigStep > 0 && lastDigChain in expired) {
+                lastDigStep = 0
+                SpadeGuessOptimizer.resumeNearest()
+            }
+            expired.forEach(::retire)
+            SpadeGuessOptimizer.onTargetsExpired()
+        }
+    }
+
+    internal fun snapshot(clock: DianaChainClock): Snapshot = Snapshot(
+        deadlines.mapValues { clock.save(it.value) },
+        steps.map { SavedStep(it.positions, it.step, it.max, it.chain, it.arrowTime) }
+    )
+
+    internal fun restore(saved: Snapshot, clock: DianaChainClock) {
+        clear()
+        saved.deadlines.forEach { (id, expiry) -> clock.restore(expiry)?.let { deadlines[id] = it } }
+        saved.steps.filter { it.chain in deadlines && it.positions.isNotEmpty() && it.step in 2..it.total }
+            .forEach { add(it.positions, it.step, it.total, it.chain, it.arrowTime) }
+        nextChain = (deadlines.keys.maxOrNull() ?: -1) + 1
+    }
+
+    internal fun latestGeneration() = lastDigChain
+
+    internal fun replayTargets(owner: Int, targets: List<SboVec>, step: Int, total: Int) {
+        if (owner in deadlines) {
+            digsWaitingForArrow.removeAll { it.chain == owner }
+            add(targets, step, total, owner)
+        }
+    }
+
+    /** Replace the intermediate replay targets with the final solved positions and original deadlines. */
+    internal fun replacePendingSteps(owners: Map<Int, Int>, saved: Snapshot, clock: DianaChainClock) {
+        for ((old, fresh) in owners) {
+            val deadline = saved.deadlines[old]?.let(clock::restore)
+            if (deadline == null) retire(fresh)
+            else deadlines[fresh] = deadline
+        }
+        spadeStep = null
+        if (steps.removeAll { it.chain in owners.values }) invalidateChainEnds()
+        for (step in saved.steps) {
+            val owner = owners[step.chain] ?: continue
+            if (owner in deadlines) add(step.positions, step.step, step.total, owner, step.arrowTime)
+        }
+    }
+
+    internal fun isActive(chain: Int): Boolean = chain in deadlines
 
     fun clear() {
         steps.clear()
+        invalidateChainEnds()
+        deadlines.clear()
+        nextChain = 0
         lastDigStep = 0
         lastDigMax = 0
         spadeStep = null
         digsWaitingForArrow.clear()
     }
 
-    private fun add(positions: List<SboVec>, stepNumber: Int, max: Int, chain: Int): Step {
-        val step = Step(positions, stepNumber, max, chain, System.nanoTime())
+    private fun add(positions: List<SboVec>, stepNumber: Int, max: Int, chain: Int, arrowTime: Long? = null): Step {
+        val step = Step(positions, stepNumber, max, chain, arrowTime)
         steps.add(step)
+        invalidateChainEnds()
         return step
     }
 

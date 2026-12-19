@@ -6,6 +6,7 @@ import net.sbo.mod.guis.look.useSboScale
 import net.sbo.mod.guis.look.useSboTheme
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.button
 import net.sbo.weaveui.core.dsl.chips
 import net.sbo.weaveui.core.dsl.classNames
 import net.sbo.weaveui.core.dsl.div
@@ -22,6 +23,8 @@ import net.sbo.mod.diana.achievements.Achievement
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.achievements.GlobalAchievements
 import net.sbo.mod.settings.categories.Debug
+import net.sbo.mod.settings.categories.Drops
+import net.sbo.mod.utils.clips.AchievementClipRule
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.data.configs.achievements.AchievementsView
@@ -85,15 +88,21 @@ object AchievementsGui {
             DataManager.save(DataManager::sboData)
         }
 
+        // The camera only shows while Medal or OBS clips achievements
+        val clipping = Drops.medalEnabled && Drops.medalAchievementClips || Drops.obsEnabled && Drops.obsAchievementClips
+        val onClip: (() -> Unit)? = if (clipping) forceUpdate else null
+        val status = if (view.status == "clipped" && !clipping) "all" else view.status
+
         val ofType = entries().filter { type != "repeatable" || it.achievement.repeatable }
         val unlockedCount = ofType.count { it.unlocked }
         val percent = if (ofType.isEmpty()) 0.0 else unlockedCount * 100.0 / ofType.size
         val shown = ofType
             .asSequence()
             .filter { e ->
-                when (view.status) {
+                when (status) {
                     "locked" -> !e.unlocked
                     "unlocked" -> e.unlocked
+                    "clipped" -> AchievementClipRule.clips(e.achievement)
                     else -> true
                 }
             }
@@ -128,10 +137,11 @@ object AchievementsGui {
 
             div(className = "ach-toolbar") {
                 input(type = "text", value = query, placeholder = "Search...", onChange = { query = it.value }, className = "ach-search")
-                select(value = view.status, onChange = { e -> update(view.copy(status = e.value)) }) {
+                select(value = status, onChange = { e -> update(view.copy(status = e.value)) }) {
                     option("all", "All")
                     option("locked", "Locked")
                     option("unlocked", "Unlocked")
+                    if (clipping) option("clipped", "Clipped")
                 }
                 segmented(value = sort, onChange = { update(view.copy(sort = it)) }) {
                     option("id", "Default")
@@ -171,19 +181,20 @@ object AchievementsGui {
                             span(className = "ach-group-name") { +rarity }
                             span(className = "ach-group-count") { +"${all.count { it.unlocked }}/${all.size}" }
                         }
-                        div(className = "ach-grid", key = "grid:$rarity") { group.forEach { card(it, global) } }
+                        div(className = "ach-grid", key = "grid:$rarity") { group.forEach { card(it, global, onClip) } }
                     }
-                    else -> div(className = "ach-grid") { shown.forEach { card(it, global) } }
+                    else -> div(className = "ach-grid") { shown.forEach { card(it, global, onClip) } }
                 }
             }
         }
     }
 
-    private fun NodeBuilder.card(entry: Entry, global: GlobalAchievements.Stats?) {
+    private fun NodeBuilder.card(entry: Entry, global: GlobalAchievements.Stats?, onClip: (() -> Unit)?) {
         val a = entry.achievement
         div(className = classNames("ach-card", rarityClass(a.rarity), "unlocked" to entry.unlocked), key = a.id) {
             div(className = "ach-card-head") {
                 span(className = "ach-name") { +a.name }
+                if (onClip != null) clipButton(a, onClip)
                 if (entry.unlocked) img(src = "sbo:ui/achievements/check.svg", className = "ach-check", title = "Unlocked")
             }
             div(className = "ach-desc") { +a.description }
@@ -196,6 +207,24 @@ object AchievementsGui {
                 if (global != null) span(className = "ach-global", title = globalTitle(global, a.id)) { +percentText(global.percent(a.id), global.count(a.id)) }
             }
         }
+    }
+
+    private fun NodeBuilder.clipButton(a: Achievement, onClip: () -> Unit) {
+        val clipped = AchievementClipRule.clips(a)
+        val picked = AchievementClipRule.picked(a)
+        val why = when {
+            picked -> if (clipped) "Clipped, picked by you" else "Not clipped, skipped by you"
+            clipped -> "Clipped: ${AchievementClipRule.kind(a).label}"
+            else -> "Not clipped: ${AchievementClipRule.kind(a).label} is off in Achievement Clips"
+        }
+        button(
+            className = classNames("ach-clip", "on" to clipped, "picked" to picked),
+            title = "$why. Click to ${if (clipped) "not clip it" else "clip it"}.",
+            onClick = {
+                AchievementClipRule.toggle(a)
+                onClip()
+            },
+        ) { img(src = "sbo:ui/achievements/clip.svg", className = "ach-clip-icon") }
     }
 
     private fun rarityClass(rarity: String) = "ach-r-${rarity.lowercase()}"

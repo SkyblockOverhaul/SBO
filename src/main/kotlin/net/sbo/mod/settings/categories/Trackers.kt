@@ -13,6 +13,7 @@ import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.overlays.DianaMobs
 import net.sbo.mod.overlays.DianaStats
+import net.sbo.mod.settings.previews.TrackerLookPreview
 
 object Trackers : Category("Trackers") {
     override val section = "Diana"
@@ -156,7 +157,7 @@ object Trackers : Category("Trackers") {
     }
 
     var coaTracker by ObservableEntry(
-        option(TrackerMode.EVENT) {
+        option(TrackerMode.OFF) {
             this.name = literal("CoA Tracker")
             this.since = "0.7.2-beta.1"
             this.description = literal(
@@ -171,7 +172,7 @@ object Trackers : Category("Trackers") {
     }
 
     var archfiendTracker by ObservableEntry(
-        option(HelmetTrackerMode.YEAR) {
+        option(HelmetTrackerMode.OFF) {
             this.name = literal("Archfiend Helmet Tracker")
             this.since = "0.8.1"
             this.description = literal(
@@ -267,6 +268,7 @@ object Trackers : Category("Trackers") {
     var hideUnobtainedItems by ObservableEntry(
         boolean(true) {
             this.name = literal("Hide Unobtained Items")
+            this.preview = { TrackerLookPreview(TrackerLook.LOOT) }
             dependsAny(notOff(::mobTracker), notOff(::lootTracker))
             this.description = literal("Hides any loot or mob lines that have not been tracked yet (value is 0) to reduce clutter in the overlays.")
         }
@@ -284,6 +286,7 @@ object Trackers : Category("Trackers") {
     var combineLootLines by ObservableEntry(
         boolean(false) {
             this.name = literal("Combine LS Loot")
+            this.preview = { TrackerLookPreview(TrackerLook.LOOT) }
             depends(notOff(::lootTracker))
             this.description = literal("Combines the base item and the Loot Share (LS) variant into a single line. The individual LS count is shown on hover.")
         }
@@ -295,6 +298,7 @@ object Trackers : Category("Trackers") {
 
     var hideLsStats by ObservableEntry(boolean(false) {
             this.name = literal("Hide LS Stats")
+            this.preview = { TrackerLookPreview(TrackerLook.MOBS) }
             dependsAny(notOff(::mobTracker), on(::statsTracker))
             this.description = literal("Hides the Loot Share (LS) portion of the Diana stats lines.")
         }
@@ -361,6 +365,7 @@ object Trackers : Category("Trackers") {
         panel(
             "Tracker Look",
             "How the trackers look: font, background, text outline, the compact look and the legacy look.",
+            preview = { TrackerLookPreview(TrackerLook.LOOT) },
         )
     }
 

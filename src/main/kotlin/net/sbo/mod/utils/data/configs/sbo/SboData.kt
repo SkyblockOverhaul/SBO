@@ -17,6 +17,9 @@ data class SboData(
     var downloadMsg: Boolean = false,
     var hideTrackerLines: MutableSet<String> = mutableSetOf(),
     var collapsedOverlays: MutableSet<String> = mutableSetOf(), // overlay names collapsed with their eye, only in the inventory
+    var hudEditorGrid: Boolean = false, // /sboguis: grid lines, overlays dragged onto them
+    var hudEditorSnap: Boolean = true, // /sboguis: dragged overlays snap to the screen center and edges and to other overlays
+    var hudEditorBlur: Boolean = true, // /sboguis: blur the world behind like other menus, B turns it off
     var trackerOrder: MutableMap<String, MutableList<String>> = mutableMapOf(), // "loot"/"mobs"/"stats" -> line keys for the "Custom" sort, missing lines go last
     var suppressedMessages: MutableSet<String> = mutableSetOf(),
     var partyBlacklist: List<String> = emptyList(),
@@ -25,6 +28,9 @@ data class SboData(
     var achievementsView: AchievementsView? = null,
     /** Set after an achievements upload, cleared once the server took the account out of the global numbers. */
     var achievementsShared: Boolean = false,
+    // Achievements clipped or skipped by hand in the achievements window, over the kinds and rarity of Achievement Clips
+    var clipAchievements: MutableSet<Int> = mutableSetOf(),
+    var skipAchievementClips: MutableSet<Int> = mutableSetOf(),
     var sboKey: String = "", // legacy, moved to ~/.sbo
     var cloudSync: MutableMap<String, CloudSyncState> = mutableMapOf(), // account uuid -> state
     var cloudSyncUiScale: Float? = null, // null = the global size, see UiScale

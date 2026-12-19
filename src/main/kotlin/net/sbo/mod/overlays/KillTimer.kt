@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
  */
 @SboModule
 object KillTimer {
-    private val LINGER_NS = TimeUnit.SECONDS.toNanos(5L)
+    private val LINGER_NS = TimeUnit.SECONDS.toNanos(2L)
 
     val overlay: Overlay = Overlay(
         "killTimerOverlay", 10.0f, 10.0f,

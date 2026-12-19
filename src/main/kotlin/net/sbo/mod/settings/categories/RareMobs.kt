@@ -2,8 +2,19 @@ package net.sbo.mod.settings.categories
 
 import java.awt.Color
 import net.sbo.mod.config.Category
+import net.sbo.mod.settings.previews.MessageKind
+import net.sbo.mod.settings.previews.MessagePreview
+import net.sbo.mod.settings.previews.MessageProps
+import net.sbo.mod.settings.previews.FadePlayersPreview
+import net.sbo.mod.settings.previews.LynxGlowPreview
+import net.sbo.mod.settings.previews.RareMobGlowPreview
+import net.sbo.mod.settings.previews.SpawnTitlePreview
 import net.sbo.mod.config.Option
 import net.sbo.mod.diana.DropMessages
+import net.sbo.mod.diana.highlight.ExtraHighlightMob
+import net.sbo.mod.diana.highlight.ExtraHighlightPreview
+import net.sbo.mod.diana.highlight.ExtraHighlightStyle
+import net.sbo.mod.diana.highlight.ExtraHighlightTracers
 import net.sbo.mod.diana.LootshareDisplay
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.utils.chat.Chat
@@ -94,7 +105,28 @@ object RareMobs : Category("Rare Mobs") {
 
     var HighlightRareMobs by boolean(true) {
         this.name = literal("Highlight Rare Mobs")
+        this.preview = { RareMobGlowPreview() }
         this.description = literal("Highlights rare mobs (King, Manti, Sphinx, Inq) with a glowing effect.")
+    }
+
+    var filterDianaGhosts by boolean(false) {
+        this.name = literal("Filter Glitched Diana Mobs")
+        this.since = "0.8.1"
+        this.description = literal("Skip highlights and Lootshare labels on suspected leftover player models. Uses matched Diana nametags. Turn off to restore normal matching.")
+    }
+
+    var hideDianaGhosts by boolean(false) {
+        this.name = literal("Hide Glitched Diana Mobs")
+        this.since = "0.8.1"
+        this.description = literal("Hide stationary Diana player models missing their nametag for 5 seconds, lingering Harpy corpses and orphaned Bleeds counters. May hide real mobs. Turn off to show them immediately.")
+    }
+
+    var simpleMobHighlight by boolean(false) {
+        this.name = literal("Simple Highlight")
+        this.preview = { RareMobGlowPreview() }
+        this.since = "0.8.1"
+        this.description = literal("Draw a box around highlighted rare mobs and the hittable Siamese Lynx instead of using vanilla glow.")
+        dependsAny(::HighlightRareMobs, ::highlightLynx)
     }
 
     var MinosInquisitorGlowColor by color(
@@ -135,6 +167,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var highlightLynx by boolean(true) {
         this.name = literal("Highlight Siamese Lynx")
+        this.preview = { LynxGlowPreview() }
         this.since = "0.8.1"
         this.description = literal("Highlights the Siamese Lynx you can hit right now with a glowing effect. It is the cat with the angry particles, and it changes after every hit.")
     }
@@ -147,6 +180,102 @@ object RareMobs : Category("Rare Mobs") {
         depends(::highlightLynx)
         this.description = literal("Glow color for the Siamese Lynx you can hit.")
         this.allowAlpha = false
+    }
+
+    var extraHighlight by boolean(false) {
+        this.name = literal("Extra Highlight")
+        this.since = "0.8.1"
+        this.description = literal("Draws a box around Diana mobs that you can't miss, also through other players but not through blocks.")
+        this.preview = { ExtraHighlightPreview() }
+    }
+
+    var extraHighlightMobs by options(ExtraHighlightMob.entries.filter { it != ExtraHighlightMob.OTHER }) {
+        this.name = literal("Mobs")
+        this.since = "0.8.1"
+        depends(::extraHighlight)
+        this.description = literal("Which mobs get a box. Of the common mobs only the ones you dug out.")
+    }
+
+    var ExtraHighlightColor by color(
+        Color(0.0f, 1.0f, 0.25f).rgb
+    ) {
+        this.name = literal("Color")
+        this.since = "0.8.1"
+        depends(::extraHighlight)
+        this.description = literal("Color of the box and the tracers.")
+        this.allowAlpha = false
+    }
+
+    var extraHighlightStyle by option(ExtraHighlightStyle.FILLED_OUTLINE) {
+        this.name = literal("Box")
+        this.since = "0.8.1"
+        depends(::extraHighlight)
+        this.description = literal("How the box looks.")
+    }
+
+    var extraHighlightFill by int(45) {
+        this.name = literal("Fill")
+        this.since = "0.8.1"
+        this.range = 5..100
+        this.slider = true
+        depends(on(::extraHighlight), state(::extraHighlightStyle, "filled") { it.filled })
+        this.description = literal("How solid the inside of the box is, in percent. At 100 you no longer see the mob in it.")
+    }
+
+    var extraHighlightLineWidth by int(5) {
+        this.name = literal("Line Width")
+        this.since = "0.8.1"
+        this.range = 1..12
+        this.slider = true
+        depends(on(::extraHighlight), state(::extraHighlightStyle, "with lines") { it.outlined })
+        this.description = literal("How thick the edges of the box are.")
+    }
+
+    var extraHighlightTracers by option(ExtraHighlightTracers.NEAREST) {
+        this.name = literal("Tracers")
+        this.since = "0.8.1"
+        depends(::extraHighlight)
+        this.description = literal("Lines from your crosshair to the mobs, also when they are above or behind you.")
+    }
+
+    var extraHighlightTracerWidth by int(6) {
+        this.name = literal("Tracer Width")
+        this.since = "0.8.1"
+        this.range = 1..12
+        this.slider = true
+        depends(on(::extraHighlight), notOff(::extraHighlightTracers))
+        this.description = literal("How thick the tracers are.")
+    }
+
+    init {
+        sub {
+            this.title = "Player Opacity"
+        }
+    }
+
+    var fadePlayersNearRareMobs by boolean(false) {
+        this.name = literal("Fade Players Near Rare Mobs")
+        this.preview = { FadePlayersPreview() }
+        this.since = "0.8.1"
+        this.description = literal("Makes other players see-through while they stand close to a rare mob. (King, Manti, Sphinx, Inq)")
+    }
+
+    var fadedPlayerOpacity by int(30) {
+        this.name = literal("Opacity")
+        this.since = "0.8.1"
+        depends(::fadePlayersNearRareMobs)
+        this.description = literal("Opacity (%) of players close to a rare mob. 0 hides them completely, including their name tag.")
+        this.range = 0..100
+        this.slider = true
+    }
+
+    var fadePlayersRange by int(5) {
+        this.name = literal("Range")
+        this.since = "0.8.1"
+        depends(::fadePlayersNearRareMobs)
+        this.description = literal("How close (blocks) a player has to be to a rare mob to be faded.")
+        this.range = 1..30
+        this.slider = true
     }
 
     init {
@@ -162,17 +291,19 @@ object RareMobs : Category("Rare Mobs") {
 
     var lootshareMessage by boolean(true) {
         this.name = literal("Lootshare Message")
+        this.preview = { MessagePreview(MessageProps(MessageKind.LOOTSHARE, ::lootshareText)) }
         this.description = literal("Sends a party chat message once you dealt enough damage to lootshare a rare mob.")
     }
 
     var lootshareDamageMessage by boolean(false) {
         this.name = literal("Lootshare Damage Message")
-        this.description = literal("Sends how much damage you dealt to a rare mob in party chat when it dies. Only while you are in a party.")
+        this.description = literal("Sends your damage in party chat when a rare mob you shared with your current party dies.")
         this.since = "0.8.1-beta.5"
     }
 
-    var lootshareText by strings(LootshareDisplay.DEFAULT_TEXT) {
+    var lootshareText: Array<String> by strings(LootshareDisplay.DEFAULT_TEXT) {
         this.name = literal("Text")
+        this.preview = { MessagePreview(MessageProps(MessageKind.LOOTSHARE, ::lootshareText)) }
         this.since = "0.7.2-beta.2"
         this.description = literal("The lootshare party message, \"${LootshareDisplay.DEFAULT_TEXT}\" when empty. Use {mob} for the mob's name. Colors can be used with & and a color code (stripped when sending to party). ${LootshareDisplay.MARKER} is added at the end, so SBO users in your party see you lootshared.")
         depends(::lootshareMessage)
@@ -182,6 +313,13 @@ object RareMobs : Category("Rare Mobs") {
         this.name = literal("Lootshare Party Overlay")
         this.description = literal("While a rare mob is around, lists your party in red until they sent the SBO lootshare message, then aqua. /sboguis to move it.")
         depends(::lootshareDisplay, ::lootshareMessage)
+    }
+
+    var everyoneLootsharedNotification by boolean(false) {
+        this.name = literal("Everyone Lootshared Notification")
+        this.since = "0.8.1"
+        this.description = literal("Plays a level-up sound and shows a green title when everyone except the spawner has a checkmark on the lootshare overlay.")
+        depends(::lootsharePartyOverlay)
     }
 
     init {
@@ -222,7 +360,7 @@ object RareMobs : Category("Rare Mobs") {
         this.wip = true
     }
 
-    var noShurikenOverlay by boolean(true) {
+    var noShurikenOverlay by boolean(false) {
         this.name = literal("Shuriken Overlay")
         this.description = literal("Shows an overlay when the RareMob has no shuriken applied, /sboguis to move it.")
     }
@@ -246,6 +384,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var rareMobSpawnTitle by boolean(true) {
         this.name = literal("Spawn Title")
+        this.preview = { SpawnTitlePreview() }
         this.description = literal("Shows a title when a rare mob spawns: yours, or a shared one picked in Receive Rare Mobs. The spawn sound plays either way.")
     }
 
@@ -279,23 +418,27 @@ object RareMobs : Category("Rare Mobs") {
         }
     }
 
-    var announceInqText by strings("") {
+    var announceInqText: Array<String> by strings("") {
         this.name = literal("Inquisitor")
+        this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceInqText)) }
         this.description = literal("Sends a text on Inq spawn.")
     }
 
-    var announceMantiText by strings("") {
+    var announceMantiText: Array<String> by strings("") {
         this.name = literal("Manticore")
+        this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceMantiText)) }
         this.description = literal("Sends a text on Manti spawn.")
     }
 
-    var announceKingText by strings("") {
+    var announceKingText: Array<String> by strings("") {
         this.name = literal("King Minos")
+        this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceKingText)) }
         this.description = literal("Sends a text on King spawn.")
     }
 
-    var announceSphinxText by strings("") {
+    var announceSphinxText: Array<String> by strings("") {
         this.name = literal("Sphinx")
+        this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceSphinxText)) }
         this.description = literal("Sends a text on Sphinx spawn.")
     }
 

@@ -79,6 +79,16 @@ object SettingsChanges {
         Triple("0.8.1-beta.8", "Diana Stats", "No more fake b2b2b in chat. SBO only trusts your pet from Autopet, the tab list or /pets. Until it knows your pet every mob counts."),
         Triple("0.8.1-beta.9", "Diana Stats", "The pet from the tab list is read right. Another line like Burrows Dug was taken as your pet before. Saved pets are forgotten once."),
         Triple("0.8.1", "Rare Drops", "A custom drop message that starts with RARE DROP! no longer counts as a new drop. Before, it froze the game and spammed party chat."),
+        Triple("0.8.1", "Spade Settings", "The Spade category is gone. Its settings are in Burrows now: Spade Guess and Find Max Chains under Guesses, the others under Spade."),
+        Triple("0.8.1", "Setting Previews", "Waypoints, tracker looks, drop, lootshare and spawn messages, the spawn title and the mob glows show a live preview in the panel of their setting."),
+        Triple("0.8.1", "Waypoints Kept Over Restarts", "Burrows, guesses and running chains are still there after restarting the game, until their 30 minutes are over."),
+        Triple("0.8.1", "HUD Editor", "In /sboguis overlays snap to the screen center, the edges and each other. G shows a grid, S turns snapping off, B the blur and H lists the controls."),
+        Triple("0.8.1", "Party Finder", "Invites after a join request are accepted again, they were not since 0.8.0. Without verified BPH it shows how much more playtime you need."),
+        Triple("0.8.1", "Arrow Guesses", "Late burrow particles no longer throw away a right guess. A start burrow no longer gets the chain end color."),
+        Triple("0.8.1", "Diana Tracker", "Supercrafting Enchanted Ancient Claws no longer doubles the claw profit."),
+        Triple("0.8.1", "Diana Stats", "Only a Griffin below the needed rarity skips the rare mob counters. Other pets, like an Autopet swap in combat, count."),
+        Triple("0.8.1", "Waypoints on 26.3", "The game no longer crashes with Improved Transparency on."),
+        Triple("0.8.1", "Customizer", "A selected preset with the default look no longer leaves the window empty."),
     )
 
     /** The [NOTES] since the last update as name and description, newest first. Empty on a new install. */

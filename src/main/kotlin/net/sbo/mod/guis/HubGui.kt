@@ -162,10 +162,10 @@ object HubGui {
     )
 
     private val CREDITS = listOf(
-        Link("SkyHanni", "Spade Guess (bloxigus) and Arrow Guess (SidOfThe7Cs)", "https://github.com/hannibal002/SkyHanni"),
         Link("WeaveUI", "UI library for these screens (SkyblockOverhaul)", "https://skyblockoverhaul.github.io/maven/weaveui/"),
         Link("hm-api", "Hypixel Mod API wrapper (AzureAaron)", "https://github.com/AzureAaron/hm-api"),
         Link("RenderChest", "Glow API (AzureAaron)", "https://github.com/AzureAaron/RenderChest"),
+        Link("SkyHanni", "The original Arrow Guess (SidOfThe7Cs)", "https://github.com/SkyHanniStudios/SkyHanni"),
         Link("Fabric API", "Modding API (FabricMC)", "https://github.com/FabricMC/fabric-api"),
         Link("Stat Icons", "From the Hypixel SkyBlock Resource Pack by Hypixel Inc., via the Hypixel SkyBlock Wiki", "https://github.com/skyblock-wiki/wiki-assets"),
         Link("NEU Repo", "Pet heads, pet lore and level tables (NotEnoughUpdates, MIT)", "https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO"),
@@ -310,8 +310,8 @@ object HubGui {
             div(className = "hub-news-version") { +SBO.version }
             scroll(className = "hub-news-list weaveui-autohide") {
                 if (notes.isEmpty() && news.isEmpty()) div(className = "hub-news-empty") { +"No new settings since your last update." }
-                notes.forEach { (name, description) ->
-                    div(className = "hub-news-item hub-news-note", key = "note-$name") {
+                notes.forEachIndexed { index, (name, description) ->
+                    div(className = "hub-news-item hub-news-note", key = "note-$index-$name") {
                         div(className = "hub-news-note-name") { +name }
                         div(className = "hub-news-note-text") { +description }
                     }
