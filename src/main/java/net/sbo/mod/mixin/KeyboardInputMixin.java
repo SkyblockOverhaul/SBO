@@ -6,7 +6,7 @@ import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec2;
-import net.sbo.mod.qol.RiftAccessBlocker;
+import net.sbo.mod.qol.PortalBlocker;
 import org.jspecify.annotations.NonNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -17,23 +17,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class KeyboardInputMixin extends ClientInput {
 
     @Inject(method = "tick", at = @At("TAIL"))
-    private void sbo$blockRiftAccess(@NonNull final CallbackInfo ci) {
+    private void sbo$blockPortalAccess(@NonNull final CallbackInfo ci) {
         LocalPlayer player = Minecraft.getInstance().player;
-        RiftAccessBlocker blocker = RiftAccessBlocker.INSTANCE;
-
         if (player == null) return;
 
-        if (!blocker.shouldProtectMovement(
-            player.getX(), player.getY(), player.getZ()
-        )) return;
-
-        RiftAccessBlocker.Movement movement = blocker.filterMovement(
-            player.getX(),
-            player.getZ(),
-            player.getYRot(),
-            moveVector.y,
-            moveVector.x
-        );
+        PortalBlocker.Movement movement = PortalBlocker.filterInput(player, moveVector.y, moveVector.x);
+        if (movement == null) return;
 
         boolean blockForward = movement.getForward() != moveVector.y;
         boolean blockSideways = movement.getSideways() != moveVector.x;

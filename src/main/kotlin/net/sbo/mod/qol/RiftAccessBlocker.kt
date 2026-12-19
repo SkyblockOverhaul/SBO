@@ -1,12 +1,11 @@
 package net.sbo.mod.qol
 
 import net.minecraft.client.player.LocalPlayer
+import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
-import net.sbo.mod.diana.DianaState
-import net.sbo.mod.settings.categories.Tools
+import net.sbo.mod.settings.categories.Tools.HubPortal
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.game.ItemLookup
-import net.sbo.mod.utils.game.World
 import java.awt.geom.Rectangle2D
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -16,7 +15,7 @@ import kotlin.math.sin
 object RiftAccessBlocker {
 
     private const val AOTV = "ASPECT_OF_THE_VOID"
-    private const val LOOK_AHEAD = 2.0
+    internal const val LOOK_AHEAD = 2.0
     private const val PLAYER_RADIUS = 0.3
 
     private const val MIN_X = 43.0
@@ -31,19 +30,15 @@ object RiftAccessBlocker {
         MAX_Z - MIN_Z + PLAYER_RADIUS * 2
     )
 
-    data class Movement(
-        val forward: Float,
-        val sideways: Float
-    )
-
     fun init() {}
 
+    internal fun portalBlocks() = (MIN_X.toInt() until MAX_X.toInt()).flatMap { x ->
+        (MIN_Z.toInt() until MAX_Z.toInt()).map { z -> BlockPos(x, 118, z) }
+    }
+
     private fun isInProtectedArea(x: Double, z: Double): Boolean {
-        return World.isInHub() &&
-            DianaState.hasSpade &&
-            Tools.preventRiftEntry &&
-            x in 40.0..51.0 &&
-            z in 90.0..101.0
+        return x in 40.0..51.0 && z in 90.0..101.0 &&
+            PortalBlocker.enabled(HubPortal.RIFT)
     }
 
     fun shouldProtect(x: Double, y: Double, z: Double): Boolean {
@@ -84,7 +79,7 @@ object RiftAccessBlocker {
         )
     }
 
-    private fun isDangerousMovement(
+    internal fun isDangerousMovement(
         x: Double,
         z: Double,
         yaw: Float,
@@ -113,26 +108,5 @@ object RiftAccessBlocker {
             x + dx / length * LOOK_AHEAD,
             z + dz / length * LOOK_AHEAD
         )
-    }
-
-    fun filterMovement(
-        x: Double,
-        z: Double,
-        yaw: Float,
-        forward: Float,
-        sideways: Float
-    ): Movement {
-        if (!isDangerousMovement(x, z, yaw, forward, sideways))
-            return Movement(forward, sideways)
-
-        if (sideways != 0f &&
-            !isDangerousMovement(x, z, yaw, 0f, sideways)
-        ) return Movement(0f, sideways)
-
-        if (forward != 0f &&
-            !isDangerousMovement(x, z, yaw, forward, 0f)
-        ) return Movement(forward, 0f)
-
-        return Movement(0f, 0f)
     }
 }

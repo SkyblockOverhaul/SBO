@@ -15,6 +15,14 @@ import org.spongepowered.asm.mixin.transformer.IMixinTransformer
 class MixinTest {
 
     @Test
+    fun `the portal hooks are applied to keyboard input and movement collision resolution`() {
+        val keyboard = Class.forName("net.minecraft.client.player.KeyboardInput", false, javaClass.classLoader)
+        Assertions.assertTrue(keyboard.declaredMethods.any { it.name.contains("sbo\$blockPortalAccess") })
+        val entity = Class.forName("net.minecraft.world.entity.Entity", false, javaClass.classLoader)
+        Assertions.assertTrue(entity.declaredMethods.any { it.name.contains("sbo\$avoidPortals") })
+    }
+
+    @Test
     fun `mixins load successfully`() {
         val environment = MixinEnvironment.getCurrentEnvironment()
         Assertions.assertInstanceOf(IMixinTransformer::class.java, environment.activeTransformer)
