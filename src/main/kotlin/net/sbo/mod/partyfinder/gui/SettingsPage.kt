@@ -179,7 +179,7 @@ internal val SettingsPage = component<SettingsProps>("SettingsPage") { props ->
                 }
                 settingRow(
                     "Auto requeue",
-                    "When a player leaves your party, SBO queues the party again by itself."
+                    "When someone leaves your party after it was full, SBO requeues it, as long as you don't switch islands."
                 ) {
                     switch(checked = autoRequeue, onChange = { e ->
                         autoRequeue = e.checked
