@@ -7,6 +7,7 @@ import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.chunk.PalettedContainerFactory
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.settings.categories.Performance
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
@@ -61,6 +62,8 @@ object HubChunkCache {
     private var levelChangedAt = System.nanoTime()
     /** A level that was already checked and gets no fake chunks (not a cached world, or Bobby runs in it). */
     private var skippedLevel: ClientLevel? = null
+    private var cachedAreaOption: Array<String>? = null
+    private var normalizedAreas: Set<String> = emptySet()
     private var lastAreas: Set<String> = emptySet()
     private var lastWorkEverywhere = Performance.chunkCacheWorkEverywhere
     private var lastIslandOnly = Performance.chunkCacheHubIslandOnly
@@ -94,8 +97,11 @@ object HubChunkCache {
      * the plain field checks go before the setting.
      */
     @JvmStatic
-    fun hidesChunk(chunkX: Int, chunkZ: Int): Boolean =
-        hubRenderAreaConfirmed && World.isInHub() && renderHubIslandOnlyEnabled() && !HubIsland.contains(chunkX, chunkZ)
+    fun hidesChunk(chunkX: Int, chunkZ: Int): Boolean = hidesOutsideIsland() && !HubIsland.contains(chunkX, chunkZ)
+
+    @JvmStatic
+    fun hidesOutsideIsland(): Boolean =
+        hubRenderAreaConfirmed && World.isInHub() && renderHubIslandOnlyEnabled()
 
     fun resetHubRenderArea() {
         hubRenderAreaConfirmed = false
@@ -266,7 +272,7 @@ object HubChunkCache {
                 clearManager()
             } else {
                 current.tick()
-                if (++ticks % 200 == 0) logStats(current)
+                if (Debug.chunkAndArrowDiagnostics && ++ticks % 200 == 0) logStats(current)
             }
             return
         }
@@ -309,6 +315,8 @@ object HubChunkCache {
     }
 
     private fun logStats(current: FakeChunkManager) {
+        current.logInstallStats()
+        if (!SBO.logger.isDebugEnabled) return
         val runtime = Runtime.getRuntime()
         val usedMb = runtime.totalMemory() - runtime.freeMemory() shr 20
         SBO.logger.debug(
@@ -322,9 +330,18 @@ object HubChunkCache {
         )
     }
 
-    // One area per line, commas also split since no area name has one
-    private fun cachedAreas(): Set<String> =
-        Performance.chunkCacheAreas.asSequence().flatMap { it.split(',') }.mapNotNullTo(HashSet()) { it.trim().lowercase().ifEmpty { null } }
+    private fun cachedAreas(): Set<String> {
+        val option = Performance.chunkCacheAreas
+        if (option !== cachedAreaOption) {
+            if (!option.contentEquals(cachedAreaOption)) {
+                // One area per line, commas also split since no area name has one.
+                normalizedAreas = option.asSequence().flatMap { it.split(',') }
+                    .mapNotNullTo(HashSet()) { it.trim().lowercase().ifEmpty { null } }
+            }
+            cachedAreaOption = option
+        }
+        return normalizedAreas
+    }
 
     private fun isAreaCached(area: String, areas: Set<String>, workEverywhere: Boolean): Boolean =
         workEverywhere || area in areas

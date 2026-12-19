@@ -68,31 +68,49 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
     fun solve(points: List<SboVec>, canHold: (SboVec) -> Boolean): Pair<SboVec, Double>? {
         var best: Pair<SboVec, Double>? = null
         var bestOfAny: Pair<SboVec, Double>? = null
-        for (end in ends(points)) {
+        val ends = ends(points)
+        for ((index, end) in ends.withIndex()) {
             val cx = floor(end.x)
             val cy = (end.y - 1).roundToInt().toDouble()
             val cz = floor(end.z)
             for (dx in -PICK_SIDE..PICK_SIDE) for (dz in -PICK_SIDE..PICK_SIDE) for (dy in -PICK_UP..PICK_UP) {
-                val block = SboVec(cx + dx, cy + dy, cz + dz)
-                val error = error(points, block)
+                val x = cx + dx
+                val y = cy + dy
+                val z = cz + dz
+                // Preserve the first visit and tie order without allocating a set of blocks.
+                if (index > 0 && alreadyTried(ends, index, x, y, z)) continue
+                val error = error(points, x, y, z, best?.second ?: Double.POSITIVE_INFINITY)
+                if (best != null && error >= best.second) continue
+                val block = SboVec(x, y, z)
                 if (bestOfAny == null || error < bestOfAny.second) bestOfAny = block to error
-                if ((best == null || error < best.second) && canHold(block)) best = block to error
+                if (canHold(block)) best = block to error
             }
         }
         if (best != null && best.second <= MAX_ERROR) return best
         return if (bestOfAny != null && bestOfAny.second <= MAX_ERROR) bestOfAny else best
     }
 
-    /** Whether the particles are on the curve with the burrow on [block]. */
-    fun fits(points: List<SboVec>, block: SboVec) = error(points, block) <= MAX_ERROR
+    private fun alreadyTried(ends: List<SboVec>, index: Int, x: Double, y: Double, z: Double): Boolean {
+        for (i in 0..<index) {
+            val end = ends[i]
+            if (abs(x - floor(end.x)) <= PICK_SIDE && abs(z - floor(end.z)) <= PICK_SIDE &&
+                abs(y - (end.y - 1).roundToInt()) <= PICK_UP
+            ) return true
+        }
+        return false
+    }
 
-    /** How far the particle farthest off the curve is from it, with the burrow on [block]. */
-    private fun error(points: List<SboVec>, block: SboVec): Double {
-        val x = block.x + 0.5
-        val y = block.y + 1
-        val z = block.z + 0.5
+    /** Whether the particles are on the curve with the burrow on [block]. */
+    fun fits(points: List<SboVec>, block: SboVec) = error(points, block.x, block.y, block.z, MAX_ERROR) <= MAX_ERROR
+
+    /** Once a particle exceeds the limit this block cannot improve either incumbent. */
+    private fun error(points: List<SboVec>, bx: Double, by: Double, bz: Double, limit: Double): Double {
+        val x = bx + 0.5
+        val y = by + 1
+        val z = bz + 0.5
         val n = stepCount(x, y, z)
         if (n < points.size - 1) return Double.MAX_VALUE
+        val limitSq = limit * limit
         var worst = 0.0
         for (i in 1..<points.size) {
             weigh(i / n) { baseX, baseY, baseZ, endWeight ->
@@ -102,6 +120,7 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
                 val dz = baseZ + endWeight * z - particle.z
                 worst = max(worst, dx * dx + dy * dy + dz * dz)
             }
+            if (worst > limitSq && sqrt(worst) > limit) return Double.POSITIVE_INFINITY
         }
         return sqrt(worst)
     }
@@ -112,10 +131,13 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
      */
     private fun ends(points: List<SboVec>): List<SboVec> {
         val ends = ArrayList<SboVec>()
-        var end = SboVec.ZERO
+        var endX = 0.0
+        var endY = 0.0
+        var endZ = 0.0
         var off = Double.MAX_VALUE
         var offBefore = Double.MAX_VALUE
         val size = points.size
+        val weights = Array(size - 1) { sweepWeights(it + 1) }
         val first = ceil((max(N_MIN, size - 1.0) - N_MIN) / N_STEP).toInt()
         for (k in first..<N_COUNT) {
             val n = N_MIN + k * N_STEP
@@ -124,24 +146,30 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
             var z = 0.0
             var weight = 0.0
             for (i in 1..<size) {
-                weigh(i / n) { baseX, baseY, baseZ, endWeight ->
-                    val particle = points[i]
-                    x += endWeight * (particle.x - baseX)
-                    y += endWeight * (particle.y - baseY)
-                    z += endWeight * (particle.z - baseZ)
-                    weight += endWeight * endWeight
-                }
+                val w = weights[i - 1]
+                val offset = k * 4
+                val a = w[offset]
+                val b = w[offset + 1]
+                val c = w[offset + 2]
+                val endWeight = w[offset + 3]
+                val particle = points[i]
+                x += endWeight * (particle.x - (a * p0.x + b * p1.x))
+                y += endWeight * (particle.y - (a * p0.y + b * p1.y + 3 * c))
+                z += endWeight * (particle.z - (a * p0.z + b * p1.z))
+                weight += endWeight * endWeight
             }
             x /= weight
             y /= weight
             z /= weight
             val offNow = stepCountError(x, y, z, n)
-            if (off < N_SLACK && off <= offBefore && off <= offNow) ends.add(end)
+            if (off < N_SLACK && off <= offBefore && off <= offNow) ends.add(SboVec(endX, endY, endZ))
             offBefore = off
             off = offNow
-            if (off < N_SLACK) end = SboVec(x, y, z)
+            endX = x
+            endY = y
+            endZ = z
         }
-        if (off < N_SLACK && off <= offBefore) ends.add(end)
+        if (off < N_SLACK && off <= offBefore) ends.add(SboVec(endX, endY, endZ))
         return ends
     }
 
@@ -209,6 +237,25 @@ internal class SpadeCurve(private val p0: SboVec, look: SboVec) {
         private const val N_MIN = 1.0
         private const val N_STEP = 0.02
         private const val N_COUNT = 12951
+        // Early guesses use at most eight samples after p0. Populate each row only when needed.
+        private val sweep = arrayOfNulls<DoubleArray>(8)
+
+        private fun sweepWeights(i: Int): DoubleArray {
+            if (i <= sweep.size) sweep[i - 1]?.let { return it }
+            val row = DoubleArray(4 * N_COUNT)
+            for (k in 0..<N_COUNT) {
+                val t = i / (N_MIN + k * N_STEP)
+                val u = 1 - t
+                row[4 * k] = u * u * u
+                row[4 * k + 1] = 3 * u * u * t
+                val c = 3 * u * t * t
+                row[4 * k + 2] = c
+                row[4 * k + 3] = c + t * t * t
+            }
+            if (i <= sweep.size) sweep[i - 1] = row
+            return row
+        }
+
         /** How far the step count of an end may be off the one it was solved for. */
         private const val N_SLACK = 0.1
     }

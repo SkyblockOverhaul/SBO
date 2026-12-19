@@ -32,7 +32,7 @@ import net.sbo.mod.diana.guide.menus.MenuGuide
 import net.sbo.mod.diana.guide.menus.MenuPath
 import net.sbo.mod.diana.guide.menus.StatRead
 import net.sbo.mod.diana.guide.menus.StatsMenuReader
-import net.sbo.mod.partyfinder.OwnStats
+import net.sbo.mod.utils.data.SkyBlockProfile
 import net.sbo.mod.utils.game.ItemPrices
 import net.sbo.mod.utils.time.TimeUtil
 
@@ -567,7 +567,7 @@ internal fun mfRows(
             isCake -> when {
                 cake != null -> if (cake.endsAt > TimeUtil.currentTimeMillis()) MfState.HAVE else MfState.MISSING
                 // The saved cakes can't be read before Hypixel named the profile
-                OwnStats.profileId() == null -> MfState.SOMETIMES
+                SkyBlockProfile.id == null -> MfState.SOMETIMES
                 else -> MfState.UNKNOWN
             } to "Chat"
             profileState != null -> {

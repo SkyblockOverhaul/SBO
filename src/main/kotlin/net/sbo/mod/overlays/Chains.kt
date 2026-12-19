@@ -5,6 +5,7 @@ import net.minecraft.ChatFormatting.*
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.div
 import net.sbo.mod.diana.burrows.BurrowDetector
+import net.sbo.mod.diana.burrows.StartedChainTracker
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Trackers
@@ -20,6 +21,11 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
     allowedScreens = listOf(CHAT_SCREEN_FILTER)
 ) {
     private var failureTimes = 0
+
+    internal fun onBurrowsReset() {
+        failureTimes = 0
+        updateLines()
+    }
 
     fun init() {
         initOverlays()
@@ -41,6 +47,7 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
 
     private enum class Status(val color: ChatFormatting, val text: String) {
         FINE(GREEN, "Fine"),
+        ESTIMATE(GOLD, "Started count is uncertain after an unmatched or ambiguous dig"),
         SOLVER(YELLOW, "More chains started than there are waypoints - possible issue with solver or waypoint addition"),
         CLEANUP(GOLD, "More waypoints than chains started - possible issue with waypoint cleanup"),
         MISMATCH(DARK_RED, "Internal state mismatch!")
@@ -48,7 +55,7 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
 
     /** What both looks show. Counts how long an issue lasts, so it is read once per update. */
     private class State(
-        val chains: Int,
+        val started: StartedChainTracker.Estimate,
         val knownW: Int,
         val knownWStart: Int,
         val arrowW: Int,
@@ -59,12 +66,22 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
         val showStatus: Boolean,
         val showInternal: Boolean
     ) {
+        val startedCount: String get() {
+            val count = when {
+                started.min != started.max -> "${started.min}–${started.max}"
+                started.uncertain -> "~${started.max}"
+                else -> started.max.toString()
+            }
+            return "$count/${StartedChainTracker.MAX_CHAINS}"
+        }
+        val startedColor get() = if (started.uncertain) GOLD else colorBasedOnAmount(started.max)
         val waypoints get() = knownW + arrowW
+        val waypointCount get() = "$waypoints/${StartedChainTracker.MAX_CHAINS}"
         val internalState get() = arrows + known
     }
 
     private fun state(): State {
-        val chains = BurrowDetector.chains
+        val started = BurrowDetector.startedChains.estimate()
 
         val burrowWaypoints = WaypointManager.getWaypointsOfType("burrow")
 
@@ -79,28 +96,19 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
         val internalState = arrows + known
 
         val waypointStateMatches = knownW == known && arrowW == arrows
-        val chainMatches = chains == internalState
-
-        val allMatches = chainMatches && waypointStateMatches
-
-        val solverIssue = !allMatches && waypointStateMatches && chains > internalState
-        val cleanupIssue = !allMatches && !solverIssue && waypointStateMatches
-
-        val mismatch = !allMatches && !solverIssue && !cleanupIssue
-        val issue = solverIssue || cleanupIssue || mismatch
-
         val status = when {
-            allMatches -> Status.FINE
-            solverIssue -> Status.SOLVER
-            cleanupIssue -> Status.CLEANUP
-            else -> Status.MISMATCH
+            !waypointStateMatches -> Status.MISMATCH
+            started.uncertain -> Status.ESTIMATE
+            started.max > internalState -> Status.SOLVER
+            started.max < internalState -> Status.CLEANUP
+            else -> Status.FINE
         }
 
         val debug = Debug.debugOnlyMessages
         var showStatus = false
         // TODO: probably remove the issue and mismatch detection entirely at some point after we're fully sure the mod works all properly
         if (!Burrows.simpleChainsOverlayMode) {
-            if (issue || debug) { // hide for less verbosity unless there's an issue
+            if (status != Status.FINE || debug) { // hide for less verbosity unless there's an issue
                 failureTimes++
 
                 // Only start showing for consistent issues lasting more than 4 seconds, otherwise this can flicker at times when a new burrow is being detected
@@ -110,7 +118,7 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
             }
         }
 
-        return State(chains, knownW, knownWStart, arrowW, arrows, known, status, showStatus, showStatus && (mismatch || debug))
+        return State(started, knownW, knownWStart, arrowW, arrows, known, status, showStatus, showStatus && (status == Status.MISMATCH || debug))
     }
 
     data class View(val rows: List<Row>, val warnings: List<String>)
@@ -120,15 +128,19 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
         val rows = mutableListOf<Row>()
         val warnings = mutableListOf<String>()
         if (!Burrows.simpleChainsOverlayMode) {
-            rows += Row(null, "Started", GREEN, "${state.chains}/${state.chains.coerceAtLeast(7)}", "${state.knownWStart} pending start", valueClass = colorClass(colorBasedOnAmount(state.chains)))
-            rows += Row(null, "Waypoints", AQUA, "${state.waypoints}/${state.waypoints.coerceAtLeast(7)}", "${state.knownW} known, ${state.arrowW} arrow", valueClass = colorClass(colorBasedOnAmount(state.waypoints)))
+            rows += Row(null, "Started", GREEN, state.startedCount, "${state.knownWStart} pending start", valueClass = colorClass(state.startedColor))
+            rows += Row(null, "Waypoints", AQUA, state.waypointCount, "${state.knownW} known, ${state.arrowW} arrow", valueClass = colorClass(colorBasedOnAmount(state.waypoints)))
             if (state.showStatus) {
-                // Only the fine status is short enough for a row, the issues wrap below it
-                rows += Row(null, "Status", LIGHT_PURPLE, if (state.status == Status.FINE) state.status.text else "Issue", valueClass = colorClass(state.status.color))
+                val statusLabel = when (state.status) {
+                    Status.FINE -> state.status.text
+                    Status.ESTIMATE -> "Uncertain"
+                    else -> "Issue"
+                }
+                rows += Row(null, "Status", LIGHT_PURPLE, statusLabel, valueClass = colorClass(state.status.color))
                 if (state.status != Status.FINE) warnings += state.status.text
             }
             if (state.showInternal) {
-                rows += Row(null, "Internal State", YELLOW, "${state.internalState}/7-8", "${state.known} known, ${state.arrows} arrow", valueClass = colorClass(colorBasedOnAmount(state.internalState)))
+                rows += Row(null, "Internal State", YELLOW, "${state.internalState}/7", "${state.known} known, ${state.arrows} arrow", valueClass = colorClass(colorBasedOnAmount(state.internalState)))
                 warnings += "Run /sbodebugburrows to add waypoints at internal state locations that don't have one"
             }
         } else {
@@ -151,8 +163,6 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
 
     override fun generateLines(): List<OverlayTextLine> {
         val state = state()
-        val chains = state.chains
-        val chainsColor = colorBasedOnAmount(chains)
         val waypoints = state.waypoints
         val waypointsColor = colorBasedOnAmount(waypoints)
         val internalColor = colorBasedOnAmount(state.internalState)
@@ -161,18 +171,15 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
 
         lines.add(OverlayTextLine("$YELLOW${BOLD}Diana Chains"))
 
-        val chainsMax = chains.coerceAtLeast(7)
-        val waypointsMax = waypoints.coerceAtLeast(7)
-
         if (!Burrows.simpleChainsOverlayMode) {
-            lines.add(OverlayTextLine("$GRAY - ${GREEN}Started: $chainsColor$chains/$chainsMax (${state.knownWStart} pending start)"))
-            lines.add(OverlayTextLine("$GRAY - ${AQUA}Waypoints: $waypointsColor$waypoints/$waypointsMax (${state.knownW} known, ${state.arrowW} arrow)"))
+            lines.add(OverlayTextLine("$GRAY - ${GREEN}Started: ${state.startedColor}${state.startedCount} (${state.knownWStart} pending start)"))
+            lines.add(OverlayTextLine("$GRAY - ${AQUA}Waypoints: $waypointsColor${state.waypointCount} (${state.knownW} known, ${state.arrowW} arrow)"))
 
             if (state.showStatus) {
                 lines.add(OverlayTextLine(""))
                 lines.add(OverlayTextLine("$GRAY - ${LIGHT_PURPLE}Status: ${state.status.color}${state.status.text}"))
                 if (state.showInternal) {
-                    lines.add(OverlayTextLine("$GRAY - ${YELLOW}Internal State: $internalColor${state.internalState}/7-8 (${state.known} known, ${state.arrows} arrow)"))
+                    lines.add(OverlayTextLine("$GRAY - ${YELLOW}Internal State: $internalColor${state.internalState}/7 (${state.known} known, ${state.arrows} arrow)"))
                     lines.add(OverlayTextLine(""))
                     lines.add(OverlayTextLine("$GRAY - ${DARK_AQUA}Run /sbodebugburrows to add waypoints at internal state locations that don't have one"))
                 }

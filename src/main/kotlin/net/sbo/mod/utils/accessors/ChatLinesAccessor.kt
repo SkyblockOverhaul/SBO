@@ -7,6 +7,7 @@ import net.minecraft.client.multiplayer.chat.GuiMessage
  * Interface to inject via Mixin
  */
 internal interface ChatLinesAccessor {
+    fun `sbo$remainingRows`(): Int
     fun `sbo$allMessages`(): MutableList<GuiMessage>
 }
 

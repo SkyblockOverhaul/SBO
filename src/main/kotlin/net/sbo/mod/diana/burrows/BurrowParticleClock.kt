@@ -100,7 +100,7 @@ object BurrowParticleClock {
     /** Every burrow particle in the Hub, with or without Close Burrow Detection. */
     @SboEvent
     fun onParticleReceive(event: ParticleReceiveEvent) {
-        if (!World.isInHub() || ParticleTypes.getParticleType(event.packet) == null) return
+        if (!World.isInHub() || event.burrowParticleType() == null) return
         val now = System.nanoTime()
         val quiet = now - lastParticle > QUIET_NANOS
         lastParticle = now
@@ -192,6 +192,9 @@ object BurrowParticleClock {
         if (positions.size == POSITIONS) positions.removeFirst()
         positions.addLast(Position(System.nanoTime(), SboVec(player.x, player.y, player.z)))
     }
+
+    /** Positions from before Diana replaced the burrows cannot rule out a new Start. The server clock still applies. */
+    internal fun onBurrowsReset() = positions.clear()
 
     /** A new server can have its clock somewhere else. */
     @SboEvent

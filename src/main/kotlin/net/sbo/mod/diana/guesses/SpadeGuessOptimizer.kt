@@ -1,5 +1,6 @@
 package net.sbo.mod.diana.guesses
 
+import it.unimi.dsi.fastutil.ints.IntArrayList
 import net.minecraft.world.level.ChunkPos
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
@@ -27,13 +28,13 @@ import net.sbo.mod.utils.events.annotations.SboModule
 /**
  * Look For Max Chains: places to stand and use the spade to find a new chain.
  *
- * After starting the game and /sboclearburrows it shows the best place across the Hub, one after another, until
+ * At startup, after a reset at Diana, after /sboclearburrows or when all targets disappear, it suggests places across the Hub until
  * [STARTUP_CHAINS] burrows are known, or until [STARTUP_REPEATS] spade uses in a row point at burrows already known (no new
  * chain is left near enough). Those come before any burrow.
  *
  * Before any dig and after a chain is finished the spade points at the nearest burrow, so from a place it only finds a
  * new chain closer than every known burrow and guess (its reach). After any other dig it points at the next burrow of
- * that chain however far it is, so nothing is shown until the chain is finished or you swap lobbies.
+ * that chain however far it is, so nothing is shown until that chain finishes, expires or you swap lobbies.
  *
  * Every block a burrow can be on in the Hub is shipped in [SPOTS_RESOURCE]. A block counts as searched when:
  * - its burrow particles would have shown while you held the spade: within [BurrowParticleClock.SHOWN_RANGE] of
@@ -98,9 +99,17 @@ object SpadeGuessOptimizer {
     private var spotsLoaded = false
     /** Goes up every time a spot gets searched or the searched spots are cleared. */
     private var searchVersion = 0
-    /** The unsearched spots per chunk, their middle and their total, counted by [countUnsearched] at [unsearchedVersion]. */
-    private var unsearchedByChunk = HashMap<Long, Int>()
-    private var middleByChunk = HashMap<Long, SboVec>()
+    // Keep the original chunk traversal order for ties. Only dirty chunks need their spots scanned.
+    private var chunks = emptyArray<IntArray>()
+    private var chunkOf = IntArray(0)
+    private var standable = IntArray(0)
+    private var dirty = BooleanArray(0)
+    private var counts = IntArray(0)
+    private var middleX = DoubleArray(0)
+    private var middleY = DoubleArray(0)
+    private var middleZ = DoubleArray(0)
+    private var activeChunks = IntArray(0)
+    private var activeCount = 0
     private var unsearchedTotal = 0
     /** The [searchVersion] the unsearched spots were last counted at. */
     private var unsearchedVersion = -1
@@ -121,9 +130,12 @@ object SpadeGuessOptimizer {
     /** Whether the last spade use had no guess yet and is taken to point at the nearest known burrow, see [predictThrow]. */
     private var predicted = false
     /** Whether the spade points at the nearest burrow, which is before any dig and after a finished chain or a lobby swap. */
-    private var pointsAtNearest = true
-    /** Whether Look For Max Chains is still looking: [STARTUP_CHAINS] burrows were not known yet since starting the game or /sboclearburrows. */
-    private var startup = true
+    internal var pointsAtNearest = true
+        private set
+    /** Whether the current Find Max Chains search is still running. */
+    internal val startup get() = stoppedAt == null
+    private var stoppedAt: Long? = null
+    private var restartAfterExpiry = false
     /** Spade uses in a row at startup that pointed at a burrow already known. */
     private var startupRepeats = 0
     /** The known burrows on the last update. */
@@ -137,7 +149,7 @@ object SpadeGuessOptimizer {
     private var shown: Int? = null
     /** The shown spot when the spade was used, shown again when the use turns out to have failed. */
     private var shownBeforeUse: Int? = null
-    /** The place the Use Spade title was last shown for, it is shown once per place. */
+    /** The spot that prompted us during this visit. */
     private var titled: Int? = null
     /** When the spade was last used, 0 once it got a spade guess or none in time. */
     private var spadeUseTime = 0L
@@ -166,26 +178,31 @@ object SpadeGuessOptimizer {
     }
 
     /**
-     * Clears all searched spots, called when a chain is finished and on /sboclearburrows.
+     * Clears searched spots when a chain finishes or a new search starts.
      * @param chainFinished Whether a chain was finished, otherwise Look For Max Chains starts again. The spade still
      *  points at the next burrow of the chain you were digging then.
      */
     fun reset(chainFinished: Boolean = false) {
+        show(null)
         searched.fill(false)
+        dirty.fill(true)
         searchVersion++
         lastHoldSearch = null
         picked.clear()
         lastPickKey = null
         clearThrow()
-        titled = null
+        shownBeforeUse = null
         spadeUsed = false
+        spadeUseCount = 0
         spadeUseTime = 0L
         hiddenForUse = false
         if (chainFinished) {
             pointsAtNearest = true
         } else {
-            startup = true
+            stoppedAt = null
+            restartAfterExpiry = false
             startupRepeats = 0
+            lastKnownBurrows = emptyList()
         }
     }
 
@@ -197,8 +214,37 @@ object SpadeGuessOptimizer {
     fun onWorldChange(event: WorldChangeEvent) {
         undoThrow()
         clearThrow()
+        show(null)
+        shownBeforeUse = null
+        hiddenForUse = false
+        spadeUsed = false
         spadeUseTime = 0L
         pointsAtNearest = true
+    }
+
+    /** The followed chain expired or Diana replaced all the burrows. */
+    internal fun resumeNearest() {
+        pointsAtNearest = true
+        lastPickKey = null
+    }
+
+    /** Called after expiry cleanup, before particles can repopulate the list on the next tick. */
+    internal fun onTargetsExpired() {
+        val stopped = stoppedAt ?: return
+        // A nearby Start discovered after the search stopped belongs to the next search.
+        if (BURROW_TYPES.all { type ->
+                WaypointManager.getWaypointsOfType(type).all {
+                    it.hidden || type == "burrow" && it.text == "Start" && it.creationNs - stopped > 0
+                }
+            }
+        ) restartAfterExpiry = true
+    }
+
+    internal fun restartIfNeeded() {
+        if (spadeUseTime != 0L || throwGuess != null) return
+        if (restartAfterExpiry || BURROW_TYPES.all { type -> WaypointManager.getWaypointsOfType(type).none { !it.hidden } }) {
+            reset()
+        }
     }
 
     /** Called when a burrow of a chain is dug that is not its last one. */
@@ -222,6 +268,7 @@ object SpadeGuessOptimizer {
             hiddenForUse = true
         }
         predictThrow()
+        updateAfterSpade()
     }
 
     /**
@@ -250,6 +297,13 @@ object SpadeGuessOptimizer {
         throwGuess = guess
         throwGuessTime = System.nanoTime()
         searchThrow()
+        updateAfterSpade()
+    }
+
+    private fun updateAfterSpade() {
+        if (!isActive() || !World.isInHub() || !DianaState.hasSpade || spotX.isEmpty()) return
+        val player = mc.player ?: return
+        update(SboVec(player.x, player.y, player.z))
     }
 
     /** Called when a spade use failed or pointed at an expired chain: it counts for nothing and the place stays. */
@@ -263,11 +317,23 @@ object SpadeGuessOptimizer {
     /** Whether places to use the spade are shown: while Look For Max Chains is looking. Never without Spade Guess, spade uses are not seen then. */
     private fun isActive() = Burrows.spadeGuess && Burrows.lookForMaxChains && startup
 
+    private fun clearSpotTitle() {
+        if (titled == null) return
+        titled = null
+        BurrowDetector.cancelSpade("spot")
+    }
+
     /**
      * Settles spade uses, searches around where the held spade's particles showed and updates the shown place. Shows the
-     * Use Spade title once per place when you get within [USE_SPADE_DISTANCE] of it.
+     * Use Spade title while within [USE_SPADE_DISTANCE] of it.
      */
     private fun tick() {
+        // Start a fresh search once after expiry. Keep it running as the first guesses arrive.
+        if ((!startup || lastKnownBurrows.isNotEmpty()) && Burrows.spadeGuess && Burrows.lookForMaxChains &&
+            World.isInHub() && DianaState.hasSpade
+        ) {
+            restartIfNeeded()
+        }
         if (!isActive()) {
             picked.clear()
             lastPickKey = null
@@ -288,8 +354,7 @@ object SpadeGuessOptimizer {
         val player = mc.player ?: return
 
         if (throwFrom != null && !predicted && System.nanoTime() - throwGuessTime > THROW_SETTLE_NANOS) settleThrow()
-        val noGuessNanos = NO_GUESS_NANOS
-        if (spadeUseTime != 0L && System.nanoTime() - spadeUseTime > noGuessNanos) {
+        if (spadeUseTime != 0L && System.nanoTime() - spadeUseTime > NO_GUESS_NANOS) {
             undoThrow()
             clearThrow()
             spadeUseTime = 0L
@@ -314,10 +379,11 @@ object SpadeGuessOptimizer {
         update(SboVec(player.x, player.y, player.z))
 
         val spot = shown ?: return
-        if (spot == titled) return
         val dx = spotX[spot] + 0.5 - player.x
         val dz = spotZ[spot] + 0.5 - player.z
-        if (dx * dx + dz * dz <= USE_SPADE_DISTANCE * USE_SPADE_DISTANCE) {
+        if (dx * dx + dz * dz > USE_SPADE_DISTANCE * USE_SPADE_DISTANCE) {
+            clearSpotTitle()
+        } else if (spot != titled && BurrowDetector.pendingUseSpadeTitle == null) {
             titled = spot
             BurrowDetector.requestSpade("spot")
         }
@@ -350,16 +416,27 @@ object SpadeGuessOptimizer {
             // Too close to the known burrow to search anything, like a place it was just found next to
             val from = throwFrom
             val tooClose = from != null && from.distanceTo(guess) - THROW_DISTANCE_MARGIN < HOLD_SEARCH_RADIUS
-            if (!wasKnown(guess)) startupRepeats = 0 else if (!tooClose) startupRepeats++
-            if (startupRepeats >= STARTUP_REPEATS) startup = false
+            recordThrow(wasKnown(guess), tooClose)
         }
         clearThrow()
+    }
+
+    internal fun recordThrow(known: Boolean, tooClose: Boolean) {
+        if (!known) startupRepeats = 0 else if (!tooClose) startupRepeats++
+        if (startupRepeats >= STARTUP_REPEATS) stoppedAt = System.nanoTime()
+    }
+
+    internal fun checkTargetCount(count: Int) {
+        if (startup && count >= STARTUP_CHAINS) stoppedAt = System.nanoTime()
     }
 
     /** The spade guess moved before it settled: what it searched is unsearched again. */
     private fun undoThrow() {
         if (!unsettledThrow) return
-        for (spot in throwSearched) searched[spot] = false
+        for (spot in throwSearched) {
+            searched[spot] = false
+            dirty[chunkOf[spot]] = true
+        }
         if (throwSearched.isNotEmpty()) searchVersion++
         throwSearched.clear()
         // Holding the spade skips spots that are searched already, so it searches here again
@@ -371,6 +448,8 @@ object SpadeGuessOptimizer {
     private fun clearThrow() {
         throwFrom = null
         throwGuess = null
+        throwGuessTime = 0L
+        knownBeforeThrow = emptyList()
         throwSearched.clear()
         unsettledThrow = false
         predicted = false
@@ -407,6 +486,7 @@ object SpadeGuessOptimizer {
                     val dz = spotZ[spot] + 0.5 - center.z
                     if (dx * dx + dy * dy + dz * dz <= radiusSq) {
                         searched[spot] = true
+                        dirty[chunkOf[spot]] = true
                         into?.add(spot)
                         changed = true
                     }
@@ -443,11 +523,14 @@ object SpadeGuessOptimizer {
      */
     private fun update(playerPos: SboVec) {
         val usingSpade = spadeUseTime != 0L && !predicted
-        if (!usingSpade) hiddenForUse = false
+        if (!usingSpade && hiddenForUse) {
+            hiddenForUse = false
+            WaypointManager.markWaypointsChanged()
+        }
         val burrows = knownBurrows()
         val burrowsChanged = burrows != lastKnownBurrows
         lastKnownBurrows = burrows
-        if (startup && (!Burrows.lookForMaxChains || burrows.size >= STARTUP_CHAINS)) startup = false
+        checkTargetCount(burrows.size)
         if (!isActive()) return
         if (!pointsAtNearest) {
             spadeUsed = false
@@ -511,26 +594,34 @@ object SpadeGuessOptimizer {
     private fun countUnsearched() {
         if (unsearchedVersion == searchVersion) return
         unsearchedVersion = searchVersion
-        unsearchedByChunk = HashMap()
-        middleByChunk = HashMap()
+        activeCount = 0
         unsearchedTotal = 0
-        for ((chunk, spots) in spotsByChunk) {
-            var unsearched = 0
-            var x = 0.0
-            var y = 0.0
-            var z = 0.0
-            for (spot in spots) {
-                if (searched[spot]) continue
-                unsearched++
-                x += spotX[spot]
-                y += spotY[spot]
-                z += spotZ[spot]
-            }
-            if (unsearched == 0) continue
-            unsearchedByChunk[chunk] = unsearched
-            middleByChunk[chunk] = SboVec(x / unsearched, y / unsearched, z / unsearched)
-            unsearchedTotal += unsearched
+        for (chunk in chunks.indices) {
+            if (dirty[chunk]) recount(chunk)
+            if (counts[chunk] == 0) continue
+            activeChunks[activeCount++] = chunk
+            unsearchedTotal += counts[chunk]
         }
+    }
+
+    private fun recount(chunk: Int) {
+        var count = 0
+        var x = 0.0
+        var y = 0.0
+        var z = 0.0
+        for (spot in chunks[chunk]) {
+            if (searched[spot]) continue
+            count++
+            x += spotX[spot]
+            y += spotY[spot]
+            z += spotZ[spot]
+        }
+        dirty[chunk] = false
+        counts[chunk] = count
+        if (count == 0) return
+        middleX[chunk] = x / count
+        middleY[chunk] = y / count
+        middleZ[chunk] = z / count
     }
 
     /** The least unsearched spots a place has to have within its reach, see [MIN_COVERED_SHARE]. */
@@ -556,8 +647,13 @@ object SpadeGuessOptimizer {
      */
     private fun coveredBy(spot: Int, reach: Double): Int {
         var covered = 0
-        for ((chunk, middle) in middleByChunk) {
-            if (distanceSq(spot, middle) <= reach * reach) covered += unsearchedByChunk.getValue(chunk)
+        val reachSq = reach * reach
+        for (i in 0..<activeCount) {
+            val chunk = activeChunks[i]
+            val dx = spotX[spot] - middleX[chunk]
+            val dy = spotY[spot] - middleY[chunk]
+            val dz = spotZ[spot] - middleZ[chunk]
+            if (dx * dx + dy * dy + dz * dz <= reachSq) covered += counts[chunk]
         }
         return covered
     }
@@ -582,17 +678,6 @@ object SpadeGuessOptimizer {
     private fun pickSpot(burrows: List<SboVec>, center: SboVec): Int? {
         countUnsearched()
         val minCovered = minCovered()
-
-        val standable = mutableListOf<Int>()
-        for (spots in spotsByChunk.values) {
-            if (spots.isNotEmpty()) {
-                val middleX = (spotX[spots[0]] shr 4) * 16 + 8
-                val middleZ = (spotZ[spots[0]] shr 4) * 16 + 8
-                standable.add(spots.minBy { (spotX[it] - middleX) * (spotX[it] - middleX) + (spotZ[it] - middleZ) * (spotZ[it] - middleZ) })
-            }
-        }
-        // Some spots are only there on the Alpha Network
-        standable.removeAll { !ArrowGuessBurrow.isInHubBounds(SboVec(spotX[it].toDouble(), spotY[it].toDouble(), spotZ[it].toDouble())) }
 
         var best: Int? = null
         var bestScore = 0.0
@@ -630,6 +715,7 @@ object SpadeGuessOptimizer {
      * @param spot The spot to show, or null to only remove it.
      */
     private fun show(spot: Int?) {
+        if (shown != spot) clearSpotTitle()
         shown = spot
         waypoints.forEach { WaypointManager.removeWaypoint(it) }
         waypoints.clear()
@@ -681,9 +767,39 @@ object SpadeGuessOptimizer {
         }
         searched = BooleanArray(spotX.size)
 
-        val chunks = HashMap<Long, MutableList<Int>>()
+        val grouped = HashMap<Long, IntArrayList>()
         val bounds = ArrowGuessBurrow.HUB_BOUNDS
-        for (spot in spotX.indices) if (spotY[spot] > bounds.minY && spotY[spot] <= bounds.maxY) chunks.getOrPut(ChunkPos.pack(spotX[spot] shr 4, spotZ[spot] shr 4)) { mutableListOf() }.add(spot)
-        for ((chunk, spots) in chunks) spotsByChunk[chunk] = spots.toIntArray()
+        for (spot in spotX.indices) {
+            if (spotY[spot] <= bounds.minY || spotY[spot] > bounds.maxY) continue
+            val key = ChunkPos.pack(spotX[spot] shr 4, spotZ[spot] shr 4)
+            grouped.getOrPut(key) { IntArrayList() }.add(spot)
+        }
+        for ((chunk, spots) in grouped) spotsByChunk[chunk] = spots.toIntArray()
+        indexChunks()
+    }
+
+    private fun indexChunks() {
+        chunks = spotsByChunk.values.toTypedArray()
+        chunkOf = IntArray(spotX.size)
+        dirty = BooleanArray(chunks.size) { true }
+        counts = IntArray(chunks.size)
+        middleX = DoubleArray(chunks.size)
+        middleY = DoubleArray(chunks.size)
+        middleZ = DoubleArray(chunks.size)
+        activeChunks = IntArray(chunks.size)
+        val candidates = IntArray(chunks.size)
+        var size = 0
+        for ((chunk, spots) in chunks.withIndex()) {
+            val x = (spotX[spots[0]] shr 4) * 16 + 8
+            val z = (spotZ[spots[0]] shr 4) * 16 + 8
+            for (spot in spots) chunkOf[spot] = chunk
+            val nearest = spots.minBy { (spotX[it] - x) * (spotX[it] - x) + (spotZ[it] - z) * (spotZ[it] - z) }
+            // Some spots are only there on the Alpha Network.
+            if (ArrowGuessBurrow.isInHubBounds(SboVec(spotX[nearest].toDouble(), spotY[nearest].toDouble(), spotZ[nearest].toDouble()))) {
+                candidates[size++] = nearest
+            }
+        }
+        standable = candidates.copyOf(size)
+        unsearchedVersion = -1
     }
 }

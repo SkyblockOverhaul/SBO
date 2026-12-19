@@ -2,20 +2,31 @@ name: build
 on: [pull_request, push]
 
 jobs:
+  targets:
+    permissions: {}
+    runs-on: ubuntu-26.04
+    outputs:
+      versions: ${{ steps.matrix.outputs.versions }}
+    steps:
+      - id: matrix
+        run: echo 'versions=["26.2-fabric","26.3-fabric"]' >> "$GITHUB_OUTPUT"
+
   # One job per MC version, each on its own runner, so the jars are ready sooner
   build:
+    needs: targets
     strategy:
       fail-fast: false
       matrix:
-        version: ['26.2-fabric', '26.3-fabric']
+        version: ${{ fromJSON(needs.targets.outputs.versions) }}
     permissions:
       contents: read
-      security-events: write
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
       - name: checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: setup jdk
         uses: actions/setup-java@v6
         with:
@@ -30,13 +41,24 @@ jobs:
           build-scan-terms-of-use-url: 'https://gradle.com/terms-of-service'
           build-scan-terms-of-use-agree: 'yes'
       - name: build
+        shell: bash
         run: |
-          # A version tag (0.7.2-beta.1, 0.7.2, with or without a v) builds as that version, so the jars and the mod itself carry it
+          # Explicit bash enables pipefail so compiler and test failures still fail the job.
+          args=()
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
-            ./gradlew ":${{ matrix.version }}:build" --scan -PenableErrorprone=true -PenableTests=true "-Pmod.version=${GITHUB_REF_NAME#v}"
-          else
-            ./gradlew ":${{ matrix.version }}:build" --scan -PenableErrorprone=true -PenableTests=true
+            args+=("-Pmod.version=${GITHUB_REF_NAME#v}")
           fi
+          ./gradlew ":${{ matrix.version }}:build" --scan -PenableErrorprone=true -PenableTests=true "${args[@]}" 2>&1 |
+            python3 -u .github/scripts/collect-error-prone.py \
+              "versions/${{ matrix.version }}/build/reports/error-prone" "$RUNNER_TEMP/${{ matrix.version }}.sarif"
+      - name: capture Error Prone diagnostics
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: error-prone-${{ matrix.version }}
+          path: ${{ runner.temp }}/${{ matrix.version }}.sarif
+          retention-days: 30
+          if-no-files-found: error
       # Only the one jar is in build/versions, so it is uploaded as-is instead of zipped.
       # The artifact is named after the jar (SBO-<version>+<mc>-fabric.jar).
       - name: capture build artifacts
@@ -45,6 +67,33 @@ jobs:
           path: build/versions/*.jar
           archive: false
           if-no-files-found: error
+
+  error-prone:
+    needs: [targets, build]
+    if: ${{ !cancelled() }}
+    permissions:
+      contents: read
+      security-events: write
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: error-prone-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/reports
+      - name: merge Error Prone SARIF reports
+        env:
+          EXPECTED_VERSIONS: ${{ needs.targets.outputs.versions }}
+        run: python3 .github/scripts/merge-sarif.py "$RUNNER_TEMP/reports" "$EXPECTED_VERSIONS"
+      - name: upload Error Prone SARIF
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: sarif-output/error-prone.sarif
+          category: error-prone
 
   # Detekt is slow (Kotlin analysis API), so it runs on its own and nothing waits for it.
   # Findings are reported but don't fail the build.
@@ -57,6 +106,8 @@ jobs:
     steps:
       - name: checkout repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: setup jdk
         uses: actions/setup-java@v6
         with:
@@ -73,9 +124,10 @@ jobs:
         run: ./gradlew detektMain detektTest --scan -PenableDetekt=true
       - name: merge Detekt SARIF reports
         if: always()
-        run: python3 .github/scripts/merge-detekt-sarif.py
+        run: python3 .github/scripts/merge-sarif.py
+      # GitHub accepts PR-scoped uploads with the read-only token on fork pull_request runs.
       - name: upload Detekt SARIF
-        if: always() && hashFiles('sarif-output/detekt.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+        if: always() && hashFiles('sarif-output/detekt.sarif') != ''
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: sarif-output/detekt.sarif

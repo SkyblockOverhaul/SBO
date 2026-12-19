@@ -24,6 +24,11 @@ private val SHORT_NAMES = mapOf(RareMob.INQ to "Inq", RareMob.MANTICORE to "Mant
 /** [rgb] as the glow of an entity element, null while the highlight is off. */
 private fun glowOf(on: Boolean, rgb: Int): Int? = if (on) OPAQUE or (rgb and 0xFFFFFF) else null
 
+private fun NodeBuilder.highlightBox(className: String, color: Int) {
+    val width = 2.5f / mc.window.guiScale.toFloat()
+    div(className = className, style = "border: ${width}px solid ${cssColor(color)}")
+}
+
 private fun NodeBuilder.note(text: String) {
     div(className = "sp-note") { +text }
 }
@@ -33,6 +38,7 @@ internal val RareMobGlowPreview: ComponentType<Unit> = component("RareMobGlowPre
     val models = useMemo { RareMob.entries.associateWith(::rareMobModel) }
     var picked by useState(RareMob.INQ)
     val model = models[picked]
+    val simple = useLive { RareMobs.simpleMobHighlight }
     val glow = useLive { glowOf(RareMobs.HighlightRareMobs, picked.glowColor) }
     div(className = "sp-tabs") {
         RareMob.entries.forEach { mob ->
@@ -41,7 +47,10 @@ internal val RareMobGlowPreview: ComponentType<Unit> = component("RareMobGlowPre
     }
     stage("sp-glow") {
         if (model == null) return@stage note(NO_WORLD)
-        div(className = "sp-scene") { entity(model, className = "sp-glow-model", followMouse = true, glow = glow) }
+        div(className = "sp-scene") {
+            entity(model, className = "sp-glow-model", followMouse = true, glow = if (simple) null else glow)
+            if (simple && glow != null) highlightBox("sp-glow-box", glow)
+        }
     }
 }
 
@@ -54,10 +63,14 @@ private fun lynxModel(): Cat? = mc.level?.let { level -> EntityTypes.CAT.create(
 /** Highlight Siamese Lynx: a cat with the glow color of the Lynx you can hit. */
 internal val LynxGlowPreview: ComponentType<Unit> = component("LynxGlowPreview") {
     val model = useMemo { lynxModel() }
+    val simple = useLive { RareMobs.simpleMobHighlight }
     val glow = useLive { glowOf(RareMobs.highlightLynx, RareMobs.lynxGlowColor) }
     stage("sp-glow") {
         if (model == null) return@stage note(NO_WORLD)
-        div(className = "sp-scene") { entity(model, className = "sp-lynx-model", followMouse = true, glow = glow) }
+        div(className = "sp-scene") {
+            entity(model, className = "sp-lynx-model", followMouse = true, glow = if (simple) null else glow)
+            if (simple && glow != null) highlightBox("sp-lynx-box", glow)
+        }
     }
 }
 

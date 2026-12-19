@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.parallel.ResourceLock
 import java.util.concurrent.TimeUnit
 
 class DianaTrackingTest {
@@ -67,7 +68,7 @@ class DianaTrackingTest {
                 champsSinceRelic = 5, kingSinceWool = 3,
             )
             val before = stats.copy()
-            RareMobs.countMob(stats, pet)
+            if (pet == null) RareMobs.countMob(stats) else RareMobs.countMob(stats, pet)
             assertEquals(
                 before.copy(
                     mobsSinceInq = 2, mobsSinceSphinx = 2, mobsSinceManti = 2, mobsSinceKing = 2,
@@ -179,6 +180,7 @@ class DianaTrackingTest {
     }
 
     @Test
+    @ResourceLock("Diana waypoint chains")
     fun startCannotTakeAChainEndFromANearbyTreasure() {
         val start = Waypoint("Start", 5.0, 75.0, 0.0, "burrow")
         val treasure = Waypoint("Treasure", 8.0, 75.0, 0.0, "burrow")

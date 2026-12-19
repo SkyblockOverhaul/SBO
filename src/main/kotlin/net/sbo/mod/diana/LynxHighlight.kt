@@ -45,6 +45,8 @@ object LynxHighlight {
         }
     }
 
+    internal val hittableCats: Set<Cat> get() = hittable.keys
+
     fun isHittable(entity: Entity): Boolean =
         hittable.isNotEmpty() && entity is Cat && RareMobs.highlightLynx && entity.isAlive && entity in hittable
 

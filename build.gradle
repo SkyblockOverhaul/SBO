@@ -201,6 +201,23 @@ if (enableErrorprone) {
     tasks.withType(JavaCompile).configureEach {
         def errorprone = ErrorProneOptionsKt.getErrorprone(options)
         errorprone.enabled.set(true)
+        if (providers.environmentVariable("GITHUB_ACTIONS").isPresent()) {
+            // Restore diagnostics alongside the classes on a build cache hit.
+            def diagnostics = layout.buildDirectory.file("reports/error-prone/${name}.txt")
+            outputs.file(diagnostics).withPropertyName("errorProneDiagnostics")
+            def rootPrefix = repositoryDirectory.asFile.path + File.separator
+            doFirst { task ->
+                def report = diagnostics.get().asFile
+                report.text = ""
+                task.logging.addStandardErrorListener({ text ->
+                    text.toString().eachLine { line ->
+                        if (line.startsWith(rootPrefix) && line.contains(".java:")) {
+                            report.append(line.substring(rootPrefix.length()) + "\n", "UTF-8")
+                        }
+                    }
+                } as org.gradle.api.logging.StandardOutputListener)
+            }
+        }
 
         // Mixins usually result in unused methods (injections) and variables (forced parameter list).
         errorprone.disable("UnusedMethod", "UnusedVariable")
@@ -219,6 +236,12 @@ if (providers.gradleProperty("disableTests").map { "true".equalsIgnoreCase(it) }
 }
 
 repositories {
+    // Keep Loom's local, Fabric and Mojang repositories ahead of both Central endpoints.
+    def central = getByName(ArtifactRepositoryContainer.DEFAULT_MAVEN_CENTRAL_REPO_NAME)
+    remove(central)
+    maven { url = uri(providers.gradleProperty("mavenCentralMirror").get()) }
+    add(central)
+
     exclusiveContent {
         forRepository {
             maven { url = uri("https://pkgs.dev.azure.com/djtheredstoner/DevAuth/_packaging/public/maven/v1") }
@@ -239,11 +262,12 @@ repositories {
         }
     }
 
+    def sboRepositories = []
+    if (gradle.ext.has("weaveUiMavenLocalVersion")) sboRepositories.add(mavenLocal())
+    sboRepositories.add(maven { url = uri("https://skyblockoverhaul.github.io/maven") })
+
     exclusiveContent {
-        forRepository {
-            if (gradle.ext.has("weaveUiMavenLocalVersion")) mavenLocal()
-            maven { url = uri("https://skyblockoverhaul.github.io/maven") }
-        }
+        forRepositories(*sboRepositories)
 
         filter {
             includeGroup("net.sbo")
@@ -414,12 +438,16 @@ tasks.named("processResources", ProcessResources) {
             fabric_loader_constraint: project.property("fabricloader.constraint"),
             fabric_api_version: versionedProperty("fabricapi.version"),
             fabric_api_constraint: versionedProperty("fabricapi.version.constraint", "fabricapi.version"),
+            fabric_language_kotlin_version: project.property("fabriclanguagekotlin.version"),
             fabric_language_kotlin_constraint: project.property("fabriclanguagekotlin.constraint"),
             java_version_major: Integer.parseInt(versionedProperty("java.version")),
             hm_api_version: versionedProperty("hmapi.version"),
             render_chest_version: versionedProperty("renderchest.version"),
             weaveui_version: project.property("weaveui.version"),
-            modmenu_version: versionedProperty("modmenu.version")
+            modmenu_version: versionedProperty("modmenu.version"),
+            noammaddons_version: project.property("noammaddons.version"),
+            sodium_extra_version: project.property("sodiumextra.version"),
+            skysoft_version: project.property("skysoft.version")
     ])
 
     def expandProperties = [mc_version: mcVersion] + inputs.properties
@@ -479,3 +507,11 @@ dependencies {
         add("errorprone", "com.google.errorprone:error_prone_core:${project.property('errorprone.version')}")
     }
 }
+
+java {
+    consistentResolution {
+        useCompileClasspathVersions()
+    }
+}
+
+mixinTestRuntime.shouldResolveConsistentlyWith(configurations.getByName("testRuntimeClasspath"))

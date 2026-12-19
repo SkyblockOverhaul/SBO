@@ -36,8 +36,10 @@ import java.util.WeakHashMap
 internal object CustomizerChat {
     /** The sender stands before the first ": " of a chat line: "[296] [MVP+] Name: hi", "Party > Name: hi", "From Name: hi". */
     private const val MAX_SENDER_LENGTH = 80
-    // The name right before the colon, so a sentence such as "[SBO] Name doesn't meet the requirements: ..." has no sender.
-    private val SENDER = Regex("(?<![A-Za-z0-9_])([A-Za-z0-9_]{1,16})\\s*$")
+    // Only Guild chat can put a bracketed rank between the sender and the colon.
+    private const val SENDER_NAME = """(?<![A-Za-z0-9_])([A-Za-z0-9_]{1,16})"""
+    private val SENDER = Regex("""$SENDER_NAME\s*$""")
+    private val GUILD_SENDER = Regex("""$SENDER_NAME(?:\s+\[[^\[\]]+])?\s*$""")
     /** A whole word, so the end of a longer word never reads as a name. */
     private val MENTION = Regex("[A-Za-z0-9_]+")
 
@@ -137,7 +139,9 @@ internal object CustomizerChat {
             MENTION.findAll(plain, colon?.plus(2) ?: 0).filter { wanted(it.value) }.toList().asReversed()
                 .forEach { out = decorateChatName(out, it.value, from = it.range.first, nameOnly = true, animate = animate) }
         }
-        if (sender != null) out = decorateChatName(out, sender, animate = animate)
+        if (sender != null && shownInChat(sender.value)) {
+            out = decorateChatName(out, sender.value, from = sender.range.first, animate = animate)
+        }
         return out
     }
 
@@ -151,8 +155,10 @@ internal object CustomizerChat {
         return ChatFormatting.stripFormatting(out.toString())
     }
 
-    private fun senderOf(beforeColon: String): String? =
-        SENDER.find(beforeColon)?.groupValues?.get(1)?.takeIf(::shownInChat)
+    internal fun senderOf(beforeColon: String): MatchGroup? {
+        val pattern = if (beforeColon.startsWith("Guild > ")) GUILD_SENDER else SENDER
+        return pattern.find(beforeColon)?.groups?.get(1)
+    }
 
     /** Which names inside a message get their look, null while names in messages are off. */
     private fun wantedNames(): ((String) -> Boolean)? = when (DataManager.sboData.customizerNamesInChat) {

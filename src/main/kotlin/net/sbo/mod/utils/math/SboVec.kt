@@ -7,7 +7,6 @@ import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBO
 import kotlin.math.absoluteValue
 import kotlin.math.floor
-import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
@@ -75,7 +74,7 @@ data class SboVec(@JvmField val x: Double, @JvmField val y: Double, @JvmField va
         this.x * other.y - this.y * other.x,
     )
 
-    fun distance(other: SboVec): Double = distanceSq(other).pow(0.5)
+    fun distance(other: SboVec): Double = sqrt(distanceSq(other))
 
     fun distanceSq(other: SboVec): Double {
         val dx = other.x - x
@@ -113,12 +112,7 @@ data class SboVec(@JvmField val x: Double, @JvmField val y: Double, @JvmField va
         if (this === other) return true
         if (other !is SboVec) return false
 
-        if (x != other.x) return false
-        if (y != other.y) return false
-
-        // Don't compare cachedHashCode - equals() should return true even if hashCode was not called to compute the cached hash in one of the objects. The x, y and z must still be equal for it to return true.
-
-        return z == other.z
+        return compareTo(other) == 0
     }
 
     override fun compareTo(other: SboVec): Int {
@@ -130,7 +124,7 @@ data class SboVec(@JvmField val x: Double, @JvmField val y: Double, @JvmField va
     }
 
     companion object {
-        val ZERO: SboVec = BlockPos.ZERO.toSboVec()
+        val ZERO = SboVec(0.0, 0.0, 0.0)
 
         fun fromArray(arr: List<Double>): SboVec {
             require(arr.size >= 3) { "Array must contain at least 3 elements for x, y, z." }

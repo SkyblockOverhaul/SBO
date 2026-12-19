@@ -39,6 +39,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import net.sbo.mod.guis.look.closeButton
 
 object CloudSyncGui {
@@ -46,7 +47,7 @@ object CloudSyncGui {
     private const val KOFI_URL = "https://ko-fi.com/skyblock_overhaul"
 
     private val STYLES = listOf("sbo:ui/cloud/cloud.css", SboLook.STYLE)
-    private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
+    private val DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT).withZone(ZoneId.systemDefault())
 
     /** Opens the window. Must run on the client thread. */
     fun open() {

@@ -5,17 +5,28 @@ import net.sbo.mod.SBO
 import net.sbo.mod.partyfinder.OwnStats
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.utils.data.LocalStore
+import net.sbo.mod.utils.data.SkyBlockProfile
 
 /**
  * A value that is saved per account and SkyBlock profile in a file in .sbo, like a menu read of the guide. So it is
- * still there after a restart. The profile is the one Hypixel names in chat on every join. Before that the last
+ * still there after a restart. Until SkyBlockProfile confirms the current profile, the last
  * loaded value is kept and nothing is written to the file.
  *
  * @param fileName the file in .sbo
  * @param what what the value is for the log like "the Attribute Menu"
  */
-internal class ProfileSaved<T>(fileName: String, private val serializer: KSerializer<T>, private val what: String) {
-    private val store = LocalStore(fileName)
+internal class ProfileSaved<T>(
+    fileName: String,
+    private val serializer: KSerializer<T>,
+    private val what: String,
+    private val store: LocalStore = LocalStore(fileName),
+    private val writes: ProfileWrites = ProfileWrites.shared,
+    private val key: () -> String? = { SkyBlockProfile.id?.let { "${OwnStats.uuid()}:$it" } },
+) {
+    init {
+        store.validatePayload = { PartyFinderApi.json.decodeFromString(serializer, it) }
+    }
+
     private var loadedKey: String? = null
 
     @Volatile
@@ -27,11 +38,10 @@ internal class ProfileSaved<T>(fileName: String, private val serializer: KSerial
         val key = key() ?: return value
         if (key == loadedKey) return value
         loadedKey = key
-        value = store[key]?.let { text ->
-            runCatching { PartyFinderApi.json.decodeFromString(serializer, text) }
-                .onFailure { SBO.logger.warn("[SBO] Could not read the saved $what", it) }
-                .getOrNull()
-        }
+        value = runCatching {
+            writes.read(store, key)?.let { PartyFinderApi.json.decodeFromString(serializer, it) }
+        }.onFailure { SBO.logger.warn("[SBO] Could not read the saved $what", it) }
+            .getOrNull()
         return value
     }
 
@@ -39,12 +49,10 @@ internal class ProfileSaved<T>(fileName: String, private val serializer: KSerial
     @Synchronized
     fun set(next: T, toFile: T = next) {
         value = next
-        val key = key() ?: return
-        loadedKey = key
-        runCatching { store[key] = PartyFinderApi.json.encodeToString(serializer, toFile) }
+        // An unconfirmed update must not be mistaken for the last confirmed profile on return.
+        loadedKey = key()
+        val key = loadedKey ?: return
+        runCatching { writes.save(store, key, PartyFinderApi.json.encodeToString(serializer, toFile)) }
             .onFailure { SBO.logger.warn("[SBO] Could not save $what", it) }
     }
-
-    /** The account and profile the value belongs to. Null before Hypixel named the profile. */
-    private fun key(): String? = OwnStats.profileId()?.let { "${OwnStats.uuid()}:${it.replace("-", "").lowercase()}" }
 }
