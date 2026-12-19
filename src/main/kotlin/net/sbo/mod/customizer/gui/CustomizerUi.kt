@@ -2,7 +2,6 @@ package net.sbo.mod.customizer.gui
 
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
-import net.minecraft.network.chat.FormattedText
 import net.minecraft.network.chat.Style
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.div
@@ -15,8 +14,8 @@ import net.sbo.mod.customizer.CustomizerEffect
 import net.sbo.mod.customizer.CustomizerMotion
 import net.sbo.mod.customizer.CustomizerPart
 import net.sbo.mod.customizer.PartColor
+import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
 import java.util.Locale
-import java.util.Optional
 
 /** § codes as real styles, the gui draws literal text as it is. */
 internal fun legacyText(text: String): Component {
@@ -127,7 +126,7 @@ internal fun textSize(size: Float): String? = if (size == 1f) null else "font-si
 internal fun NodeBuilder.game(line: Component) {
     div(className = "cz-game") {
         var index = 0
-        line.visit(FormattedText.StyledContentConsumer<Unit> { style, s ->
+        line.forEachStyledPart { style, s ->
             for (char in s) {
                 if (char.toString() == SboCustomizer.LOGO) img(LOGO, className = "cz-inline-logo", key = "c${index++}")
                 else if (char == ' ') text(Component.literal(" ").withStyle(style), key = "c${index++}")
@@ -138,8 +137,7 @@ internal fun NodeBuilder.game(line: Component) {
                     }
                 }
             }
-            Optional.empty()
-        }, Style.EMPTY)
+        }
     }
 }
 

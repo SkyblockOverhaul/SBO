@@ -24,6 +24,19 @@ object ChatUtils {
         if (this@getFormatCodes.isObfuscated) append("§k")
     }
 
+    /** Keep Minecraft's traversal limit on 26.4, including for text supplied by the server. */
+    internal inline fun FormattedText.forEachStyledPart(crossinline action: (Style, String) -> Unit) {
+        val visitor = FormattedText.StyledContentConsumer<net.minecraft.util.Unit> { style, text ->
+            action(style, text)
+            Optional.empty()
+        }
+        //#if MC >= 26.4
+        //$$ visitWithoutResult(visitor, Style.EMPTY)
+        //#else
+        visit(visitor, Style.EMPTY)
+        //#endif
+    }
+
     fun Component.formattedString(): String {
         val builder = StringBuilder()
         var cachedStyle: Style? = null
@@ -31,19 +44,15 @@ object ChatUtils {
 
         // The codes are only built again when the style changes, but written for every part. Chat regexes rely on the
         // repeated codes Hypixel sends, like the magic find in "§b(+§b566 ✯ Magic Find)".
-        this.visit(
-            { style, content ->
-                if (style != cachedStyle) {
-                    cachedStyle = style
-                    cachedCodes = style.getFormatCodes()
-                }
+        forEachStyledPart { style, content ->
+            if (style != cachedStyle) {
+                cachedStyle = style
+                cachedCodes = style.getFormatCodes()
+            }
 
-                builder.append(cachedCodes)
-                builder.append(content)
-                Optional.empty<Any>()
-            },
-            Style.EMPTY
-        )
+            builder.append(cachedCodes)
+            builder.append(content)
+        }
 
         return builder.toString()
     }
