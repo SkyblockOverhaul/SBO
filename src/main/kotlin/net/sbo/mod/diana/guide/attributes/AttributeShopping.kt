@@ -188,7 +188,8 @@ internal object AttributeShopping {
 
     @SboEvent
     fun onClick(event: GuiMouseClickBefore) {
-        if (!shopping || event.button != InputConstants.MOUSE_BUTTON_LEFT || event.screen !== shownFor) return
+        // GuiMouseClickBefore uses SBO button IDs (left is 0 even on SDL).
+        if (!shopping || event.button != 0 || event.screen !== shownFor) return
         val hud = hud ?: return
         val (x, y) = drawnAt ?: return
         val id = idAt(hud, event.mouseX - x, event.mouseY - y) ?: return
@@ -301,8 +302,13 @@ internal object AttributeShopping {
 
     /** The first line of the sign is cleared and the amount typed in like the player would. */
     private fun type(sign: AbstractSignEditScreen, amount: Int) {
+        //#if MC >= 26.4
+        //$$ // Each line is now an edit box. A click on the panel can leave any line focused.
+        //$$ sign.signLines[0].value = amount.toString()
+        //#else
         repeat(CLEAR_PRESSES) { sign.keyPressed(KeyEvent(InputConstants.KEY_BACKSPACE, 0, 0)) }
         amount.toString().forEach { sign.charTyped(CharacterEvent(it.code)) }
+        //#endif
     }
 
     /** The height of the menu with the player inventory. A sign has none, it gets the height of a big chest. */
