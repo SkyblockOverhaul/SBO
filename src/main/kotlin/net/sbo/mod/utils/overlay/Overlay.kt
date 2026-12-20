@@ -9,12 +9,19 @@ import net.sbo.mod.utils.collection.fastForEach
 import net.sbo.mod.utils.game.World
 import java.awt.Color
 import java.util.function.BooleanSupplier
+import kotlin.math.round
 
 fun isCraftingScreenOpen(): Boolean = CRAFTING_PLAYER_INVENTORY_FILTER(mc.gui.screen())
 
 val CHAT_SCREEN_FILTER = fun(screen: Screen?): Boolean = screen is ChatScreen
 
 val CRAFTING_PLAYER_INVENTORY_FILTER = fun(screen: Screen?): Boolean = screen is InventoryScreen
+
+/** The GUI [position] moved to the nearest real pixel of the screen. */
+internal fun snapToPixel(position: Float, guiScale: Int): Float {
+    val pixels = guiScale.coerceAtLeast(1)
+    return round(position * pixels) / pixels
+}
 
 /**
  * Represents an overlay that can display text lines on the screen.
@@ -191,11 +198,12 @@ class Overlay(
             null
         }
         try {
-            // Keep fractional screen positions in the pose and whole glyph positions local to the overlay.
+            // Minecraft's font is sampled without smoothing: off the screen's pixels its strokes get uneven or vanish.
+            val guiScale = mc.window.guiScale
             val pose = drawContext.pose()
             pose.pushMatrix()
             try {
-                pose.translate(renderX, renderY)
+                pose.translate(snapToPixel(renderX, guiScale), snapToPixel(renderY, guiScale))
                 pose.scale(scale, scale)
                 if (inEditingScreen() && isOverOverlay(mouseX, mouseY, totalWidth, totalHeight)) {
                     drawContext.fill(0, 0, totalWidth, totalHeight, Color(0, 0, 0, 100).rgb)
