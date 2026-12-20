@@ -20,7 +20,7 @@ import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.overlay.CHAT_SCREEN_FILTER
-import net.sbo.mod.utils.overlay.OverlayEditScreen
+import net.sbo.mod.utils.overlay.TapestryBridge
 import net.sbo.mod.utils.overlay.OverlayExamples
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import java.util.EnumMap
@@ -193,7 +193,7 @@ object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trac
 
     override fun view(): View {
         // An example in /sboguis while no rare mob is around, so it can be placed
-        val mobs = shownMobs ?: return if (mc.gui.screen() is OverlayEditScreen) EXAMPLE else View("", emptyList())
+        val mobs = shownMobs ?: return if (TapestryBridge.isEditorScreen(mc.gui.screen())) EXAMPLE else View("", emptyList())
         return View(mobs.joinToString(", ") { it.display }.ifEmpty { "Gone" }, members.map { (name, status) -> memberRow(name, status) })
     }
 

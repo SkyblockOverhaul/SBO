@@ -34,7 +34,7 @@ object OverlayManager {
         var unmetRequirements = 0
         if (!World.isInHub()) unmetRequirements = unmetRequirements or HUD_IN_HUB
         if (!DianaState.hasSpade) unmetRequirements = unmetRequirements or HUD_HAS_SPADE
-        val editing = mc.gui.screen() is OverlayEditScreen
+        val editing = TapestryBridge.isEditorScreen(mc.gui.screen())
         overlays.fastForEach { it.updateConditions(unmetRequirements, editing) }
     }
 
@@ -42,8 +42,8 @@ object OverlayManager {
         Register.onTick(4) { refreshConditions() }
 
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
-            if (screen is OverlayEditScreen || screen is InventoryScreen || screen is ChatScreen) refreshConditions()
-            if (screen is OverlayEditScreen) return@register
+            if (TapestryBridge.isEditorScreen(screen) || screen is InventoryScreen || screen is ChatScreen) refreshConditions()
+            if (TapestryBridge.isEditorScreen(screen)) return@register
             ScreenMouseEvents.allowMouseScroll(screen).register { _, mouseX, mouseY, _, amount ->
                 overlays.none { it.overlayScrolled(mouseX, mouseY, amount) }
             }

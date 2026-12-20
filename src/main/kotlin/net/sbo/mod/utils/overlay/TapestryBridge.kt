@@ -84,8 +84,10 @@ internal object TapestryBridge {
         adapter?.collect(screen)
     }
 
-    fun transformChat(bounds: HudBounds): HudBounds? =
-        adapter?.transformChat(bounds) ?: bounds
+    fun transformChat(bounds: HudBounds): HudBounds? {
+        val impl = adapter ?: return bounds
+        return impl.transformChat(bounds)
+    }
 
     fun isChatContext(screen: Screen): Boolean = adapter?.isChatContext(screen) == true
 

@@ -3,7 +3,7 @@ package net.sbo.mod.settings.categories
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
 import net.sbo.mod.guis.ScreenBack
-import net.sbo.mod.utils.overlay.OverlayEditScreen
+import net.sbo.mod.utils.overlay.TapestryBridge
 
 object Tools : Category("Tools") {
 
@@ -102,7 +102,7 @@ object Tools : Category("Tools") {
             description = "Move and resize HUD elements with /sbohud."
             onClick {
                 mc.schedule {
-                    ScreenBack.open { OverlayEditScreen().also { mc.gui.setScreen(it) } }
+                    ScreenBack.open { TapestryBridge.createEditor().also { mc.gui.setScreen(it) } }
                 }
             }
         }
