@@ -1,7 +1,6 @@
 package net.sbo.mod.qol
 
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.core.BlockPos
 import net.minecraft.util.Mth
 import net.sbo.mod.settings.categories.Tools.HubPortal
 import net.sbo.mod.utils.game.ItemLookup
@@ -13,7 +12,7 @@ import kotlin.math.sin
 object RiftAccessBlocker {
 
     private const val AOTV = "ASPECT_OF_THE_VOID"
-    internal const val LOOK_AHEAD = 2.0
+    private const val LOOK_AHEAD = 2.0
     private const val PLAYER_RADIUS = 0.3
 
     private const val MIN_X = 43.0
@@ -27,10 +26,6 @@ object RiftAccessBlocker {
         MAX_X - MIN_X + PLAYER_RADIUS * 2,
         MAX_Z - MIN_Z + PLAYER_RADIUS * 2
     )
-
-    internal fun portalBlocks() = (MIN_X.toInt() until MAX_X.toInt()).flatMap { x ->
-        (MIN_Z.toInt() until MAX_Z.toInt()).map { z -> BlockPos(x, 118, z) }
-    }
 
     private fun isInProtectedArea(x: Double, z: Double): Boolean {
         return x in 40.0..51.0 && z in 90.0..101.0 &&

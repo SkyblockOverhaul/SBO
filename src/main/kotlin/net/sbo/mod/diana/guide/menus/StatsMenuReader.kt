@@ -176,6 +176,6 @@ internal fun checkDivineGift(magicFind: Boolean, sources: Map<String, Double>, u
     if (magicFind && sources.any { (name, value) ->
             name.substringBefore(" · ").equals("Divine Gift", ignoreCase = true) && value == 5.0
         }) { // If we have 5 mf from divine gift
-        unlock(AchievementManager.DIVINE_GIFT_V) // Give the divine gift achievement
+        unlock(133) // Give the divine gift achievement
     }
 }

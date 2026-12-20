@@ -1,7 +1,6 @@
 package net.sbo.mod.qol
 
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.diana.DianaState
 import net.sbo.mod.settings.categories.Tools
@@ -13,14 +12,13 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 object PortalBlocker {
-    internal const val CLEARANCE = 1
+    private const val CLEARANCE = 1
     private const val SPIDER_MIN_Y = 74.0
     private const val SPIDER_MAX_Y_EXCLUSIVE = 81.0 // Include the entire block at Y 80.
     private const val MAX_BRAKING_DISTANCE = 1
     private const val EPSILON = 1e-10
 
-    // The launch pad and rear barriers share a floor at Y 74 in the debug overlay.
-    private class Row(val z: Int, val x: IntRange, val y: Int = 74) {
+    private class Row(val z: Int, val x: IntRange) {
         fun withinReach(pos: Vec3, reach: Int): Boolean =
             pos.x >= x.first - reach && pos.x <= x.last + 1 + reach &&
                 pos.z >= z - reach && pos.z <= z + 1 + reach
@@ -32,10 +30,8 @@ object PortalBlocker {
         Row(-188, -147..-144),
         Row(-187, -148..-144),
         Row(-186, -148..-145),
-        Row(183, -141..-141, y = 75),
+        Row(183, -141..-141),
     )
-
-    internal fun spiderBlocks() = spiderPad.flatMap { row -> row.x.map { BlockPos(it, row.y, row.z) } }
 
     fun enabled(portal: HubPortal): Boolean =
         World.isInHub() && DianaState.hasSpade && Tools.preventRiftEntry && portal in Tools.blockedPortals
@@ -133,7 +129,7 @@ object PortalBlocker {
 
             val near = if (alongX) row.z else row.x.first
             val far = (if (alongX) row.z else row.x.last) + 1
-            // Only brake early when aimed into the actual row. Grazing the orange perimeter
+            // Only brake early when aimed into the actual row. Grazing the perimeter
             // or travelling alongside the stepped grass keeps the normal one-block clearance.
             val direct = abs(delta) + EPSILON >= abs(crossDelta) &&
                 crossesFace(cross + crossDelta * (toFace / delta), crossDelta, near, far)

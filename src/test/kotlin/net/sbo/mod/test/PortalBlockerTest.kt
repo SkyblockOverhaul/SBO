@@ -5,48 +5,44 @@ import net.minecraft.world.phys.Vec3
 import net.sbo.mod.qol.PortalBlocker
 import net.sbo.mod.qol.PortalBlocker.Movement
 import net.sbo.mod.qol.PortalBlocker.clipSpiderMovement
-import net.sbo.mod.qol.PortalBlockerDebug
 import net.sbo.mod.qol.RiftAccessBlocker
 import net.sbo.mod.settings.categories.Tools.HubPortal
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.awt.geom.Rectangle2D
 import kotlin.math.cos
 import kotlin.math.sin
 
 class PortalBlockerTest {
+    private val spiderPad = buildSet {
+        for (x in -145..-144) add(BlockPos(x, 74, -190))
+        for (x in -146..-144) add(BlockPos(x, 74, -189))
+        for (x in -147..-144) add(BlockPos(x, 74, -188))
+        for (x in -148..-144) add(BlockPos(x, 74, -187))
+        for (x in -148..-145) add(BlockPos(x, 74, -186))
+        add(BlockPos(-141, 75, 183))
+    }
+
     private fun filterSpiderInput(block: BlockPos, yaw: Float, forward: Float, sideways: Float) =
         PortalBlocker.filterSpiderInput(Vec3.atBottomCenterOf(block), yaw, forward, sideways)
 
     @Test
-    fun `one debug block has eight orange neighbors and a red center`() {
-        val cells = PortalBlockerDebug.highlights(listOf(BlockPos.ZERO), 1)
-        assertEquals(9, cells.size)
-        for (x in -1..1) for (z in -1..1) {
-            val expected = if (x == 0 && z == 0) PortalBlockerDebug.red else PortalBlockerDebug.orange
-            assertEquals(expected, cells[BlockPos(x, 0, z)])
-        }
+    fun `the Rift blocks an approach within two blocks of the player radius`() {
+        assertTrue(RiftAccessBlocker.isDangerousMovement(44.5, 92.8, 0f, 1f, 0f))
+        assertFalse(RiftAccessBlocker.isDangerousMovement(44.5, 92.6, 0f, 1f, 0f))
+        assertFalse(RiftAccessBlocker.isDangerousMovement(44.5, 92.8, 0f, -1f, 0f))
     }
 
     @Test
-    fun `the real portal maps keep adjacent cores red and limit the orange band`() {
-        val spider = PortalBlockerDebug.highlights(PortalBlocker.spiderBlocks(), PortalBlocker.CLEARANCE)
-        assertEquals(19, spider.values.count { it == PortalBlockerDebug.red })
-        assertEquals(PortalBlockerDebug.red, spider[BlockPos(-147, 74, -188)])
-        val extra = BlockPos(-141, 75, 183)
-        assertEquals(PortalBlockerDebug.red, spider[extra])
-        assertEquals(PortalBlockerDebug.orange, spider[extra.south()])
-        assertNull(spider[extra.south(2)])
-        assertNull(spider[BlockPos(-143, 74, -184)])
-        assertEquals(PortalBlockerDebug.orange, spider[BlockPos(-145, 74, -191)])
-        assertNull(spider[BlockPos(-145, 74, -192)])
-        val rift = PortalBlockerDebug.highlights(RiftAccessBlocker.portalBlocks(), RiftAccessBlocker.LOOK_AHEAD.toInt())
-        assertEquals(9, rift.values.count { it == PortalBlockerDebug.red })
-        assertEquals(PortalBlockerDebug.orange, rift[BlockPos(44, 118, 93)])
-        assertNull(rift[BlockPos(44, 118, 92)])
+    fun `the Rift allows moving away or sideways when already touching its edge`() {
+        assertTrue(RiftAccessBlocker.isDangerousMovement(42.8, 96.5, 0f, 0f, 1f))
+        assertFalse(RiftAccessBlocker.isDangerousMovement(42.8, 96.5, 0f, 0f, -1f))
+        assertFalse(RiftAccessBlocker.isDangerousMovement(42.8, 96.5, 0f, 1f, 0f))
     }
 
     @Test
@@ -73,10 +69,13 @@ class PortalBlockerTest {
     }
 
     @Test
-    fun `every step from outside the orange band into it is filtered on both ground levels`() {
-        val cells = PortalBlockerDebug.highlights(PortalBlocker.spiderBlocks(), PortalBlocker.CLEARANCE)
-        for ((target, color) in cells) {
-            if (color != PortalBlockerDebug.orange) continue
+    fun `every step into the one block perimeter is filtered on both ground levels`() {
+        val cells = buildSet {
+            for (block in spiderPad) {
+                for (dx in -1..1) for (dz in -1..1) add(block.offset(dx, 0, dz))
+            }
+        }
+        for (target in cells - spiderPad) {
             for (dx in -1..1) for (dz in -1..1) {
                 val start = target.offset(-dx, 0, -dz)
                 if (start in cells) continue
@@ -85,7 +84,7 @@ class PortalBlockerTest {
                     val filtered = filterSpiderInput(ground, 0f, dz.toFloat(), dx.toFloat())
                     assertNotNull(filtered, "Unblocked step from $ground toward $target")
                     val safe = ground.offset(filtered!!.sideways.toInt(), 0, filtered.forward.toInt())
-                    assertNull(cells[BlockPos(safe.x, target.y, safe.z)], "Still entered the band from $ground")
+                    assertFalse(BlockPos(safe.x, target.y, safe.z) in cells, "Still entered the perimeter from $ground")
                     assertNull(filterSpiderInput(ground, 0f, -dz.toFloat(), -dx.toFloat()), "Blocked retreat from $ground")
                 }
             }
@@ -189,7 +188,7 @@ class PortalBlockerTest {
     }
 
     @Test
-    fun `shallow approaches cannot slip along the inside of the orange step`() {
+    fun `shallow approaches cannot slip along the inside of the step`() {
         // Rear approach in SpiderPortal3, from Block -150 74 -187 to -148 74 -189.
         val approaches = listOf(
             Vec3(-149.012, 74.0, -186.768) to -153.4f,
@@ -205,8 +204,8 @@ class PortalBlockerTest {
     @Test
     fun `sprinting at the perimeter from any side never crosses the one block limit`() {
         // Check the whole returned path against each marked block, allowing contact at its edge.
-        val gap = PortalBlocker.CLEARANCE - 1e-8
-        val limits = PortalBlocker.spiderBlocks().map {
+        val gap = 1.0 - 1e-8
+        val limits = spiderPad.map {
             Rectangle2D.Double(it.x - gap, it.z - gap, 1 + 2 * gap, 1 + 2 * gap)
         }
         val sprints = (0 until 360 step 5).flatMap {
