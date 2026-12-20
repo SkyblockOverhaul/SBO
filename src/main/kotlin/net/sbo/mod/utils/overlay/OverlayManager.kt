@@ -187,7 +187,19 @@ object OverlayManager {
             pushApart(shown, renderScreen)
             // In the inventory every overlay gets an eye to collapse it, so it doesn't cover the items
             if (renderScreen !is InventoryScreen) {
-                shown.fastForEach { it.render(drawContext, mouseX, mouseY) }
+                shown.fastForEach {
+                    when (if (renderScreen is OverlayEditScreen) renderScreen.drawMode(it) else DRAW) {
+                        DRAW -> it.render(drawContext, mouseX, mouseY)
+                        MEASURE -> {
+                            drawContext.enableScissor(0, 0, 0, 0)
+                            try {
+                                it.render(drawContext, mouseX, mouseY)
+                            } finally {
+                                drawContext.disableScissor()
+                            }
+                        }
+                    }
+                }
                 // Use the same measurements for preview placement and editor outlines.
                 if (renderScreen is OverlayEditScreen) renderScreen.collect()
                 return

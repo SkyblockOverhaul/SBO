@@ -1,6 +1,7 @@
 package net.sbo.mod.utils.overlay
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.data.DataManager
@@ -91,8 +92,19 @@ internal class OverlaySource(private val variants: List<HudElement>) : HudSource
 internal object TapestryOverlays : TapestryHost {
     override val sourceLabel = "SBO"
     override val enabled get() = General.tapestry
-    override val disabledHint = "Enable Tapestry in SBO > General first."
     override fun createEditor() = OverlayEditScreen()
+
+    override val blockedReason get() = if (General.toggleEverythingOff) "Toggle Everything Off is on in SBO > General." else null
+
+    /**
+     * The observer of [General.tapestry] calls [switch]. Saving keeps the choice after a restart.
+     * The observer only fires on a change, so an unchanged value starts again directly.
+     */
+    override fun switchTo(on: Boolean) {
+        if (General.tapestry == on) return switch(on, reload = true)
+        General.tapestry = on
+        SBO.settings.save()
+    }
 
     var context = HudContext.GAME
         private set

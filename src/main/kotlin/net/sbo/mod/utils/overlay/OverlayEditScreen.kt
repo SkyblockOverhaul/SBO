@@ -2,7 +2,6 @@ package net.sbo.mod.utils.overlay
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.input.MouseButtonEvent
-import net.sbo.mod.guis.look.useSboTheme
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.tapestry.api.EditorSettings
 import net.sbo.tapestry.api.EditorTarget
@@ -22,6 +21,7 @@ internal class OverlayTarget(val element: HudElement) : EditorTarget {
     override val drawnHeight get() = element.drawnHeight
     override val scale get() = element.scale
     override val hidden get() = element.hiddenByLayout
+    override val inactive get() = Tapestry.enabled && element.inactiveNow
     override val locked get() = element.source?.layout?.locked == true
 
     override fun available(context: HudContext) = when (context) {
@@ -75,10 +75,12 @@ internal class OverlayTarget(val element: HudElement) : EditorTarget {
 }
 
 /** SBO host for the shared WeaveUI editor. The original data remains editable while Tapestry is off. */
+internal const val DRAW = 0
+internal const val MEASURE = 1
+internal const val SKIP = 2
+
 class OverlayEditScreen : HudEditorScreen(
-    Tapestry.editor ?: DataManager.sboData.run { EditorSettings(hudEditorGrid, hudEditorSnap, hudEditorBlur) },
-    styles = listOf("sbo:ui/themes/themes.css"),
-    theme = { blur -> useSboTheme("tapestry", showProblems = false, backgroundBlur = blur) }
+    Tapestry.editor ?: DataManager.sboData.run { EditorSettings(hudEditorGrid, hudEditorSnap, hudEditorBlur) }
 ) {
     internal val edited = mutableSetOf<HudElement>()
 
@@ -88,12 +90,22 @@ class OverlayEditScreen : HudEditorScreen(
         OverlayManager.renderEditor(ctx, this)
     }
 
+    /**
+     * Inactive overlays only show in full while selected or with Draw all. Show inactive measures the others without drawing them,
+     * so Tapestry can outline them. Without it they are not drawn at all.
+     */
+    internal fun drawMode(element: HudElement) = when {
+        showsInFull(element.editorTarget) -> DRAW
+        settings.showInactive -> MEASURE
+        else -> SKIP
+    }
+
     internal fun collect() {
         val overlays = OverlayManager.overlays
         for (i in overlays.indices) {
             val element = overlays[i]
             if (!element.editorAvailable()) continue
-            if (element.hiddenByLayout) listHidden(element.editorTarget)
+            if (element.hiddenByLayout || !settings.showInactive && element.editorTarget.inactive) listHidden(element.editorTarget)
             else if (element.drawnWidth > 0f && element.drawnHeight > 0f) preview(element.editorTarget)
         }
     }

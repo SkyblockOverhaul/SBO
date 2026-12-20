@@ -340,6 +340,10 @@ object CrownOfAvarice {
         val lookNotice: Boolean
     )
 
+    /**
+     * The helmet is only read in the hub with a spade. Elsewhere, for example in the HUD editor, it is unknown and not missing.
+     * So the not worn warning shows only where the helmet was read.
+     */
     private fun currentView(): View {
         val coins = shownCoins()
         val percentTenths = if (coins >= 0L) {
@@ -366,7 +370,7 @@ object CrownOfAvarice {
             profitPerHour = "${formatNumber(getProfitPerHour())}/h",
             maxedIn = maxedInText(coins),
             maxedCount = (tracker?.items?.COA_MAXED ?: 0).toString(),
-            notEquipped = cachedCoaCoins == -1L,
+            notEquipped = wasDiana && cachedCoaCoins == -1L,
             alpha = alphaBlocked,
             inventory = isCraftingScreenOpen(),
             lookNotice = DianaOverlay.showLookNotice()

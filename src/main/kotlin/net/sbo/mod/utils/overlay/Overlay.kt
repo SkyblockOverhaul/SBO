@@ -82,6 +82,9 @@ class Overlay(
         invalidateMeasurement()
     }
 
+    /** Also inactive while it has no lines of its own, so the editor shows only its example. */
+    override val inactiveNow get() = super.inactiveNow || lines.isEmpty() && exampleView.isNotEmpty()
+
     private fun getLines(): List<OverlayTextLine> {
         if (inEditingScreen() && lines.isEmpty() && exampleView.isNotEmpty()) {
             return exampleView

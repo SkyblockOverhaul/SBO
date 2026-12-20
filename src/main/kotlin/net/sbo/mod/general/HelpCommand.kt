@@ -14,7 +14,7 @@ object HelpCommand {
         mapOf("cmd" to "sbo", "desc" to "Open the SBO start screen: settings, party finder, sounds and more"),
         mapOf("cmd" to "sbosettings", "desc" to "Open the settings (or: /sbo settings, /sboconfig)"),
         mapOf("cmd" to "sbohelp", "desc" to "Open this GUI"),
-        mapOf("cmd" to "tapestry", "desc" to "Open Tapestry when enabled in General"),
+        mapOf("cmd" to "tapestry", "desc" to "Open Tapestry or turn it on"),
         mapOf("cmd" to "sbohud", "desc" to "Open the HUD editor (aliases: /sboguis, /sbomoveguis, /sbomove)"),
         mapOf("cmd" to "sboclearburrows", "desc" to "Clear all burrow waypoints (or: /sbocb)"),
         mapOf("cmd" to "sborecoverchains", "desc" to "Review Diana chains saved before profile confirmation"),

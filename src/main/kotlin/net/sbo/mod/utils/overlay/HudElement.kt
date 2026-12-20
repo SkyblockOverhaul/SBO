@@ -250,6 +250,9 @@ abstract class HudElement(
 
     internal fun editorAvailable() = enabled
 
+    /** Turned on but not shown in the game right now, for example a Diana overlay outside the hub. The editor shows its example. */
+    internal open val inactiveNow get() = enabled && !meetsRequirements
+
     internal fun allows(screen: Screen?): Boolean {
         for (i in allowedScreens.indices) if (allowedScreens[i](screen)) return true
         return false
