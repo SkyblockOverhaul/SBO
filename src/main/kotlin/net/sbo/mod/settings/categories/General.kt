@@ -4,7 +4,6 @@ import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
 import net.sbo.mod.guis.ResetDataGui
 import net.sbo.mod.guis.SoundsGui
-import net.sbo.mod.utils.overlay.TapestryOverlays
 
 object General : Category("General") {
 
@@ -18,13 +17,6 @@ object General : Category("General") {
         this.since = "0.8.1-beta.2"
         this.description = literal("Temporarily switches off boolean settings and modes with an Off option. Turn it off to resume using your saved settings.")
     }
-
-    var tapestry by observable(boolean(false) {
-        this.name = literal("Tapestry")
-        this.since = "0.9.0"
-        this.wip = true
-        this.description = literal("Use a separate HUD layout for this account. Turn off to restore your original SBO positions.")
-    }) { _, enabled -> TapestryOverlays.switch(enabled) }
 
     init {
         sub {

@@ -1,11 +1,14 @@
 package net.sbo.mod.utils.overlay
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.sbo.mod.SBO
+import net.minecraft.client.gui.screens.ChatScreen
+import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.SboFolder
+import net.sbo.tapestry.api.ChatTransform
 import net.sbo.tapestry.api.HudContext
 import net.sbo.tapestry.api.EditorSettings
 import net.sbo.tapestry.api.HudBounds as SourceBounds
@@ -13,6 +16,7 @@ import net.sbo.tapestry.api.HudLayout
 import net.sbo.tapestry.api.HudSource
 import net.sbo.tapestry.api.Tapestry
 import net.sbo.tapestry.api.TapestryHost
+import java.util.IdentityHashMap
 
 /** One source per saved name. Legacy and WeaveUI variants share the same position and scale. */
 internal class OverlaySource(private val variants: List<HudElement>) : HudSource {
@@ -36,7 +40,15 @@ internal class OverlaySource(private val variants: List<HudElement>) : HudSource
 
     override fun bounds(): SourceBounds? {
         val variant = visible(mc.gui.screen() is OverlayEditScreen) ?: return null
-        return variant.measureSource(size)
+        if (variant is WeaveUIOverlay) variant.prepareLayout()
+        if (variant is Overlay) variant.beginFrameMeasurement()
+        try {
+            size.width = variant.measureWidth()
+            size.height = variant.measureHeight()
+            return if (size.width > 0 && size.height > 0) size else null
+        } finally {
+            if (variant is Overlay) variant.endFrameMeasurement()
+        }
     }
 
     /** Reuses the SBO renderer and its pose. No additional allocations or content measurements. */
@@ -58,7 +70,7 @@ internal class OverlaySource(private val variants: List<HudElement>) : HudSource
         val y = layout.y(height)
         for (i in variants.indices) {
             val variant = variants[i]
-            variant.source = this
+            TapestryOverlays.bind(variant, this)
             variant.hiddenByLayout = layout.hidden
             variant.x = x
             variant.y = y
@@ -89,21 +101,15 @@ internal class OverlaySource(private val variants: List<HudElement>) : HudSource
 }
 
 /** No tick listener. An active HUD pass compares the two GUI dimensions before reusing resolved positions. */
-internal object TapestryOverlays : TapestryHost {
+internal object TapestryOverlays : TapestryHost, TapestryAdapter {
     override val sourceLabel = "SBO"
-    override val enabled get() = General.tapestry
+    override val isActive get() = Tapestry.enabled
     override fun createEditor() = OverlayEditScreen()
 
     override val blockedReason get() = if (General.toggleEverythingOff) "Toggle Everything Off is on in SBO > General." else null
 
-    /**
-     * The observer of [General.tapestry] calls [switch]. Saving keeps the choice after a restart.
-     * The observer only fires on a change, so an unchanged value starts again directly.
-     */
-    override fun switchTo(on: Boolean) {
-        if (General.tapestry == on) return switch(on, reload = true)
-        General.tapestry = on
-        SBO.settings.save()
+    override fun onSwitch(on: Boolean) {
+        clearBindings()
     }
 
     var context = HudContext.GAME
@@ -125,34 +131,55 @@ internal object TapestryOverlays : TapestryHost {
     private var height = 0
     private var sources = emptyList<OverlaySource>()
     private val dirty = mutableSetOf<OverlaySource>()
+    private val sourcesByElement = IdentityHashMap<HudElement, OverlaySource>()
+    private val targetsByElement = IdentityHashMap<HudElement, OverlayTarget>()
+    private var transformedChat: HudBounds? = null
 
-    fun init() {
+    fun bind(element: HudElement, source: OverlaySource) {
+        sourcesByElement[element] = source
+    }
+
+    fun sourceOf(element: HudElement): OverlaySource? = sourcesByElement[element]
+
+    fun targetOf(element: HudElement): OverlayTarget = targetsByElement.getOrPut(element) { OverlayTarget(element) }
+
+    override fun manages(element: HudElement) = element in sourcesByElement
+
+    override fun isEditorScreen(screen: Screen?) = screen is OverlayEditScreen
+
+    override fun init() {
         Tapestry.attach(this)
         initialized = true
-        switch(General.tapestry)
+        Tapestry.init(SboFolder.uuid, Tapestry.wanted)
     }
 
-    fun reload() {
-        if (initialized) switch(General.tapestry, reload = true)
-        else OverlayManager.overlays.forEach { it.loadPosition() }
+    override fun reload() {
+        if (initialized) {
+            clearBindings()
+            Tapestry.init(SboFolder.uuid, Tapestry.wanted)
+        } else {
+            OverlayManager.overlays.forEach { it.loadPosition() }
+        }
     }
 
-    fun switch(enabled: Boolean, reload: Boolean = false) {
-        if (!initialized) return
+    override fun close() {
+        Tapestry.close()
+    }
+
+    private fun clearBindings() {
         pendingActivation = null
         context = HudContext.GAME
-        if (reload || Tapestry.enabled) {
+        if (Tapestry.enabled || sources.isNotEmpty()) {
             save()
             sources = emptyList()
+            sourcesByElement.clear()
             OverlayManager.overlays.forEach {
-                it.source = null
                 it.hiddenByLayout = false
                 it.pushX = 0f
                 it.pushY = 0f
                 it.loadPosition()
             }
         }
-        Tapestry.init(SboFolder.uuid, enabled)
     }
 
     override fun activate() {
@@ -202,12 +229,53 @@ internal object TapestryOverlays : TapestryHost {
         }
     }
 
-    fun edit(element: HudElement) {
-        val source = element.source ?: return
+    override fun renderGame(ctx: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
+        context(HudContext.GAME)
+        render(ctx, mouseX, mouseY)
+    }
+
+    override fun prepareScreen(screen: Screen) {
+        context(when (screen) {
+            is OverlayEditScreen -> screen.context
+            is InventoryScreen -> HudContext.INVENTORY
+            is ChatScreen -> HudContext.CHAT
+            else -> HudContext.GAME
+        })
+        ensureSize()
+    }
+
+    override fun drawMode(screen: Screen, element: HudElement) =
+        (screen as? OverlayEditScreen)?.drawMode(element) ?: DRAW
+
+    override fun collect(screen: Screen) {
+        (screen as? OverlayEditScreen)?.collect()
+    }
+
+    override fun transformChat(bounds: HudBounds): HudBounds? {
+        if (ChatTransform.hidden) return null
+        val x = ChatTransform.x(bounds.x)
+        val y = ChatTransform.y(bounds.y)
+        val w = bounds.width * ChatTransform.scale
+        val h = bounds.height * ChatTransform.scale
+        val previous = transformedChat
+        if (previous != null && previous.x == x && previous.y == y && previous.width == w && previous.height == h) return previous
+        return HudBounds(x, y, w, h).also { transformedChat = it }
+    }
+
+    override fun isChatContext(screen: Screen) = (screen as? OverlayEditScreen)?.context == HudContext.CHAT
+
+    override fun inventoryPreview(screen: Screen) = (screen as? OverlayEditScreen)?.inventoryPreview
+
+    override fun isDragging(screen: Screen) = (screen as? OverlayEditScreen)?.draggingElement == true
+
+    override fun edited(screen: Screen) = (screen as? OverlayEditScreen)?.edited
+
+    override fun edit(element: HudElement) {
+        val source = sourcesByElement[element] ?: return
         source.edit(element)
     }
 
-    fun save() {
+    override fun save() {
         if (dirty.isEmpty()) return
         Tapestry.save(dirty.associate { it.id to it.saved })
         dirty.clear()

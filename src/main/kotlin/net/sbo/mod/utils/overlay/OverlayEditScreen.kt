@@ -22,7 +22,7 @@ internal class OverlayTarget(val element: HudElement) : EditorTarget {
     override val scale get() = element.scale
     override val hidden get() = element.hiddenByLayout
     override val inactive get() = Tapestry.enabled && element.inactiveNow
-    override val locked get() = element.source?.layout?.locked == true
+    override val locked get() = TapestryOverlays.sourceOf(element)?.layout?.locked == true
 
     override fun available(context: HudContext) = when (context) {
         HudContext.GAME -> true
@@ -30,12 +30,12 @@ internal class OverlayTarget(val element: HudElement) : EditorTarget {
         HudContext.INVENTORY -> CRAFTING_PLAYER_INVENTORY_FILTER in element.allowedScreens
     }
 
-    override fun snapshot() = element.source?.saved ?: HudLayout(offsetX = element.x, offsetY = element.y, scale = element.scale)
+    override fun snapshot() = TapestryOverlays.sourceOf(element)?.saved ?: HudLayout(offsetX = element.x, offsetY = element.y, scale = element.scale)
 
     override fun restore(saved: HudLayout) {
         element.pushX = 0f
         element.pushY = 0f
-        val source = element.source
+        val source = TapestryOverlays.sourceOf(element)
         if (source != null) {
             source.restore(saved)
         } else {
@@ -62,23 +62,19 @@ internal class OverlayTarget(val element: HudElement) : EditorTarget {
     override fun reset() {
         element.resetPosition()
         element.resize(1f)
-        element.source?.run { change(layout.copy(hidden = false, locked = false)) }
+        TapestryOverlays.sourceOf(element)?.run { change(layout.copy(hidden = false, locked = false)) }
     }
 
     override fun visibility(hidden: Boolean) {
-        element.source?.run { change(layout.copy(hidden = hidden)) }
+        TapestryOverlays.sourceOf(element)?.run { change(layout.copy(hidden = hidden)) }
     }
 
     override fun lock(locked: Boolean) {
-        element.source?.run { change(layout.copy(locked = locked)) }
+        TapestryOverlays.sourceOf(element)?.run { change(layout.copy(locked = locked)) }
     }
 }
 
 /** SBO host for the shared WeaveUI editor. The original data remains editable while Tapestry is off. */
-internal const val DRAW = 0
-internal const val MEASURE = 1
-internal const val SKIP = 2
-
 class OverlayEditScreen : HudEditorScreen(
     Tapestry.editor ?: DataManager.sboData.run { EditorSettings(hudEditorGrid, hudEditorSnap, hudEditorBlur) }
 ) {
@@ -95,7 +91,7 @@ class OverlayEditScreen : HudEditorScreen(
      * so Tapestry can outline them. Without it they are not drawn at all.
      */
     internal fun drawMode(element: HudElement) = when {
-        showsInFull(element.editorTarget) -> DRAW
+        showsInFull(TapestryOverlays.targetOf(element)) -> DRAW
         settings.showInactive -> MEASURE
         else -> SKIP
     }
@@ -105,8 +101,9 @@ class OverlayEditScreen : HudEditorScreen(
         for (i in overlays.indices) {
             val element = overlays[i]
             if (!element.editorAvailable()) continue
-            if (element.hiddenByLayout || !settings.showInactive && element.editorTarget.inactive) listHidden(element.editorTarget)
-            else if (element.drawnWidth > 0f && element.drawnHeight > 0f) preview(element.editorTarget)
+            val target = TapestryOverlays.targetOf(element)
+            if (element.hiddenByLayout || !settings.showInactive && target.inactive) listHidden(target)
+            else if (element.drawnWidth > 0f && element.drawnHeight > 0f) preview(target)
         }
     }
 

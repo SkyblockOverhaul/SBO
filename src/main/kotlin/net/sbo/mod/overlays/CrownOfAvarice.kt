@@ -142,7 +142,7 @@ object CrownOfAvarice {
         // Rates (/h, maxed in) move with the playtime, they are refreshed every few seconds while it runs.
         Register.onTick {
             if (!World.isInHub() || !DianaState.hasSpade) {
-                wasDiana = false
+                if (wasDiana) leaveDiana()
                 return@onTick
             }
 
@@ -281,6 +281,16 @@ object CrownOfAvarice {
             DataManager.dianaTrackerMayorData,
             DataManager.dianaTrackerSessionData
         ).forEach { it.items.CURRENT_COA_START_COINS = -1L }
+    }
+
+    /**
+     * Called once when Diana ends. The helmet is unknown from here on.
+     * The view is rebuilt once, so the not worn warning goes away.
+     * The helmet is not read and no tracking data changes.
+     */
+    private fun leaveDiana() {
+        wasDiana = false
+        refresh()
     }
 
     // The coins consumed baseline stays, coins gained from here on still count

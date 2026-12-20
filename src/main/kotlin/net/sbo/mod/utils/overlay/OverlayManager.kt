@@ -24,9 +24,6 @@ import net.sbo.mod.utils.accessors.ChatLinesAccessor
 import net.sbo.mod.utils.accessors.isSboVisible
 import net.sbo.mod.utils.render.RenderUtils2D
 import net.sbo.mod.utils.events.annotations.SboModule
-import net.sbo.tapestry.api.ChatTransform
-import net.sbo.tapestry.api.HudContext
-import net.sbo.tapestry.api.Tapestry
 import java.util.Arrays
 
 @SboModule
@@ -64,32 +61,32 @@ object OverlayManager {
 
         Register.command("sbohud", "sboguis", "sbomoveguis", "sbomove") {
             mc.schedule {
-                mc.gui.setScreen(OverlayEditScreen())
+                mc.gui.setScreen(TapestryBridge.createEditor())
             }
         }
 
         Register.command("sboresethudpositions") {
             ConfirmGui.confirmReset("Reset all overlay positions?", "Every SBO overlay moves back to where it starts on a new install.") {
                 overlays.forEach { it.resetPosition() }
-                if (Tapestry.enabled) TapestryOverlays.save() else DataManager.overlayData.save()
+                if (TapestryBridge.enabled) TapestryBridge.save() else DataManager.overlayData.save()
             }
         }
     }
 
     fun reloadPositions() {
-        TapestryOverlays.reload()
+        TapestryBridge.reload()
     }
 
     @SboEvent
     fun onGameClose(event: GameCloseEvent) {
-        TapestryOverlays.save()
-        Tapestry.close()
+        TapestryBridge.save()
+        TapestryBridge.close()
     }
 
     @SboEvent
     fun onMouseClickAfter(event: GuiMouseClickAfter) {
         val screen = event.screen
-        if (screen is OverlayEditScreen || event.button != 0 || !World.isInSkyblock() || mc.gui.hud.isHidden()) return
+        if (TapestryBridge.isEditorScreen(screen) || event.button != 0 || !World.isInSkyblock() || mc.gui.hud.isHidden()) return
 
         val inInventory = screen is InventoryScreen
         val overlay = overlayAt(overlaysShownOn(screen), event.mouseX, event.mouseY, inInventory) ?: return
@@ -102,13 +99,12 @@ object OverlayManager {
 
     @SboEvent
     fun onPostRender(event: GuiPostRenderEvent) {
-        if (event.screen !is OverlayEditScreen) {
+        if (!TapestryBridge.isEditorScreen(event.screen)) {
             postRender(event.context, event.screen)
         }
     }
 
-    // Draw previews once, above the editor background and grid.
-    internal fun renderEditor(context: GuiGraphicsExtractor, screen: OverlayEditScreen) {
+    internal fun renderEditor(context: GuiGraphicsExtractor, screen: Screen) {
         postRender(context, screen)
     }
 
@@ -122,9 +118,8 @@ object OverlayManager {
         val mouseX = mc.mouseHandler.xpos() / scaleFactor
         val mouseY = mc.mouseHandler.ypos() / scaleFactor
 
-        if (Tapestry.enabled) {
-            TapestryOverlays.context(HudContext.GAME)
-            TapestryOverlays.render(drawContext, mouseX, mouseY)
+        if (TapestryBridge.enabled) {
+            TapestryBridge.renderGame(drawContext, mouseX, mouseY)
         } else overlays.fastForEach { overlay ->
             // Without a screen everything is at its saved position
             overlay.pushX = 0f
@@ -158,23 +153,15 @@ object OverlayManager {
         }
 
     private fun postRender(drawContext: GuiGraphicsExtractor, renderScreen: Screen) {
-        if (!World.isInSkyblock() && renderScreen !is OverlayEditScreen) return
+        val editing = TapestryBridge.isEditorScreen(renderScreen)
+        if (!World.isInSkyblock() && !editing) return
         if (mc.gui.hud.isHidden()) return
 
         val scaleFactor = mc.window.guiScale
         val mouseX = mc.mouseHandler.xpos() / scaleFactor
         val mouseY = mc.mouseHandler.ypos() / scaleFactor
 
-        if (Tapestry.enabled) {
-            TapestryOverlays.context(when (renderScreen) {
-                is OverlayEditScreen -> renderScreen.context
-                is InventoryScreen -> HudContext.INVENTORY
-                is ChatScreen -> HudContext.CHAT
-                else -> HudContext.GAME
-            })
-            TapestryOverlays.ensureSize()
-        }
-        val editing = renderScreen is OverlayEditScreen
+        if (TapestryBridge.enabled) TapestryBridge.prepareScreen(renderScreen)
         val shown = renderOverlays
         overlays.fastForEach { overlay ->
             overlay.hideEye()
@@ -185,10 +172,9 @@ object OverlayManager {
         }
         try {
             pushApart(shown, renderScreen)
-            // In the inventory every overlay gets an eye to collapse it, so it doesn't cover the items
             if (renderScreen !is InventoryScreen) {
                 shown.fastForEach {
-                    when (if (renderScreen is OverlayEditScreen) renderScreen.drawMode(it) else DRAW) {
+                    when (if (editing) TapestryBridge.drawMode(renderScreen, it) else DRAW) {
                         DRAW -> it.render(drawContext, mouseX, mouseY)
                         MEASURE -> {
                             drawContext.enableScissor(0, 0, 0, 0)
@@ -200,8 +186,8 @@ object OverlayManager {
                         }
                     }
                 }
-                // Use the same measurements for preview placement and editor outlines.
-                if (renderScreen is OverlayEditScreen) renderScreen.collect()
+                if (renderScreen is LegacyOverlayEditScreen) renderScreen.drawOutlines(drawContext, shown)
+                else if (editing) TapestryBridge.collect(renderScreen)
                 return
             }
             var overEye = false
@@ -226,7 +212,6 @@ object OverlayManager {
     private var chatRows = 0
     private var chatLineHeight = 0
     private var cachedChat: HudBounds? = null
-    private var transformedChat: HudBounds? = null
 
     /** Compare primitive inputs before allocating a new chat obstacle. */
     private fun visibleChat(): HudBounds? {
@@ -245,15 +230,8 @@ object OverlayManager {
             cachedChat = chatBounds(height, width, scale, rows, lineHeight)
         }
         val bounds = cachedChat ?: return null
-        if (!Tapestry.enabled) return bounds
-        if (ChatTransform.hidden) return null
-        val x = ChatTransform.x(bounds.x)
-        val y = ChatTransform.y(bounds.y)
-        val w = bounds.width * ChatTransform.scale
-        val h = bounds.height * ChatTransform.scale
-        val previous = transformedChat
-        if (previous != null && previous.x == x && previous.y == y && previous.width == w && previous.height == h) return previous
-        return HudBounds(x, y, w, h).also { transformedChat = it }
+        if (!TapestryBridge.enabled) return bounds
+        return TapestryBridge.transformChat(bounds)
     }
 
     private val renderOverlays = ArrayList<HudElement>()
@@ -268,19 +246,19 @@ object OverlayManager {
     private var editedCount = 0
 
     private fun pushApart(shown: List<HudElement>, screen: Screen) {
-        val editor = screen as? OverlayEditScreen
-        val chatOpen = screen is ChatScreen || editor?.context == HudContext.CHAT
+        val editing = TapestryBridge.isEditorScreen(screen)
+        val chatOpen = screen is ChatScreen || TapestryBridge.isChatContext(screen)
         val chat = if (chatOpen) visibleChat() else null
-        val inventoryScreen = editor?.inventoryPreview ?: (screen as? InventoryScreen)
+        val inventoryScreen = TapestryBridge.inventoryPreview(screen) ?: (screen as? InventoryScreen)
         val inventory = inventoryScreen?.run {
             val last = lastInventory
             if (last != null && last.x == leftPos.toFloat() && last.y == topPos.toFloat() &&
                 last.width == imageWidth.toFloat() && last.height == imageHeight.toFloat()
             ) last else HudBounds(leftPos.toFloat(), topPos.toFloat(), imageWidth.toFloat(), imageHeight.toFloat())
         }
-        // Freeze the preview while dragging. The dragged element takes over its own offset on first edit.
-        if (editor?.draggingElement == true && editor.edited === lastEdited) return
-        val edited = editor?.edited.orEmpty()
+        val screenEdited = TapestryBridge.edited(screen)
+        if (TapestryBridge.isDragging(screen) && screenEdited === lastEdited) return
+        val edited = screenEdited.orEmpty()
         val size = shown.size * 4 + 3
         if (nextLayout.size < size) nextLayout = FloatArray(maxOf(size, nextLayout.size * 2))
         val layout = nextLayout
@@ -299,13 +277,13 @@ object OverlayManager {
         layout[size - 3] = if (chatOpen) 1f else 0f
         layout[size - 2] = maxRight
         layout[size - 1] = maxBottom
-        if (hasPushedLayout && lastInventory == inventory && lastChat == chat && lastEdited === editor?.edited && editedCount == edited.size &&
+        if (hasPushedLayout && lastInventory == inventory && lastChat == chat && lastEdited === screenEdited && editedCount == edited.size &&
             shown == pushedOverlays && Arrays.equals(layout, 0, size, pushedLayout, 0, size)
         ) return
 
         lastInventory = inventory
         lastChat = chat
-        lastEdited = editor?.edited
+        lastEdited = screenEdited
         editedCount = edited.size
         pushedOverlays.clear()
         pushedOverlays.addAll(shown)
@@ -322,7 +300,7 @@ object OverlayManager {
         // Keep deliberate edits pinned, then prefer manually positioned overlays over fresh defaults.
         val order = shown.indices.filter { layout[it * 4 + 2] > 0 && layout[it * 4 + 3] > 0 }
             .sortedWith(compareBy(
-                { shown[it] !in edited }, { editor != null && shown[it].atDefaultPosition },
+                { shown[it] !in edited }, { editing && shown[it].atDefaultPosition },
                 { layout[it * 4 + 1] }, { layout[it * 4] }
             ))
         val bases = order.map { i -> HudBounds(layout[i * 4], layout[i * 4 + 1], layout[i * 4 + 2], layout[i * 4 + 3]) }

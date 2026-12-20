@@ -9,7 +9,6 @@ import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.overlayData
 import net.sbo.mod.utils.data.configs.overlay.OverlayValues
 import net.sbo.mod.utils.game.World
-import net.sbo.tapestry.api.HudBounds as SourceBounds
 import java.awt.Color
 import java.util.function.BooleanSupplier
 
@@ -42,22 +41,11 @@ abstract class HudElement(
     var scale: Float,
     val allowedScreens: List<(screen: Screen?) -> Boolean>
 ) {
-    internal val editorTarget by lazy { OverlayTarget(this) }
-    internal var source: OverlaySource? = null
     internal var hiddenByLayout = false
 
-    /** Reuse one bounds object and the existing frame measurement for both dimensions. */
-    internal fun measureSource(bounds: SourceBounds): SourceBounds? {
-        if (this is WeaveUIOverlay) prepareLayout()
-        if (this is Overlay) beginFrameMeasurement()
-        try {
-            bounds.width = contentWidth()
-            bounds.height = contentHeight()
-            return if (bounds.width > 0 && bounds.height > 0) bounds else null
-        } finally {
-            if (this is Overlay) endFrameMeasurement()
-        }
-    }
+    internal fun measureWidth(): Int = contentWidth()
+
+    internal fun measureHeight(): Int = contentHeight()
 
     // The position it was made with, for /sboresethudpositions
     private val defaultX = x
@@ -207,7 +195,7 @@ abstract class HudElement(
 
     // Reads the stored position, or stores the current one if missing
     fun loadPosition() {
-        if (source != null) return
+        if (TapestryBridge.manages(this)) return
         val data = overlayData.overlays[name]
         if (data != null) {
             x = data.x
@@ -224,8 +212,8 @@ abstract class HudElement(
     fun resetPosition() {
         x = defaultX
         y = defaultY
-        if (source != null) {
-            TapestryOverlays.edit(this)
+        if (TapestryBridge.manages(this)) {
+            TapestryBridge.edit(this)
             return
         }
         val values = overlayData.overlays[name]
@@ -258,7 +246,7 @@ abstract class HudElement(
         return false
     }
 
-    protected fun inEditingScreen(): Boolean = mc.gui.screen() is OverlayEditScreen
+    protected fun inEditingScreen(): Boolean = TapestryBridge.isEditorScreen(mc.gui.screen())
 
     fun isOverOverlay(mouseX: Double, mouseY: Double): Boolean = isOverOverlay(mouseX, mouseY, contentWidth(), contentHeight())
 
@@ -288,10 +276,10 @@ abstract class HudElement(
         pushY = 0f
     }
 
-    internal fun resize(newScale: Float, saved: OverlayValues? = if (source == null) overlayData.overlays[name] else null) {
+    internal fun resize(newScale: Float, saved: OverlayValues? = if (!TapestryBridge.manages(this)) overlayData.overlays[name] else null) {
         scale = newScale.coerceIn(0.5f, 5f)
         saved?.scale = scale
-        if (source != null) TapestryOverlays.edit(this)
+        if (TapestryBridge.manages(this)) TapestryBridge.edit(this)
     }
 
     /** Moves the saved position onto the screen, so it can't be moved off it while editing. */
@@ -299,8 +287,8 @@ abstract class HudElement(
         updateRenderPosition(contentWidth(), contentHeight())
         x = renderX
         y = renderY
-        if (source != null) {
-            TapestryOverlays.edit(this)
+        if (TapestryBridge.manages(this)) {
+            TapestryBridge.edit(this)
             return
         }
         overlayData.overlays[name]?.let {
