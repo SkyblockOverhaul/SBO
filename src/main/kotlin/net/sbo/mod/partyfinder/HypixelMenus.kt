@@ -76,12 +76,12 @@ internal object HypixelMenus {
         ScreenMouseEvents.allowMouseClick(screen).register { _, click ->
             if (!button.visible || !button.isMouseOver(click.x, click.y)) return@register true
             when {
-                click.buttonInfo().button == InputConstants.MOUSE_BUTTON_RIGHT -> {
+                click.button() == InputConstants.MOUSE_BUTTON_RIGHT -> {
                     button.visible = false
                     turnOffButtons()
                     false
                 }
-                click.buttonInfo().button == InputConstants.MOUSE_BUTTON_LEFT && click.hasShiftDown() -> {
+                click.button() == InputConstants.MOUSE_BUTTON_LEFT && click.hasShiftDown() -> {
                     grab = click.x - button.x to click.y - button.y
                     false
                 }
