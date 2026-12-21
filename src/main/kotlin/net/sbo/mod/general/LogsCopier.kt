@@ -125,7 +125,7 @@ object LogsCopier {
         val logs = try {
             val bytes = readBytes(file, MAX_LOG_BYTES + 1)
             if (bytes.size > MAX_LOG_BYTES) return failure(TOO_LARGE)
-            bytes.decodeToString(throwOnInvalidSequence = true)
+            bytes.decodeToString()
         } catch (_: IOException) {
             return failure("§c[SBO] Could not read $name. The log may be unavailable or damaged.")
         }

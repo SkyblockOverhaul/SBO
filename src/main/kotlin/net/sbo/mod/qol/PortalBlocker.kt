@@ -30,7 +30,6 @@ object PortalBlocker {
         Row(-188, -147..-144),
         Row(-187, -148..-144),
         Row(-186, -148..-145),
-        Row(183, -141..-141),
     )
 
     fun enabled(portal: HubPortal): Boolean =

@@ -89,7 +89,7 @@ object Chat {
         }
     }
 
-    internal fun createDontShowAgainAction(messageText: String): Pair<ClickEvent, HoverEvent> {
+    private fun createDontShowAgainAction(messageText: String): Pair<ClickEvent, HoverEvent> {
         val actionId = ClickActionManager.registerAction {
             DataManager.sboData.suppressedMessages.add(messageText)
             DataManager.save(DataManager::sboData)

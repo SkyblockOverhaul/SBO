@@ -254,7 +254,7 @@ object PartyCommands {
             val profitHour = DianaLoot.profitPerHour(tracker, profit)
             "Profit: ${formatNumber(profit)} (${TextUtil.toTitleCase(offerType)}) ${formatNumber(profitHour)}/h"
         },
-        PartyCommand(listOf("!pb", "!pbs", "!personalbest", "!personalbests", "personalbests")) {
+        PartyCommand(listOf("!pb", "!pbs", "!personalbest", "!personalbests")) {
             personalBestsResponse(DataManager.sboData)
         },
     )

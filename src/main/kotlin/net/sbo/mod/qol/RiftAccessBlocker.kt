@@ -52,24 +52,6 @@ object RiftAccessBlocker {
         return Mth.wrapDegrees(player.yRot) in -45f..45f
     }
 
-    fun shouldBlockJump(player: LocalPlayer): Boolean {
-        val velocity = player.deltaMovement
-
-        return isDangerousMovement(
-            player.x,
-            player.z,
-            player.yRot,
-            1f,
-            0f
-        ) || isDangerousMovement(
-            player.x,
-            player.z,
-            0f,
-            velocity.z.toFloat(),
-            velocity.x.toFloat()
-        )
-    }
-
     internal fun isDangerousMovement(
         x: Double,
         z: Double,

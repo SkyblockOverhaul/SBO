@@ -25,7 +25,6 @@ class PortalBlockerTest {
         for (x in -147..-144) add(BlockPos(x, 74, -188))
         for (x in -148..-144) add(BlockPos(x, 74, -187))
         for (x in -148..-145) add(BlockPos(x, 74, -186))
-        add(BlockPos(-141, 75, 183))
     }
 
     private fun filterSpiderInput(block: BlockPos, yaw: Float, forward: Float, sideways: Float) =
@@ -43,15 +42,6 @@ class PortalBlockerTest {
         assertTrue(RiftAccessBlocker.isDangerousMovement(42.8, 96.5, 0f, 0f, 1f))
         assertFalse(RiftAccessBlocker.isDangerousMovement(42.8, 96.5, 0f, 0f, -1f))
         assertFalse(RiftAccessBlocker.isDangerousMovement(42.8, 96.5, 0f, 1f, 0f))
-    }
-
-    @Test
-    fun `the relocated block stops an incoming sprint at positive Z`() {
-        val pos = Vec3(-140.5, 75.0, 185.5)
-        assertEquals(Movement(0f, 0f), PortalBlocker.filterSpiderInput(pos, 180f, 1f, 0f))
-        assertNull(PortalBlocker.filterSpiderInput(pos, 180f, -1f, 0f))
-        val sprint = Vec3(0.0, -0.1, -0.8)
-        assertEquals(Vec3(0.0, -0.1, 0.0), clipSpiderMovement(pos.x, pos.y, pos.z, sprint))
     }
 
     @Test
