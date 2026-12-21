@@ -14,7 +14,6 @@ import com.google.gson.JsonPrimitive
 import net.sbo.mod.utils.data.preserveOriginal
 import net.sbo.mod.utils.data.readObject
 import org.slf4j.LoggerFactory
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.charset.CharacterCodingException
 import java.nio.ByteBuffer
@@ -23,10 +22,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
-import java.util.Base64
-import java.util.zip.Deflater
-import java.util.zip.DeflaterOutputStream
-import java.util.zip.InflaterInputStream
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.reflect.KProperty0
 
 open class Category(val id: String) : EntriesBuilder() {
@@ -129,8 +125,6 @@ open class Category(val id: String) : EntriesBuilder() {
         return own + categories.flatMap { (id, child) -> child.parts(path + id) }
     }
 
-    private fun ConfigEntry<*>.isDefault(): Boolean = value.let { if (it is Array<*>) it.contentEquals(default as Array<*>) else it == default }
-
     internal fun resetAll() {
         subs.forEach { it.setEnabled(true) }
         entries.forEach { it.reset() }
@@ -180,7 +174,7 @@ class SettingsPart(val category: Category, val path: List<String>, val sub: Sub?
 }
 
 /** The object at [path] below this one. Missing objects are added when [create] is true. */
-private fun JsonObject.objectAt(path: List<String>, create: Boolean): JsonObject? = path.fold(this as JsonObject?) { parent, id ->
+internal fun JsonObject.objectAt(path: List<String>, create: Boolean): JsonObject? = path.fold(this as JsonObject?) { parent, id ->
     parent?.get(id) as? JsonObject ?: if (create && parent != null) JsonObject().also { parent.add(id, it) } else null
 }
 
@@ -190,6 +184,12 @@ private fun JsonObject.disabledSubs(): MutableSet<String> = (get(Category.DISABL
 open class Config(val file: String) : Category(file) {
 
     open val version: Int get() = 0
+
+    /** The schema used to write compact codes for this config, null when string keys should be used. */
+    open val codeSchema: CodeSchema? get() = null
+
+    /** All schemas this config can decode, keyed by [CodeSchema.id]. */
+    open val codeSchemas: Map<Int, CodeSchema> get() = codeSchema?.let { mapOf(it.id to it) }.orEmpty()
 
     internal fun useMasterToggle(setting: KProperty0<Boolean>) {
         val toggle = requireNotNull(setting.configEntry() as? BooleanEntry)
@@ -376,44 +376,34 @@ open class Config(val file: String) : Category(file) {
 
     /** Saves the settings of a code from [exportCode] as [name], fails when that name is taken. */
     fun importAs(name: String, code: String) {
-        val decoded = requireNotNull(decodeCode(code)) { "this is not an SBO settings code" }
-        val json = withParts(decoded)
+        val decoded = requireNotNull(ConfigCode.decodeDetailed(code, allCodeSchemas())) { "this is not an SBO settings code" }
+        val json = withParts(decoded.json, decoded.resetMissing)
         Files.createDirectories(savedDir)
         Files.writeString(savedDir.resolve(savedFileName(name)), json.toString(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
     }
 
+    /** Decodes a code from [exportCode] using the schemas of this config, null for any other text. */
+    fun decodeCode(code: String): JsonObject? = ConfigCode.decode(code, allCodeSchemas())
+
+    private fun allCodeSchemas(): Map<Int, CodeSchema> =
+        if (codeSchemas.isEmpty()) registeredSchemas else registeredSchemas + codeSchemas
+
     /**
-     * These settings as a short code to share, deflated. Without [parts] it holds what differs from the defaults.
-     * With [parts] it holds every value of those pieces and their keys. Importing that changes only those pieces.
+     * These settings as a short code to share. Only values that differ from defaults are written. Without [parts] it
+     * covers every piece. With [parts] importing changes only those pieces.
      */
-    fun exportCode(parts: Collection<SettingsPart>? = null): String {
-        val json = (if (parts == null) changed() else partsJson(parts)).apply { addProperty(VERSION_KEY, version) }
-        val bytes = ByteArrayOutputStream()
-        DeflaterOutputStream(bytes, Deflater(Deflater.BEST_COMPRESSION)).use { it.write(json.toString().toByteArray(Charsets.UTF_8)) }
-        return CODE_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes.toByteArray())
-    }
+    fun exportCode(parts: Collection<SettingsPart>? = null): String = ConfigCode.encode(this, parts)
 
-    private fun partsJson(parts: Collection<SettingsPart>): JsonObject = JsonObject().also { out ->
-        out.add(PARTS_KEY, JsonArray().apply { parts.forEach { add(it.key) } })
-        for (part in parts) {
-            val target = checkNotNull(out.objectAt(part.path, create = true))
-            part.category.entries.filter(part::owns).forEach { target.add(it.id, it.toJson()) }
-            val sub = part.sub
-            if (sub != null && !sub.enabled) target.add(DISABLED_SUBS_KEY, JsonArray().apply { (target.disabledSubs() + sub.title).forEach(::add) })
-        }
-    }
-
-    /** The current settings with the pieces of [code] put in. A code without parts holds every piece with defaults left out. */
-    private fun withParts(code: JsonObject): JsonObject {
-        val whole = !code.has(PARTS_KEY)
+    /** The current settings with the pieces of [code] put in. When [resetMissing] is true, omitted entries reset to default. */
+    private fun withParts(code: JsonObject, resetMissing: Boolean): JsonObject {
         upgrade(code)
         val base = values().apply { addProperty(VERSION_KEY, version) }
         for (part in partsOf(code)) {
-            val source = code.objectAt(part.path, create = false) ?: if (whole) JsonObject() else continue
+            val source = code.objectAt(part.path, create = false) ?: if (resetMissing) JsonObject() else continue
             val target = checkNotNull(base.objectAt(part.path, create = true))
             part.category.entries.filter(part::owns).forEach { entry ->
                 val value = source.get(entry.id)
-                if (value != null) target.add(entry.id, value) else if (whole) target.remove(entry.id)
+                if (value != null) target.add(entry.id, value) else if (resetMissing) target.remove(entry.id)
             }
             val sub = part.sub ?: continue
             val disabled = target.disabledSubs().apply { if (sub.title in source.disabledSubs()) add(sub.title) else remove(sub.title) }
@@ -463,20 +453,16 @@ open class Config(val file: String) : Category(file) {
 
         fun parse(text: String): JsonObject = JsonParser.parseString(text).asJsonObject
 
-        private const val CODE_PREFIX = "SBO1:"
         private const val PARTS_KEY = "sbo:parts"
-        private const val MAX_CODE = 1_000_000
+        private val registeredSchemas = ConcurrentHashMap<Int, CodeSchema>()
+
+        /** Registers [schemas] so static [decodeCode] can decode codes written with them. */
+        fun registerCodeSchemas(schemas: Map<Int, CodeSchema>) {
+            registeredSchemas.putAll(schemas)
+        }
 
         /** The settings of a code from [exportCode], null for any other text. Missing settings are the defaults. */
-        fun decodeCode(code: String): JsonObject? = runCatching {
-            val text = code.trim()
-            require(text.startsWith(CODE_PREFIX) && text.length <= MAX_CODE)
-            val packed = Base64.getUrlDecoder().decode(text.removePrefix(CODE_PREFIX))
-            // Capped, a small code can unpack to a huge text
-            val bytes = InflaterInputStream(packed.inputStream()).use { it.readNBytes(MAX_CODE + 1) }
-            require(bytes.size <= MAX_CODE)
-            parse(String(bytes, Charsets.UTF_8)).takeIf { it.has(VERSION_KEY) }
-        }.getOrNull()
+        fun decodeCode(code: String): JsonObject? = ConfigCode.decode(code, registeredSchemas)
 
         private const val SAVED_EXTENSION = ".jsonc"
         private val RESERVED = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }

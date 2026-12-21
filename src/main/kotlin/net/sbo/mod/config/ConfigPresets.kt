@@ -109,7 +109,7 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
 
     fun importCode() {
         val clean = name.trim()
-        error = (if (full) FULL else null) ?: nameError(clean, saved) ?: if (Config.decodeCode(code) == null) BAD_CODE else null
+        error = (if (full) FULL else null) ?: nameError(clean, saved) ?: if (config.decodeCode(code) == null) BAD_CODE else null
         if (error != null) return
         error = runCatching { config.importAs(clean, code.trim()) }.exceptionOrNull()?.let {
             if (it is FileAlreadyExistsException) "There already is a preset named $clean" else "Could not import: ${it.message}"
@@ -301,7 +301,7 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
             error = null
         }, onKeyDown = { if (it.key == "Enter") importCode() })
         div(className = "cfg-preset-code") {
-            input(className = "cfg-preset-input", value = code, placeholder = "SBO1:…", onInput = {
+            input(className = "cfg-preset-input", value = code, placeholder = "SBO2:…", onInput = {
                 code = it.value
                 error = null
             }, onKeyDown = { if (it.key == "Enter") importCode() })
@@ -312,7 +312,7 @@ internal val PresetsMenu = component<PresetsMenuProps>("PresetsMenu") { (config,
         }
         when {
             code.isBlank() -> Unit
-            Config.decodeCode(code) == null -> div(className = "cfg-preset-error") { +BAD_CODE }
+            config.decodeCode(code) == null -> div(className = "cfg-preset-error") { +BAD_CODE }
             else -> div(className = "cfg-preset-valid") { +"Valid settings code" }
         }
         messages()
