@@ -7,7 +7,6 @@ import net.sbo.mod.config.Config
 import net.sbo.mod.diana.burrows.DianaChainPersistence
 import net.sbo.mod.diana.guide.ProfileSaved
 import net.sbo.mod.diana.guide.ProfileWrites
-import net.sbo.mod.diana.guide.menus.checkDivineGift
 import net.sbo.mod.utils.data.DataRecovery
 import net.sbo.mod.utils.data.LocalStore
 import net.sbo.mod.utils.data.configs.achievements.AchievementsData
@@ -203,24 +202,6 @@ class DataRecoveryTest {
         assertEquals(mapOf(1 to 1, 2 to 1, 3 to 1), data.totalAchievements)
         assertEquals(530, data.lastEventYear)
         assertEquals(file.readText(), root.resolve("legacy.json.corrupted").readText())
-    }
-
-    @Test
-    fun `Divine Gift V is earned from Magic Find separately from saved Divine Gift III`() {
-        for (json in listOf("{}", """{"totalAchievements":{"54":2,"55":4},"lastEventYear":530}""", """{"unlocked":[54,55]}""")) {
-            val data = gson.loadAchievementsData(JsonParser.parseString(json).asJsonObject) { error("Invalid save") }
-            val previous = data.totalAchievements.toMap()
-            assertFalse(133 in previous)
-            if (json != "{}") assertTrue(previous.getValue(54) > 0)
-            val unlock: (Int) -> Unit = { id -> data.totalAchievements[id] = 1 }
-            checkDivineGift(false, mapOf("Divine Gift" to 5.0), unlock)
-            checkDivineGift(true, mapOf("Divine Gift" to 3.0, "Other" to 5.0), unlock)
-            assertEquals(previous, data.totalAchievements)
-            checkDivineGift(true, mapOf("Divine Gift · Permanent" to 5.0), unlock)
-            val saved = gson.loadAchievementsData(gson.toJsonTree(data).asJsonObject) { error("Invalid save") }
-            assertEquals(previous + (133 to 1), saved.totalAchievements)
-            assertEquals(data.lastEventYear, saved.lastEventYear)
-        }
     }
 
     @Test

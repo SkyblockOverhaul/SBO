@@ -41,16 +41,6 @@ object Chat {
         }
     }
 
-    /** Replies to the current co-op without requiring a party or changing the active chat. */
-    fun coopChat(text: String) {
-        if (ChatSettings.assumeMuted) {
-            chat(text)
-            return
-        }
-        val connection = mc.connection ?: return
-        ChatMessageQueue.queue("/coopchat $text", sendIf = { mc.connection === connection })
-    }
-
     /**
      * Sends a message to public chat via Hypixel's /achat command.
      * @param retry The text of each retry when Hypixel refuses the message as the same message twice, see [RetryTag].
@@ -89,7 +79,7 @@ object Chat {
         }
     }
 
-    internal fun createDontShowAgainAction(messageText: String): Pair<ClickEvent, HoverEvent> {
+    private fun createDontShowAgainAction(messageText: String): Pair<ClickEvent, HoverEvent> {
         val actionId = ClickActionManager.registerAction {
             DataManager.sboData.suppressedMessages.add(messageText)
             DataManager.save(DataManager::sboData)

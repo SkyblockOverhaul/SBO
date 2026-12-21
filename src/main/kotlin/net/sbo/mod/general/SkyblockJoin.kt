@@ -4,7 +4,6 @@ import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
 import net.sbo.mod.diana.tracker.MayorReset
 import net.sbo.mod.partyfinder.PartyPlayer
-import net.sbo.mod.qol.ModConflictsWarning
 import net.sbo.mod.settings.SettingsChanges
 import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.utils.chat.Chat
@@ -59,7 +58,5 @@ object SkyblockJoin {
         if (renderDist < 8) {
             Chat.chat("§6[SBO] §cLow render distance detected ($renderDist)! §eThis will negatively affect the Diana solvers. Please set your Render Distance to at least 8 from the vanilla options menu.", true)
         }
-
-        ModConflictsWarning.checks()
     }
 }

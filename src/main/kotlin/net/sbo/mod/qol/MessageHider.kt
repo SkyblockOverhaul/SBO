@@ -24,7 +24,6 @@ object MessageHider {
         HideRule(Pattern.compile("^§cThere are blocks in the way!$")) { ChatSettings.hides(SpadeMessage.BLOCKS_IN_WAY) },
         HideRule(Pattern.compile("^Couldn't find an appropriate burrow, try again!$"), noFormatting = true) { ChatSettings.hides(SpadeMessage.NO_BURROW) },
         HideRule(Pattern.compile("^Defeat all the burrow defenders in order to dig it!$"), noFormatting = true) { ChatSettings.hides(BurrowMessage.DEFENDERS) },
-        HideRule(Pattern.compile("""^Your (.*?) strayed too far from it's burrow and has returned\.\.\.$"""), noFormatting = true) { ChatSettings.HiddenMessage.MOB_TP in ChatSettings.hideMessages },
     )
 
     private val killComboRules = listOf(

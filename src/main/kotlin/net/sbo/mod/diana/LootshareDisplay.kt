@@ -24,7 +24,6 @@ import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
-import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.entity.EntityHitEvent
 import net.sbo.mod.utils.events.impl.entity.EntityLoadEvent
@@ -38,6 +37,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.TextUtil
+import net.sbo.mod.utils.events.TickScheduler.sleep
 import net.sbo.mod.utils.events.annotations.SboModule
 
 private val NAME_CHECK_TIMEOUT_NS = TimeUnit.SECONDS.toNanos(1L)

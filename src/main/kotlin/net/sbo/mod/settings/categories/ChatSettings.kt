@@ -22,7 +22,6 @@ object ChatSettings : Category("Chat") {
         LOOTSHARE("Lootshare", "Only hides the lootshare party messages of SBO users in chat. The lootshare party overlay still sees them and keeps working."),
         CHARM("Charm", "The CHARM shard messages of Diana mobs."),
         COCOON("Cocoon", "The CAUGHT cocoon messages."),
-        MOB_TP("Mobs TP", "The mobs returning to their burrow message. (e.g: Your Empyrean Siamese Lynx strayed too far from it's burrow and has returned...)"),
     }
 
     /** The single messages of [HiddenMessage.SPADE]. */
@@ -115,7 +114,7 @@ object ChatSettings : Category("Chat") {
 
     var partyCommands by boolean(true) {
         this.name = literal("Party Commands")
-        this.description = literal("Answers commands in party and co-op chat. Party management and player blocking only work in party chat.")
+        this.description = literal("Answers commands like !warp or !tps that players in your party write. Pick which commands below.")
     }
 
     var warpCommand by boolean(false) {
@@ -151,19 +150,19 @@ object ChatSettings : Category("Chat") {
     var timeCommand by boolean(false) {
         depends(::partyCommands)
         this.name = literal("!time")
-        this.description = literal("Sends your time in party or co-op chat. (!time)")
+        this.description = literal("Sends your time in party chat. (!time)")
     }
 
     var tpsCommand by boolean(true) {
         depends(::partyCommands)
         this.name = literal("!tps")
-        this.description = literal("Sends the server tps in party or co-op chat. (!tps)")
+        this.description = literal("Sends the server tps in party chat. (!tps)")
     }
 
     var dianaPartyCommands by boolean(true) {
         depends(::partyCommands)
         this.name = literal("Diana Stats Commands")
-        this.description = literal("Enable Diana commands in party and co-op chat. (!chim, !inq, !relic, !stick, !since, !burrow, !mob, !stats {player}) (note: you need to have Diana tracker enabled)")
+        this.description = literal("Enable Diana party commands. (!chim, !inq, !relic, !stick, !since, !burrow, !mob) (note: you need to have Diana tracker enabled)")
     }
 
     var blockUser by boolean(true) {
