@@ -1,0 +1,362 @@
+/* Colors of the SBO Dark theme, matching hub.css and cloud.css so every SBO theme styles Addons automatically. */
+body {
+    --bg: #1e1f22;
+    --panel: #2b2d31;
+    --panel-2: #313338;
+    --card: #26282c;
+    --card-hover: #2a2c31;
+    --border: #3f4147;
+    --border-hover: #5a5d66;
+    --text: #f2f3f5;
+    --text-strong: #ffffff;
+    --text-soft: #dbdee1;
+    --subtle: #b5bac1;
+    --muted: #949ba4;
+    --dim: #80848e;
+    --title: #55ffff;
+    --accent: #006efa;
+    --accent-hover: #2a88ff;
+    --accent-text: #ffffff;
+    --accent-soft: rgba(0, 110, 250, 0.3);
+    --accent-faint: rgba(0, 110, 250, 0.18);
+    --banner-bg: rgba(0, 110, 250, 0.14);
+    --banner-border: rgba(0, 110, 250, 0.5);
+    --banner-text: #bcd9ff;
+    --ok: #57c96b;
+    --ok-soft: rgba(87, 201, 107, 0.18);
+    --ok-border: rgba(87, 201, 107, 0.55);
+    --bad: #ee5c5c;
+    --bad-border: rgba(238, 92, 92, 0.6);
+    --danger: #da373c;
+    --control: #3c3f45;
+    --control-border: #55595f;
+    --control-hover: #4a4e55;
+    --control-active: #2f3236;
+    --menu: #2b2d31;
+    --popup: #111214;
+    --highlight: #3f4248;
+    --disabled: #4e5058;
+    --disabled-text: #949ba4;
+    --backdrop: rgba(0, 0, 0, 0.55);
+    --shadow: rgba(0, 0, 0, 0.6);
+    --scrollbar-thumb: #ffffff80;
+    --scrollbar-track: #00000020;
+    --toast-success: #3ba55d;
+    --toast-warning: #faa61a;
+    --toast-error: #ed4245;
+    --menu-danger: #f47b7d;
+    --tint: rgba(255, 255, 255, 0.06);
+    --tint-strong: rgba(255, 255, 255, 0.08);
+    --star: #f0b232;
+    --weaveui-text: var(--text);
+    --weaveui-text-strong: var(--text-strong);
+    --weaveui-text-secondary: var(--text-soft);
+    --weaveui-text-muted: var(--subtle);
+    --weaveui-text-subtle: var(--dim);
+    --weaveui-accent: var(--accent);
+    --weaveui-accent-soft: var(--accent-soft);
+    --weaveui-on-accent: var(--accent-text);
+    --weaveui-surface: var(--menu);
+    --weaveui-surface-2: var(--bg);
+    --weaveui-surface-3: var(--popup);
+    --weaveui-highlight: var(--highlight);
+    --weaveui-tint: var(--tint);
+    --weaveui-tint-strong: var(--tint-strong);
+    --weaveui-backdrop: var(--backdrop);
+    --weaveui-border: var(--border);
+    --weaveui-border-hover: var(--border-hover);
+    --weaveui-border-strong: var(--dim);
+    --weaveui-border-subtle: var(--border);
+    --weaveui-focus: var(--text-strong);
+    --weaveui-button: var(--control);
+    --weaveui-button-hover: var(--control-hover);
+    --weaveui-button-active: var(--control-active);
+    --weaveui-button-border: var(--control-border);
+    --weaveui-track: var(--disabled);
+    --weaveui-track-border: var(--border-hover);
+    --weaveui-success: var(--toast-success);
+    --weaveui-warning: var(--toast-warning);
+    --weaveui-danger: var(--toast-error);
+    --weaveui-danger-text: var(--menu-danger);
+    --weaveui-scrollbar-thumb: var(--scrollbar-thumb);
+    --weaveui-scrollbar-track: var(--scrollbar-track);
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.addons-window {
+    display: flex;
+    flex-direction: column;
+    width: 480px;
+    max-height: 360px;
+    flex-shrink: 0;
+    background-color: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 8px 30px var(--shadow);
+    animation: addons-open 180ms ease-out;
+}
+@keyframes addons-open {
+    from { opacity: 0; transform: translateY(4px); }
+}
+
+.addons-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    margin: 0 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+}
+.addons-back {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    color: var(--subtle);
+    background-color: transparent;
+    border-color: transparent;
+    border-radius: 4px;
+}
+.addons-back:hover { color: var(--text-strong); background-color: var(--tint-strong); }
+.addons-brand-icon { width: 14px; height: 14px; color: var(--title); flex-shrink: 0; }
+.addons-title-group { display: flex; flex-direction: column; min-width: 0; }
+.addons-title { font-size: 10px; font-weight: bold; color: var(--text-strong); }
+.addons-subtitle { font-size: 7px; color: var(--muted); }
+.addons-spacer { flex-grow: 1; }
+.addons-count {
+    padding: 1px 6px;
+    font-size: 7px;
+    color: var(--title);
+    background-color: var(--tint);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+.addons-header-btn {
+    padding: 2px 6px;
+    font-size: 7px;
+    color: var(--text-soft);
+    background-color: var(--tint);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+.addons-header-btn:hover { color: var(--text-strong); border-color: var(--border-hover); background-color: var(--tint-strong); }
+.addons-icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    color: var(--subtle);
+    background-color: var(--tint);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+.addons-icon-btn:hover { color: var(--text-strong); border-color: var(--border-hover); background-color: var(--tint-strong); }
+.addons-refresh-icon { width: 10px; height: 10px; }
+
+.addons-banner {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 12px 0 12px;
+    padding: 6px 8px;
+    font-size: 7px;
+    color: var(--banner-text);
+    background-color: var(--banner-bg);
+    border: 1px solid var(--banner-border);
+    border-radius: 6px;
+}
+.addons-banner-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+    background-color: var(--title);
+    flex-shrink: 0;
+}
+
+.addons-body {
+    flex-grow: 1;
+    min-height: 0;
+    padding: 10px 12px;
+}
+.addons-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.addon-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding: 10px;
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    transition: border-color 120ms, background-color 120ms;
+}
+.addon-card:hover { background-color: var(--card-hover); border-color: var(--border-hover); }
+.addon-card-installed { border-color: var(--ok-border); }
+.addon-card-update { border-color: var(--banner-border); }
+
+.addon-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+}
+.addon-icon-box {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    color: var(--title);
+    background-color: var(--tint);
+    border: 1px solid var(--border);
+}
+.addon-card-installed .addon-icon-box {
+    color: var(--ok);
+    background-color: var(--ok-soft);
+    border-color: var(--ok-border);
+}
+.addon-icon { width: 22px; height: 22px; }
+.addon-head { display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0; }
+.addon-title-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.addon-name { font-size: 10px; font-weight: bold; color: var(--text-strong); }
+.addon-tagline { font-size: 7px; color: var(--subtle); }
+.addon-status {
+    padding: 1px 6px;
+    font-size: 7px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    background-color: var(--tint);
+}
+.addon-status-ok { color: var(--ok); background-color: var(--ok-soft); border-color: var(--ok-border); }
+.addon-status-update { color: var(--star); background-color: var(--tint-strong); border-color: var(--star); }
+.addon-status-restart { color: var(--title); background-color: var(--banner-bg); border-color: var(--banner-border); }
+.addon-status-available { color: var(--banner-text); background-color: var(--accent-faint); border-color: var(--accent-soft); }
+.addon-status-error { color: var(--bad); border-color: var(--bad-border); }
+
+.addon-description {
+    font-size: 7px;
+    color: var(--muted);
+    line-height: 1.35;
+}
+
+.addon-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.addon-chip {
+    padding: 1px 5px;
+    font-size: 6px;
+    color: var(--text-soft);
+    background-color: var(--tint);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+}
+
+.addon-progress-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.addon-progress-label { font-size: 7px; color: var(--banner-text); }
+.addon-progress-track {
+    width: 100%;
+    height: 4px;
+    background-color: var(--tint-strong);
+    border-radius: 2px;
+    overflow: hidden;
+}
+.addon-progress-fill {
+    height: 100%;
+    background-color: var(--accent);
+    border-radius: 2px;
+}
+
+.addon-note {
+    font-size: 7px;
+    color: var(--bad);
+}
+
+.addon-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    padding-top: 2px;
+}
+.addon-btn {
+    padding: 3px 8px;
+    font-size: 7px;
+    color: var(--text-soft);
+    background-color: var(--control);
+    border: 1px solid var(--control-border);
+    border-radius: 4px;
+}
+.addon-btn:hover { color: var(--text-strong); background-color: var(--control-hover); border-color: var(--border-hover); }
+.addon-btn:disabled { color: var(--disabled-text); background-color: var(--disabled); border-color: var(--border); }
+.addon-btn-primary {
+    color: var(--accent-text);
+    background-color: var(--accent);
+    border-color: var(--accent);
+    font-weight: bold;
+}
+.addon-btn-primary:hover { color: var(--accent-text); background-color: var(--accent-hover); border-color: var(--accent-hover); }
+.addon-btn-link {
+    padding: 3px 6px;
+    font-size: 7px;
+    color: var(--banner-text);
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+}
+.addon-btn-link:hover { color: var(--text-strong); background-color: var(--tint); border-color: var(--border); }
+.addon-btn-danger {
+    color: var(--menu-danger);
+    background-color: transparent;
+    border: 1px solid var(--bad-border);
+}
+.addon-btn-danger:hover { color: var(--text-strong); background-color: var(--danger); border-color: var(--danger); }
+
+.addons-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-shrink: 0;
+    margin: 0 12px;
+    padding: 6px 0;
+    font-size: 6px;
+    color: var(--dim);
+    border-top: 1px solid var(--border);
+}
+
+.addons-modal {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: min(90vw, 280px);
+    padding: 10px;
+    background-color: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    box-shadow: 0 8px 30px var(--shadow);
+}
+.addons-modal-title { font-size: 9px; font-weight: bold; color: var(--text-strong); }
+.addons-modal-text { font-size: 7px; color: var(--muted); line-height: 1.35; }
+.addons-modal-buttons { display: flex; justify-content: flex-end; gap: 5px; margin-top: 4px; }

@@ -86,6 +86,10 @@ data class SboData(
     var travelFlyScale: Double = 1.0,
     /** What each warp costs this player over flying from where it lands, in seconds, learned by TravelTime. */
     var travelWarpSeconds: MutableMap<String, Double> = mutableMapOf(),
+    /** Official addon ids already opened in AddonsGui so the Hub indicator stops pulsing until a new addon ships. */
+    var seenAddons: MutableSet<String> = mutableSetOf(),
+    /** Superseded or removed addon JAR file names waiting to be deleted on next startup after Windows unlocks them. */
+    var pendingAddonCleanup: MutableSet<String> = mutableSetOf(),
 ) {
     fun save() = DataManager.save(DataManager::sboData)
 }

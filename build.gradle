@@ -478,8 +478,12 @@ dependencies {
     // WeaveUI (see settings.gradle for building it from a local checkout).
     implementation(include("net.sbo:weaveui-$mcProject:$weaveUiVersion"))
 
-    // Tapestry, bundled jar-in-jar. A standalone install wins when it is newer (see settings.gradle for a local checkout).
-    implementation(include("net.sbo:tapestry-$mcProject:$tapestryVersion"))
+    // Tapestry, optional standalone addon (see settings.gradle for a local checkout). Never bundled in the SBO jar.
+    // Enable in dev runClient with sbo.tapestryRuntime=true in ~/.gradle/gradle.properties or -Psbo.tapestryRuntime=true.
+    compileOnly("net.sbo:tapestry-$mcProject:$tapestryVersion")
+    if (providers.gradleProperty("sbo.tapestryRuntime").map { "true".equalsIgnoreCase(it) }.getOrElse(false)) {
+        runtimeOnly("net.sbo:tapestry-$mcProject:$tapestryVersion")
+    }
 
     implementation(include("net.azureaaron:hm-api:${versionedProperty('hmapi.version')}"))
     implementation(include("net.azureaaron:render-chest:${versionedProperty('renderchest.version')}"))

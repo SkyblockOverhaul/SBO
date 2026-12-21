@@ -5,17 +5,20 @@ import net.sbo.mod.diana.DianaDropChances
 import net.sbo.mod.guis.HubGui
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
+import net.sbo.mod.utils.overlay.TapestryBridge
 import java.util.Locale
 import net.sbo.mod.utils.events.annotations.SboModule
 
 @SboModule
 object HelpCommand {
-    val commands = arrayOf(
-        mapOf("cmd" to "sbo", "desc" to "Open the SBO start screen: settings, party finder, sounds and more"),
-        mapOf("cmd" to "sbosettings", "desc" to "Open the settings (or: /sbo settings, /sboconfig)"),
-        mapOf("cmd" to "sbohelp", "desc" to "Open this GUI"),
-        mapOf("cmd" to "tapestry", "desc" to "Open Tapestry or turn it on"),
-        mapOf("cmd" to "sbohud", "desc" to "Open the HUD editor (aliases: /sboguis, /sbomoveguis, /sbomove)"),
+    val commands: Array<Map<String, String>> by lazy {
+        listOfNotNull(
+            mapOf("cmd" to "sbo", "desc" to "Open the SBO start screen: settings, party finder, sounds and more"),
+            mapOf("cmd" to "sbosettings", "desc" to "Open the settings (or: /sbo settings, /sboconfig)"),
+            mapOf("cmd" to "sbohelp", "desc" to "Open this GUI"),
+            mapOf("cmd" to "sboaddons", "desc" to "Browse and install official SBO addons like Tapestry"),
+            if (TapestryBridge.installed) mapOf("cmd" to "tapestry", "desc" to "Open Tapestry or turn it on") else null,
+            mapOf("cmd" to "sbohud", "desc" to "Open the HUD editor (aliases: /sboguis, /sbomoveguis, /sbomove)"),
         mapOf("cmd" to "sboclearburrows", "desc" to "Clear all burrow waypoints (or: /sbocb)"),
         mapOf("cmd" to "sborecoverchains", "desc" to "Review Diana chains saved before profile confirmation"),
         mapOf("cmd" to "sboimporttracker <profilename>", "desc" to "Import skyhanni tracker"), //todo: add sboimporttracker command
@@ -46,8 +49,9 @@ object HelpCommand {
         mapOf("cmd" to "sboresetcoasession", "desc" to "Resets only the CoA session tracker"),
         mapOf("cmd" to "sboresetcoaevent", "desc" to "Resets only the CoA event tracker"),
         mapOf("cmd" to "sboresetarchfiendsession", "desc" to "Resets the Archfiend Helmet session tracker (asks first)"),
-        mapOf("cmd" to "sboresetarchfiendyear", "desc" to "Resets the Archfiend Helmet year tracker (asks first)")
-    )
+            mapOf("cmd" to "sboresetarchfiendyear", "desc" to "Resets the Archfiend Helmet year tracker (asks first)")
+        ).toTypedArray()
+    }
 
     fun init() {
         Register.command("sbohelp") {

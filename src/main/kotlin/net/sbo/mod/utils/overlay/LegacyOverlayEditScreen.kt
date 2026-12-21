@@ -7,6 +7,7 @@ import net.minecraft.client.input.KeyEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
+import net.sbo.mod.guis.addons.AddonsGui
 import net.sbo.mod.utils.data.DataManager
 import java.awt.Color
 import kotlin.math.roundToInt
@@ -29,6 +30,7 @@ class LegacyOverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) 
     private var showHelp = false
     private var controls = controlLines(showHelp)
     private var controlWidths: List<Int>? = null
+    private var addonHintWidth = -1
     private var heldToggle: Int? = null
 
     override fun extractBlurredBackground(context: GuiGraphicsExtractor) {
@@ -56,7 +58,45 @@ class LegacyOverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) 
             val y = it.toInt().coerceAtMost(height - 1)
             context.fill(0, y, width, y + 1, GUIDE_COLOR)
         }
-        if (!isDragging) drawControls(context)
+        if (!isDragging) {
+            drawControls(context)
+            drawAddonHint(context, mouseX, mouseY)
+        }
+    }
+
+    private fun drawAddonHint(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int) {
+        if (TapestryBridge.installed) return
+        val hintWidth = if (addonHintWidth >= 0) addonHintWidth else font.width(ADDON_HINT).also { addonHintWidth = it }
+        val boxW = hintWidth + ADDON_HINT_PAD * 2
+        val boxH = font.lineHeight + ADDON_HINT_PAD * 2
+        val x = ADDON_HINT_MARGIN
+        val y = addonHintY(boxW, boxH)
+        val hovered = mouseX in x..x + boxW && mouseY in y..y + boxH
+        val bg = if (hovered) ADDON_HINT_BG_HOVER else ADDON_HINT_BG
+        val border = if (hovered) ADDON_HINT_BORDER_HOVER else ADDON_HINT_BORDER
+        context.fill(x, y, x + boxW, y + boxH, bg)
+        context.fill(x, y, x + boxW, y + 1, border)
+        context.fill(x, y + boxH - 1, x + boxW, y + boxH, border)
+        context.fill(x, y, x + 1, y + boxH, border)
+        context.fill(x + boxW - 1, y, x + boxW, y + boxH, border)
+        context.text(font, ADDON_HINT, x + ADDON_HINT_PAD, y + ADDON_HINT_PAD, -1, true)
+    }
+
+    private fun addonHintY(boxW: Int, boxH: Int): Int {
+        val widths = controlWidths ?: controls.map { font.width(it) }.also { controlWidths = it }
+        val controlW = widths.maxOrNull() ?: 0
+        val base = height - ADDON_HINT_MARGIN - boxH
+        return if (ADDON_HINT_MARGIN + boxW + 8 < width - 3 - controlW) base
+        else base - (font.lineHeight + 1) * controls.size - 2
+    }
+
+    private fun overAddonHint(mouseX: Double, mouseY: Double): Boolean {
+        if (TapestryBridge.installed || isDragging || addonHintWidth < 0) return false
+        val boxW = addonHintWidth + ADDON_HINT_PAD * 2
+        val boxH = font.lineHeight + ADDON_HINT_PAD * 2
+        val x = ADDON_HINT_MARGIN
+        val y = addonHintY(boxW, boxH)
+        return mouseX >= x && mouseX <= x + boxW && mouseY >= y && mouseY <= y + boxH
     }
 
     private fun drawControls(context: GuiGraphicsExtractor) {
@@ -98,6 +138,10 @@ class LegacyOverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) 
         val mouseX = click.x
         val mouseY = click.y
         if (click.buttonInfo().button == 0) {
+            if (overAddonHint(mouseX, mouseY)) {
+                AddonsGui.open()
+                return true
+            }
             selectedOverlay = previews.lastOrNull { it.isOverOverlay(mouseX, mouseY) }
             val selected = selectedOverlay
             if (selected != null) {
@@ -214,6 +258,14 @@ class LegacyOverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) 
         val CENTER_COLOR = Color(255, 255, 255, 64).rgb
         val OUTLINE_COLOR = Color(255, 255, 255, 80).rgb
         val SELECT_COLOR = Color(255, 88, 77, 204).rgb
+        const val ADDON_HINT_MARGIN = 6
+        const val ADDON_HINT_PAD = 4
+        val ADDON_HINT_BG = Color(22, 24, 29, 205).rgb
+        val ADDON_HINT_BG_HOVER = Color(32, 39, 54, 230).rgb
+        val ADDON_HINT_BORDER = Color(0, 110, 250, 165).rgb
+        val ADDON_HINT_BORDER_HOVER = Color(85, 255, 255, 235).rgb
+        val ADDON_HINT: FormattedCharSequence =
+            Component.literal("\u00a77Want more HUD options? \u00a7b\u00a7nGet Tapestry").visualOrderText
 
         fun onOff(on: Boolean) = if (on) "\u00a7aON\u00a77" else "\u00a7cOFF\u00a77"
 

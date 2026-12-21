@@ -166,6 +166,52 @@ body {
 }
 .hub-tagline { font-size: 7px; color: var(--muted); }
 
+/* Addons button in the hub header; pulses with a glowing outline until opened for the first time. */
+.hub-addons-btn {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    margin-right: 6px;
+    padding: 3px 7px;
+    font-size: 8px;
+    font-weight: bold;
+    color: var(--text-strong);
+    background-color: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    transition: background-color 120ms, border-color 120ms;
+}
+.hub-addons-btn:hover {
+    background-color: var(--accent-faint);
+    border-color: var(--title);
+}
+.hub-addons-icon { width: 10px; height: 10px; color: var(--title); flex-shrink: 0; }
+.hub-addons-label { color: var(--text-strong); }
+.hub-addons-new {
+    padding: 0 3px;
+    font-size: 6px;
+    font-weight: bold;
+    color: var(--accent-text);
+    background-color: var(--accent);
+    border-radius: 3px;
+}
+.hub-addons-pulse {
+    border-color: var(--title);
+    background-color: var(--banner-bg);
+    animation: hub-addons-pulse 1.1s ease-in-out infinite alternate;
+}
+@keyframes hub-addons-pulse {
+    from {
+        border-color: var(--accent-soft);
+        box-shadow: 0 0 0 0 rgba(85, 255, 255, 0);
+    }
+    to {
+        border-color: var(--title);
+        box-shadow: 0 0 8px 1px var(--accent-soft);
+    }
+}
+
 .hub-body { padding: 10px 12px; }
 
 .hub-tile {

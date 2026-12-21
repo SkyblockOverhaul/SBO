@@ -6,6 +6,7 @@ import net.minecraft.world.item.Items
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.classNames
 import net.sbo.weaveui.core.dsl.div
 import net.sbo.weaveui.core.dsl.h1
 import net.sbo.weaveui.core.dsl.h2
@@ -26,6 +27,8 @@ import net.sbo.mod.utils.data.cloud.CloudSync
 import net.sbo.mod.general.HelpCommand
 import net.sbo.mod.customizer.gui.CustomizerGui
 import net.sbo.mod.diana.guide.GuideGui
+import net.sbo.mod.guis.addons.AddonCatalog
+import net.sbo.mod.guis.addons.AddonsGui
 import net.sbo.mod.guis.events.EventsGui
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.useFitScale
@@ -196,6 +199,7 @@ object HubGui {
         }
         val notes = useMemo { SettingsChanges.releaseNotes() }
         val news = useMemo { SettingsChanges.newSettings() }
+        var unseenAddons by useState(AddonCatalog.hasUnseen())
         openCommandsOnNextOpen = false
         useSboScale()
         useSboTheme("hub")
@@ -211,6 +215,19 @@ object HubGui {
                         h1(className = "hub-title") { +"Skyblock Overhaul" }
                         div(className = "hub-tagline") { +"Version ${SBO.version}" }
                     }
+                }
+                button(
+                    className = classNames("hub-addons-btn", "hub-addons-pulse" to unseenAddons),
+                    title = "Browse and install official SBO addons like Tapestry (/sboaddons)",
+                    onClick = {
+                        unseenAddons = false
+                        AddonCatalog.markAllSeen()
+                        mc.schedule { AddonsGui.open() }
+                    },
+                ) {
+                    img("sbo:ui/addons/addons.svg", className = "hub-addons-icon", alt = "Addons")
+                    span(className = "hub-addons-label") { +"Addons" }
+                    if (unseenAddons) span(className = "hub-addons-new") { +"NEW" }
                 }
                 closeButton { WeaveUI.close() }
             }

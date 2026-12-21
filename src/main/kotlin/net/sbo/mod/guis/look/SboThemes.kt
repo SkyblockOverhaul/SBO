@@ -270,6 +270,7 @@ object SboThemes {
         "achievements.css" to "/assets/sbo/ui/achievements/achievements.css",
         "sounds.css" to "/assets/sbo/ui/sounds/sounds.css",
         "cloud.css" to "/assets/sbo/ui/cloud/cloud.css",
+        "addons.css" to "/assets/sbo/ui/addons/addons.css",
         "customizer.css" to "/assets/sbo/ui/customizer/customizer.css",
         "elements.css" to "/assets/weaveui/css/ua.css"
     )

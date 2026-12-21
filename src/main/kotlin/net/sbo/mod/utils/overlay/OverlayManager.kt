@@ -249,7 +249,7 @@ object OverlayManager {
         val editing = TapestryBridge.isEditorScreen(screen)
         val chatOpen = screen is ChatScreen || TapestryBridge.isChatContext(screen)
         val chat = if (chatOpen) visibleChat() else null
-        val inventoryScreen = TapestryBridge.inventoryPreview(screen) ?: (screen as? InventoryScreen)
+        val inventoryScreen = TapestryBridge.inventoryPreview(screen) ?: screen as? InventoryScreen
         val inventory = inventoryScreen?.run {
             val last = lastInventory
             if (last != null && last.x == leftPos.toFloat() && last.y == topPos.toFloat() &&

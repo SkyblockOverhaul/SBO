@@ -37,7 +37,9 @@ internal interface TapestryAdapter {
  */
 internal object TapestryBridge {
     val installed: Boolean = FabricLoader.getInstance().isModLoaded("tapestry")
-    private val adapter: TapestryAdapter? = if (installed) TapestryOverlays else null
+    private val adapter: TapestryAdapter? = if (installed) {
+        Class.forName("net.sbo.mod.utils.overlay.TapestryOverlays").getField("INSTANCE").get(null) as TapestryAdapter
+    } else null
 
     val enabled: Boolean get() = adapter?.isActive == true
 
