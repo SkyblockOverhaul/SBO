@@ -2,6 +2,7 @@ package net.sbo.mod.settings.categories
 
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
+import net.sbo.mod.config.Option
 import net.sbo.mod.guis.ScreenBack
 import net.sbo.mod.utils.overlay.TapestryBridge
 
@@ -47,6 +48,23 @@ object Tools : Category("Tools") {
         this.since = "0.8.1-beta.5"
         depends(::fastAotv)
         this.description = literal("Fast AOTV works everywhere, not only in the hub with a Diana spade in your inventory.")
+    }
+
+    enum class HubPortal(override val label: String) : Option {
+        RIFT("The Rift"),
+        SPIDERS_DEN("Spider's Den"),
+    }
+
+    // Keep the original config key so existing players retain their on/off setting.
+    var preventRiftEntry by boolean(false) {
+        this.name = literal("Portal Blocker")
+        this.description = literal("Stops you from walking into selected Hub portals while you have a Diana spade. Only the Rift also blocks AOTV use.")
+    }
+
+    var blockedPortals by options(HubPortal.entries) {
+        this.name = literal("Blocked Portals")
+        this.description = literal("Choose which portals to avoid. Spider's Den keeps you one block from the launch pad and its rear barriers.")
+        depends(::preventRiftEntry)
     }
 
     init {

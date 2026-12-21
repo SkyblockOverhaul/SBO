@@ -91,7 +91,9 @@ object PartyFinderManager {
     // Set while a paused party is queued again by itself, not by the player
     private var relisting = false
     private var ghostParty = false
-    internal var usedPf = false
+    /** Set when the party left the queue because it was full, so it is requeued once a player leaves. */
+    private var requeueAfterFull = false
+    private var listedIsland = ""
 
     // Also used for requeueing
     var draft: PartyDraft? = null
@@ -257,10 +259,8 @@ object PartyFinderManager {
 
         Register.command("sbodequeue") {
             if (inQueue) {
-                usedPf = false
                 removePartyFromQueue()
             } else if (isPaused) {
-                usedPf = false
                 paused = null
                 Chat.chat("§6[SBO] §eYour party won't be requeued.")
             } else {
@@ -350,6 +350,12 @@ object PartyFinderManager {
             updateParty()
         }
 
+        HypixelModApi.onLocation {
+            // A different island means a different activity, so the party is not requeued again
+            if (requeueAfterFull && draft?.let { onPartyIsland(it) } != true) requeueAfterFull = false
+            paused?.let { if (!onPartyIsland(it.draft)) paused = null }
+        }
+
         HypixelModApi.onError { packet ->
             if (packet.type() == PartyInfoS2CPacket.ID) {
                 creatingParty = false
@@ -375,6 +381,7 @@ object PartyFinderManager {
         hypixelJoinChecks = 0
         autoKicks = 0
         requeue = false
+        requeueAfterFull = false
         relisting = false
         editDraft = null
         if (inQueue) {
@@ -412,7 +419,6 @@ object PartyFinderManager {
                 draft = wanted
             }
             createProblems = null
-            usedPf = true
             mc.execute { HypixelModApi.sendPartyInfoPacket(createParty = true) }
         }
     }
@@ -516,6 +522,10 @@ object PartyFinderManager {
             inQueue = true
             queuedParty = party
             quietSinceNanos = System.nanoTime()
+            if (!editing) {
+                requeueAfterFull = false
+                listedIsland = HypixelModApi.island
+            }
             SBOEvent.emit(PartyFinderRefreshListEvent())
             if (party.partyType == "kuudra") HypixelPartyFinder.onListedOnSbo()
 
@@ -530,12 +540,14 @@ object PartyFinderManager {
                 return@sendParty
             }
             if (relisted) {
-                Chat.clickableChat("§6[SBO] §aParty requeued. §eClick to remove it from queue.", "/sbodequeue", "/sbodequeue")
+                val label = labelOf(wanted)
+                Chat.clickableChat("§6[SBO] §aParty requeued as §b$label§a. §eClick to remove it from queue.", "/sbodequeue", "/sbodequeue")
+                if (isInParty) Chat.pc("[SBO] Party requeued as $label.")
             } else {
                 tell("§6[SBO] §aParty created successfully! Time taken: ${timeTaken}ms", true)
                 showDmHint()
+                if (isInParty) Chat.pc("[SBO] Party now in queue.")
             }
-            if (isInParty) Chat.pc("[SBO] Party now in queue.")
         }
     }
 
@@ -1093,6 +1105,7 @@ object PartyFinderManager {
 
     /** Without announce no chat message is sent, for callers that already sent one. */
     fun removePartyFromQueue(announce: Boolean = true, onComplete: (Boolean) -> Unit = {}) {
+        requeueAfterFull = false
         if (inQueue) {
             inQueue = false
             queuedParty = null
@@ -1135,6 +1148,7 @@ object PartyFinderManager {
 
         if (partyDisbandMatchers.any { it.matches(text) }) {
             creatingParty = false
+            requeueAfterFull = false
             partyMemberCount = 1
             match = true
             isInParty = false
@@ -1197,8 +1211,10 @@ object PartyFinderManager {
         if (inQueue) {
             if (partyMemberCount >= partySize) {
                 sleep(100) {
+                    if (!inQueue) return@sleep
                     Chat.chat("§6[SBO] §4Party is full, removing from queue.")
                     removePartyFromQueue()
+                    requeueAfterFull = true
                 }
             } else {
                 updateBool = true
@@ -1208,7 +1224,7 @@ object PartyFinderManager {
             }
         } else {
             // Only a leave frees a place, and a paused party waits until the players who miss requirements are gone
-            if (!someoneLeft || paused != null) return
+            if (!someoneLeft || paused != null || !requeueAfterFull) return
             if (!isInParty) return
             if (!isLeader) return
             val last = draft ?: return
@@ -1217,18 +1233,28 @@ object PartyFinderManager {
     }
 
     private fun requeue(last: PartyDraft) {
-        if (creatingParty || requeue || !usedPf) return
+        if (creatingParty || requeue || !onPartyIsland(last)) return
         requeue = true
+        requeueAfterFull = false
         sleep(200) {
             requeue = false
             if (DataManager.partyFinderConfigState.autoRequeue) {
                 relisting = true
                 createParty(last)
             } else {
-                Chat.clickableChat("§6[SBO] §eClick to requeue party with last used requirements.", "/sborequeue", "/sborequeue")
+                Chat.clickableChat("§6[SBO] §eClick to requeue your party as §b${labelOf(last)}§e.", "/sborequeue", "/sborequeue")
             }
         }
     }
+
+    /** Whether the player is on the island the party was queued on or on an island of its category. */
+    private fun onPartyIsland(party: PartyDraft): Boolean {
+        val island = HypixelModApi.island
+        if (island.isEmpty()) return false
+        return island == listedIsland || island in PartyCategories.target(party.partyType, party.subType)?.islands.orEmpty()
+    }
+
+    private fun labelOf(party: PartyDraft): String = PartyCategories.target(party.partyType, party.subType)?.label ?: party.partyType
 
     private fun checkQuietQueue() {
         val queuedAt = quietSinceNanos ?: return

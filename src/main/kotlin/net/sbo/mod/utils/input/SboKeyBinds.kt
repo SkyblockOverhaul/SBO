@@ -1,13 +1,12 @@
 package net.sbo.mod.utils.input
 
-//#if MC < 26.3
 import com.mojang.blaze3d.platform.InputConstants
-//#endif
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.config.KeybindEntry
 import net.sbo.mod.diana.guide.GuideGui
 import net.sbo.mod.diana.sphinx.SphinxSolver
 import net.sbo.mod.guis.HubGui
@@ -19,6 +18,7 @@ import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.waypoint.WaypointManager
 //#if MC >= 26.3
 //$$ import org.lwjgl.sdl.SDLKeyboard
+//$$ import java.nio.ByteBuffer
 //#endif
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.settings.categories.Keybinds
@@ -26,13 +26,24 @@ import net.sbo.mod.settings.categories.Keybinds
 /** The SBO keys that work outside of menus, each fires once per press. */
 object SboKeyBinds {
     /**
-     * @property key the name of the bound key, read from the settings every tick
+     * @property keyName the name of the bound key, read from the settings every tick
      * @property cooldownMs the least time between two runs, also when pressed again
      */
-    private class Action(val key: () -> String, cooldownMs: Long = 0L, val run: () -> Unit) {
+    private class Action(private val keyName: () -> String, cooldownMs: Long = 0L, val run: () -> Unit) {
+        private var cachedName = KeybindEntry.UNBOUND
+        private var cachedKey = InputConstants.UNKNOWN
         var held = false
         val cooldownNanos = TimeUnit.MILLISECONDS.toNanos(cooldownMs)
         var lastRunNanos: Long? = null
+
+        fun resolveKey(): InputConstants.Key {
+            val name = keyName()
+            if (name != cachedName) {
+                cachedKey = KeybindEntry.keyOf(name)
+                cachedName = name
+            }
+            return cachedKey
+        }
     }
 
     private val actions = listOf(
@@ -52,13 +63,18 @@ object SboKeyBinds {
     @SboEvent
     fun onTick(event: TickEvent) {
         //#if MC >= 26.3
-        //$$ // SDL exposes the state of every key through one native call.
-        //$$ val keyboardState = if (mc.gui.screen() == null) SDLKeyboard.SDL_GetKeyboardState() else null
+        //$$ var keyboardState: ByteBuffer? = null
+        //$$ var keyboardPolled = false
         //#endif
         for (action in actions) {
-            val down = KeyInput.isDown(action.key()) { key ->
+            val down = KeyInput.isDown(action::resolveKey) { key ->
                 //#if MC >= 26.3
-                //$$ keyboardState != null && keyboardState.get(key).toInt() != 0
+                //$$ if (!keyboardPolled) {
+                //$$     keyboardState = SDLKeyboard.SDL_GetKeyboardState()
+                //$$     keyboardPolled = true
+                //$$ }
+                //$$ val state = keyboardState
+                //$$ state != null && state.get(key).toInt() != 0
                 //#else
                 InputConstants.isKeyDown(mc.window, key)
                 //#endif

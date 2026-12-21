@@ -74,6 +74,7 @@ data class SboData(
     var cloudAutoMerge: Boolean = true,
     var chainTargets: List<ChainTarget> = emptyList(),
     var rareMobKillTimeBestsNs: Map<String, Long> = emptyMap(),
+    var rareMobKillTimeTotals: Map<String, KillTimeTotals> = emptyMap(),
     /** The SkyBlock profile the Diana data is loaded for, "" before the first one. See ProfileData. */
     var lastProfileId: String = "",
     /** SkyBlock profiles whose player said the Diana data from before the profiles is not theirs, see ProfileData. */
@@ -92,6 +93,10 @@ data class SboData(
     var pendingAddonCleanup: MutableSet<String> = mutableSetOf(),
 ) {
     fun save() = DataManager.save(DataManager::sboData)
+}
+
+data class KillTimeTotals(val totalNs: Long = 0, val count: Long = 0) {
+    val averageNs: Long? get() = if (count > 0) totalNs / count else null
 }
 
 data class CloudSyncState(

@@ -5,9 +5,9 @@ import net.sbo.mod.diana.DianaDropChances
 import net.sbo.mod.guis.HubGui
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
+import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.overlay.TapestryBridge
 import java.util.Locale
-import net.sbo.mod.utils.events.annotations.SboModule
 
 @SboModule
 object HelpCommand {
@@ -48,6 +48,7 @@ object HelpCommand {
         mapOf("cmd" to "sboguide", "desc" to "Opens the Diana guide with your gear, pet rules and tips"),
         mapOf("cmd" to "sboresetcoasession", "desc" to "Resets only the CoA session tracker"),
         mapOf("cmd" to "sboresetcoaevent", "desc" to "Resets only the CoA event tracker"),
+        mapOf("cmd" to "sbocopylogs", "desc" to "Upload the selected log to mclo.gs and copy the link."),
         mapOf("cmd" to "sboresetarchfiendsession", "desc" to "Resets the Archfiend Helmet session tracker (asks first)"),
             mapOf("cmd" to "sboresetarchfiendyear", "desc" to "Resets the Archfiend Helmet year tracker (asks first)")
         ).toTypedArray()
@@ -62,6 +63,7 @@ object HelpCommand {
 
         dropChances()
         spawnChances()
+        copyLogs()
     }
 
     /** The griffin rarities /sbodc takes. */
@@ -124,4 +126,24 @@ object HelpCommand {
             }
         }
     }
+
+    private fun copyLogs() {
+        Register.command(
+            "sbocopylogs",
+            argName = "log",
+            asyncCompletions = true,
+            completions = {
+                if (it.isEmpty()) LogsCopier.getLogFiles().keys.toList() // The last 5 logs, we shouldn't need to go further back
+                else emptyList()
+            }
+        ) { args ->
+            Chat.clickableChat(
+                "§6[SBO] §eYour selected log file will be uploaded to mclo.gs for easier reading and sharing. The generated link will be copied to your clipboard. Anyone with the link may view your logs.",
+                "§aClick to confirm upload"
+            ) {
+                LogsCopier.uploadLogs(args.firstOrNull() ?: "latest") // Upload the logs to mclo.gs and give back the link to it in chat & copies it to the clipboard
+            }
+        }
+    }
+
 }

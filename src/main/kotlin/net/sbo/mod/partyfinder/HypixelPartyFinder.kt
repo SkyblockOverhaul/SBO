@@ -252,7 +252,6 @@ object HypixelPartyFinder {
 
     private fun removeFromSbo() {
         if (!PartyFinderManager.inQueue) return
-        PartyFinderManager.usedPf = false
         PartyFinderManager.removePartyFromQueue()
     }
 

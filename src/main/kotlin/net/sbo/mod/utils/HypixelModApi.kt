@@ -35,6 +35,8 @@ object HypixelModApi {
     // Party role per member uuid without dashes: LEADER, MODERATOR or MEMBER
     private var partyRoles: Map<String, String> = emptyMap()
     private var mode: String = ""
+    /** SkyBlock island the player is on, e.g. hub or crimson_isle. Empty outside SkyBlock. */
+    val island: String get() = if (isOnSkyblock) mode else ""
     /** In a Kuudra or dungeon run. */
     val inInstance: Boolean get() = mode == KUUDRA_MODE || mode == DUNGEON_MODE
     // Hypixel's names for the modes, Kuudra's Hollow is the instanced one
@@ -44,6 +46,7 @@ object HypixelModApi {
     // listeners
     private val partyInfoListeners = mutableListOf<(isInParty: Boolean, isLeader: Boolean, members: List<String>) -> Unit>()
     private val errorListeners = mutableListOf<(packet: ErrorS2CPacket) -> Unit>()
+    private val locationListeners = mutableListOf<() -> Unit>()
 
     // Hypixel refuses party requests that follow within about 2 seconds, and requests of other mods count towards that too
     private const val PARTY_INFO_SPACING_MS = 5000L
@@ -89,7 +92,10 @@ object HypixelModApi {
         isOnSkyblock = packet.serverType.orElse("") == "SKYBLOCK"
         mode = packet.mode.orElse(null) ?: ""
         val server = packet.serverName.takeIf { isOnSkyblock }
-        mc.execute { SkyBlockProfile.location(server) }
+        mc.execute {
+            SkyBlockProfile.location(server)
+            locationListeners.forEach { it() }
+        }
     }
 
     private fun onHelloPacket(packet: HelloS2CPacket) {
@@ -155,6 +161,10 @@ object HypixelModApi {
 
     fun onError(listener: (packet: ErrorS2CPacket) -> Unit) {
         errorListeners.add(listener)
+    }
+
+    fun onLocation(listener: () -> Unit) {
+        locationListeners.add(listener)
     }
 
     fun sendPartyInfoPacket(createParty: Boolean = false) {
