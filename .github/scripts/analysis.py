@@ -17,7 +17,7 @@ WORKFLOW = ".github/workflows/build.yml"
 LIMIT = 8 * 1024 * 1024
 MAX_LINE = 10_000_000
 MAX_ROWS = 40
-HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", re.M)
 MARKER = "<!-- sbo:analysis-outside-diff:v1 -->"
 SHA = re.compile("[a-f0-9]{40}")
 SOURCE = re.compile(r"(?:versions/[\w.-]+/)?src/(?:main|test)/(?:java|kotlin)/[\w./-]+\.(?:kt|java)", re.ASCII)
@@ -109,7 +109,7 @@ def comparison(base, sha, current):
     if len(files) >= 300:
         raise ValueError("Possibly truncated comparison")
     renamed = {f["previous_filename"]: f["filename"] for f in files if "previous_filename" in f}
-    patches = {f["filename"]: f.get("patch", "") for f in files}
+    changes = {f["filename"]: f for f in files}
     groups = defaultdict(list)
     for item in old:
         groups[item.tool, item.rule, renamed.get(item.path, item.path), item.message].append(item)
@@ -124,8 +124,11 @@ def comparison(base, sha, current):
         matches = groups[key]
         if matches and len(items) > len(matches):
             old_lines = {item.line for item in matches}
-            patch = patches.get(key[2], "")
-            items.sort(key=lambda item: original_line(item.line, patch) not in old_lines)
+            file = changes.get(key[2])
+            if file is None:
+                items.sort(key=lambda item: item.line not in old_lines)
+            elif (patch := file.get("patch")) and complete_patch(file, patch):
+                items.sort(key=lambda item: original_line(item.line, patch) not in old_lines)
         count = min(len(items), len(matches))
         existing.extend(items[:count])
         new.extend(items[count:])
@@ -133,16 +136,44 @@ def comparison(base, sha, current):
     return {"New": new, "Existing": existing, "Resolved": [f for q in groups.values() for f in q]}
 
 
+def complete_patch(file, patch):
+    return (len(re.findall(r"^\+", patch, re.M)) == file["additions"]
+            and len(re.findall(r"^-", patch, re.M)) == file["deletions"])
+
+
 def original_line(line, patch):
-    offset = 0
-    for match in HUNK.finditer(patch):
-        removed, start, count = match.groups()
-        if line < int(start):
-            break
-        if line < int(start) + int(count or 1):
+    old = new = 1
+    old_end = new_end = 1
+    mapped = None
+    for row in patch.removesuffix("\n").split("\n"):
+        header = HUNK.match(row)
+        if header:
+            if (old, new) != (old_end, new_end):
+                return None
+            left, removed, right, added = header.groups()
+            # Empty ranges name the line immediately before the change.
+            old = int(left) + (removed == "0")
+            new = int(right) + (added == "0")
+            if old < old_end or old - old_end != new - new_end:
+                return None
+            if new_end <= line < new:
+                mapped = old_end + line - new_end
+            old_end = old + int(removed or 1)
+            new_end = new + int(added or 1)
+        elif row.startswith(" "):
+            if new == line:
+                mapped = old
+            old += 1
+            new += 1
+        elif row.startswith("-"):
+            old += 1
+        elif row.startswith("+"):
+            new += 1
+        elif row != "\\ No newline at end of file":
             return None
-        offset += int(removed or 1) - int(count or 1)
-    return line + offset
+    if (old, new) != (old_end, new_end):
+        return None
+    return old + line - new if line >= new else mapped
 
 
 def code(text):
@@ -204,12 +235,10 @@ def excluded_lines(run, number):
     for file in pages(f"pulls/{number}/files"):
         patch = file.get("patch", "")
         hunks = HUNK.findall(patch)
-        if (not hunks or file["status"] != "modified"
-                or len(re.findall(r"^\+", patch, re.M)) != file["additions"]
-                or len(re.findall(r"^-", patch, re.M)) != file["deletions"]):
+        if not hunks or file["status"] != "modified" or not complete_patch(file, patch):
             blocked[file["filename"]].append((1, MAX_LINE))
         else:
-            for _, start, count in hunks:
+            for _, _, start, count in hunks:
                 blocked[file["filename"]].append((int(start), int(start) + int(count or 1) - 1))
 
     # Require completed scans for this PR and build, not a push or another PR on the same SHA.

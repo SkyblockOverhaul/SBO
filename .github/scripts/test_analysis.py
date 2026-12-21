@@ -148,6 +148,25 @@ class Reporting(unittest.TestCase):
             with self.assertRaises(ValueError):
                 a.compare(self.run_data)
 
+    def test_duplicate_before_shifted_context(self):
+        self.artifacts(21, BASE, [("Rule", KT, 4, "same")], [])
+        for line in (4, 2):
+            with self.subTest(line=line):
+                self.artifacts(22, MERGE, [("Rule", KT, i, "same") for i in (line, 5)], [])
+                groups = a.comparison(BASE, MERGE, a.reports(22, MERGE))
+                expected = [("detekt", "Rule", KT, 2)] if line == 2 else []
+                self.assertEqual(a.compare(self.run_data)["rows"], expected)
+                self.assertEqual([f.line for f in groups["New"]], [line])
+                self.assertEqual([f.line for f in groups["Existing"]], [5])
+
+    def test_original_line_across_hunks(self):
+        diff = ("@@ -0,0 +1 @@\n+first\n@@ -2 +2,0 @@\n-removed\n"
+                "@@ -4,3 +4,2 @@ function\n before\n-deleted\n after\n"
+                "\\ No newline at end of file")
+        self.assertEqual([a.original_line(i, diff) for i in range(1, 7)],
+                         [None, 1, 3, 4, 6, 7])
+        self.assertIsNone(a.original_line(6, "@@ -3,2 +3,3 @@\n context\n+added"))
+
     def test_renamed_and_shifted(self):
         self.files.append({"filename": JAVA, "previous_filename": "Old.java"})
         self.artifacts(21, BASE, [], [("Check", "Old.java", 2, "same")])
