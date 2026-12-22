@@ -75,7 +75,7 @@ internal object DropAnnouncer {
             trackMagicFind(magicFind)
         }
         Tracker.trackItem(trackedId, amount, enforceCooldown)
-        val customMsg = drop?.let { DropMessages.checkCustomDropMessage(it, magicFind, ls) } ?: (false to "")
+        val customMsg = drop?.let { DropMessages.checkCustomDropMessage(it, magicFind, ls) } ?: false to ""
 
         val mfPrefix = mfText(magicFind)
         val isCoG = itemId == "CROWN_OF_GREED"
