@@ -22,8 +22,8 @@ internal object DianaStats {
         Pattern.DOTALL
     )
 
-    private val STATS_PATTERN_TWO: Pattern = Pattern.compile(
-        """§9Party §8> (.*?)§f: (?:\[SBO\] )?""" +
+    internal val STATS_PATTERN_TWO: Pattern = Pattern.compile(
+        """^((?:§9Party §8|§bCo-op )> .*?§f:) (?:\[SBO\] )?""" +
             """Pt:([^-]+)-""" +                       // 2 playtime
             """Pr:(.+?)/(.+?)/h-""" +                 // 3 profit, 4 profit/h
             """B:(.+?)/(.+?)-""" +                    // 5 burrows, 6 burrows/h
@@ -70,7 +70,7 @@ internal object DianaStats {
             }
 
             val statsMessage = ArrayList<String>().apply {
-                add("§9Party §8> ${matcher.group(1)}§f:")
+                add(matcher.group(1))
                 add("§ePlaytime: §b${matcher.group(2)}")
                 add("§aBurrows: §b${matcher.group(5)} §7(${matcher.group(6)}/h)")
                 add("§aMobs: §b${matcher.group(7)} §7(${matcher.group(8)}/h)")
@@ -83,7 +83,9 @@ internal object DianaStats {
                 optional(12) { c, p -> "§dSphinx: §b$c §7($p)" }
                 optional(14) { c, p -> "§6Kings: §b$c §7($p)" }
                 optional(16) { c, p -> "§aMantis: §b$c §7($p)" }
-                optional(18) { c, p -> "§dChimeras: §b$c §7($p)" }
+                if (matcher.group(18) != "0") {
+                    optional(18) { c, p -> "§dChimeras: §b$c §7($p)" }
+                }
                 optional(20) { c, p -> "§dLS Chimeras: §b$c §7($p)" }
                 optional(22) { c, p -> "§6Sticks: §b$c §7($p)" }
                 optional(24) { c, p -> "§5Relics: §b$c §7($p)" }
@@ -119,18 +121,19 @@ internal object DianaStats {
         val mobsPerHour = if (playTimeHrs > 0) tracker.mobs.TOTAL_MOBS.toDouble() / playTimeHrs else 0.0
 
         val totalValue = DianaLoot.totalProfit(tracker) + DianaLoot.coaProfit(tracker)
+        val profitPerHour = if (playTimeHrs > 0) totalValue / playTimeHrs else 0.0
         val profit = listOf(
             NumberUtil.formatNumber(totalValue),
             Trackers.bazaarSettingDiana.name,
-            NumberUtil.formatNumber(totalValue / playTimeHrs)
+            NumberUtil.formatNumber(profitPerHour)
         )
         return PlayerStats(
             playtime = TimeUtil.formatTime(playtime),
             profit = profit,
             burrows = NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS),
-            burrowsPerHour = "%.2f".format(Locale.US, burrowsPerHour),
+            burrowsPerHour = "%.2f".format(Locale.ROOT, burrowsPerHour),
             totalMobs = tracker.mobs.TOTAL_MOBS,
-            mobsPerHour = "%.2f".format(Locale.US, mobsPerHour),
+            mobsPerHour = "%.2f".format(Locale.ROOT, mobsPerHour),
             inquisitors = tracker.mobs.MINOS_INQUISITOR,
             inqPercentage = "${DianaRates.calcPercentOne(tracker.mobs.MINOS_INQUISITOR, tracker.mobs.TOTAL_MOBS)}%",
             lsInqs = tracker.mobs.MINOS_INQUISITOR_LS,
@@ -148,7 +151,7 @@ internal object DianaStats {
             chimeraLSDrops = tracker.items.CHIMERA_LS,
             chimeraLSDropRate = "${
                 "%.2f".format(
-                    Locale.US,
+                    Locale.ROOT,
                     if (tracker.mobs.MINOS_INQUISITOR_LS > 0) tracker.items.CHIMERA_LS.toDouble() / tracker.mobs.MINOS_INQUISITOR_LS.toDouble() * 100.0 else 0.0
                 )
             }%",
@@ -180,9 +183,9 @@ internal object DianaStats {
         )
     }
 
-    internal fun sendPlayerStats(total: Boolean? = false) {
+    internal fun playerStatsMessage(total: Boolean? = false): String {
         val stats = getPlayerStats(total)
-        val statsMessage = buildString {
+        return buildString {
             append("Pt:${stats.playtime}-") // Playtime
             append("Pr:${stats.profit[0]}/${stats.profit[2]}/h-") // Profit & Profit/h
             append("B:${stats.burrows}/${stats.burrowsPerHour}-") // Burrows & Burrows/h
@@ -194,7 +197,10 @@ internal object DianaStats {
             if (stats.sphinx > 0) append("S:${stats.sphinx}/${stats.sphinxPercentage}-") // Sphinx & Sphinx %
             if (stats.kings > 0) append("K:${stats.kings}/${stats.kingPercentage}-") // Kings & King %
             if (stats.mantis > 0) append("M:${stats.mantis}/${stats.mantisPercentage}-") // Mantis & Mantis %
-            if (stats.chimeraDrops > 0) append("C${stats.chimeraDrops}/${stats.chimeraDropRate}-") // Chimeras & Chimera %
+            // Chimeras and Cores share the C prefix, so retain the first slot when sending Cores.
+            if (stats.chimeraDrops > 0 || stats.coresDropped > 0) {
+                append("C${stats.chimeraDrops}/${stats.chimeraDropRate}-")
+            }
             if (stats.chimeraLSDrops > 0) append("LS: ${stats.chimeraLSDrops}/(${stats.chimeraLSDropRate})-") // LS Chimeras & LS Chimera %
             if (stats.sticksDropped > 0) append("S${stats.sticksDropped}/${stats.stickDropRate}-") // Sticks & Stick %
             if (stats.relicsDropped > 0) append("R${stats.relicsDropped}/${stats.relicDropRate}-") // Relics & Relic %
@@ -202,8 +208,6 @@ internal object DianaStats {
             if (stats.woolsDropped > 0) append("W${stats.woolsDropped}/${stats.woolDropRate}-") // Wools & Wool %
             if (stats.dyesDropped > 0) append("D${stats.dyesDropped}/${stats.dyeDropRate}") // Dyes & Dye %
         }
-
-        Chat.pc(statsMessage)
     }
 
     internal data class PlayerStats(

@@ -3,11 +3,14 @@ package net.sbo.mod.test
 import com.google.gson.Gson
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.DianaRates
+import net.sbo.mod.diana.DropMessages
 import net.sbo.mod.diana.LootshareDisplay
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.guide.menus.KnownPet
 import net.sbo.mod.diana.tracker.ArchfiendHelmet
+import net.sbo.mod.diana.tracker.Counters
+import net.sbo.mod.diana.tracker.RareDrops
 import net.sbo.mod.diana.tracker.RareMobs
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.diana.tracker.WaitingDrops
@@ -31,9 +34,55 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.parallel.ResourceLock
 import java.util.concurrent.TimeUnit
 
 class DianaTrackingTest {
+    private fun dropMessage(tracker: DianaTrackerSessionData, stats: DianaStatsData, itemId: String, lootshare: Boolean = false): String {
+        val drop = RareDrops.rareDrops.single { it.itemId == itemId }
+        return DropMessages.formatDropMessage(drop, "#{amount} {percentage} in {since}{lstext}", 400, lootshare, "1m", tracker, stats)
+    }
+
+    @Test
+    fun brainFoodIncludesTheCurrentDropBeforeSinceResets() {
+        val tracker = DianaTrackerSessionData()
+        val stats = DianaStatsData(sphinxSinceFood = 25)
+        tracker.mobs.SPHINX = 25
+        Counters.add(tracker, "BRAIN_FOOD", 1)
+        assertEquals("#1 4.00% in 25", dropMessage(tracker, stats, "BRAIN_FOOD"))
+
+        tracker.mobs.SPHINX = 100
+        stats.sphinxSinceFood = 17
+        Counters.add(tracker, "BRAIN_FOOD", 2)
+        val message = dropMessage(tracker, stats, "BRAIN_FOOD")
+        stats.sphinxSinceFood = 0
+        assertEquals("#3 3.00% in 17", message)
+    }
+
+    @Test
+    fun lootshareAddsToTheTotalWithoutInflatingThePersonalRate() {
+        val tracker = DianaTrackerSessionData()
+        val stats = DianaStatsData(sphinxSinceFood = 12, sphinxSinceLsFood = 8)
+        Counters.add(tracker, "BRAIN_FOOD_LS", 1)
+        assertEquals("#1 0.00% in 8 (LS)", dropMessage(tracker, stats, "BRAIN_FOOD", lootshare = true))
+        tracker.mobs.SPHINX = 40
+        Counters.add(tracker, "BRAIN_FOOD", 1)
+        assertEquals("#2 2.50% in 12", dropMessage(tracker, stats, "BRAIN_FOOD"))
+        Counters.add(tracker, "BRAIN_FOOD_LS", 2)
+        assertEquals("#4 2.50% in 8 (LS)", dropMessage(tracker, stats, "BRAIN_FOOD", lootshare = true))
+    }
+
+    @Test
+    fun stingerUsesItsOwnSinceCountersForBothKindsOfDrop() {
+        val tracker = DianaTrackerSessionData()
+        val stats = DianaStatsData(mantiSinceCore = 1, mantiSinceLsCore = 2, mantiSinceStinger = 19, mantiSinceLsStinger = 7)
+        tracker.mobs.MANTICORE = 80
+        Counters.add(tracker, "FATEFUL_STINGER", 1)
+        assertEquals("#1 1.25% in 19", dropMessage(tracker, stats, "FATEFUL_STINGER"))
+        Counters.add(tracker, "FATEFUL_STINGER_LS", 1)
+        assertEquals("#2 1.25% in 7 (LS)", dropMessage(tracker, stats, "FATEFUL_STINGER", lootshare = true))
+    }
+
     @Test
     fun rareMobCountersFilterSpawnsWithALowGriffin() {
         val stats = DianaStatsData(
@@ -67,7 +116,7 @@ class DianaTrackingTest {
                 champsSinceRelic = 5, kingSinceWool = 3,
             )
             val before = stats.copy()
-            RareMobs.countMob(stats, pet)
+            if (pet == null) RareMobs.countMob(stats) else RareMobs.countMob(stats, pet)
             assertEquals(
                 before.copy(
                     mobsSinceInq = 2, mobsSinceSphinx = 2, mobsSinceManti = 2, mobsSinceKing = 2,
@@ -179,6 +228,7 @@ class DianaTrackingTest {
     }
 
     @Test
+    @ResourceLock("Diana waypoint chains")
     fun startCannotTakeAChainEndFromANearbyTreasure() {
         val start = Waypoint("Start", 5.0, 75.0, 0.0, "burrow")
         val treasure = Waypoint("Treasure", 8.0, 75.0, 0.0, "burrow")

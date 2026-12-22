@@ -1,11 +1,15 @@
 package net.sbo.mod.diana.guide.attributes
 
+//#if MC < 26.4
 import com.mojang.blaze3d.platform.InputConstants
+//#endif
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen
+//#if MC < 26.4
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
+//#endif
 import net.minecraft.world.inventory.ChestMenu
 import net.sbo.weaveui.core.dom.Element
 import net.sbo.weaveui.core.dsl.NodeBuilder
@@ -41,7 +45,9 @@ internal object AttributeShopping {
     private const val GAP = 4
     private const val SIGN_HALF_WIDTH = 52
     private const val SIGN_TOP = 40
+    //#if MC < 26.4
     private const val CLEAR_PRESSES = 16
+    //#endif
     private const val PANEL_WIDTH = 190
     private const val LINE_HEIGHT = 12
     private const val PANEL_EXTRA_HEIGHT = 68
@@ -188,7 +194,8 @@ internal object AttributeShopping {
 
     @SboEvent
     fun onClick(event: GuiMouseClickBefore) {
-        if (!shopping || event.button != InputConstants.MOUSE_BUTTON_LEFT || event.screen !== shownFor) return
+        // GuiMouseClickBefore uses SBO button IDs (left is 0 even on SDL).
+        if (!shopping || event.button != 0 || event.screen !== shownFor) return
         val hud = hud ?: return
         val (x, y) = drawnAt ?: return
         val id = idAt(hud, event.mouseX - x, event.mouseY - y) ?: return
@@ -301,8 +308,13 @@ internal object AttributeShopping {
 
     /** The first line of the sign is cleared and the amount typed in like the player would. */
     private fun type(sign: AbstractSignEditScreen, amount: Int) {
+        //#if MC >= 26.4
+        //$$ // Each line is now an edit box. A click on the panel can leave any line focused.
+        //$$ sign.signLines[0].value = amount.toString()
+        //#else
         repeat(CLEAR_PRESSES) { sign.keyPressed(KeyEvent(InputConstants.KEY_BACKSPACE, 0, 0)) }
         amount.toString().forEach { sign.charTyped(CharacterEvent(it.code)) }
+        //#endif
     }
 
     /** The height of the menu with the player inventory. A sign has none, it gets the height of a big chest. */

@@ -10,7 +10,7 @@
 
 ## What it does
 
-[SBO] SkyblockOverhaul is a Hypixel SkyBlock mod for Minecraft Fabric, made mainly for the Diana event. It also has the SBO Party Finder, a profile viewer, trackers and QOL features. It runs on Minecraft 26.2 and 26.3.
+[SBO] SkyblockOverhaul is a Hypixel SkyBlock mod for Minecraft Fabric, made mainly for the Diana event. It also has the SBO Party Finder, a profile viewer, trackers and QOL features. It runs on Minecraft 26.2, 26.3, 26.4 and 26.4.1.
 
 ---
 
@@ -96,7 +96,7 @@ WeaveUI, HM API and Render Chest are bundled with the SBO jar.
 | **Colors** | Own colors for closest guess, other guesses, sub guesses, start, mob and treasure burrows, rare mobs and other waypoints |
 | **Waypoint Look** | Dynamic or fixed opacity, text opacity, scale and shadow, times dug and a distance cutoff. Look Alike copies the SkyHanni look |
 | **Waypoints From Chat** | Creates waypoints from coordinates in chat (`x: 20, y: 60, z: 80`) |
-| **Kept Over Restarts** | Burrows, guesses and running chains are still there after restarting the game, until their 30 minutes are over |
+| **Kept Over Restarts** | Burrows, guesses and running chains resume on the same SkyBlock profile with their original 30-minute deadlines. Main and Alpha progress are separate. |
 | **Hide Own Waypoints** | Hides waypoints from coordinates or rare mobs you sent yourself |
 
 ### Diana Warp
@@ -143,7 +143,7 @@ All trackers move with `/sboguis`.
 | **Stats Message** | Chat message like "Took 120 Mobs to get a Minos Inquisitor!" |
 | **Custom Drop Messages** | Own messages for Chimera, Manti-core, Fateful Stinger, Brain Food, Looting 7 and Shimmering Wool, with placeholders like `{since}` |
 | **Medal Clips** | Saves a Medal clip on the drops and achievements you pick, test with `/sbotestmedalclip` |
-| **OBS Replay Buffer** | Saves the OBS replay buffer on the drops and achievements you pick, one clip per moment, can run it while the Diana tracker runs. In OBS 28 or newer turn on the WebSocket server (Tools > WebSocket Server Settings), set its password with `/sboobspassword <password>` (Show Connect Info there) while nothing records and turn on the replay buffer (Settings > Output > Replay Buffer), then test with `/sbotestobsclip` |
+| **OBS Replay Buffer** | Saves the OBS replay buffer on the drops and achievements you pick, one clip per moment, can run it while the Diana tracker runs. In OBS 28 or newer turn on the WebSocket server (Tools > WebSocket Server Settings), put its password (Show Connect Info there) into WebSocket Password and turn on the replay buffer (Settings > Output > Replay Buffer), then test with `/sbotestobsclip` |
 | **Clip Controls in Chat** | Names each OBS clip after the drop and posts [Open], [Folder] and [Delete] in chat (use at your own risk) |
 
 ### Rare Mob Features
@@ -258,6 +258,7 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sbobacktrackachievements` | - | Unlock achievements you already earned |
 | `/sboresetachievements` | `/sbolockachievements` | Reset all achievements (asks first) |
 | `/sboclearburrows` | `/sbocb` | Clear all burrow waypoints |
+| `/sborecoverchains` | | Review Diana progress saved before profile confirmation. Only recover entries you recognize on the current profile. Original expiry times still apply. |
 | `/sbodc <mf> <griffinrarity>` | `/sbodropchances` | Diana drop chances |
 | `/sbosc [tracking]` | `/sbospawnchances` | Diana spawn chances |
 | `/sbopartycommands` | `/sbopcom` | List the Diana party commands |
@@ -272,8 +273,7 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sboresetarchfiendyear` | - | Reset the Archfiend Helmet year tracker |
 | `/sbosounds` | - | Open the custom sounds window |
 | `/sbotestmedalclip [drop\|all]` | `/sbomedaltest` | Test Medal clip saving |
-| `/sbotestobsclip` | `/sboobstest` | Test saving the OBS replay buffer |
-| `/sboobspassword [password]` | - | Set the OBS WebSocket password, none removes it |
+| `/sbotestobsclip` | - | Test saving the OBS replay buffer |
 | `/sbocloud` | - | Open Cloud Sync |
 | `/sbocustomizer` | - | Open the SBO Customizer |
 | `/sboinforeport` | - | Send your SBO settings and mods that break SBO features to the SBO team |

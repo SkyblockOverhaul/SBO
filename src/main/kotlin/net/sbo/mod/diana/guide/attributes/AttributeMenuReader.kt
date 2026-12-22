@@ -53,7 +53,7 @@ internal data class AttributeMenuState(
  * The level is the number at the end of the name or a "Level" line in the lore.
  *
  * The read is saved per account and SkyBlock profile in .sbo/attribute-menu.json so it is still there after a restart.
- * The profile is the one Hypixel names in chat on every join. Before that the last loaded read is kept.
+ * The last loaded read is kept until SkyBlockProfile confirms the current ID.
  */
 internal object AttributeMenuReader {
     private const val MENU_ITEMS_DELAY_MS = 500L

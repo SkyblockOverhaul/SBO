@@ -56,4 +56,13 @@ object Performance : Category("Performance") {
         depends(::hubChunkCache)
         this.description = literal("Saves the cached chunks to disk and loads them when you join that area again, so far chunks show right away. Uses disk space.")
     }
+
+    var chunkCacheBudgetMs by int(16) {
+        this.range = 0..20
+        this.slider = true
+        this.name = literal("Chunk Install Budget (ms)")
+        depends(::hubChunkCache)
+        this.since = "0.9.0"
+        this.description = literal("Advanced. Replacements and background loading each get this much time per tick. Higher values can reduce pop-in but may cause stutters. Set to 0 for unlimited time.")
+    }
 }

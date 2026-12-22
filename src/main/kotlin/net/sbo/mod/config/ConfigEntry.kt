@@ -211,6 +211,9 @@ sealed class ConfigEntry<T>(
 
     internal open fun same(a: T, b: T): Boolean = a == b
 
+    /** Whether the saved value matches [default]. */
+    internal fun isDefault(): Boolean = same(value, default)
+
     /** The value [json] loads after a reset, boxed so it can be null. Null when it is the same as now. */
     internal fun differentValue(json: JsonElement?): Changed<T>? {
         val target = json?.let(::parse) ?: default

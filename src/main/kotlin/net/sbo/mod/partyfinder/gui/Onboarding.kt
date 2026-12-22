@@ -129,7 +129,7 @@ internal val ONBOARDING_STEPS = listOf(
     ),
     OnboardingStep(
         "General",
-        "Auto Invite invites players who meet your requirements, Auto Requeue lists your party again when someone leaves. " +
+        "Auto Invite invites players who meet your requirements, Auto Requeue lists your full party again when someone leaves. " +
             "Also how often the list refreshes, and reloading your own stats.",
         ".pf-form", page = "settings", section = "general"
     ),

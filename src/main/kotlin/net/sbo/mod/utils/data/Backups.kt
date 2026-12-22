@@ -7,12 +7,13 @@ import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.zip.ZipFile
 
 // The zip backups DataManager makes on game close and before a cloud save is loaded
 object Backups {
     private val NAME = Regex("""SBOBackup_(\d{8}_\d{6})\.zip""")
-    private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
+    private val STAMP = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT)
     private const val SBO_DATA_FILE = "SboData.json"
 
     // Belong to this PC, a backup never replaces them

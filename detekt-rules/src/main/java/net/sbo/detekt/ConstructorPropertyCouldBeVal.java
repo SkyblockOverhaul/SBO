@@ -13,8 +13,7 @@ import org.jetbrains.kotlin.psi.KtPrimaryConstructor;
 
 import java.util.List;
 
-import static org.jetbrains.kotlin.analysis.api.AnalyzeKt.analyze;
-import static org.jetbrains.kotlin.idea.references.ReferenceUtilsKt.getMainReference;
+import static org.jetbrains.kotlin.analysis.api.session.AnalyzeKt.analyze;
 
 final class ConstructorPropertyCouldBeVal extends Rule implements RequiresAnalysisApi {
     ConstructorPropertyCouldBeVal(Config config) {
@@ -42,10 +41,10 @@ final class ConstructorPropertyCouldBeVal extends Rule implements RequiresAnalys
         var candidateWrites = writes.getOrDefault(parameter.getName(), List.of());
         boolean canBeVal = analyze(parameter, session -> {
             if (!(session.getSymbol(parameter) instanceof KaValueParameterSymbol symbol)) return false;
-            var property = symbol.getGeneratedPrimaryConstructorProperty();
+            var property = symbol.getPrimaryConstructorProperty();
             if (property == null) return false;
             for (var reference : candidateWrites) {
-                var targets = session.resolveToSymbols(getMainReference(reference));
+                var targets = session.resolveSymbols(reference);
                 if (targets.isEmpty() || targets.contains(property)) return false;
             }
             return true;

@@ -2,6 +2,7 @@ package net.sbo.mod.diana.burrows
 
 import net.sbo.mod.settings.categories.Warps
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.waypoint.WarpPoint
 import net.sbo.mod.utils.waypoint.Waypoint
 import net.sbo.mod.utils.waypoint.WaypointManager
 import kotlin.math.max
@@ -43,17 +44,39 @@ object BurrowRoute {
 
     private class Seen(var pos: SboVec, val since: Long)
 
+    // Keep the same ordered, truncated X/Z coordinates without formatting them on every lookup.
+    private class RouteKey(from: SboVec, targets: List<Waypoint>, val heldEnd: SboVec?) {
+        private val positions = LongArray(targets.size + 1) { i ->
+            val pos = if (i == 0) from else targets[i - 1].pos
+            pos.x.toInt().toLong() shl 32 or (pos.z.toInt().toLong() and 0xffffffffL)
+        }
+
+        override fun hashCode() = 31 * positions.contentHashCode() + heldEnd.hashCode()
+
+        override fun equals(other: Any?) =
+            other is RouteKey && heldEnd == other.heldEnd && positions.contentEquals(other.positions)
+    }
+    private data class RoutePick(val waypoint: Waypoint, val heldEnd: SboVec?)
+
     private val seen = mutableListOf<Seen>()
-    private val cache = HashMap<String, Waypoint>()
+    private val cache = HashMap<RouteKey, RoutePick>()
     private var cacheTime = 0L
     /** The chain end being left for last. It stays so up to twice [END_LAST_EXTRA], so the line doesn't jump while you fly. */
     private var heldEnd: SboVec? = null
 
+    internal fun clear() {
+        seen.clear()
+        cache.clear()
+        cacheTime = 0L
+        heldEnd = null
+    }
+
     /**
      * The guess or burrow to go to first from [from].
      * @param targets Every guess and burrow shown.
+     * @param preview Evaluate from a hypothetical position without updating the live hold.
      */
-    fun first(from: SboVec, targets: List<Waypoint>): Waypoint? {
+    fun first(from: SboVec, targets: List<Waypoint>, preview: Boolean): Waypoint? {
         if (targets.size <= 1) return targets.firstOrNull()
         val now = System.nanoTime()
         if (now - cacheTime > CACHE_NANOS) {
@@ -61,52 +84,73 @@ object BurrowRoute {
             cacheTime = now
             updateSeen(targets, now)
         }
-        val key = "${from.x.toInt()},${from.z.toInt()};" + targets.joinToString(";") { "${it.pos.x.toInt()},${it.pos.z.toInt()}" }
+        val key = RouteKey(from, targets, heldEnd)
         // A guess can be replaced by the burrow found at the same block
-        cache[key]?.takeIf { it in targets }?.let { return it }
-        val nearestOrGroup = if (Warps.groupNearbyBurrows) bestFirst(from, targets, now) else targets.minBy { distance(from, it.pos) }
-        val pick = if (Warps.chainEndsLast) endLast(from, nearestOrGroup, targets) else nearestOrGroup
-        cache[key] = pick
-        return pick
+        val route = cache[key]?.takeIf { it.waypoint in targets } ?: run {
+            val nearestOrGroup = if (Warps.groupNearbyBurrows) bestFirst(from, targets, now) else targets.minBy { distance(from, it.pos) }
+            val pick = if (Warps.chainEndsLast) endLast(from, nearestOrGroup, targets, key.heldEnd) else RoutePick(nearestOrGroup, key.heldEnd)
+            cache[key] = pick
+            pick
+        }
+        if (!preview) heldEnd = route.heldEnd
+        return route.waypoint
     }
 
-    /** The burrow to go to before the chain end [pick], or [pick] if it isn't a chain end or going around it costs too much. */
-    private fun endLast(from: SboVec, pick: Waypoint, targets: List<Waypoint>): Waypoint {
-        if (!ChainTracker.isChainEnd(pick)) return pick
+    /** The burrow to go to before the chain end [pick], or [pick] if going around it costs too much. */
+    private fun endLast(from: SboVec, pick: Waypoint, targets: List<Waypoint>, heldEnd: SboVec?): RoutePick {
+        if (!ChainTracker.isChainEnd(pick)) return RoutePick(pick, heldEnd)
         val around = targets.filter {
             it !== pick && it.pos.distanceToIgnoringY(pick.pos) <= END_DISTANCE && !ChainTracker.isChainEnd(it)
         }
-        if (around.isEmpty() || around.size > MAX_BEFORE_END) return pick
+        if (around.isEmpty() || around.size > MAX_BEFORE_END) return RoutePick(pick, heldEnd)
 
-        val endFirst = from.distanceToIgnoringY(pick.pos) + shortest(pick.pos, around, null)
-        val first = around.minBy { from.distanceToIgnoringY(it.pos) + shortest(it.pos, around - it, pick.pos) }
-        val extra = from.distanceToIgnoringY(first.pos) + shortest(first.pos, around - first, pick.pos) - endFirst
-        val allowed = if (heldEnd == pick.pos) END_LAST_EXTRA * 2 else END_LAST_EXTRA
-        if (extra > allowed) {
-            if (heldEnd == pick.pos) heldEnd = null
-            return pick
+        val all = (1 shl around.size) - 1
+        val endFirst = from.distanceToIgnoringY(pick.pos) + shortest(pick.pos, around, all, null)
+        var first = around.first()
+        var best = Double.POSITIVE_INFINITY
+        for (i in around.indices) {
+            val pos = around[i].pos
+            val cost = from.distanceToIgnoringY(pos) + shortest(pos, around, all xor (1 shl i), pick.pos)
+            if (cost < best) {
+                first = around[i]
+                best = cost
+            }
         }
-        heldEnd = pick.pos
-        return first
+        val extra = best - endFirst
+        val allowed = if (heldEnd == pick.pos) END_LAST_EXTRA * 2 else END_LAST_EXTRA
+        return if (extra > allowed) {
+            RoutePick(pick, heldEnd?.takeUnless { it == pick.pos })
+        } else {
+            RoutePick(first, pick.pos)
+        }
     }
 
     /** The shortest way from [from] through all of [stops], then to [to] if given. */
-    private fun shortest(from: SboVec, stops: List<Waypoint>, to: SboVec?): Double {
-        if (stops.isEmpty()) return to?.let { from.distanceToIgnoringY(it) } ?: 0.0
-        return stops.minOf { from.distanceToIgnoringY(it.pos) + shortest(it.pos, stops - it, to) }
+    private fun shortest(from: SboVec, stops: List<Waypoint>, remaining: Int, to: SboVec?): Double {
+        if (remaining == 0) return to?.let { from.distanceToIgnoringY(it) } ?: 0.0
+        var best = Double.POSITIVE_INFINITY
+        var choices = remaining
+        while (choices != 0) {
+            val bit = choices.takeLowestOneBit()
+            val pos = stops[bit.countTrailingZeroBits()].pos
+            best = min(best, from.distanceToIgnoringY(pos) + shortest(pos, stops, remaining xor bit, to))
+            choices = choices xor bit
+        }
+        return best
     }
 
     private fun bestFirst(from: SboVec, targets: List<Waypoint>, now: Long): Waypoint {
-        val byDistance = targets.sortedBy { distance(from, it.pos) }
-        if (distance(from, byDistance[0].pos) <= NEAREST_DISTANCE) return byDistance[0]
-        val stops = byDistance.take(MAX_STOPS)
+        val nearest = targets.minBy { distance(from, it.pos) }
+        if (distance(from, nearest.pos) <= NEAREST_DISTANCE) return nearest
+        val stops = targets.sortedBy { distance(from, it.pos) }.take(MAX_STOPS)
         val n = stops.size
 
         val weight = DoubleArray(n) { 1 + max(0.0, waited(stops[it].pos, now) - WAIT_FREE_SECONDS) / WAIT_DOUBLE_SECONDS }
         val depthLimit = minOf(n, LOOK_AHEAD)
         // Each trip is flown or warped, whichever is faster, the fastest warp to a stop is the same from everywhere
         val byTime = Warps.warpByTravelTime
-        val warp = DoubleArray(n) { if (byTime) TravelTime.warpSeconds(stops[it].pos) else warpBlocks(stops[it].pos) }
+        val warps = WaypointManager.allowedWarps()
+        val warp = DoubleArray(n) { if (byTime) TravelTime.warpSeconds(stops[it].pos, warps) else warpBlocks(stops[it].pos, warps) }
         val start = DoubleArray(n) { min(fly(from, stops[it].pos, byTime), warp[it]) }
         val legs = Array(n) { i -> DoubleArray(n) { j -> if (i == j) 0.0 else min(fly(stops[i].pos, stops[j].pos, byTime), warp[j]) } }
 
@@ -142,8 +186,8 @@ object BurrowRoute {
         if (byTime) TravelTime.flySeconds(from, to) else distance(from, to)
 
     /** How long getting to [to] with the best warp takes, in blocks flown. [Double.MAX_VALUE] without warps. */
-    private fun warpBlocks(to: SboVec): Double =
-        WaypointManager.allowedWarps().minOfOrNull { WARP_BLOCKS + (distance(it.pos, to) + it.extraBlocks) * WARP_LANDING } ?: Double.MAX_VALUE
+    private fun warpBlocks(to: SboVec, warps: List<WarpPoint>): Double =
+        warps.minOfOrNull { WARP_BLOCKS + (distance(it.pos, to) + it.extraBlocks) * WARP_LANDING } ?: Double.MAX_VALUE
 
     private fun distance(a: SboVec, b: SboVec): Double = if (Warps.ignoreYLevel) a.distanceToIgnoringY(b) else a.distanceTo(b)
 

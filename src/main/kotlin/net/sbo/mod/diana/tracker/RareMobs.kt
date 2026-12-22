@@ -31,7 +31,7 @@ internal object RareMobs {
          * it. Autopet rules swap to pets like a Golden Dragon in combat and back to the Griffin on the next dig. The pet
          * SBO saw last at a spawn is then often not the Griffin that Hypixel counted.
          */
-        fun canSpawnWith(pet: KnownPet?): Boolean = pet == null || pet.type != "GRIFFIN" ||
+        fun canSpawnWith(pet: KnownPet): Boolean = pet.type != "GRIFFIN" ||
             pet.tier == "MYTHIC" || !requiresMythicGriffin && pet.tier == "LEGENDARY"
     }
 
@@ -89,10 +89,16 @@ internal object RareMobs {
         }
     }
 
-    /** Count every mob when the pet is unknown. An observed rare spawn always counts toward its own streak. */
-    fun countMob(stats: DianaStatsData, pet: KnownPet?, spawnedMob: String? = null) {
+    /** Count toward every rare-mob streak when the pet is unknown. */
+    fun countMob(stats: DianaStatsData) = countMatchingMobs(stats) { _, _ -> true }
+
+    /** An observed rare spawn always counts toward its own streak. */
+    fun countMob(stats: DianaStatsData, pet: KnownPet, spawnedMob: String? = null) =
+        countMatchingMobs(stats) { name, rare -> name == spawnedMob || rare.canSpawnWith(pet) }
+
+    private inline fun countMatchingMobs(stats: DianaStatsData, matches: (String, RareMob) -> Boolean) {
         for ((name, rare) in rareMobs) {
-            if (name != spawnedMob && !rare.canSpawnWith(pet)) continue
+            if (!matches(name, rare)) continue
             val mobsSince = rare.mobsSince.get(stats) + 1
             rare.mobsSince.set(stats, mobsSince)
             if (mobsSince >= 2) rare.b2b.set(stats, false)

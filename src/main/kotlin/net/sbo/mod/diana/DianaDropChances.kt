@@ -26,6 +26,8 @@ internal object DianaDropChances {
     }
 
     fun formatChances(chance: Double, label: String): String {
+        if (chance <= 0.0) return "§eChance: §b0.00% $label"
+
         val percent = String.format(Locale.ROOT, "%.2f", chance * 100)
         val fraction = " §7(§b1/${(1 / chance).roundToInt()}§7)"
         return "§eChance: §b$percent%$fraction $label"

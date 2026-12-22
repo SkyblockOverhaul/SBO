@@ -33,8 +33,8 @@ class HudConditionsTest {
             for (editing in listOf(false, true)) {
                 legacy.updateConditions(unmetRequirements, editing)
                 modern.updateConditions(unmetRequirements, editing)
-                assertEquals(unmetRequirements == 0 || editing, legacy.checkCondition())
-                assertFalse(modern.checkCondition())
+                assertEquals(unmetRequirements == 0 || editing, legacy.checkCondition(editing))
+                assertFalse(modern.checkCondition(editing))
             }
         }
 
@@ -42,14 +42,16 @@ class HudConditionsTest {
         hasCrown = false
         legacy.updateConditions(0, editing = true)
         modern.updateConditions(0, editing = false)
-        assertFalse(legacy.checkCondition())
-        assertFalse(modern.checkCondition())
+        assertFalse(legacy.checkCondition(false))
+        assertFalse(modern.checkCondition(false))
         modern.updateConditions(0, editing = true)
-        assertTrue(modern.checkCondition())
+        assertTrue(modern.checkCondition(true))
+        // Opening chat before the next condition refresh must drop the editor bypass immediately.
+        assertFalse(modern.checkCondition(false))
 
         enabled = false
         modern.updateConditions(0, editing = true)
-        assertFalse(modern.checkCondition())
+        assertFalse(modern.checkCondition(true))
     }
 
     @Test
@@ -74,12 +76,12 @@ class HudConditionsTest {
 
         showLine = true
         overlay.updateConditions(HUD_IN_HUB, editing = false)
-        assertFalse(overlay.checkCondition())
+        assertFalse(overlay.checkCondition(false))
         assertEquals(1, lineChecks)
         assertEquals(1, configChecks)
 
         overlay.updateConditions(HUD_HAS_SPADE, editing = false)
-        assertTrue(overlay.checkCondition())
+        assertTrue(overlay.checkCondition(false))
         assertTrue(line.checkCondition())
         assertEquals(2, lineChecks)
         assertEquals(2, configChecks)
@@ -89,7 +91,7 @@ class HudConditionsTest {
         assertFalse(line.checkCondition())
         showLine = true
         overlay.updateConditions(HUD_IN_HUB, editing = true)
-        assertTrue(overlay.checkCondition())
+        assertTrue(overlay.checkCondition(true))
         assertTrue(line.checkCondition())
     }
 }

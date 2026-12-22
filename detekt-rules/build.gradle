@@ -13,11 +13,14 @@ def rootProperties = new Properties()
 file('../gradle.properties').withInputStream { rootProperties.load(it) }
 
 repositories {
+    maven { url = uri(rootProperties.getProperty('mavenCentralMirror')) }
     mavenCentral()
 }
 
 dependencies {
     compileOnly("dev.detekt:detekt-api:${rootProperties.getProperty('detekt.version')}")
+    // javac reads IntelliJ PSI signatures that reference types such as Pair outside the API surface.
+    compileOnly("org.jetbrains.kotlin:kotlin-analysis-api-intellij-implementation-components:${rootProperties.getProperty('kotlin.version')}")
 }
 
 def ruleDirectory = layout.projectDirectory.asFile

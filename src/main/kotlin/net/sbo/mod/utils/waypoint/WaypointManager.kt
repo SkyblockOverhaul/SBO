@@ -9,11 +9,14 @@ import net.minecraft.world.phys.Vec3
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockState
 import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.RareMobHighlight
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.DianaMobDetect.RareMobScanStatus
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowRoute
+import net.sbo.mod.diana.burrows.ChainTracker
+import net.sbo.mod.diana.burrows.DianaChainPersistence
 import net.sbo.mod.diana.burrows.TravelTime
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
@@ -74,11 +77,19 @@ object WaypointManager {
 
     internal fun hasZeroHealth(name: String): Boolean = zeroHealth.containsMatchIn(name)
 
+    private fun parseSharedCoordinates(match: MatchResult): SboVec? {
+        val x = match.groups["x"]?.value?.toIntOrNull() ?: return null
+        val y = match.groups["y"]?.value?.toIntOrNull() ?: return null
+        val z = match.groups["z"]?.value?.toIntOrNull() ?: return null
+        return SboVec(x.toDouble(), y.toDouble(), z.toDouble())
+    }
+
     fun handlesChatWaypoint(message: CharSequence): Boolean {
         if (!RareMobs.receiveRareMob && !patcherWaypoints) return false
 
         val match = plainSharedCoordinatesRegex.matchEntire(message) ?: return false
         if (match.groups["channel"]?.value?.contains("Guild") == true) return false
+        if (parseSharedCoordinates(match) == null) return false
 
         val mob = sharedRareMob(match.groups["trailing"]?.value.orEmpty())
         if (RareMobs.receiveRareMob && mob != null) {
@@ -90,6 +101,14 @@ object WaypointManager {
     private val waypoints = mutableMapOf<String, MutableList<Waypoint>>()
     /** Whether a waypoint came or went since the last [updateWaypoints]. */
     private var waypointsChanged = false
+        set(value) {
+            if (value) ChainTracker.invalidateChainEnds()
+            field = value
+        }
+
+    internal fun markWaypointsChanged() {
+        waypointsChanged = true
+    }
     private class PreparedLine(
         val start: Vec3,
         val end: Vec3,
@@ -117,19 +136,16 @@ object WaypointManager {
             val player = match.groups["playerName"]?.value ?: "Unknown"
             val world = mc.level ?: return@onChatMessage
 
-            val x = match.groups["x"]?.value?.toIntOrNull()
-            val y = match.groups["y"]?.value?.toIntOrNull()
-            val z = match.groups["z"]?.value?.toIntOrNull()
-
-            val sentPos = SboVec((x ?: 0).toDouble(), (y ?: 0).toDouble(), (z ?: 0).toDouble())
+            val sentPos = parseSharedCoordinates(match) ?: return@onChatMessage
             val pos = floorToGround(world, sentPos)
 
             val trailing = match.groups["trailing"]?.value.orEmpty()
             val selfName = Player.getName().orEmpty()
+            val isOwnShare = selfName.isNotEmpty() &&
+                player.removeFormatting().trim().substringAfterLast(' ').equals(selfName, ignoreCase = true)
             if (!channel.contains("Guild")) {
                 val mobType = sharedRareMob(trailing)
-                if (mobType != null && x != null && y != null && z != null && selfName.isNotEmpty() &&
-                    player.removeFormatting().trim().substringAfterLast(' ').equals(selfName, ignoreCase = true)) {
+                if (mobType != null && isOwnShare) {
                     when (channel.removeFormatting().trim()) {
                         "Party >" -> DianaMobDetect.confirmRareMobShare(mobType, sentPos, fromParty = true)
                         "", "All >" -> DianaMobDetect.confirmRareMobShare(mobType, sentPos, fromParty = false)
@@ -146,18 +162,20 @@ object WaypointManager {
                         return@onChatMessage
                     }
 
-                    val isOwnSpawn = player.contains(selfName)
-                    val mobDisplayName = notifyRareMob(player, mobType, isOwnSpawn)
+                    if (!isOwnShare && selfName.isNotEmpty() && channel.removeFormatting().trim() == "Party >") {
+                        DianaMobDetect.receivePartyShare(mobType, sentPos)
+                    }
+                    val mobDisplayName = notifyRareMob(player, mobType, isOwnShare)
 
                     addRareMobWaypoint(
                         player,
                         pos,
                         mobType,
                         mobDisplayName,
-                        isOwnSpawn
+                        isOwnShare
                     )
                 } else if (patcherWaypoints) {
-                    if (RareMobs.OwnWaypoint.COORDINATES in RareMobs.hideOwnWaypoints && player.contains(selfName)) return@onChatMessage
+                    if (RareMobs.OwnWaypoint.COORDINATES in RareMobs.hideOwnWaypoints && isOwnShare) return@onChatMessage
 
                     addWaypoint(Waypoint(player, pos.x, pos.y, pos.z, type = "world", ttl = 30))
                 }
@@ -200,16 +218,18 @@ object WaypointManager {
         val allStaticBurrowWaypoints = if (!knownBurrows.isEmpty() || !arrowGuesses.isEmpty()) knownBurrows.asSequence() + arrowGuesses.asSequence() else emptySequence()
 
         // Remove all TTL expired waypoints
+        var targetExpired = false
         val expiredArrowPositions = mutableSetOf<SboVec>()
         val expiredBurrowPositions = mutableSetOf<SboVec>()
 
         val currentTime = System.nanoTime()
 
         this.forEachWaypoint { waypoint ->
-            if (
-                waypoint.ttl > 0L &&
-                currentTime - waypoint.creationNs > TimeUnit.SECONDS.toNanos(waypoint.ttl)
-            ) {
+            val observationDeadline = waypoint.dianaObservationDeadline
+            val expired = if (observationDeadline != null) currentTime - observationDeadline >= 0
+                else waypoint.ttl > 0L && currentTime - waypoint.creationNs > TimeUnit.SECONDS.toNanos(waypoint.ttl)
+            if (waypoint.dianaChainIds.isEmpty() && expired) {
+                if (waypoint.type == "arrow" || waypoint.type == "burrow" || waypoint.type == "guess") targetExpired = true
                 when (waypoint.type) {
                     "arrow" -> expiredArrowPositions.add(waypoint.pos.roundLocationToBlock())
                     "burrow" -> expiredBurrowPositions.add(waypoint.pos.roundLocationToBlock())
@@ -222,6 +242,7 @@ object WaypointManager {
 
         expiredArrowPositions.forEach(ArrowGuessBurrow::removeFromInternalState)
         expiredBurrowPositions.forEach(BurrowDetector::removeFromInternalState)
+        if (targetExpired) SpadeGuessOptimizer.onTargetsExpired()
 
         // Burrows and guesses outside the Hub island can never be real.
         if (inHub) {
@@ -271,6 +292,7 @@ object WaypointManager {
                 if (!ArrowGuessBurrow.isBlockValid(arrowGuess.pos)) {
                     if (arrowGuess.isOlderThan(Duration.ofSeconds(15))) {
                         invalidArrowIterator.remove()
+                        ChainTracker.invalidateChainEnds()
                         invalidBlockArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
                     } else {
                         arrowGuess.hidden = true
@@ -298,12 +320,20 @@ object WaypointManager {
                 val shovelGuessBlock = shovelGuess.pos.roundLocationToBlock()
                 val shovelMergeDistance = shovelMergeDistanceOf(shovelGuess)
 
-                allStaticBurrowWaypoints.firstOrNull { staticBurrow ->
+                // Prefer an exact match, otherwise use the first waypoint within the spade error radius.
+                var mergeTarget: Waypoint? = null
+                for (staticBurrow in allStaticBurrowWaypoints) {
                     val waypointBlock = staticBurrow.pos.roundLocationToBlock()
-
-                    waypointBlock == shovelGuessBlock || waypointBlock.distanceTo(shovelGuessBlock) <= shovelMergeDistance
-                }?.let { staticBurrow ->
-                    staticBurrow.carryOverState(shovelGuess)
+                    if (waypointBlock == shovelGuessBlock) {
+                        mergeTarget = staticBurrow
+                        break
+                    }
+                    if (mergeTarget == null && waypointBlock.distanceTo(shovelGuessBlock) <= shovelMergeDistance) {
+                        mergeTarget = staticBurrow
+                    }
+                }
+                if (mergeTarget != null) {
+                    mergeTarget.carryOverState(shovelGuess)
                     redundantShovelIterator.remove()
                 }
             }
@@ -345,6 +375,7 @@ object WaypointManager {
                 }?.let { knownBurrow ->
                     knownBurrow.carryOverState(arrowGuess)
                     duplicateArrowIterator.remove()
+                    ChainTracker.invalidateChainEnds()
                     duplicateArrowPositions.add(arrowGuess.pos.roundLocationToBlock())
                 }
             }
@@ -356,7 +387,7 @@ object WaypointManager {
         // The line and the warp text go to the guess the warp is for, after warping another one can be the nearest
         val nearestGuess = if (inHub) getBestGuess() else null
         guessWarp = nearestGuess?.let { getFinalClosestWarp(it.pos) }
-        val bestGuessWp = guessWarp?.let(::getWarpPoint)?.let { getBestGuessAt(it.pos) } ?: nearestGuess
+        val bestGuessWp = guessWarp?.let { getBestGuessAt(it.pos, preview = true) } ?: nearestGuess
 
         val rareWp = getWaypointsOfType("rareMob")
         val showSubGuesses = Burrows.showArrowSubGuesses
@@ -694,9 +725,12 @@ object WaypointManager {
      * @param context The world render context.
      */
     fun renderAllWaypoints(context: LevelRenderContext) {
+        val geometry = RenderUtils3D.WaypointGeometryBatch(context)
+        RareMobHighlight.drawBoxes(context)
         if (!World.isInHub() || !DianaState.hasSpade) {
-            getWaypointsOfType("world").forEach { waypoint -> waypoint.render(context) }
-            getWaypointsOfType("debug").forEach { waypoint -> waypoint.render(context) }
+            getWaypointsOfType("world").forEach { waypoint -> waypoint.render(context, geometry) }
+            getWaypointsOfType("debug").forEach { waypoint -> waypoint.render(context, geometry) }
+            geometry.flush()
             return
         }
 
@@ -704,17 +738,18 @@ object WaypointManager {
 
         val showSubGuesses = Burrows.showArrowSubGuesses
         this.forEachWaypoint { waypoint ->
-            if (showSubGuesses || waypoint.type != "subGuess") waypoint.render(context)
+            if (showSubGuesses || waypoint.type != "subGuess") waypoint.render(context, geometry)
             false
         }
 
-        if (showSubGuesses) renderSubGuessLines(context)
-        renderGuessChainLines(context)
+        if (showSubGuesses) renderSubGuessLines(geometry)
+        renderGuessChainLines(geometry)
+        geometry.flush()
     }
 
-    private fun renderSubGuessLines(context: LevelRenderContext) {
+    private fun renderSubGuessLines(geometry: RenderUtils3D.WaypointGeometryBatch) {
         preparedSubGuessLines.forEach { line ->
-            RenderUtils3D.drawLine(context, line.start, line.end, line.color, line.width)
+            RenderUtils3D.drawLine(geometry, line.start, line.end, line.color, line.width)
         }
     }
 
@@ -814,9 +849,9 @@ object WaypointManager {
         return chain
     }
 
-    private fun renderGuessChainLines(context: LevelRenderContext) {
+    private fun renderGuessChainLines(geometry: RenderUtils3D.WaypointGeometryBatch) {
         preparedGuessChainLines.forEach { line ->
-            RenderUtils3D.drawLine(context, line.start, line.end, line.color, line.width)
+            RenderUtils3D.drawLine(geometry, line.start, line.end, line.color, line.width)
         }
     }
 
@@ -881,7 +916,18 @@ object WaypointManager {
      * @param type The type of waypoints to remove.
      */
     fun removeAllOfType(type: String) {
-        waypoints[type]?.clear()
+        val list = waypoints[type] ?: return
+        if (list.isEmpty()) return
+        list.clear()
+        waypointsChanged = true
+    }
+
+    internal fun clearBurrowWaypoints() {
+        DianaChainPersistence.waypointTypes.forEach(::removeAllOfType)
+        BurrowRoute.clear()
+        guessWarp = null
+        preparedSubGuessLines = emptyList()
+        preparedGuessChainLines = emptyList()
     }
 
     fun removeRareMobAndWorldWaypoints() {
@@ -913,52 +959,47 @@ object WaypointManager {
                 removed++
             }
         }
+        if (removed > 0) waypointsChanged = true
     }
 
     /**
      * Adds a spade guess waypoint.
      * @param pos The position for the spade guess waypoint.
      */
-    fun addSpadeGuess(pos: SboVec) {
-        if (!waypointExists("burrow", pos).first && !waypointExists("guess", pos).first && !BurrowDetector.wasRecentlyRemoved(pos)) {
+    fun addSpadeGuess(pos: SboVec, chain: Int? = null) {
+        val existing = getWaypointAt(pos, "burrow") ?: getWaypointAt(pos, "guess")
+        if (existing != null) {
+            if (chain != null && existing.text != "Start") existing.dianaChainIds += chain
+        } else if (!BurrowDetector.wasRecentlyRemoved(pos)) {
             val waypoint = Waypoint("Spade Guess", pos.x, pos.y, pos.z, type = "guess")
+            if (chain != null) waypoint.dianaChainIds = setOf(chain)
             addWaypoint(waypoint)
         }
     }
 
-    fun addArrowGuess(pos: SboVec) {
-        val exists = getWaypointsOfType("arrow").any { it.pos.roundLocationToBlock() == pos.roundLocationToBlock() }
-        if (exists) return
-        addWaypoint(
-            Waypoint(
-                text = "Guess",
-                x = pos.x,
-                y = pos.y,
-                z = pos.z,
-                type = "arrow"
-            )
-        )
+    internal fun addArrowGuess(pos: SboVec, chain: Int?, deadline: Long) =
+        addArrowWaypoint(pos, "arrow", "Guess", chain, deadline)
+
+    internal fun addArrowSubGuess(pos: SboVec, chain: Int?, deadline: Long) =
+        addArrowWaypoint(pos, "subGuess", if (Burrows.showTextOnSubGuess) "Possible" else "", chain, deadline)
+
+    private fun addArrowWaypoint(pos: SboVec, type: String, text: String, chain: Int?, deadline: Long) {
+        val existing = getWaypointAt(pos, type)
+        val waypoint = existing ?: Waypoint(text, pos.x, pos.y, pos.z, type)
+        if (chain != null) waypoint.dianaChainIds += chain
+        if (existing == null) {
+            waypoint.dianaObservationDeadline = deadline
+            addWaypoint(waypoint)
+        }
     }
 
-    fun addArrowSubGuess(pos: SboVec) {
-        val exists = getWaypointsOfType("subGuess")
-            .any { it.pos.roundLocationToBlock() == pos.roundLocationToBlock() }
-
-        if (exists) return
-
-        addWaypoint(
-            Waypoint(
-                text = if (Burrows.showTextOnSubGuess) "Possible" else "",
-                x = pos.x,
-                y = pos.y,
-                z = pos.z,
-                type = "subGuess"
-            )
-        )
-    }
-
-    fun removeArrowSubGuess(pos: SboVec) {
-        removeWaypointAt(pos, "subGuess")
+    internal fun removeArrowWaypoint(pos: SboVec, type: String, chain: Int?) {
+        val waypoint = getWaypointAt(pos, type) ?: return
+        if (chain != null) {
+            if (chain !in waypoint.dianaChainIds) return
+            waypoint.dianaChainIds -= chain
+        }
+        if (waypoint.dianaChainIds.isEmpty()) removeWaypoint(waypoint)
     }
 
     /**
@@ -979,7 +1020,10 @@ object WaypointManager {
         for (list in waypoints.values) {
             val iterator = list.iterator()
             while (iterator.hasNext()) {
-                if (removeIf(iterator.next())) iterator.remove()
+                if (removeIf(iterator.next())) {
+                    iterator.remove()
+                    ChainTracker.invalidateChainEnds()
+                }
             }
         }
     }
@@ -990,8 +1034,6 @@ object WaypointManager {
      * @return The waypoints of the specified type, or an empty list if none exist.
      */
     fun getWaypointsOfType(type: String): List<Waypoint> = waypoints[type].orEmpty()
-
-    private fun getWarpPoint(name: String): WarpPoint? = hubWarps[name] ?: additionalHubWarps[name]
 
     fun getAllGuessesAndBurrows(): List<Waypoint> {
         if (waypoints.isEmpty()) return emptyList()
@@ -1007,22 +1049,22 @@ object WaypointManager {
     }
 
     /** The warp for the closest guess, null if going there without a warp is faster. */
-    var guessWarp: String? = null
+    var guessWarp: WarpPoint? = null
         private set
 
-    private fun getBestGuess(): Waypoint? = getBestGuessAt(Player.getLastPosition())
+    private fun getBestGuess(): Waypoint? = getBestGuessAt(Player.getLastPosition(), preview = false)
 
-    private fun getBestGuessAt(pos: SboVec): Waypoint? {
+    private fun getBestGuessAt(pos: SboVec, preview: Boolean): Waypoint? {
         // A place to use the spade comes before any burrow
         SpadeGuessOptimizer.shownSpot()?.let { return it }
-        // Nor a burrow while the place is gone for a spade use there, the next place comes once its guess settled
+        // Keep routing paused while the optimizer waits for a guess or times out after a spade use at its spot.
         if (SpadeGuessOptimizer.hidesBurrows()) return null
 
         val all = getAllGuessesAndBurrows()
         if (all.isEmpty()) return null
 
         val targets = all.filter { !it.hidden }
-        if (Warps.groupNearbyBurrows || Warps.chainEndsLast) return BurrowRoute.first(pos, targets)
+        if (Warps.groupNearbyBurrows || Warps.chainEndsLast) return BurrowRoute.first(pos, targets, preview)
         val ignoreYLevel = Warps.ignoreYLevel
         return targets.minByOrNull { if (ignoreYLevel) it.pos.distanceToIgnoringY(pos) else it.pos.distanceTo(pos) }
     }
@@ -1034,9 +1076,9 @@ object WaypointManager {
      * Gets the closest warp point to a given position.
      * @param pos The position to find the closest warp to.
      * @param playerPos The player's position to warp from.
-     * @return The name of the closest warp, or null if no warps are available.
+     * @return The closest warp point, or null if no warps are available.
      */
-    private fun getClosestWarp(pos: SboVec, playerPos: SboVec): String? {
+    private fun getClosestWarp(pos: SboVec, playerPos: SboVec): WarpPoint? {
         if (BurrowDetector.pendingUseSpadeTitle != null) {
             // Prevent warping before using spade.
             return null
@@ -1049,12 +1091,10 @@ object WaypointManager {
             return if (Warps.dontWarpIfBurrowClose && playerDistance <= 60) null else TravelTime.fasterWarp(playerPos, pos)
         }
 
-        var closestWarp: String? = null
         var closestWarpPoint: WarpPoint? = null
         var closestDistance = Double.MAX_VALUE
         var closestPriority = Int.MAX_VALUE
 
-        var secondClosestWarp: String? = null
         var secondClosestWarpPoint: WarpPoint? = null
         var secondClosestDistance = Double.MAX_VALUE
         var secondClosestPriority = Int.MAX_VALUE
@@ -1074,17 +1114,14 @@ object WaypointManager {
             }
 
             if (isBetter(distance, hubPriority, closestDistance, closestPriority)) {
-                secondClosestWarp = closestWarp
                 secondClosestWarpPoint = closestWarpPoint
                 secondClosestDistance = closestDistance
                 secondClosestPriority = closestPriority
 
-                closestWarp = "hub"
                 closestWarpPoint = hubWarp
                 closestDistance = distance
                 closestPriority = hubPriority
             } else if (isBetter(distance, hubPriority, secondClosestDistance, secondClosestPriority)) {
-                secondClosestWarp = "hub"
                 secondClosestWarpPoint = hubWarp
                 secondClosestDistance = distance
                 secondClosestPriority = hubPriority
@@ -1102,17 +1139,14 @@ object WaypointManager {
             }
 
             if (isBetter(distance, warp.priority, closestDistance, closestPriority)) {
-                secondClosestWarp = closestWarp
                 secondClosestWarpPoint = closestWarpPoint
                 secondClosestDistance = closestDistance
                 secondClosestPriority = closestPriority
 
-                closestWarp = warp.lowercaseName
                 closestWarpPoint = warpPoint
                 closestDistance = distance
                 closestPriority = warp.priority
             } else if (isBetter(distance, warp.priority, secondClosestDistance, secondClosestPriority)) {
-                secondClosestWarp = warp.lowercaseName
                 secondClosestWarpPoint = warpPoint
                 secondClosestDistance = distance
                 secondClosestPriority = warp.priority
@@ -1127,7 +1161,6 @@ object WaypointManager {
             preferredAgainst == closestWarpPoint?.warpType &&
             secondClosestDistance - closestDistance < Warps.badWarpDistance
         ) {
-            closestWarp = secondClosestWarp
             closestWarpPoint = secondClosestWarpPoint
             closestDistance = secondClosestDistance
         }
@@ -1154,7 +1187,7 @@ object WaypointManager {
             playerToWarpDistance > 60
 
         return if (warpIsWorthIt && targetIsFarEnough && warpIsFarEnough) {
-            closestWarp
+            closestWarpPoint
         } else {
             null
         }
@@ -1162,42 +1195,40 @@ object WaypointManager {
 
     /**
      * Gets the final closest warp point to a given target position.
-     * This method handles the case where a new warp would be suggested after warping to the current suggested warp by simulating up to four
-     * warps and picking the final warp.
+     * Simulates up to ten warps as the preferred guess changes. If a warp repeats, use the warp where the cycle began.
      * @param targetPos The target position to find the closest warp to.
-     * @return The name of the closest warp, or null if no warps are available.
+     * @return The closest warp point, or null if no warps are available.
      */
-    fun getFinalClosestWarp(targetPos: SboVec): String? {
+    fun getFinalClosestWarp(targetPos: SboVec): WarpPoint? {
         var simulatedPlayerPos = Player.getLastPosition()
         var simulatedTargetPos = targetPos
-        var lastWarp: String? = null
+        val visitedWarps = HashSet<WarpPoint>()
+        var lastWarp: WarpPoint? = null
 
         repeat(10) {
             val warp = getClosestWarp(simulatedTargetPos, simulatedPlayerPos) ?: return lastWarp
-            if (warp == lastWarp) return warp
+            if (!visitedWarps.add(warp)) return warp
 
             lastWarp = warp
-            val warpPoint = getWarpPoint(warp) ?: return warp
-            val nextGuess = getBestGuessAt(warpPoint.pos) ?: return warp
+            val nextGuess = getBestGuessAt(warp.pos, preview = true) ?: return warp
 
-            simulatedPlayerPos = warpPoint.pos
+            simulatedPlayerPos = warp.pos
             simulatedTargetPos = nextGuess.pos
         }
 
         return lastWarp
     }
 
-    fun getFinalClosestWarpToFixedTarget(targetPos: SboVec): String? {
+    fun getFinalClosestWarpToFixedTarget(targetPos: SboVec): WarpPoint? {
         var simulatedPlayerPos = Player.getLastPosition()
-        var lastWarp: String? = null
+        var lastWarp: WarpPoint? = null
 
         repeat(10) {
             val warp = getClosestWarp(targetPos, simulatedPlayerPos) ?: return lastWarp
             if (warp == lastWarp) return warp
 
             lastWarp = warp
-            val warpPoint = getWarpPoint(warp) ?: return warp
-            simulatedPlayerPos = warpPoint.pos
+            simulatedPlayerPos = warp.pos
         }
 
         return lastWarp
@@ -1225,11 +1256,12 @@ object WaypointManager {
 
     private var tryWarp: Boolean = false
 
-    private fun executeWarpCommand(warp: String) {
+    private fun executeWarpCommand(warp: WarpPoint) {
         if (!World.isInHub() || !DianaState.hasSpade) return
-        if (warp.isNotEmpty() && !tryWarp) {
+        if (!tryWarp) {
             tryWarp = true
-            Chat.command("warp $warp")
+            Chat.chat("§6[SBO] §eWarping to §b${warp.label}", true)
+            Chat.command("warp ${warp.commandName}")
             sleep(500) {
                 tryWarp = false
             }

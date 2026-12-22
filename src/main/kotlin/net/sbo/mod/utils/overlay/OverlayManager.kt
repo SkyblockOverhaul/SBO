@@ -3,6 +3,8 @@ package net.sbo.mod.utils.overlay
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.components.ChatComponent
+import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.sbo.mod.SBO.mc
@@ -17,24 +19,29 @@ import net.sbo.mod.utils.events.impl.render.RenderEvent
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.save
+import net.sbo.mod.utils.accessors.ChatLinesAccessor
 import net.sbo.mod.utils.accessors.isSboVisible
 import net.sbo.mod.utils.render.RenderUtils2D
 import net.sbo.mod.utils.events.annotations.SboModule
+import java.util.Arrays
 
 @SboModule
 object OverlayManager {
     val overlays = mutableListOf<HudElement>()
 
+    private fun refreshConditions() {
+        var unmetRequirements = 0
+        if (!World.isInHub()) unmetRequirements = unmetRequirements or HUD_IN_HUB
+        if (!DianaState.hasSpade) unmetRequirements = unmetRequirements or HUD_HAS_SPADE
+        val editing = mc.gui.screen() is OverlayEditScreen
+        overlays.fastForEach { it.updateConditions(unmetRequirements, editing) }
+    }
+
     fun init() {
-        Register.onTick(4) {
-            var unmetRequirements = 0
-            if (!World.isInHub()) unmetRequirements = unmetRequirements or HUD_IN_HUB
-            if (!DianaState.hasSpade) unmetRequirements = unmetRequirements or HUD_HAS_SPADE
-            val editing = mc.gui.screen() is OverlayEditScreen
-            overlays.fastForEach { it.updateConditions(unmetRequirements, editing) }
-        }
+        Register.onTick(4) { refreshConditions() }
 
         ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
+            if (screen is OverlayEditScreen || screen is InventoryScreen || screen is ChatScreen) refreshConditions()
             if (screen is OverlayEditScreen) return@register
             ScreenMouseEvents.allowMouseScroll(screen).register { _, mouseX, mouseY, _, amount ->
                 overlays.none { it.overlayScrolled(mouseX, mouseY, amount) }
@@ -71,13 +78,15 @@ object OverlayManager {
 
     @SboEvent
     fun onMouseClickAfter(event: GuiMouseClickAfter) {
-        if (event.screen !is OverlayEditScreen && event.button == 0) {
-            // The eye collapses or opens its overlay; a collapsed one takes no other clicks
-            overlays.firstOrNull { it.checkCondition() && it.isOverEye(event.mouseX, event.mouseY) }?.let {
-                it.toggleCollapsed()
-                return
-            }
-            overlays.forEach { if (!it.isCollapsed()) it.overlayClicked(event.mouseX, event.mouseY) }
+        val screen = event.screen
+        if (screen is OverlayEditScreen || event.button != 0 || !World.isInSkyblock() || mc.gui.hud.isHidden()) return
+
+        val inInventory = screen is InventoryScreen
+        val overlay = overlayAt(overlaysShownOn(screen), event.mouseX, event.mouseY, inInventory) ?: return
+        if (inInventory && overlay.isOverEye(event.mouseX, event.mouseY)) {
+            overlay.toggleCollapsed()
+        } else {
+            overlay.overlayClicked(event.mouseX, event.mouseY)
         }
     }
 
@@ -88,25 +97,23 @@ object OverlayManager {
         }
     }
 
-    @SboEvent
-    fun onRender(event: RenderEvent) {
-        render(event.context, mc.gui.screen())
+    // Draw previews once, above the editor background and grid.
+    internal fun renderEditor(context: GuiGraphicsExtractor, screen: OverlayEditScreen) {
+        if (!isTabListShown()) postRender(context, screen)
     }
 
-    fun render(drawContext: GuiGraphicsExtractor, renderScreen: Screen?) {
-        val inEditScreen = renderScreen is OverlayEditScreen
+    @SboEvent
+    fun onRender(event: RenderEvent) {
+        if (mc.gui.screen() != null || !World.isInSkyblock()) return
+        if (mc.gui.hud.isHidden() || isTabListShown() || mc.debugEntries.isOverlayVisible) return
 
-        if (!World.isInSkyblock() && !inEditScreen) return
-        if (mc.gui.hud.isHidden() || isTabListShown()) return
-        if (!inEditScreen && renderScreen != null) return
-        if (!inEditScreen && mc.debugEntries.isOverlayVisible) return
-
+        val drawContext = event.context
         val scaleFactor = mc.window.guiScale
         val mouseX = mc.mouseHandler.xpos() / scaleFactor
         val mouseY = mc.mouseHandler.ypos() / scaleFactor
 
         overlays.fastForEach { overlay ->
-            // Without a screen (and while moving them) everything is at its saved position
+            // Without a screen everything is at its saved position
             overlay.pushX = 0f
             overlay.pushY = 0f
             overlay.hideEye()
@@ -114,7 +121,8 @@ object OverlayManager {
             overlay.render(drawContext, mouseX, mouseY)
         }
 
-        pushedLayout = null
+        pushedOverlays.clear()
+        hasPushedLayout = false
     }
 
     /**
@@ -127,6 +135,15 @@ object OverlayManager {
         return tabList.isSboVisible
     }
 
+    private fun overlaysShownOn(screen: Screen): List<HudElement> =
+        overlays.filter { overlay -> overlay.checkCondition() && overlay.allowedScreens.any { it(screen) } }
+
+    private fun overlayAt(shown: List<HudElement>, mouseX: Double, mouseY: Double, inInventory: Boolean): HudElement? =
+        shown.lastOrNull { overlay ->
+            inInventory && overlay.isOverEye(mouseX, mouseY) ||
+                (!inInventory || !overlay.isCollapsed()) && overlay.isOverOverlay(mouseX, mouseY)
+        }
+
     private fun postRender(drawContext: GuiGraphicsExtractor, renderScreen: Screen) {
         if (!World.isInSkyblock() && renderScreen !is OverlayEditScreen) return
         if (mc.gui.hud.isHidden()) return
@@ -135,85 +152,136 @@ object OverlayManager {
         val mouseX = mc.mouseHandler.xpos() / scaleFactor
         val mouseY = mc.mouseHandler.ypos() / scaleFactor
 
-        overlays.forEach { it.hideEye() }
-        val shown = overlays.filter { overlay -> overlay.checkCondition() && overlay.allowedScreens.any { it(renderScreen) } }
-        pushApart(shown)
-        // In the inventory every overlay gets an eye to collapse it, so it doesn't cover the items
-        if (renderScreen !is InventoryScreen) {
-            for (overlay in shown) overlay.render(drawContext, mouseX, mouseY)
-            return
+        val editing = renderScreen is OverlayEditScreen
+        val shown = renderOverlays
+        overlays.fastForEach { overlay ->
+            overlay.hideEye()
+            if (overlay.checkCondition(editing) && (editing || overlay.allowedScreens.any { it(renderScreen) })) {
+                shown.add(overlay)
+                if (overlay is Overlay) overlay.beginFrameMeasurement()
+            }
         }
-        for (overlay in shown) overlay.renderInInventory(drawContext, mouseX, mouseY)
-        // After all overlays, so it is drawn above them
-        val hovered = shown.lastOrNull { it.isOverEye(mouseX, mouseY) } ?: return
-        RenderUtils2D.drawHoveringString(drawContext, if (hovered.isCollapsed()) hovered.label else "Collapse ${hovered.label}", mouseX, mouseY, mc.font)
+        try {
+            pushApart(shown, renderScreen)
+            // In the inventory every overlay gets an eye to collapse it, so it doesn't cover the items
+            if (renderScreen !is InventoryScreen) {
+                for (overlay in shown) overlay.render(drawContext, mouseX, mouseY)
+                // Use the same measurements for preview placement and editor outlines.
+                if (renderScreen is OverlayEditScreen) renderScreen.drawOutlines(drawContext, shown)
+                return
+            }
+            for (overlay in shown) overlay.renderInInventory(drawContext, mouseX, mouseY)
+            if (shown.none { it.isOverEye(mouseX, mouseY) }) return
+            // After all overlays, so it is drawn above them
+            val hovered = overlayAt(shown, mouseX, mouseY, inInventory = true) ?: return
+            if (!hovered.isOverEye(mouseX, mouseY)) return
+            RenderUtils2D.drawHoveringString(drawContext, if (hovered.isCollapsed()) hovered.label else "Collapse ${hovered.label}", mouseX, mouseY, mc.font)
+        } finally {
+            shown.fastForEach { if (it is Overlay) it.endFrameMeasurement() }
+            shown.clear()
+        }
     }
 
-    private const val PUSH_GAP = 2f
+    private fun visibleChat(): HudBounds? {
+        val chat = mc.gui.hud.chat
+        val rows = minOf(chat.linesPerPage, (chat as? ChatLinesAccessor)?.`sbo$remainingRows`() ?: Int.MAX_VALUE)
+        val lineHeight = (mc.font.lineHeight * (1 + mc.options.chatLineSpacing().get())).toInt()
+        return chatBounds(
+            mc.window.guiScaledHeight, ChatComponent.getWidth(mc.options.chatWidth().get()),
+            mc.options.chatScale().get().toFloat(), rows, lineHeight
+        )
+    }
 
-    // The shown overlays and the screen and overlay sizes the pushes were worked out for, null when they were reset
-    private var pushedOverlays: List<HudElement> = emptyList()
-    private var pushedLayout: FloatArray? = null
+    private val renderOverlays = ArrayList<HudElement>()
+    private val pushedOverlays = ArrayList<HudElement>()
+    private var pushedLayout = FloatArray(0)
+    private var nextLayout = FloatArray(0)
+    private var hasPushedLayout = false
 
-    /**
-     * In a screen overlays grow (hidden lines, buttons), so one that would cover an overlay placed before it (top to
-     * bottom) is moved to the closest free spot on the screen, in any direction. It stays where it is when there is none.
-     * The sizes are the ones of the last drawn frame. Only worked out again when an overlay or the screen changed size
-     * or place, or a different set is shown.
-     */
-    private fun pushApart(shown: List<HudElement>) {
-        val layout = FloatArray(shown.size * 4 + 2)
-        shown.forEachIndexed { i, overlay ->
-            layout[i * 4] = overlay.baseX
-            layout[i * 4 + 1] = overlay.baseY
-            layout[i * 4 + 2] = overlay.drawnWidth
-            layout[i * 4 + 3] = overlay.drawnHeight
+    private var lastInventory: HudBounds? = null
+    private var lastChat: HudBounds? = null
+    private var lastEdited: Set<HudElement>? = null
+    private var editedCount = 0
+
+    private fun pushApart(shown: List<HudElement>, screen: Screen) {
+        val chat = if (screen is ChatScreen) visibleChat() else null
+        val inventory = (screen as? InventoryScreen)?.run {
+            HudBounds(leftPos.toFloat(), topPos.toFloat(), imageWidth.toFloat(), imageHeight.toFloat())
         }
-        layout[shown.size * 4] = mc.window.guiScaledWidth.toFloat()
-        layout[shown.size * 4 + 1] = mc.window.guiScaledHeight.toFloat()
-        if (shown == pushedOverlays && layout.contentEquals(pushedLayout)) return
-        pushedOverlays = shown
+        val editor = screen as? OverlayEditScreen
+        // Freeze the preview while dragging. The dragged element takes over its own offset on first edit.
+        if (editor?.isDragging == true && editor.edited === lastEdited) return
+        val edited = editor?.edited.orEmpty()
+        val size = shown.size * 4 + 3
+        if (nextLayout.size < size) nextLayout = FloatArray(maxOf(size, nextLayout.size * 2))
+        val layout = nextLayout
+        val maxRight = mc.window.guiScaledWidth.toFloat()
+        val maxBottom = mc.window.guiScaledHeight.toFloat()
+        shown.forEachIndexed { i, overlay ->
+            if (overlay is WeaveUIOverlay) overlay.prepareLayout()
+            val width = overlay.drawnWidth
+            val height = overlay.drawnHeight
+            layout[i * 4] = overlay.x.coerceIn(0f, (maxRight - width).coerceAtLeast(0f))
+            layout[i * 4 + 1] = overlay.y.coerceIn(0f, (maxBottom - height).coerceAtLeast(0f))
+            layout[i * 4 + 2] = width
+            layout[i * 4 + 3] = height
+        }
+        layout[size - 3] = if (screen is ChatScreen) 1f else 0f
+        layout[size - 2] = maxRight
+        layout[size - 1] = maxBottom
+        if (hasPushedLayout && lastInventory == inventory && lastChat == chat && lastEdited === editor?.edited && editedCount == edited.size &&
+            shown == pushedOverlays && Arrays.equals(layout, 0, size, pushedLayout, 0, size)
+        ) return
+
+        lastInventory = inventory
+        lastChat = chat
+        lastEdited = editor?.edited
+        editedCount = edited.size
+        pushedOverlays.clear()
+        pushedOverlays.addAll(shown)
+        nextLayout = pushedLayout
         pushedLayout = layout
+        hasPushedLayout = true
         // Overlays no longer shown here aren't drawn, so they keep no old push
         overlays.forEach {
             it.pushX = 0f
             it.pushY = 0f
         }
 
-        // left, top, right, bottom of the overlays already placed
-        val placed = mutableListOf<FloatArray>()
-        val maxRight = mc.window.guiScaledWidth.toFloat()
-        val maxBottom = mc.window.guiScaledHeight.toFloat()
-        for (overlay in shown.sortedWith(compareBy({ it.baseY }, { it.baseX }))) {
-            val width = overlay.drawnWidth
-            val height = overlay.drawnHeight
-            val baseX = overlay.baseX
-            val baseY = overlay.baseY
-            fun free(x: Float, y: Float) = placed.none { it[0] < x + width && x < it[2] && it[1] < y + height && y < it[3] }
-
-            var bestX = baseX
-            var bestY = baseY
-            if (!free(baseX, baseY)) {
-                // The closest spot touches an edge of a placed overlay or the screen on each axis it was moved on
-                val xs = listOf(baseX, 0f, maxRight - width) + placed.flatMap { listOf(it[0] - width - PUSH_GAP, it[2] + PUSH_GAP) }
-                val ys = listOf(baseY, 0f, maxBottom - height) + placed.flatMap { listOf(it[1] - height - PUSH_GAP, it[3] + PUSH_GAP) }
-                var bestDistance = Float.MAX_VALUE
-                for (x in xs) {
-                    if (x < 0f || x + width > maxRight) continue
-                    for (y in ys) {
-                        if (y < 0f || y + height > maxBottom) continue
-                        val distance = (x - baseX) * (x - baseX) + (y - baseY) * (y - baseY)
-                        if (distance < bestDistance && free(x, y)) {
-                            bestDistance = distance
-                            bestX = x
-                            bestY = y
-                        }
-                    }
-                }
+        if (screen is ChatScreen && chat == null) return
+        // Keep deliberate edits pinned, then prefer manually positioned overlays over fresh defaults.
+        val order = shown.indices.filter { layout[it * 4 + 2] > 0 && layout[it * 4 + 3] > 0 }
+            .sortedWith(compareBy(
+                { shown[it] !in edited }, { editor != null && shown[it].atDefaultPosition },
+                { layout[it * 4 + 1] }, { layout[it * 4] }
+            ))
+        val bases = order.map { i -> HudBounds(layout[i * 4], layout[i * 4 + 1], layout[i * 4 + 2], layout[i * 4 + 3]) }
+        val targets = if (chat != null) {
+            positionForChat(bases, chat, maxRight, maxBottom)
+        } else if (inventory != null) {
+            val placed = mutableListOf(inventory)
+            bases.mapIndexed { i, base ->
+                val overlay = shown[order[i]]
+                val eye = !overlay.isCollapsed()
+                overlay.eyeOnLeft = eye && base.right + HudElement.EYE_SPACE > maxRight
+                val bounds = if (eye) base.withEye(overlay.eyeOnLeft) else base
+                val target = bounds.nearestFree(maxRight, maxBottom, placed)
+                    ?: bounds.nearestFree(maxRight, maxBottom, listOf(inventory))
+                    ?: bounds
+                placed.add(target)
+                base.copy(x = base.x + (target.x - bounds.x), y = target.y)
             }
-            overlay.pushX = bestX - baseX
-            overlay.pushY = bestY - baseY
-            placed += floatArrayOf(bestX, bestY, bestX + width, bestY + height)
+        } else {
+            val placed = mutableListOf<HudBounds>()
+            bases.forEachIndexed { i, base ->
+                val pinned = shown[order[i]] in edited
+                placed.add(if (pinned) base else base.nearestFree(maxRight, maxBottom, placed) ?: base)
+            }
+            placed
+        }
+        order.forEachIndexed { i, index ->
+            shown[index].pushX = targets[i].x - bases[i].x
+            shown[index].pushY = targets[i].y - bases[i].y
         }
     }
 }

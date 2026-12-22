@@ -17,8 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-// Higher priority than Sodium, so the forget packet hook runs after Sodium's.
-@Mixin(value = ClientPacketListener.class, priority = 1100)
+@Mixin(ClientPacketListener.class)
 final class HubClientPacketListenerMixin implements FakeLightQueueExt {
     @Shadow private ClientLevel level;
 
@@ -52,8 +51,8 @@ final class HubClientPacketListenerMixin implements FakeLightQueueExt {
         };
     }
 
-    // Sodium un-renders the forgotten chunk at the end of this method, after the fake chunk replaced it.
-    @Inject(method = "handleForgetLevelChunk", at = @At("RETURN"))
+    // Restore the fake after Sodium's default-order RETURN hook clears both tracker flags.
+    @Inject(method = "handleForgetLevelChunk", at = @At("RETURN"), order = 1100)
     private final void sbo$keepFakeChunkInSodium(@NonNull final ClientboundForgetLevelChunkPacket packet, @NonNull final CallbackInfo ci) {
         if (!HubChunkCache.sodiumLoaded) return;
         final var manager = ((ChunkStorageExt) this.level.getChunkSource()).sbo_getFakeChunkManager();

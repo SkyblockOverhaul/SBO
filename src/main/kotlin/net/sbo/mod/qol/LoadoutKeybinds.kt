@@ -1,16 +1,12 @@
 package net.sbo.mod.qol
 
 import com.mojang.blaze3d.platform.InputConstants
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
-import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents
-import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
 import net.minecraft.world.inventory.ContainerInput
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.KeybindEntry
 import java.util.concurrent.TimeUnit
-import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.settings.categories.Keybinds
 
 /**
@@ -19,7 +15,6 @@ import net.sbo.mod.settings.categories.Keybinds
  * Slot layout and page buttons like Odin's Loadout Keybinds (https://github.com/odtheking/Odin), skipping locked
  * and not yet customized loadouts and the 200 ms click cooldown like SkyHanni's (https://github.com/hannibal002/SkyHanni).
  */
-@SboModule
 object LoadoutKeybinds {
     /** The menu's title, "(1/3) Loadouts": the current page and the page count. */
     private val TITLE = Regex("""\((\d+)/(\d+)\) Loadouts?""")
@@ -35,24 +30,14 @@ object LoadoutKeybinds {
 
     private var lastClickNanos: Long? = null
 
-    fun init() {
-        ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
-            if (screen !is AbstractContainerScreen<*>) return@register
-            // Returning false keeps the key from also doing its normal thing (hotbar swap, closing...)
-            ScreenKeyboardEvents.allowKeyPress(screen).register { _, event -> !press(screen, InputConstants.getKey(event)) }
-            ScreenMouseEvents.allowMouseClick(screen).register { _, event ->
-                !press(screen, InputConstants.Type.MOUSE.getOrCreate(event.button()))
-            }
-        }
-    }
-
     /**
      * Clicks the loadout or page button [pressed] is bound to.
      *
      * @return true when [pressed] is a loadout key and [screen] the Loadouts menu, the key then does nothing else
      */
-    private fun press(screen: AbstractContainerScreen<*>, pressed: InputConstants.Key): Boolean {
-        if (!Keybinds.loadoutKeybinds || pressed == InputConstants.UNKNOWN) return false
+    @JvmStatic
+    fun press(screen: AbstractContainerScreen<*>, pressed: InputConstants.Key): Boolean {
+        if (!Keybinds.loadoutKeybinds || pressed == InputConstants.UNKNOWN || mc.gui.screen() !== screen) return false
         val page = TITLE.find(screen.title.string) ?: return false
         val current = page.groupValues[1].toIntOrNull() ?: return false
         val max = page.groupValues[2].toIntOrNull() ?: return false

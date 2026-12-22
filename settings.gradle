@@ -15,7 +15,10 @@ pluginManagement {
     }
 
     repositories {
+        // Check the mirror before Portal redirects, but let Portal-only plugins skip Central.
+        maven { url = uri(providers.gradleProperty("mavenCentralMirror").get()) }
         gradlePluginPortal()
+        mavenCentral()
 
         exclusiveContent {
             forRepository {
@@ -58,7 +61,7 @@ include("event-processor")
 include(":sbo-common")
 project(":sbo-common").projectDir = file("versions/common")
 
-["26.2-fabric", "26.3-fabric"].each { version ->
+["26.2-fabric", "26.3-fabric", "26.4.1-fabric"].each { version ->
     include(":$version")
     def versionProject = project(":$version")
     versionProject.projectDir = file("versions/$version")
@@ -85,6 +88,7 @@ if (weaveUiLocal && ideSync) {
         dependencySubstitution {
             substitute(module("net.sbo:weaveui-26.2-fabric")).using(project(":26.2-fabric"))
             substitute(module("net.sbo:weaveui-26.3-fabric")).using(project(":26.3-fabric"))
+            substitute(module("net.sbo:weaveui-26.4-fabric")).using(project(":26.4-fabric"))
         }
     }
 }

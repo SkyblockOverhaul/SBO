@@ -126,7 +126,6 @@ object Tracker {
         }
 
         Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! §eYou dug out a (.*?)§e!$")) { _, matchResult ->
-            if (Chat.isOwnMessage) return@onChatMessageCancelable true
             if (!(lastBurrow == BurrowType.MOB && lastSpawnedMob == "Sphinx")) lastBurrow = BurrowType.TREASURE
             when (val drop = matchResult.group(1).drop(2)) {
                 "Griffin Feather", "Mythos Fragment" -> {
@@ -139,7 +138,6 @@ object Tracker {
         }
 
         Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
-            if (Chat.isOwnMessage) return@onChatMessageCancelable true
             val drop = matchResult.group(1)
             if ("You dug out" in drop) RareDrops.onChatDrop(drop) else ArchfiendHelmet.resolve(drop) { amount -> RareDrops.onChatDrop(drop, amount) }
             true
@@ -271,7 +269,8 @@ object Tracker {
 
         trackItem(item, 1)
         trackItem("TOTAL_MOBS", 1)
-        RareMobs.countMob(dianaStatsData, pet, spawnedMob = item)
+        if (pet == null) RareMobs.countMob(dianaStatsData)
+        else RareMobs.countMob(dianaStatsData, pet, spawnedMob = item)
         DataManager.save(DataManager::dianaStatsData)
 
         sleep(500) {

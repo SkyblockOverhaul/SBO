@@ -139,6 +139,8 @@ data class CategoryDef(
     val roles: List<RoleDef> = emptyList(),
     /** Most players per role, e.g. 1 for one player per Safari biome; null means no limit. */
     val roleLimit: Int? = null,
+    /** Islands the party plays on, empty when not set. */
+    val islands: List<String> = emptyList(),
     val subcategories: List<SubcategoryDef> = emptyList()
 )
 
@@ -167,7 +169,9 @@ data class SubcategoryDef(
     /** When that window ends, only set while it is open and the end is known. */
     val calendarClosesAt: Long? = null,
     // How this kind of party works, shown above the list and the create form
-    val info: String? = null
+    val info: String? = null,
+    /** Replaces the islands of the category when set. */
+    val islands: List<String>? = null
 )
 
 // Party list and member stats

@@ -216,7 +216,7 @@ object CrownOfAvarice {
             primaryCoaUuid = DataManager.dianaStatsData.currentCoaUuid
         }
 
-        if (worn != null && tracker != null && worn.uuid != primaryCoaUuid) {
+        if (worn != null && worn.uuid != primaryCoaUuid) {
             primaryCoaUuid = worn.uuid
             DataManager.dianaStatsData.currentCoaUuid = worn.uuid
 
@@ -236,8 +236,8 @@ object CrownOfAvarice {
             -1L
         }
 
-        // Only count gains while the PRIMARY CoA is worn
-        if (tracker != null && cachedCoaCoins != -1L) {
+        // Diana Loot needs these gains even when the standalone CoA overlay is off.
+        if (cachedCoaCoins != -1L) {
             var justMaxed = false
             // Update all trackers so Total/Event/Session stay in sync when you switch the setting
             listOf(
@@ -265,7 +265,7 @@ object CrownOfAvarice {
                     t.items.CURRENT_COA_START_COINS = cachedCoaCoins
                 }
             }
-            if (justMaxed) Chat.chat(MAXED_MESSAGE, true)
+            if (justMaxed && tracker != null) Chat.chat(MAXED_MESSAGE, true)
         }
 
         updateLines()
@@ -459,7 +459,7 @@ object CrownOfAvarice {
     /** Total profit from leveling COAs with [tracker]. The loot overlay passes its own tracker here. */
     fun getProfit(tracker: DianaTracker?): Double {
         val coins = tracker?.items?.COA_COINS ?: return 0.0
-        if (coins == 0L) return 0.0
+        if (coins == 0L || Trackers.npcOnlyPrices) return 0.0
         if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) updateCoaPrice()
         if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) return 0.0
 

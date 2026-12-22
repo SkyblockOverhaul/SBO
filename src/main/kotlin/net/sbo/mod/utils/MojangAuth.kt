@@ -11,6 +11,9 @@ import net.sbo.mod.SBO
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.http.SboApi
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.HexFormat
 import java.util.concurrent.TimeUnit
 
 /**
@@ -29,7 +32,11 @@ object MojangAuth {
 
     class Failure(val code: String, val message: String)
 
+    private val CHALLENGE = Regex("^[0-9a-f]{40}$")
+    private const val NONCE_BYTES = 16
+
     private val json = Json { ignoreUnknownKeys = true }
+    private val random = SecureRandom()
     private val lock = Any()
 
     private var running = false
@@ -74,17 +81,32 @@ object MojangAuth {
         SboApi.post("/auth/mojang/start")
             .result { response ->
                 val data = dataOf(response.body?.string().orEmpty()) ?: return@result
-                val serverId = data["serverId"]?.jsonPrimitive?.contentOrNull ?: return@result fail(Failure(MOJANG_BUSY, KEY_FAILED_TEXT))
-                if (!joinMojang(serverId)) return@result fail(Failure(MOJANG_BUSY, KEY_FAILED_TEXT))
-                finish(account, serverId)
+                val challenge = data["serverId"]?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { CHALLENGE.matches(it) }
+                    ?: return@result fail(Failure(MOJANG_BUSY, KEY_FAILED_TEXT))
+                val nonce = newNonce()
+                if (!joinMojang(joinIdFor(challenge, nonce))) return@result fail(Failure(MOJANG_BUSY, KEY_FAILED_TEXT))
+                finish(account, challenge, nonce)
             }
             .error { fail(Failure("NETWORK", it.message ?: "server not reachable")) }
     }
 
-    private fun finish(account: String, serverId: String) {
+    private fun newNonce(): String = HexFormat.of().formatHex(ByteArray(NONCE_BYTES).also(random::nextBytes))
+
+    /**
+     * The id given to Mojang join. The own random nonce is mixed in, so the backend can never make it
+     * equal to the login hash of a real Minecraft server. See GHSA-q654-wv75-cjxv.
+     */
+    private fun joinIdFor(challenge: String, nonce: String): String {
+        val digest = MessageDigest.getInstance("SHA-1").digest("sbo-mojang-auth:$challenge:$nonce".toByteArray())
+        return HexFormat.of().formatHex(digest)
+    }
+
+    private fun finish(account: String, challenge: String, nonce: String) {
         val body = buildJsonObject {
             put("name", SBO.mc.user.name)
-            put("serverId", serverId)
+            put("challenge", challenge)
+            put("clientNonce", nonce)
         }
         SboApi.post("/auth/mojang/finish", body.toString())
             .result { response ->
@@ -98,7 +120,7 @@ object MojangAuth {
                 if (SboKey.get() == key) return@result done(key, null)
                 // The key is written before anyone waiting sends a request with it
                 SBO.mc.execute {
-                    SboKey.set(key)
+                    if (!SboKey.set(key)) return@execute fail(Failure("STORAGE", "Could not save the SBO key on this PC."))
                     tell(SET_UP_TEXT)
                     done(key, null)
                 }

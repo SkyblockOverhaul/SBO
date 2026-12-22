@@ -2,6 +2,7 @@ package net.sbo.mod.settings
 
 import com.google.gson.JsonObject
 import net.sbo.mod.SBO
+import net.sbo.mod.config.CodeSchema
 import net.sbo.mod.config.Config
 import net.sbo.mod.settings.categories.*
 import net.sbo.mod.utils.data.DataManager
@@ -11,8 +12,11 @@ object Settings : Config("config") {
         get() = "SBO ${SBO.version} for MC ${SBO.mcVersion}"
     override val description = "Diana and the SBO Party Finder for Hypixel Skyblock, plus trackers and QOL features."
     override val version: Int get() = SettingsMigration.VERSION
+    override val codeSchema: CodeSchema get() = SettingsCodeSchema.CURRENT
+    override val codeSchemas: Map<Int, CodeSchema> get() = SettingsCodeSchema.ALL
 
     init {
+        registerCodeSchemas(codeSchemas)
         // Changes also go into the saved config that was saved or loaded last in the settings
         autosaveTo = { DataManager.sboData.configName }
         category(Burrows)

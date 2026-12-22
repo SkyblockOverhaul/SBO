@@ -1,50 +1,105 @@
 package net.sbo.mod.utils.data
 
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import com.google.gson.JsonPrimitive
 import net.fabricmc.loader.api.FabricLoader
-import net.sbo.mod.SBO
+import org.slf4j.LoggerFactory
+import java.io.IOException
+import java.nio.channels.FileChannel
+import java.nio.charset.CharacterCodingException
 import java.nio.file.Files
+import java.nio.file.LinkOption
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.FileTime
 
 // Stored in <game dir>/.sbo so shared configs don't include it
-class LocalStore(fileName: String) {
-    private val file: Path = FabricLoader.getInstance().gameDir.resolve(".sbo").resolve(fileName)
+class LocalStore internal constructor(private val file: Path) {
+    constructor(fileName: String) : this(FabricLoader.getInstance().gameDir.resolve(".sbo").resolve(fileName))
     private val gson = Gson()
-    private val mapType = object : TypeToken<MutableMap<String, String>>() {}.type
-
+    private val logger = LoggerFactory.getLogger("sbo")
     private var cache: Map<String, String> = emptyMap()
     private var cachedAt: FileTime? = null
 
-    // Reload if another instance changed it
+    // Validate the previous payload under the lock, even if the caller never read it.
+    internal var validatePayload: ((String) -> Any?)? = null
+
     @Synchronized
-    private fun readAll(): Map<String, String> {
-        val modified = runCatching { Files.getLastModifiedTime(file) }.getOrNull()
-        if (modified == cachedAt) return cache
-        cache = try {
-            if (modified != null) gson.fromJson<Map<String, String>>(Files.readString(file), mapType).orEmpty() else emptyMap()
-        } catch (e: Exception) {
-            SBO.logger.error("Could not read $file", e)
-            emptyMap()
+    operator fun get(uuid: String): String? {
+        try {
+            val modified = Files.getLastModifiedTime(file)
+            if (modified != cachedAt) {
+                cache = readSnapshot()
+                cachedAt = modified
+            }
+            return cache[uuid]
+        } catch (_: NoSuchFileException) {
+            cachedAt = null
+            return null
+        } catch (e: IOException) {
+            logger.error("Could not read $file", e)
+            return cache[uuid]
         }
-        cachedAt = modified
-        return cache
     }
 
-    operator fun get(uuid: String): String? = readAll()[uuid]
-
-    // null removes
-    @Synchronized
     operator fun set(uuid: String, value: String?) {
-        val values = readAll().toMutableMap()
-        if (value == null) values.remove(uuid) else values[uuid] = value
+        update(uuid, value)
+    }
+
+    internal fun update(key: String, value: String?): Boolean = try {
+        write(key, value)
+        true
+    } catch (e: Exception) {
+        logger.error("Could not update $file", e)
+        false
+    }
+
+    // Snapshot readers never modify the file or wait for the writer.
+    internal fun readSnapshot(): Map<String, String> = readSnapshot {}
+
+    private fun readSnapshot(damaged: () -> Unit): Map<String, String> {
+        val text = try {
+            Files.readString(file)
+        } catch (e: NoSuchFileException) {
+            if (!Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) throw e
+            return emptyMap()
+        } catch (_: CharacterCodingException) {
+            damaged()
+            return emptyMap()
+        }
+        return buildMap {
+            for ((key, value) in readObject(text, damaged = damaged).entrySet()) {
+                if (value is JsonPrimitive && value.isString) put(key, value.asString)
+                else damaged()
+            }
+        }
+    }
+
+    // Let ProfileWrites retain a failed update for retry.
+    internal fun writeProfile(key: String, text: String) = write(key, text)
+
+    @Synchronized
+    private fun write(key: String, text: String?) {
         Files.createDirectories(file.parent)
-        val tmp = file.resolveSibling("${file.fileName}.tmp")
-        Files.writeString(tmp, gson.toJson(values))
-        Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        cache = values
-        cachedAt = runCatching { Files.getLastModifiedTime(file) }.getOrNull()
+        // Lock a stable sibling since the data file is replaced.
+        val lock = file.resolveSibling("${file.fileName}.lock")
+        FileChannel.open(lock, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
+            channel.lock().use {
+                var damaged = false
+                val values = readSnapshot { damaged = true }.toMutableMap()
+                values[key]?.let { old ->
+                    if (runCatching { validatePayload?.invoke(old) }.isFailure) damaged = true
+                }
+                if (damaged) preserveOriginal(file)
+                if (text == null) values.remove(key) else values[key] = text
+                val tmp = file.resolveSibling("${file.fileName}.tmp")
+                Files.writeString(tmp, gson.toJson(values))
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+                cache = values
+                cachedAt = runCatching { Files.getLastModifiedTime(file) }.getOrNull()
+            }
+        }
     }
 }

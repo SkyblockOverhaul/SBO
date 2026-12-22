@@ -2,7 +2,7 @@ package net.sbo.mod.diana.guide
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.serializer
-import net.sbo.mod.partyfinder.OwnStats
+import net.sbo.mod.utils.data.SkyBlockProfile
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboModule
@@ -41,7 +41,7 @@ internal object CenturyCakes {
             if (HypixelModApi.isAlpha) return@onChatMessage
             val (stat, hours) = eaten(match.value) ?: return@onChatMessage
             val cake = stat to CakeRead(TimeUtil.currentTimeMillis(), hours)
-            if (OwnStats.profileId() != null) return@onChatMessage save(mapOf(cake))
+            if (SkyBlockProfile.id != null) return@onChatMessage save(mapOf(cake))
             if (early.isEmpty()) saveEarlyOnceNamed()
             early += cake
         }
@@ -51,7 +51,7 @@ internal object CenturyCakes {
 
     private fun saveEarlyOnceNamed() {
         Register.onTick(20) { unregister ->
-            if (OwnStats.profileId() == null) return@onTick
+            if (SkyBlockProfile.id == null) return@onTick
             save(early)
             early = emptyMap()
             unregister()
