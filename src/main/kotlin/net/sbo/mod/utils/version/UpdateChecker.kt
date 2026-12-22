@@ -25,6 +25,9 @@ object UpdateChecker {
 
     private val PRE_RELEASE_REGEX = Regex("""(alpha|beta|rc|pre|snapshot)""", RegexOption.IGNORE_CASE)
 
+    /** The Minecraft part at the end of a Modrinth version number, like `-26.3` or `-26.4.x` for a jar shared by several versions. */
+    private val MC_SUFFIX_REGEX = Regex("""-\d+\.\d+(?:\.\w+)?$""")
+
     private fun String.extractCoreVersion(): String = VERSION_REGEX.find(this)?.value ?: this
 
     private fun String.isPreRelease(): Boolean = PRE_RELEASE_REGEX.containsMatchIn(this)
@@ -43,9 +46,9 @@ object UpdateChecker {
         return 0
     }
 
-    private fun compareToPublishedVersion(local: String, published: String, mcVersion: String): Int {
+    private fun compareToPublishedVersion(local: String, published: String): Int {
         val localVersion = ModVersion.parse(local)
-        val publishedVersion = ModVersion.parse(published.removeSuffix("-$mcVersion"))
+        val publishedVersion = ModVersion.parse(published.replace(MC_SUFFIX_REGEX, ""))
         if (localVersion != null && publishedVersion != null) return localVersion.compareTo(publishedVersion)
 
         val cmp = compareCore(local.extractCoreVersion(), published.extractCoreVersion())
@@ -66,7 +69,7 @@ object UpdateChecker {
 
         Http.sendGetRequest(url).toJson<List<ModrinthVersion>>(ignoreUnknownKeys = true) { versions ->
             val latestEntry = versions.firstOrNull()
-            val comparison = latestEntry?.let { compareToPublishedVersion(SBO.version, it.versionNumber, mcVersion) } ?: 0
+            val comparison = latestEntry?.let { compareToPublishedVersion(SBO.version, it.versionNumber) } ?: 0
             isAheadOfLatestPublishedVersion = comparison > 0
             val update = latestEntry?.takeIf { comparison < 0 }
             availableUpdate = update
