@@ -25,16 +25,61 @@ import net.sbo.mod.utils.render.RenderUtils2D
 import net.sbo.mod.utils.events.annotations.SboModule
 import java.util.Arrays
 
+internal fun refreshOverlayConditions(
+    overlays: List<HudElement>,
+    gameplayOverlays: MutableList<HudElement>,
+    unmetRequirements: Int,
+    editing: Boolean
+) {
+    gameplayOverlays.clear()
+    overlays.fastForEach { overlay ->
+        overlay.updateConditions(unmetRequirements, editing)
+        // The editor can close before the next refresh. Never carry its requirement bypass into gameplay.
+        if (overlay.checkCondition(editing = false)) gameplayOverlays.add(overlay)
+    }
+}
+
+internal class ScreenOverlayCache {
+    private var cachedFilter: ((Screen?) -> Boolean)? = null
+    private var valid = false
+    private val candidates = ArrayList<HudElement>()
+    var hasCustomFilters = false
+        private set
+
+    fun invalidate() {
+        valid = false
+    }
+
+    // Null means neither built-in filter matches. Custom filters always need the live screen.
+    fun candidatesFor(filter: ((Screen?) -> Boolean)?, gameplay: List<HudElement>): List<HudElement> {
+        if (!valid || cachedFilter !== filter) {
+            candidates.clear()
+            hasCustomFilters = false
+            gameplay.fastForEach { overlay ->
+                if (overlay.hasCustomScreenFilters) hasCustomFilters = true
+                else if (filter == null || filter !in overlay.allowedScreens) return@fastForEach
+                candidates.add(overlay)
+            }
+            cachedFilter = filter
+            valid = true
+        }
+        return candidates
+    }
+}
+
 @SboModule
 object OverlayManager {
     val overlays = mutableListOf<HudElement>()
+    private val gameplayOverlays = ArrayList<HudElement>()
+    private val screenOverlays = ScreenOverlayCache()
 
     private fun refreshConditions() {
         var unmetRequirements = 0
         if (!World.isInHub()) unmetRequirements = unmetRequirements or HUD_IN_HUB
         if (!DianaState.hasSpade) unmetRequirements = unmetRequirements or HUD_HAS_SPADE
         val editing = mc.gui.screen() is OverlayEditScreen
-        overlays.fastForEach { it.updateConditions(unmetRequirements, editing) }
+        screenOverlays.invalidate()
+        refreshOverlayConditions(overlays, gameplayOverlays, unmetRequirements, editing)
     }
 
     fun init() {
@@ -107,22 +152,26 @@ object OverlayManager {
         if (mc.gui.screen() != null || !World.isInSkyblock()) return
         if (mc.gui.hud.isHidden() || isTabListShown() || mc.debugEntries.isOverlayVisible) return
 
+        // Only the last screen layout can leave offsets or inventory eyes behind.
+        if (hasPushedLayout) {
+            pushedOverlays.fastForEach { overlay ->
+                overlay.pushX = 0f
+                overlay.pushY = 0f
+                overlay.hideEye()
+            }
+            pushedOverlays.clear()
+            hasPushedLayout = false
+        }
+
+        if (gameplayOverlays.isEmpty()) return
         val drawContext = event.context
         val scaleFactor = mc.window.guiScale
         val mouseX = mc.mouseHandler.xpos() / scaleFactor
         val mouseY = mc.mouseHandler.ypos() / scaleFactor
 
-        overlays.fastForEach { overlay ->
-            // Without a screen everything is at its saved position
-            overlay.pushX = 0f
-            overlay.pushY = 0f
-            overlay.hideEye()
-
-            overlay.render(drawContext, mouseX, mouseY)
+        gameplayOverlays.fastForEach { overlay ->
+            overlay.render(drawContext, mouseX, mouseY, editing = false, allowHover = overlay.allowsUnfilteredHover(null))
         }
-
-        pushedOverlays.clear()
-        hasPushedLayout = false
     }
 
     /**
@@ -141,7 +190,7 @@ object OverlayManager {
     private fun overlayAt(shown: List<HudElement>, mouseX: Double, mouseY: Double, inInventory: Boolean): HudElement? =
         shown.lastOrNull { overlay ->
             inInventory && overlay.isOverEye(mouseX, mouseY) ||
-                (!inInventory || !overlay.isCollapsed()) && overlay.isOverOverlay(mouseX, mouseY)
+                (!inInventory || !overlay.isCollapsed()) && overlay.containsPoint(mouseX, mouseY)
         }
 
     private fun postRender(drawContext: GuiGraphicsExtractor, renderScreen: Screen) {
@@ -153,19 +202,40 @@ object OverlayManager {
         val mouseY = mc.mouseHandler.ypos() / scaleFactor
 
         val editing = renderScreen is OverlayEditScreen
-        val shown = renderOverlays
-        overlays.fastForEach { overlay ->
-            overlay.hideEye()
-            if (overlay.checkCondition(editing) && (editing || overlay.allowedScreens.any { it(renderScreen) })) {
-                shown.add(overlay)
-                if (overlay is Overlay) overlay.beginFrameMeasurement()
+        // An overlay may have left the gameplay list since its eye was drawn.
+        if (lastInventory != null) pushedOverlays.fastForEach { it.hideEye() }
+
+        val candidates = when (renderScreen) {
+            is OverlayEditScreen -> overlays
+            is ChatScreen -> screenOverlays.candidatesFor(CHAT_SCREEN_FILTER, gameplayOverlays)
+            is InventoryScreen -> screenOverlays.candidatesFor(CRAFTING_PLAYER_INVENTORY_FILTER, gameplayOverlays)
+            else -> screenOverlays.candidatesFor(null, gameplayOverlays)
+        }
+        val shown = if (!editing && !screenOverlays.hasCustomFilters) {
+            candidates.fastForEach { if (it is Overlay) it.beginFrameMeasurement(editing = false) }
+            candidates
+        } else {
+            candidates.fastForEach { overlay ->
+                val visible = when {
+                    editing -> overlay.checkCondition(editing = true)
+                    overlay.hasCustomScreenFilters -> overlay.allowedScreens.any { it(renderScreen) }
+                    else -> true
+                }
+                if (visible) {
+                    renderOverlays.add(overlay)
+                    if (overlay is Overlay) overlay.beginFrameMeasurement(editing)
+                }
             }
+            renderOverlays
         }
         try {
             pushApart(shown, renderScreen)
             // In the inventory every overlay gets an eye to collapse it, so it doesn't cover the items
             if (renderScreen !is InventoryScreen) {
-                for (overlay in shown) overlay.render(drawContext, mouseX, mouseY)
+                for (overlay in shown) {
+                    val allowHover = !editing || overlay.allowsUnfilteredHover(renderScreen)
+                    overlay.render(drawContext, mouseX, mouseY, editing, allowHover)
+                }
                 // Use the same measurements for preview placement and editor outlines.
                 if (renderScreen is OverlayEditScreen) renderScreen.drawOutlines(drawContext, shown)
                 return
@@ -178,7 +248,7 @@ object OverlayManager {
             RenderUtils2D.drawHoveringString(drawContext, if (hovered.isCollapsed()) hovered.label else "Collapse ${hovered.label}", mouseX, mouseY, mc.font)
         } finally {
             shown.fastForEach { if (it is Overlay) it.endFrameMeasurement() }
-            shown.clear()
+            if (shown === renderOverlays) renderOverlays.clear()
         }
     }
 
@@ -237,16 +307,16 @@ object OverlayManager {
         lastChat = chat
         lastEdited = editor?.edited
         editedCount = edited.size
+        // Clear the previous layout before replacing it, including overlays no longer shown.
+        pushedOverlays.fastForEach {
+            it.pushX = 0f
+            it.pushY = 0f
+        }
         pushedOverlays.clear()
         pushedOverlays.addAll(shown)
         nextLayout = pushedLayout
         pushedLayout = layout
         hasPushedLayout = true
-        // Overlays no longer shown here aren't drawn, so they keep no old push
-        overlays.forEach {
-            it.pushX = 0f
-            it.pushY = 0f
-        }
 
         if (screen is ChatScreen && chat == null) return
         // Keep deliberate edits pinned, then prefer manually positioned overlays over fresh defaults.

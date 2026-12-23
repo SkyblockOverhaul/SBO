@@ -1,5 +1,6 @@
 package net.sbo.mod.guis
 
+import net.sbo.mod.utils.overlay.ToastKind
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.button
@@ -49,7 +50,7 @@ object ResetDataGui {
 
         // Cloud Sync reports through toasts while this window is open
         useEffect {
-            CloudSync.toaster = { kind, title, message -> toast.show(message, kind, title, durationMs = if (kind == "error") 6000 else 3500) }
+            CloudSync.toaster = { kind, title, message -> toast.show(message, kind.id, title, durationMs = if (kind == ToastKind.ERROR) 6000 else 3500) }
             onCleanup { CloudSync.toaster = null }
         }
 
@@ -123,8 +124,8 @@ object ResetDataGui {
                     confirm = false
                     DataReset.run(parts, allProfiles, where)
                     when {
-                        alpha -> toast.show("Done.", "success", "Reset Data", durationMs = 4000)
-                        where != Where.CLOUD -> toast.show("Done. The backup is under Cloud Sync > Backups.", "success", "Reset Data", durationMs = 4000)
+                        alpha -> toast.show("Done.", ToastKind.SUCCESS.id, "Reset Data", durationMs = 4000)
+                        where != Where.CLOUD -> toast.show("Done. The backup is under Cloud Sync > Backups.", ToastKind.SUCCESS.id, "Reset Data", durationMs = 4000)
                     }
                 }) { +"Reset" }
             }

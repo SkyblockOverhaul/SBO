@@ -10,8 +10,11 @@ import net.sbo.weaveui.core.controls.Toaster
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.fabric.WeaveUIHud
 
-/** @property kind "info", "success", "warning" or "error", it sets the color of the bar on the left */
-internal data class ToastMessage(val message: String, val kind: String, val title: String, val durationMs: Long)
+enum class ToastKind(val id: String) {
+    INFO("info"), SUCCESS("success"), WARNING("warning"), ERROR("error")
+}
+
+internal data class ToastMessage(val message: String, val kind: ToastKind, val title: String, val durationMs: Long)
 
 /** Which toasts wait, which are on screen and until when. All times come from the same steady clock. */
 internal class ToastQueue {
@@ -77,9 +80,9 @@ object HudToast {
      */
     fun show(
         message: String,
-        kind: String,
+        kind: ToastKind,
         title: String = "SBO",
-        durationMs: Long = if (kind == "warning" || kind == "error") LONG_MS else SHORT_MS
+        durationMs: Long = if (kind == ToastKind.WARNING || kind == ToastKind.ERROR) LONG_MS else SHORT_MS
     ) {
         mc.execute { queue.add(ToastMessage(message, kind, title, durationMs), now()) }
     }
@@ -103,7 +106,7 @@ object HudToast {
         // A new key reads the theme again, it may have changed while older toasts are still shown
         hud.render { Look(now) }
         toasts.forEach { toast ->
-            Toaster.of(hud.root.document).show(toast.message, toast.kind, toast.title, toast.durationMs)
+            Toaster.of(hud.root.document).show(toast.message, toast.kind.id, toast.title, toast.durationMs)
             drawUntil = maxOf(drawUntil, now + toast.durationMs + SLIDE_OUT_MS)
         }
     }

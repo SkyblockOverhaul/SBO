@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder.gui
 
+import net.sbo.mod.partyfinder.api.RequirementType
 import kotlinx.serialization.json.JsonNull
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
@@ -553,8 +554,8 @@ private fun NodeBuilder.reqFilterRow(def: ReqDef, wanted: String?, setFilter: (P
     filterRow(stat?.label ?: def.stat, null, key = "req:${def.stat}") {
         val labels = stat?.valueLabels.orEmpty()
         when {
-            def.type == "flag" -> checkbox(checked = wanted == "true", onChange = { e -> save(if (e.checked) "true" else null) }, label = "Party requires it")
-            def.type == "rarity" -> select(value = wanted.orEmpty(), onChange = { e -> save(e.value.ifEmpty { null }) }) {
+            def.requirementType == RequirementType.FLAG -> checkbox(checked = wanted == "true", onChange = { e -> save(if (e.checked) "true" else null) }, label = "Party requires it")
+            def.requirementType == RequirementType.RARITY -> select(value = wanted.orEmpty(), onChange = { e -> save(e.value.ifEmpty { null }) }) {
                 option("", "Show all")
                 // Common asks for nothing, like in create
                 ReqMatcher.RARITIES.drop(1).forEach { option(it, ProblemText.rarityNeed(it), className = StatView.rarityColor(it)) }

@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder.gui
 
+import net.sbo.mod.partyfinder.api.RequirementType
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
@@ -275,7 +276,7 @@ internal val Onboarding = component<OnboardingProps>("Onboarding") { props ->
 // One requirement met and one not, so the requirements step shows both colors
 internal fun tourParty(target: PartyTarget, own: MemberView?): PartyView {
     val shown = target.subTargets().first()
-    val reqs = shown.reqs.asSequence().filter { it.type == "min" }.take(2).mapIndexed { i, def ->
+    val reqs = shown.reqs.asSequence().filter { it.requirementType == RequirementType.MIN }.take(2).mapIndexed { i, def ->
         val have = floor((own?.stats?.get(def.stat) as? JsonPrimitive)?.doubleOrNull ?: 0.0).toLong()
         def.stat to JsonPrimitive(if (i == 0) have else have * 2 + 1) as JsonElement
     }.toMap()

@@ -71,13 +71,25 @@ data class StatDef(
     val apis: List<String> = emptyList()
 )
 
+enum class RequirementType(val id: String) {
+    MIN("min"), FLAG("flag"), RARITY("rarity"), ANY_OF("anyOf");
+
+    companion object {
+        private val byId = entries.associateBy { it.id }
+        fun fromId(id: String): RequirementType? = byId[id]
+    }
+}
+
 @Serializable
 data class ReqDef(
     val stat: String,
     /** min, flag, rarity or anyOf */
     val type: String,
     val choices: List<ItemChoice> = emptyList()
-)
+) {
+    // Keep unknown server types intact when serializing the definition again.
+    val requirementType: RequirementType? get() = RequirementType.fromId(type)
+}
 
 @Serializable
 data class ItemChoice(

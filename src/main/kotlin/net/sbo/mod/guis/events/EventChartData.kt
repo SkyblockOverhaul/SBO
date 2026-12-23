@@ -8,6 +8,17 @@ import kotlin.math.floor
 import kotlin.math.log10
 import kotlin.math.pow
 
+internal enum class EventSort(val id: String, val label: String) {
+    YEAR("year", "Year"),
+    PROFIT("profit", "Profit"),
+    PROFIT_PER_HOUR("profitPerHour", "Profit/h"),
+    CHIMERAS("chimeras", "Chimeras");
+
+    companion object {
+        fun fromId(id: String) = entries.firstOrNull { it.id == id } ?: YEAR
+    }
+}
+
 /** One event in the chart; [profitPerHour] and [chimeraRate] are null when there is nothing to divide by. */
 internal data class ChartPoint(
     val year: Int,
@@ -24,10 +35,10 @@ internal data class ChartPoint(
 /** Labels of the profit parts; the colors are `.ev-part-0` … in events.css. */
 internal val PARTS = listOf("Chimeras", "Sticks & Relics", "Other drops", "Coins", "CoA")
 
-internal fun ChartPoint.metricValue(metric: String): Double? = when (metric) {
-    "profitPerHour" -> profitPerHour?.toDouble()
-    "chimeras" -> chimeras.toDouble()
-    else -> profit.toDouble()
+internal fun ChartPoint.metricValue(metric: EventSort): Double? = when (metric) {
+    EventSort.PROFIT_PER_HOUR -> profitPerHour?.toDouble()
+    EventSort.CHIMERAS -> chimeras.toDouble()
+    EventSort.YEAR, EventSort.PROFIT -> profit.toDouble()
 }
 
 /** A line of the line chart: label, CSS class for its color and the value per point. */
