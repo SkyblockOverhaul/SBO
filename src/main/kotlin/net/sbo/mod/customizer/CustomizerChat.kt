@@ -28,8 +28,8 @@ import net.sbo.mod.customizer.SboCustomizer.showInChat
 import net.sbo.mod.customizer.SboCustomizer.shown
 import net.sbo.mod.customizer.SboCustomizer.team
 import net.sbo.mod.customizer.SboCustomizer.uuidOf
+import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
 import net.sbo.mod.utils.data.DataManager
-import java.util.Optional
 import java.util.WeakHashMap
 
 /** Customizers in chat (sender and names inside messages, moving ones built again every frame) and in any other drawn text. */
@@ -151,7 +151,7 @@ internal object CustomizerChat {
      */
     private fun plainOf(line: Component): String? {
         val out = StringBuilder()
-        line.visit({ _, text -> out.append(text); Optional.empty<Unit>() }, Style.EMPTY)
+        line.forEachStyledPart { _, text -> out.append(text) }
         return ChatFormatting.stripFormatting(out.toString())
     }
 

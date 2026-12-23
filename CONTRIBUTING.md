@@ -29,7 +29,7 @@ cd SBO
 ./gradlew :26.2-fabric:runClient
 ```
 
-Each Minecraft version has its own project (`:26.2-fabric`, `:26.3-fabric`). Shared sources in `src/` target 26.2. IntelliJ also gets a **Minecraft Client** run configuration per version.
+The Minecraft projects are `:26.2-fabric`, `:26.3-fabric` and `:26.4.1-fabric`. The 26.4.1 build also supports 26.4. Shared sources in `src/` target 26.2. IntelliJ also gets a **Minecraft Client** run configuration per version.
 
 ### 4. Build the Mod
 
@@ -40,6 +40,7 @@ Each Minecraft version has its own project (`:26.2-fabric`, `:26.3-fabric`). Sha
 # Build one version
 ./gradlew :26.2-fabric:build
 ./gradlew :26.3-fabric:build
+./gradlew :26.4.1-fabric:build
 
 # Run detekt
 ./gradlew detektMain detektTest -PenableDetekt=true

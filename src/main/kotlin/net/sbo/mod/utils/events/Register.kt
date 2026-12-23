@@ -6,7 +6,10 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.minecraft.network.chat.Component
 import net.minecraft.commands.SharedSuggestionProvider
+import net.minecraft.util.Util
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.utils.chat.ChatHandler
+import java.util.concurrent.CompletableFuture
 import java.util.regex.Matcher
 import java.util.regex.Pattern
 
@@ -28,6 +31,7 @@ object Register {
         vararg aliases: String,
         argName: String = "args",
         completions: ((List<String>) -> List<String>)? = null,
+        asyncCompletions: Boolean = false,
         action: (Array<String>) -> Unit
     ) {
         ClientCommandRegistrationCallback.EVENT.register { dispatcher, _ ->
@@ -46,7 +50,13 @@ object Register {
                                 val typed = builder.remaining
                                 val wordStart = typed.lastIndexOf(' ') + 1
                                 val previous = typed.substring(0, wordStart).split(' ').filter { it.isNotEmpty() }
-                                SharedSuggestionProvider.suggest(completions(previous), builder.createOffset(builder.start + wordStart))
+                                val offset = builder.createOffset(builder.start + wordStart)
+                                if (asyncCompletions) {
+                                    CompletableFuture.supplyAsync({ completions(previous) }, Util.nonCriticalIoPool())
+                                        .thenComposeAsync({ SharedSuggestionProvider.suggest(it, offset) }, mc)
+                                } else {
+                                    SharedSuggestionProvider.suggest(completions(previous), offset)
+                                }
                             }
                             .executes {
                                 val argsString =

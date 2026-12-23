@@ -19,8 +19,8 @@ import net.sbo.mod.customizer.SboCustomizer.movingAtHead
 import net.sbo.mod.customizer.SboCustomizer.movingInTab
 import net.sbo.mod.customizer.SboCustomizer.ranks
 import net.sbo.mod.customizer.SboCustomizer.uuidOf
+import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
 import net.sbo.mod.utils.data.DataManager
-import java.util.Optional
 import java.util.regex.Pattern
 
 /** A team tag: the rank gives its text, the member's customizer its colors (the rank's while their customizer is off). */
@@ -192,7 +192,7 @@ internal object CustomizerRecolor {
 
         val read = ArrayList<StyledChar>()
         val readPlainBuilder = StringBuilder()
-        line.visit({ style, text ->
+        line.forEachStyledPart { style, text ->
             var current = style
             var i = 0
             while (i < text.length) {
@@ -206,8 +206,7 @@ internal object CustomizerRecolor {
                 readPlainBuilder.append(text[i])
                 i++
             }
-            Optional.empty<Unit>()
-        }, Style.EMPTY)
+        }
 
         val readPlain = readPlainBuilder.toString()
         var foundName = findPlayerNameRange(readPlain, playerName, from) ?: return line

@@ -125,7 +125,8 @@ class WeaveUIOverlay(
         prepareLayout()
         val hud = hud ?: return
         updateRenderPosition(contentWidth(), contentHeight())
-        hud.draw(drawContext, renderX, renderY, scale)
+        val guiScale = mc.window.guiScale
+        hud.draw(drawContext, snapToPixel(renderX, guiScale), snapToPixel(renderY, guiScale), scale)
         measuredWidth = ceil(hud.width).toInt()
         measuredHeight = ceil(hud.height).toInt()
 

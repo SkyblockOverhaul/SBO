@@ -101,8 +101,8 @@ loom {
     uncompressNestedJars = true
 }
 
+def mc264 = Version.parse(mcVersion) >= Version.parse("26.4")
 def versionedReplacements = Version.parse(mcVersion) >= Version.parse("26.3") ? [
-        "com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline",
         "com.mojang.blaze3d.pipeline.DepthStencilState", "com.mojang.renderpearl.api.pipeline.DepthStencilState",
         "com.mojang.blaze3d.platform.CompareOp", "com.mojang.renderpearl.api.pipeline.CompareOp",
         // The legacy packet constructor copies particle speed to all three axes in 26.3.
@@ -121,11 +121,38 @@ def versionedReplacements = Version.parse(mcVersion) >= Version.parse("26.3") ? 
         "GLFW.GLFW_KEY_KP_ADD", "com.mojang.blaze3d.platform.InputConstants.KEY_ADD",
         "GLFW.GLFW_KEY_MINUS", "com.mojang.blaze3d.platform.InputConstants.KEY_MINUS",
         "GLFW.GLFW_KEY_KP_SUBTRACT", "org.lwjgl.sdl.SDLScancode.SDL_SCANCODE_KP_MINUS",
-        "click.buttonInfo().button", "net.sbo.mod.utils.InputCompatibility.mouseButton(click.buttonInfo().button)",
+        // Only convert the IDs used by SBO mouse events and the overlay editor. Native comparisons use click.button().
+        "val button = click.buttonInfo().button", "val button = net.sbo.mod.utils.InputCompatibility.mouseButton(click.button())",
         "mulPose(Axis.YP.rotationDegrees(-cameraYaw))", "rotateDegrees(Axis.YP, -cameraYaw)",
         "mulPose(Axis.XP.rotationDegrees(cameraPitch))", "rotateDegrees(Axis.XP, cameraPitch)",
-        "DefaultTooltipPositioner.INSTANCE, null)", "DefaultTooltipPositioner.INSTANCE, null, false)"
+        "DefaultTooltipPositioner.INSTANCE, null)", mc264 ? "DefaultTooltipPositioner.INSTANCE, null, 0)" : "DefaultTooltipPositioner.INSTANCE, null, false)"
 ] : []
+
+if (mcProject == "26.3-fabric") {
+    versionedReplacements += ["com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline"]
+}
+if (mc264) {
+    versionedReplacements += [
+            "LevelRenderContext", "LevelSubmitContext",
+            "net.minecraft.commands.SharedSuggestionProvider", "net.minecraft.commands.suggestions.SuggestionContext",
+            "SharedSuggestionProvider.suggest", "SuggestionContext.suggest",
+            "button.visible", "button.isVisible",
+            "decorateSbaTab(line.getString())", "decorateSbaTab(line.getString(FormattedText.DEFAULT_MAX_ITERATION))",
+            "displayName?.string ?: profile.name ?: continue", "displayName?.string ?: profile.name",
+            "TooltipDisplay(false, hidden)", "TooltipDisplay(false, false, hidden)",
+            "val scaleFactor = mc.window.guiScale", "val window = mc.window",
+            "mc.mouseHandler.xpos() / scaleFactor", "mc.mouseHandler.getScaledXPos(window)",
+            "mc.mouseHandler.ypos() / scaleFactor", "mc.mouseHandler.getScaledYPos(window)",
+            "import net.minecraft.client.renderer.RenderPipelines", "import net.minecraft.client.gui.GuiPipeline",
+            "RenderPipelines.GUI_TEXTURED", "GuiPipeline.TEXTURED",
+            "GuiGraphicsExtractor context, final int mouseX, final int mouseY, final float delta,", "GuiGraphicsExtractor context,",
+            "context, mouseX, mouseY));", "context, context.mouseX(), context.mouseY()));",
+            "renderScreen, drawContext, mouseX, mouseY, _ ->", "renderScreen, drawContext ->",
+            "GuiPostRenderEvent(renderScreen, drawContext, mouseX, mouseY)", "GuiPostRenderEvent(renderScreen, drawContext, drawContext.mouseX(), drawContext.mouseY())",
+            "extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float)", "extractRenderState(context: GuiGraphicsExtractor)",
+            "super.extractRenderState(context, mouseX, mouseY, delta)", "super.extractRenderState(context)"
+    ]
+}
 
 def mainSourceSet = sourceSets.named("main").get()
 def registerSourceReplacement = { String name, SourceDirectorySet sourceDirectory, String outputPath ->
@@ -435,7 +462,7 @@ tasks.named("processResources", ProcessResources) {
             mod_group: project.property("mod.group"),
             mc_version_constraint: mcVersionConstraint.toString(),
             fabric_loader_version: project.property("fabricloader.version"),
-            fabric_loader_constraint: project.property("fabricloader.constraint"),
+            fabric_loader_constraint: versionedProperty("fabricloader.constraint"),
             fabric_api_version: versionedProperty("fabricapi.version"),
             fabric_api_constraint: versionedProperty("fabricapi.version.constraint", "fabricapi.version"),
             fabric_language_kotlin_version: project.property("fabriclanguagekotlin.version"),
@@ -474,7 +501,8 @@ dependencies {
     ksp(project(":event-processor"))
 
     // WeaveUI (see settings.gradle for building it from a local checkout).
-    implementation(include("net.sbo:weaveui-$mcProject:$weaveUiVersion"))
+    def weaveUiProject = mcProject == "26.4.1-fabric" ? "26.4-fabric" : mcProject
+    implementation(include("net.sbo:weaveui-$weaveUiProject:$weaveUiVersion"))
 
     implementation(include("net.azureaaron:hm-api:${versionedProperty('hmapi.version')}"))
     implementation(include("net.azureaaron:render-chest:${versionedProperty('renderchest.version')}"))
@@ -485,6 +513,10 @@ dependencies {
     implementation(include("com.googlecode.soundlibs:jlayer:${project.property('jlayer.version')}"))
 
     switch (mcProject) {
+        case "26.4.1-fabric":
+            compileOnly("maven.modrinth:iris:${versionedProperty('iris.version')}+26.4.1-fabric")
+            compileOnly("maven.modrinth:sodium:mc26.4-${versionedProperty('sodium.version')}-fabric")
+            break
         case "26.3-fabric":
             compileOnly("maven.modrinth:iris:${versionedProperty('iris.version')}+26.3-fabric")
             compileOnly("maven.modrinth:sodium:mc26.3-${versionedProperty('sodium.version')}-fabric")
@@ -500,7 +532,7 @@ dependencies {
     runtimeOnly("me.djtheredstoner:DevAuth-fabric:${project.property('devauth.version')}")
     // Enable the spark dev profiler with sbo.spark=true in ~/.gradle/gradle.properties or -Psbo.spark=true.
     if (providers.gradleProperty("sbo.spark").map { "true".equalsIgnoreCase(it) }.getOrElse(false)) {
-        runtimeOnly("maven.modrinth:spark:${project.property('spark.version')}")
+        runtimeOnly("maven.modrinth:spark:${versionedProperty('spark.version')}")
     }
 
     if (enableErrorprone) {
