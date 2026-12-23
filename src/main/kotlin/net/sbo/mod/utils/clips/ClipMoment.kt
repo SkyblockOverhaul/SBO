@@ -54,12 +54,14 @@ class ClipMoment<T>(private val clock: () -> Long = System::currentTimeMillis) {
     }
 
     @Synchronized
-    fun closesAt(): Long = maxOf(firstAt + holdMs, minOf(lastAt + QUIET_MS, firstAt + MAX_MS))
+    fun closesAt(): Long = closesAtLocked()
+
+    private fun closesAtLocked(): Long = maxOf(firstAt + holdMs, minOf(lastAt + QUIET_MS, firstAt + MAX_MS))
 
     @Synchronized
     fun takeIfClosed(): Closed<T>? {
         val now = clock()
-        if (now < closesAt()) return null
+        if (now < closesAtLocked()) return null
         return Closed(items.toList(), now - firstAt).also { items.clear() }
     }
 
