@@ -2,96 +2,76 @@ package net.sbo.mod.diana
 
 import java.util.Locale
 import net.sbo.mod.diana.DianaRates.calcPercentOne
+import net.sbo.mod.diana.tracker.RareDrops
 import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.utils.TextUtil.joinLines
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.configs.diana.DianaStatsData
+import net.sbo.mod.utils.data.configs.diana.DianaTracker
 import net.sbo.mod.utils.game.ItemPrices.getItemPriceFormatted
 
 /** The players' own drop and rare mob spawn messages with their placeholders filled in. */
 object DropMessages {
-    fun checkCustomDropMessage(dropName: String, magicFind: Int, isLootshare: Boolean, amountOverride: Int? = null): Pair<Boolean, String> {
-        val info = getDropInfo(dropName) ?: return false to ""
+    fun checkCustomDropMessage(dropName: String, magicFind: Int, isLootshare: Boolean): Pair<Boolean, String> {
+        val drop = RareDrops.rareDrops.firstOrNull { it.customKey.equals(dropName, ignoreCase = true) } ?: return false to ""
+        return checkCustomDropMessage(drop, magicFind, isLootshare)
+    }
 
-        if (!info.isEnabled) return false to ""
+    internal fun checkCustomDropMessage(drop: RareDrops.RareDrop, magicFind: Int, isLootshare: Boolean): Pair<Boolean, String> {
+        val message = when (drop.customKey) {
+            "chimera" -> Drops.customChimeraMessage
+            "core" -> Drops.customManticoreMessage
+            "stinger" -> Drops.customFatefulStingerMessage
+            "brain food" -> Drops.customBrainFoodMessage
+            "looting" -> Drops.customLootingMessage
+            "wool" -> Drops.customShimmeringWoolMessage
+            else -> return false to ""
+        }
+        val template = joinLines(message)
+        if (template.isEmpty()) return false to ""
 
-        val resultText = info.template
-            .replace("{amount}", (amountOverride ?: info.totalAmount).toString())
+        return true to formatDropMessage(
+            drop, template, magicFind, isLootshare, getItemPriceFormatted(drop.itemId),
+            DataManager.dianaTrackerMayorData, DataManager.dianaStatsData
+        )
+    }
+
+    internal fun formatDropMessage(
+        drop: RareDrops.RareDrop,
+        template: String,
+        magicFind: Int,
+        isLootshare: Boolean,
+        price: String,
+        tracker: DianaTracker,
+        stats: DianaStatsData
+    ): String {
+        val items = tracker.items
+        val mobs = tracker.mobs
+        val info = when (drop.itemId) {
+            "CHIMERA" -> DropInfo(items.CHIMERA, items.CHIMERA_LS, mobs.MINOS_INQUISITOR)
+            "MANTI_CORE" -> DropInfo(items.MANTI_CORE, items.MANTI_CORE_LS, mobs.MANTICORE)
+            "FATEFUL_STINGER" -> DropInfo(items.FATEFUL_STINGER, items.FATEFUL_STINGER_LS, mobs.MANTICORE)
+            "BRAIN_FOOD" -> DropInfo(items.BRAIN_FOOD, items.BRAIN_FOOD_LS, mobs.SPHINX)
+            "LOOTING_7" -> DropInfo(items.LOOTING_7, items.LOOTING_7_LS, mobs.SPHINX)
+            "SHIMMERING_WOOL" -> DropInfo(items.SHIMMERING_WOOL, items.SHIMMERING_WOOL_LS, mobs.KING_MINOS)
+            else -> error("Unknown rare drop: ${drop.itemId}")
+        }
+        val since = if (isLootshare) drop.lsSince.get(stats) else drop.since.get(stats)
+
+        return template
+            .replace("{amount}", info.totalAmount.toString())
             .replace("{percentage}", "%.2f".format(Locale.ROOT, info.percentage) + "%")
             .replace("{mf}", if (magicFind > 0) "$magicFind" else "")
             .replace("{lstext}", if (isLootshare) " (LS)" else "")
-            .replace("{price}", getItemPriceFormatted(info.itemId))
+            .replace("{price}", price)
             .replace('&', '§')
-            .replace("{since}", getSinceDrop(dropName, isLootshare))
+            .replace("{since}", since.toString())
             .replace("+ ✯ Magic Find ", "") // prevent nonsense magic find when hypixel doesn't put it into the message (mob killed by someone else)
-
-        return true to resultText
     }
 
-    data class DropInfo(
-        val template: String,
-        val isEnabled: Boolean,
-        val totalAmount: Int,
-        val itemId: String,
-        private val mobCount: Int,
-        private val dropCount: Int
-    ) {
-        val percentage: Double
-            get() = if (mobCount > 0) dropCount.toDouble() / mobCount * 100 else 0.0
-    }
-
-    private fun getCustomMessage(message: Array<out String>): String = joinLines(message)
-
-    private fun getSinceDrop(dropName: String, isLootshare: Boolean): String {
-        val data = DataManager.dianaStatsData
-        return when (dropName.lowercase()) {
-            "wool" -> if (isLootshare) data.kingSinceLsWool.toString() else data.kingSinceWool.toString()
-            "core" -> if (isLootshare) data.mantiSinceLsCore.toString() else data.mantiSinceCore.toString()
-            "stinger" -> if (isLootshare) data.mantiSinceLsCore.toString() else data.mantiSinceCore.toString()
-            "chimera" -> if (isLootshare) data.inqsSinceLsChim.toString() else data.inqsSinceChim.toString()
-            "brain food" -> if (isLootshare) data.sphinxSinceLsFood.toString() else data.sphinxSinceFood.toString()
-            "looting" -> if (isLootshare) data.sphinxSinceLsLooting.toString() else data.sphinxSinceLooting.toString()
-            else -> "ErrorGettingSince"
-        }
-    }
-
-    private fun getDropInfo(dropName: String): DropInfo? {
-        val tracker = DataManager.dianaTrackerMayorData
-        val items = tracker.items
-        val mobs = tracker.mobs
-
-        return when (dropName.lowercase()) {
-            "chimera" -> {
-                val message = getCustomMessage(Drops.customChimeraMessage)
-                DropInfo(message, message.isNotEmpty(), items.CHIMERA + items.CHIMERA_LS, "CHIMERA", mobs.MINOS_INQUISITOR, items.CHIMERA)
-            }
-
-            "core" -> {
-                val message = getCustomMessage(Drops.customManticoreMessage)
-                DropInfo(message, message.isNotEmpty(), items.MANTI_CORE + items.MANTI_CORE_LS, "MANTI_CORE", mobs.MANTICORE, items.MANTI_CORE)
-            }
-
-            "stinger" -> {
-                val message = getCustomMessage(Drops.customFatefulStingerMessage)
-                DropInfo(message, message.isNotEmpty(), items.FATEFUL_STINGER + items.FATEFUL_STINGER_LS, "FATEFUL_STINGER", mobs.MANTICORE, items.FATEFUL_STINGER)
-            }
-
-            "brain food" -> {
-                val message = getCustomMessage(Drops.customBrainFoodMessage)
-                DropInfo(message, message.isNotEmpty(), items.BRAIN_FOOD + items.BRAIN_FOOD_LS, "BRAIN_FOOD", mobs.SPHINX, items.BRAIN_FOOD)
-            }
-
-            "looting" -> {
-                val message = getCustomMessage(Drops.customLootingMessage)
-                DropInfo(message, message.isNotEmpty(), items.LOOTING_7 + items.LOOTING_7_LS, "LOOTING_7", mobs.SPHINX, items.LOOTING_7)
-            }
-
-            "wool" -> {
-                val message = getCustomMessage(Drops.customShimmeringWoolMessage)
-                DropInfo(message, message.isNotEmpty(), items.SHIMMERING_WOOL + items.SHIMMERING_WOOL_LS, "SHIMMERING_WOOL", mobs.KING_MINOS, items.SHIMMERING_WOOL)
-            }
-
-            else -> null
-        }
+    private class DropInfo(dropCount: Int, lootshareCount: Int, mobCount: Int) {
+        val totalAmount = dropCount + lootshareCount
+        val percentage = if (mobCount > 0) dropCount.toDouble() / mobCount * 100 else 0.0
     }
 
     fun getSpawnMessage(message: String, mob: String): String {

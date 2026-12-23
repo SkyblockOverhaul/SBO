@@ -16,7 +16,6 @@ import net.sbo.mod.settings.categories.Drops.MedalDrop
 import kotlin.reflect.KMutableProperty1
 import kotlin.reflect.KProperty1
 import net.sbo.mod.diana.DianaRates
-import net.sbo.mod.diana.DropMessages
 
 /** The drops from the RARE DROP messages and digging, with their since counters, b2b streaks and clips. */
 internal object RareDrops {
@@ -99,8 +98,9 @@ internal object RareDrops {
                 val previousCount = Counters.totalCount("DAEDALUS_STICK")
                 DropAnnouncer.playSound(SoundSettingsData::stickSound, SoundSettingsData::stickVolume)
                 Clips.onDrop(MedalDrop.DAEDALUS_STICK)
-                DropAnnouncer.onRareDrop("Daedalus Stick", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind, amount = amount)
-                val customMsg = DropMessages.checkCustomDropMessage("Daedalus Stick", magicFind, false)
+                val customMsg = DropAnnouncer.onRareDrop(
+                    "Daedalus Stick", showMessageOrTitle = true, magicFind = magicFind, amount = amount, isLootShare = isLootShare
+                ) ?: return
 
                 if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${dianaStatsData.minotaursSinceStick} §eMinotaurs to get a Daedalus Stick!")
                 RareMobs.announceB2b("Daedalus Stick", dianaStatsData.minotaursSinceStick, previousCount, DianaStatsData::b2bStick, b2bAch = 3, b2b2bAch = 4)
@@ -113,8 +113,9 @@ internal object RareDrops {
                 val previousCount = Counters.totalCount("MINOS_RELIC")
                 Clips.onDrop(MedalDrop.MINOS_RELIC)
                 DropAnnouncer.playSound(SoundSettingsData::relicSound, SoundSettingsData::relicVolume)
-                DropAnnouncer.onRareDrop("Minos Relic", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind, amount = amount)
-                val customMsg = DropMessages.checkCustomDropMessage("Minos Relic", magicFind, isLootShare)
+                val customMsg = DropAnnouncer.onRareDrop(
+                    "Minos Relic", showMessageOrTitle = true, magicFind = magicFind, amount = amount, isLootShare = isLootShare
+                ) ?: return
 
                 if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${dianaStatsData.champsSinceRelic} §eChampions to get a Minos Relic!")
                 if (dianaStatsData.champsSinceRelic == 1 && previousCount > 0) {
@@ -132,14 +133,14 @@ internal object RareDrops {
 
             miscDrop != null -> {
                 miscDrop.second()
-                DropAnnouncer.onRareDrop(miscDrop.first, showMessageOrTitle = false, trackLootshare = false, magicFind = magicFind, amount = amount)
+                DropAnnouncer.onRareDrop(miscDrop.first, showMessageOrTitle = false, magicFind = magicFind, amount = amount)
                 DropAnnouncer.playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume)
             }
 
-            drop.contains("Crown of Greed") -> DropAnnouncer.onRareDrop("Crown of Greed", showMessageOrTitle = true, trackLootshare = false, magicFind = magicFind, amount = amount)
+            drop.contains("Crown of Greed") -> DropAnnouncer.onRareDrop("Crown of Greed", showMessageOrTitle = true, magicFind = magicFind, amount = amount)
 
             // sound played by onRareDrop for hilt
-            drop.contains("Hilt of Revelations") -> DropAnnouncer.onRareDrop("Hilt of Revelations", showMessageOrTitle = Drops.hiltDropMessage, trackLootshare = false, magicFind = magicFind, amount = amount, actuallyRare = false)
+            drop.contains("Hilt of Revelations") -> DropAnnouncer.onRareDrop("Hilt of Revelations", showMessageOrTitle = Drops.hiltDropMessage, magicFind = magicFind, amount = amount, actuallyRare = false)
         }
         DataManager.save(DataManager::sboData)
         DataManager.save(DataManager::dianaStatsData)
@@ -157,15 +158,16 @@ internal object RareDrops {
         val previousCount = Counters.totalCount(if (isLootShare) drop.itemId + "_LS" else drop.itemId)
         drop.clip()
         DropAnnouncer.playSound(drop.sound, drop.volume)
-        DropAnnouncer.onRareDrop(drop.name, showMessageOrTitle = true,
-            trackLootshare = true,
+        val customMsg = DropAnnouncer.onRareDrop(drop.name, showMessageOrTitle = true,
+            isLootShare = isLootShare,
             magicFind = magicFind,
             amount = amount,
             // lootsharing from own inquisitor is possible, which allows to drop 2 chimeras from a single inquisitor of yours, so we need to not early return if isItemOnCooldown
             enforceCooldown = drop.name != "Chimera"
-        )
+        ) ?: return
 
-        val customMsg = DropMessages.checkCustomDropMessage(drop.customKey, magicFind, isLootShare)
+        val lsAmount = Counters.mayorCount(drop.itemId + "_LS") ?: 0
+        DropAnnouncer.announceDrop(drop.name, customMsg, magicFind, amount = (Counters.mayorCount(drop.itemId) ?: 0) + lsAmount, lsAmount = lsAmount, dropped = amount)
 
         if (!isLootShare) {
             if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c${drop.since.value} §e${drop.droppedBy} to get ${drop.sinceText}!")
@@ -180,15 +182,12 @@ internal object RareDrops {
                 dianaStatsData.save()
             }
         }
-
-        val lsAmount = Counters.mayorCount(drop.itemId + "_LS") ?: 0
-        DropAnnouncer.announceDrop(drop.name, customMsg, magicFind, amount = (Counters.mayorCount(drop.itemId) ?: 0) + lsAmount, lsAmount = lsAmount, dropped = amount)
     }
 
     fun onBraidedFeather() {
         // TODO: add since message
         Clips.onDrop(MedalDrop.BRAIDED_GRIFFIN_FEATHER)
-        DropAnnouncer.onRareDrop("Braided Griffin Feather", showMessageOrTitle = true, trackLootshare = false, magicFind = 0)
+        DropAnnouncer.onRareDrop("Braided Griffin Feather", showMessageOrTitle = true, magicFind = 0)
         DropAnnouncer.announceLootToParty("Braided Griffin Feather", "Braided Griffin Feather", amount = dianaTrackerMayorData.items.BRAIDED_GRIFFIN_FEATHER)
     }
 
@@ -198,12 +197,12 @@ internal object RareDrops {
             return
         }
         Clips.onDrop(MedalDrop.MYTHOLOGICAL_DYE)
-        DropAnnouncer.onRareDrop("Mythological Dye", showMessageOrTitle = true, trackLootshare = false, magicFind = 0, amount = amount)
+        DropAnnouncer.onRareDrop("Mythological Dye", showMessageOrTitle = true, magicFind = 0, amount = amount)
     }
 
     fun onMythTheFish() {
         Clips.onDrop(MedalDrop.MYTH_THE_FISH)
-        DropAnnouncer.onRareDrop("Myth the Fish", showMessageOrTitle = true, trackLootshare = false, magicFind = 0)
+        DropAnnouncer.onRareDrop("Myth the Fish", showMessageOrTitle = true, magicFind = 0)
         DropAnnouncer.announceLootToParty("Myth the Fish", "Myth the Fish", amount = dianaTrackerMayorData.items.MYTH_THE_FISH)
 
         if (Tracker.lastSpawnedMob == "Sphinx" && Tracker.lastBurrow == Tracker.BurrowType.MOB) unlockAchievement(119)

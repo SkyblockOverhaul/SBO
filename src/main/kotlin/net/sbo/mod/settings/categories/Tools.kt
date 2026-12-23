@@ -58,11 +58,13 @@ object Tools : Category("Tools") {
     // Keep the original config key so existing players retain their on/off setting.
     var preventRiftEntry by boolean(false) {
         this.name = literal("Portal Blocker")
+        this.since = "0.9.0"
         this.description = literal("Stops you from walking into selected Hub portals while you have a Diana spade. Only the Rift also blocks AOTV use.")
     }
 
     var blockedPortals by options(HubPortal.entries) {
         this.name = literal("Blocked Portals")
+        this.since = "0.9.0"
         this.description = literal("Choose which portals to avoid. Spider's Den keeps you one block from the launch pad and its rear barriers.")
         depends(::preventRiftEntry)
     }

@@ -20,13 +20,13 @@ object Debug : Category("Debug") {
 
     var chunkAndArrowDiagnostics by boolean(false) {
         this.name = literal("Chunk Cache and Arrow Guess Diagnostics")
-        this.since = "0.8.1"
+        this.since = "0.9.0"
         this.description = literal("Log chunk installation timings and detailed Arrow Guess failures, including coordinates and particle samples. Enable only while troubleshooting.")
     }
 
     var startedChainDiagnostics by boolean(false) {
         this.name = literal("Started Chain Diagnostics")
-        this.since = "0.8.1"
+        this.since = "0.9.0"
         this.description = literal("Include dig coordinates and candidate chains in the log when the started chain count would exceed seven.")
     }
 
