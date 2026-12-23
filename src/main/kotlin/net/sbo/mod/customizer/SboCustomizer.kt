@@ -323,15 +323,16 @@ object SboCustomizer {
     /** Name size for a player: only SBO customizer holders and the team (the customizer's players) get it, everyone else stays 1. */
     fun nameSizeOf(uuid: UUID): Float = if (uuid in byUuid || uuid in team) nameSize() else 1f
 
-    private fun textSize(size: Float): Float = size.takeIf { it.isFinite() }?.coerceIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE) ?: 1f
+    private fun textSize(size: Float): Float =
+        if (size.isFinite()) size.coerceIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE) else 1f
 
     const val MIN_TEXT_SIZE = 0.2f
     const val MAX_TEXT_SIZE = 1.2f
     const val TEXT_SIZE_STEP = 0.05f
 
     /** The viewer's switch for a place hides other supporters and contributors, never the team or your own customizer. */
-    internal fun shown(enabled: Boolean, player: String) =
-        enabled || player.lowercase() in teamNames || player.equals(own()?.name, ignoreCase = true)
+    internal fun shown(enabled: Boolean, player: String, lowercaseName: String? = null) =
+        enabled || (lowercaseName ?: player.lowercase()) in teamNames || player.equals(own()?.name, ignoreCase = true)
 
     fun nameTagLine(uuid: UUID): Component? = safe(null) { nameTagLineOf(uuid) }
 

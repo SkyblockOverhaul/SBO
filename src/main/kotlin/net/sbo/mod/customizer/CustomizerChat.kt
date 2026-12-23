@@ -1,11 +1,13 @@
 package net.sbo.mod.customizer
 
 import com.google.common.collect.MapMaker
+import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.components.ComponentRenderUtils
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
+import net.minecraft.util.FormattedCharSink
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
 import net.sbo.mod.customizer.CustomizerEffects.changesAt
@@ -44,6 +46,7 @@ internal object CustomizerChat {
     private val MENTION = Regex("[A-Za-z0-9_]+")
 
     fun clearCache() {
+        nameIndex = null
         synchronized(scans) { scans.clear() }
     }
 
@@ -170,7 +173,7 @@ internal object CustomizerChat {
     private fun shownInChat(name: String): Boolean {
         if (name.length > 16) return false
         val lowercaseName = name.lowercase()
-        return (lowercaseName in byName || lowercaseName in chatTags) && shown(showInChat, name)
+        return (lowercaseName in byName || lowercaseName in chatTags) && shown(showInChat, name, lowercaseName)
     }
 
     /** Your own name while you have a customizer or a team tag in chat. */
@@ -227,7 +230,15 @@ internal object CustomizerChat {
             if (known.found.isEmpty()) return null
             known.still?.let { return it }
         }
-        val found = known?.found ?: namesIn(text, list, wantedNames() ?: return null)
+        val found = known?.found ?: run {
+            val own = when (mode) {
+                NAMES_ALL -> null
+                NAMES_OWN -> ownName() ?: return null
+                else -> return null
+            }
+            val index = nameIndex?.takeIf { it.source === list } ?: NameIndex(list).also { nameIndex = it }
+            index.scan(text, own, inChat)
+        }
         if (found.isEmpty() || isPlainNameTag(text)) {
             synchronized(scans) { scans[text] = Scan(list, mode, inChat, emptyList(), null) }
             return null
@@ -248,46 +259,93 @@ internal object CustomizerChat {
         runStyle?.let { runs += run.toString() to it }
 
         var out: Component = Component.empty().also { line -> runs.forEach { (s, style) -> line.append(Component.literal(s).withStyle(style)) } }
-        for (name in found.asReversed()) {
+        var still = true
+        for (i in found.indices.reversed()) {
+            val name = found[i]
+            val animate = name.entry.key in movingEverywhere
+            if (animate) still = false
             out = recolor(
-                out, name.name, list[name.name.lowercase()], TeamTagPlace.CHAT,
-                animate = name.name.lowercase() in movingEverywhere, from = name.start, forceRank = true, keepWidth = true,
+                out, name.entry.player.name, name.entry.player, TeamTagPlace.CHAT,
+                animate = animate, from = name.start, forceRank = true, keepWidth = true,
             )
         }
         val result = out.visualOrderText
-        val still = found.none { it.name.lowercase() in movingEverywhere }
         synchronized(scans) { scans[text] = Scan(list, mode, inChat, found, result.takeIf { still }) }
         return result
     }
 
-    /**
-     * Customizer holders' names in the text, written exactly like theirs; empty when it holds none. Whole words only, so the
-     * end of a longer word never reads as a name; no regex, this runs for every new text.
-     */
-    private fun namesIn(text: FormattedCharSequence, list: Map<String, PlayerCustomizer>, wanted: (String) -> Boolean): List<FoundName> {
-        val plain = StringBuilder()
-        text.accept { _, _, codePoint -> plain.appendCodePoint(codePoint); true }
-        if (plain.indexOf(LOGO) >= 0) return emptyList()
-        var found: MutableList<FoundName>? = null
-        var start = -1
-        for (i in 0..plain.length) {
-            val inWord = i < plain.length && isNameChar(plain[i])
-            if (inWord) {
-                if (start < 0) start = i
-                continue
+    @Volatile private var nameIndex: NameIndex? = null
+
+    // Index only the winners of byName's case-insensitive deduplication.
+    internal class NameIndex(val source: Map<String, PlayerCustomizer>) {
+        private val buckets = Int2ObjectOpenHashMap<List<Entry>>()
+
+        init {
+            for ((key, player) in source) {
+                val hash = player.name.hashCode()
+                buckets.put(hash, buckets.get(hash).orEmpty() + Entry(key, player))
             }
-            if (start >= 0 && i - start <= 16) {
-                val word = plain.substring(start, i)
-                if (list[word.lowercase()]?.name == word && wanted(word)) {
-                    (found ?: ArrayList<FoundName>().also { found = it }).add(FoundName(word, start))
+        }
+
+        fun scan(text: FormattedCharSequence, own: String?, inChat: Boolean): List<FoundName> {
+            val scanner = Scanner(own, inChat)
+            text.accept(scanner)
+            return scanner.finish()
+        }
+
+        private inner class Scanner(val own: String?, val inChat: Boolean) : FormattedCharSink {
+            private val word = CharArray(16)
+            private var length = 0
+            private var hash = 0
+            private var offset = 0
+            private var logo = false
+            private var found: MutableList<FoundName>? = null
+
+            override fun accept(index: Int, style: Style, codePoint: Int): Boolean {
+                if (codePoint == LOGO[0].code) {
+                    logo = true
+                    return false
+                }
+                if (codePoint <= 127 && isNameChar(codePoint.toChar())) {
+                    // Keep counting long words so neither their prefix nor suffix can match.
+                    if (length < word.size) {
+                        word[length] = codePoint.toChar()
+                        hash = 31 * hash + codePoint
+                    }
+                    length++
+                } else if (length != 0) {
+                    endWord()
+                    length = 0
+                    hash = 0
+                }
+                // The sink index can restart for each styled run.
+                offset += Character.charCount(codePoint)
+                return true
+            }
+
+            private fun endWord() {
+                if (length > word.size) return
+                val candidates = buckets.get(hash) ?: return
+                for (entry in candidates) {
+                    val name = entry.player.name
+                    if (name.length != length || name.indices.any { name[it] != word[it] }) continue
+                    if (own != null && !own.equals(name, ignoreCase = true)) return
+                    if (own == null && !shown(inChat, name, entry.key)) return
+                    (found ?: ArrayList<FoundName>().also { found = it }).add(FoundName(entry, offset - length))
+                    return
                 }
             }
-            start = -1
+
+            fun finish(): List<FoundName> {
+                if (logo) return emptyList()
+                if (length != 0) endWord()
+                return found.orEmpty()
+            }
         }
-        return found.orEmpty()
     }
 
-    private class FoundName(val name: String, val start: Int)
+    internal class Entry(val key: String, val player: PlayerCustomizer)
+    internal class FoundName(val entry: Entry, val start: Int)
     /** What a drawn text held, valid for the list and settings it was found with; [still] is the finished text when its colors stand still. */
     private class Scan(val list: Map<String, PlayerCustomizer>, val mode: String, val inChat: Boolean, val found: List<FoundName>, val still: FormattedCharSequence?)
     /** By the text object itself, gone once the game drops the text. */
