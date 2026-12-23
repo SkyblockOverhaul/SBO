@@ -17,14 +17,13 @@ import analysis as a
 BASE, HEAD, MERGE = "1" * 40, "2" * 40, "3" * 40
 REPO = {"full_name": "owner/SBO", "id": 11}
 FORK = {"full_name": "fork/SBO", "id": 12}
-KT = "versions/26.3-fabric/src/main/kotlin/Example.kt"
+KT = "versions/test-next/src/main/kotlin/Example.kt"
 JAVA = "src/main/java/Example.java"
 
 
 def sarif(tool, rows):
     results = [{
         "ruleId": rule, "message": {"text": message},
-        "properties": {"sboTargets": ["26.2-fabric", "26.3-fabric"]},
         "locations": [{"physicalLocation": {"artifactLocation": {"uri": path},
                                             "region": {"startLine": line}}}],
     } for rule, path, line, message in rows]
@@ -138,7 +137,6 @@ class Reporting(unittest.TestCase):
             a.main()
             text = output.read_text()
             self.assertIn("| Detekt | 7 | 1 | 1 |", text)
-            self.assertIn("26.2-fabric, 26.3-fabric", text)
             self.assertIn(f"{BASE}/{JAVA}#L1", text)
             self.assertIn("unsafe │ @all ::error::", text)
             self.data["actions/runs/21/artifacts"]["artifacts"][0]["expired"] = True
@@ -251,7 +249,15 @@ class Merger(unittest.TestCase):
             script = root / ".github/scripts/merge-sarif.py"
             script.parent.mkdir(parents=True)
             script.write_bytes(Path(__file__).with_name(script.name).read_bytes())
-            versions = ["26.2-fabric", "26.3-fabric"]
+            # Mirror the minimal project metadata read by merge-sarif.py.
+            (root / "versions").mkdir()
+            (root / "versions" / "mainProject").write_text("test-base\n")
+            (root / "root.gradle").write_text(
+                'def a = createNode("test-base", 1, null)\n'
+                'def b = createNode("test-next", 2, null)\n'
+                'a.link(b, null)\n'
+            )
+            versions = ["test-base", "test-next"]
             for tool in a.TOOLS:
                 for version in versions:
                     path = (root / "versions" / version / "build/reports/detekt/main.sarif"
@@ -261,4 +267,5 @@ class Merger(unittest.TestCase):
                 args = [] if tool == "detekt" else [temp, json.dumps(versions)]
                 subprocess.run([sys.executable, "-I", script, *args], check=True)
                 results = json.loads((root / f"sarif-output/{tool}.sarif").read_text())["runs"][0]["results"]
-                self.assertEqual([r["properties"]["sboTargets"] for r in results], [versions, versions])
+                self.assertEqual(len(results), 2)
+                self.assertTrue(all("sboTargets" not in r.get("properties", {}) for r in results))

@@ -52,7 +52,6 @@ class Finding(NamedTuple):
     path: str
     line: int
     message: str
-    targets: str
 
 
 def findings(tool, data):
@@ -71,12 +70,11 @@ def findings(tool, data):
         raise ValueError("Unexpected analyzer")
     for result in run["results"]:
         loc = result["locations"][0]["physicalLocation"]
-        targets = result.get("properties", {}).get("sboTargets", [])
         line = loc["region"]["startLine"]
         if type(line) is not int or not 1 <= line <= MAX_LINE:
             raise ValueError("Invalid line")
         yield Finding(tool, result["ruleId"], unquote(loc["artifactLocation"]["uri"]),
-                      line, result["message"]["text"], ", ".join(targets))
+                      line, result["message"]["text"])
 
 
 def reports(run_id, sha):
@@ -199,10 +197,10 @@ def summary(groups, sha, base):
         if not items:
             continue
         lines.extend(["", f"### {title} ({len(items)})", "",
-                      "| Analyzer | Location | Rule | Description | Targets |", "|---|---|---|---|---|"])
+                      "| Analyzer | Location | Rule | Description |", "|---|---|---|---|"])
         for f in items:
             location = link(f.path, f.line, base if title == "Resolved" else sha)
-            lines.append(f"| {TOOLS[f.tool]} | {location} | {code(f.rule)} | {code(f.message)} | {code(f.targets or 'unknown')} |")
+            lines.append(f"| {TOOLS[f.tool]} | {location} | {code(f.rule)} | {code(f.message)} |")
     # Stay under GitHub's per-step summary limit.
     data = "\n".join(lines).encode()
     if len(data) > 990000:
