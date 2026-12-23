@@ -199,7 +199,10 @@ tasks.named("compileKotlin", KotlinJvmCompile) {
     source(generateEventRegistry.flatMap { it.registryFile })
     // Files marked with @file:CommonCode come from the common JAR.
     exclude(commonCodeFiles)
-    // Keep access to internal declarations in the common JAR.
+}
+
+// Production and test code both use internal declarations in the common JAR.
+tasks.withType(KotlinJvmCompile).matching { it.name in ["compileKotlin", "compileTestKotlin"] }.configureEach {
     def common = project(":sbo-common")
     friendPaths.from(common.tasks.named("jar"), common.layout.buildDirectory.dir("classes/kotlin/main"))
 }
