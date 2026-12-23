@@ -74,13 +74,13 @@ class Waypoint(
         this("", x, y, z, KNOWN_BURROW, burrowType = type)
 
     init {
-        require((kind == KNOWN_BURROW) == (burrowType != null))
+        require(kind == KNOWN_BURROW == (burrowType != null))
     }
 
     var burrowType: BurrowType? = burrowType
         internal set(value) {
             require(kind == KNOWN_BURROW && value != null)
-            if ((field == BurrowType.START) != (value == BurrowType.START)) ChainTracker.invalidateChainEnds()
+            if (field == BurrowType.START != (value == BurrowType.START)) ChainTracker.invalidateChainEnds()
             field = value
         }
 

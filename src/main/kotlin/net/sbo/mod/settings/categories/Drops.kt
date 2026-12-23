@@ -186,6 +186,7 @@ object Drops : Category("Drops") {
     var customDaedalusStickMessage: Array<String> by strings("") {
         this.template = "&6[SBO] &6&lRARE DROP! &6Daedalus Stick! &b+{mf} ✯ Magic Find &b#{amount}"
         this.name = literal("Daedalus Stick")
+        this.since = "0.9.1"
         this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customDaedalusStickMessage)) }
         this.description = literal("{since} shows the number of Minotaurs since your last Daedalus Stick.")
     }
@@ -193,6 +194,7 @@ object Drops : Category("Drops") {
     var customMinosRelicMessage: Array<String> by strings("") {
         this.template = "&6[SBO] &6&lRARE DROP! &5Minos Relic! &b+{mf} ✯ Magic Find &b#{amount}"
         this.name = literal("Minos Relic")
+        this.since = "0.9.1"
         this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customMinosRelicMessage)) }
         this.description = literal("{since} shows the number of Minos Champions since your last Minos Relic.")
     }

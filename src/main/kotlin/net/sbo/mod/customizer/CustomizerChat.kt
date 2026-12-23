@@ -283,7 +283,7 @@ internal object CustomizerChat {
         init {
             for ((key, player) in source) {
                 val hash = player.name.hashCode()
-                buckets.put(hash, buckets.get(hash).orEmpty() + Entry(key, player))
+                buckets[hash] = buckets[hash].orEmpty() + Entry(key, player)
             }
         }
 

@@ -206,7 +206,7 @@ object WaypointManager {
     }
 
     private fun <T> MutableSet<T>?.adding(value: T): MutableSet<T> =
-        (this ?: linkedSetOf()).also { it.add(value) }
+        (this ?: linkedSetOf()).apply { add(value) }
 
     /**
      * Removes the waypoints that are no longer valid, picks the closest one and formats all of them. Every tick, and before
@@ -1222,8 +1222,8 @@ object WaypointManager {
         var lastWarp: WarpPoint? = null
         var lastPreview: Waypoint? = null
 
-        for (step in 0 until 10) {
-            val warp = getClosestWarp(lastPreview?.pos ?: targetPos, lastWarp?.pos ?: start) ?: break
+        repeat(10) {
+            val warp = getClosestWarp(lastPreview?.pos ?: targetPos, lastWarp?.pos ?: start) ?: return lastWarp?.let { WarpRoute(it, lastPreview) }
             // On a cycle the previous preview can belong to a different warp.
             if (!visitedWarps.add(warp)) return WarpRoute(warp, null)
 

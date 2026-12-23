@@ -29,7 +29,7 @@ data class PlayerCustomizer(
     val look: CustomizerLook? = null,
 ) {
     /** Whether [part] shows at [place]; before the stat had places of its own it showed with the logo above the head. */
-    fun shows(part: String, place: String): Boolean = places?.let { it.shows(part, place) } ?: when (part) {
+    fun shows(part: String, place: String): Boolean = places?.shows(part, place) ?: when (part) {
         CustomizerPart.LOGO -> true
         CustomizerPart.STAT -> place == TeamTagPlace.HEAD
         CustomizerPart.NAME -> plainName != true

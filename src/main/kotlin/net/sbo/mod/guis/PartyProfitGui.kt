@@ -166,7 +166,7 @@ internal object PartyProfitGui {
 
     private fun NodeBuilder.toggle(label: String, on: Boolean, change: () -> Unit) {
         button(className = if (on) "pp-on" else "pp-off", onClick = { change() }) {
-            +(if (on) "+ $label" else "- $label")
+            +if (on) "+ $label" else "- $label"
         }
     }
 

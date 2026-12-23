@@ -332,7 +332,7 @@ object SboCustomizer {
 
     /** The viewer's switch for a place hides other supporters and contributors, never the team or your own customizer. */
     internal fun shown(enabled: Boolean, player: String, lowercaseName: String? = null) =
-        enabled || (lowercaseName ?: player.lowercase()) in teamNames || player.equals(own()?.name, ignoreCase = true)
+        enabled || lowercaseName ?: player.lowercase() in teamNames || player.equals(own()?.name, ignoreCase = true)
 
     fun nameTagLine(uuid: UUID): Component? = safe(null) { nameTagLineOf(uuid) }
 

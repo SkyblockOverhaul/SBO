@@ -54,7 +54,7 @@ object DropMessages {
             }
         }
         val count = dropCountOverride ?: Counters.items.getValue(itemId).get(tracker.items)
-        val total = amountOverride ?: (count + (Counters.items["${itemId}_LS"]?.get(tracker.items) ?: 0))
+        val total = amountOverride ?: count + (Counters.items["${itemId}_LS"]?.get(tracker.items) ?: 0)
         val percentage = if (mobCount > 0) count.toDouble() / mobCount * 100 else 0.0
         val message = template
             .replace("{amount}", total.toString())
