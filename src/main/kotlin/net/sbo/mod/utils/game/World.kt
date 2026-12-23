@@ -5,6 +5,7 @@ import net.sbo.mod.utils.events.Register
 import net.sbo.mod.settings.categories.Debug
 import net.minecraft.world.entity.LivingEntity
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.utils.hubcache.hubIslandFilter
 
 object World {
     @Volatile
@@ -27,7 +28,9 @@ object World {
      */
     internal fun updateLocation() {
         location = TabList.findInfo("Area: ") ?: "None"
+        val wasInHub = inHub
         inHub = "Hub" == location
+        if (wasInHub != inHub) hubIslandFilter.locationChanged(inHub)
         none = "None" == location
     }
 

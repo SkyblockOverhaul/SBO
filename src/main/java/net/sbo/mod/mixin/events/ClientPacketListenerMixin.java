@@ -64,7 +64,7 @@ final class ClientPacketListenerMixin {
         final var actions = packet.actions();
         if (actions.contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER) || actions.contains(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME)) {
             TabList.INSTANCE.markDirty();
-            HubChunkCache.INSTANCE.confirmHubRenderArea(packet);
+            HubChunkCache.INSTANCE.updateHubRenderArea(packet);
         }
     }
 
@@ -77,6 +77,7 @@ final class ClientPacketListenerMixin {
     @Inject(method = "handlePlayerInfoRemove", at = @At("TAIL"))
     private final void sbo$onPlayerInfoRemove(@NonNull final ClientboundPlayerInfoRemovePacket packet, @NonNull final CallbackInfo ci) {
         TabList.INSTANCE.markDirty();
+        HubChunkCache.INSTANCE.removeHubRenderArea(packet);
     }
 
     // Scoreboard caches are invalidated after the packet has been applied.

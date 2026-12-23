@@ -2,6 +2,7 @@ package net.sbo.mod.utils.hubcache
 
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.multiplayer.ClientLevel
+import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.chunk.PalettedContainerFactory
@@ -56,9 +57,6 @@ object HubChunkCache {
     @Volatile
     private var manager: FakeChunkManager? = null
 
-    @Volatile
-    private var hubRenderAreaConfirmed = false
-
     private var levelChangedAt = System.nanoTime()
     /** A level that was already checked and gets no fake chunks (not a cached world, or Bobby runs in it). */
     private var skippedLevel: ClientLevel? = null
@@ -92,27 +90,17 @@ object HubChunkCache {
     @JvmStatic
     fun isActive(): Boolean = manager != null
 
-    /**
-     * True for chunks outside [HubIsland] while "Render Hub Island Only" hides them. Runs for every chunk lookup, so
-     * the plain field checks go before the setting.
-     */
     @JvmStatic
     fun hidesChunk(chunkX: Int, chunkZ: Int): Boolean = hidesOutsideIsland() && !HubIsland.contains(chunkX, chunkZ)
 
     @JvmStatic
-    fun hidesOutsideIsland(): Boolean =
-        hubRenderAreaConfirmed && World.isInHub() && renderHubIslandOnlyEnabled()
+    fun hidesOutsideIsland(): Boolean = hubIslandFilter.active
 
-    fun resetHubRenderArea() {
-        hubRenderAreaConfirmed = false
-    }
+    fun resetHubRenderArea() = hubIslandFilter.reset()
 
-    fun confirmHubRenderArea(packet: ClientboundPlayerInfoUpdatePacket) {
-        // Rebuilding the tab list can still pick up the previous server's Area entry.
-        if (!hubRenderAreaConfirmed && packet.entries().any { it.displayName()?.string?.trim() == "Area: Hub" }) {
-            hubRenderAreaConfirmed = true
-        }
-    }
+    fun updateHubRenderArea(packet: ClientboundPlayerInfoUpdatePacket) = hubIslandFilter.update(packet.entries())
+
+    fun removeHubRenderArea(packet: ClientboundPlayerInfoRemovePacket) = hubIslandFilter.remove(packet.profileIds())
 
     /** Debug line for F3, appended to the client chunk cache stats. */
     @JvmStatic

@@ -42,9 +42,13 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
     @Unique
     private final ChunkSquare sbo$storage = new ChunkSquare();
 
-    // The client thread changes the manager, and render workers look up fake chunks.
+    // Packet and lifecycle hooks need the manager even before the first fake chunk is installed.
     @Unique
     private volatile @Nullable FakeChunkManager sbo$fakeChunkManager;
+
+    // Render workers only need a nonempty manager. One volatile read covers both checks.
+    @Unique
+    private volatile @Nullable FakeChunkManager sbo$fakeChunkLookup;
 
     @Override
     public final @NonNull ChunkSquare sbo_getStorageSquare() {
@@ -61,6 +65,11 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
         this.sbo$fakeChunkManager = manager;
     }
 
+    @Override
+    public final void sbo_setFakeChunkLookup(@Nullable final FakeChunkManager manager) {
+        this.sbo$fakeChunkLookup = manager;
+    }
+
     @Inject(method = "<init>", at = @At("RETURN"))
     private final void sbo$initStorage(@NonNull final ClientLevel level, final int loadDistance, @NonNull final CallbackInfo ci) {
         this.sbo$storage.update(0, 0, calculateStorageRange(loadDistance), null);
@@ -71,7 +80,7 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
     private final @Nullable LevelChunk sbo$getFakeChunk(@Nullable final LevelChunk original, final int x, final int z, @NonNull final ChunkStatus status, final boolean orEmpty) {
         if (original != (orEmpty ? this.emptyChunk : null)) return original;
 
-        final var manager = this.sbo$fakeChunkManager;
+        final var manager = this.sbo$fakeChunkLookup;
         if (manager == null) return original;
         final var fake = manager.getChunk(x, z);
         return fake == null ? original : fake;

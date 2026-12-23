@@ -11,4 +11,7 @@ public interface ChunkStorageExt {
     @Nullable FakeChunkManager sbo_getFakeChunkManager();
 
     void sbo_setFakeChunkManager(@Nullable FakeChunkManager manager);
+
+    /** The attached manager while it has fake chunks, otherwise null. */
+    void sbo_setFakeChunkLookup(@Nullable FakeChunkManager manager);
 }
