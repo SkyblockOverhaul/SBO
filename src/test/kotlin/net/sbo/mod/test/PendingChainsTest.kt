@@ -455,4 +455,28 @@ class PendingChainsTest {
         ChainTracker.retire(0)
         assertEquals(setOf(1), WaypointManager.getWaypointAt(a, SPADE_GUESS)!!.dianaChainIds)
     }
+    @Test
+    fun `first confirmation restores progress collected during its lookup`() {
+        session.begin(network, true, "Orange")
+        start(a)
+        session.join(orange)
+        assertTrue(WaypointManager.getWaypointAt(a, SPADE_GUESS) != null)
+        assertEquals(listOf(a), files.getValue(orange).waypoints.map { it.pos })
+        assertTrue(records.isEmpty())
+    }
+
+    @Test
+    fun `limbo restores confirmed progress while leaving uncertain progress isolated`() {
+        session.join(orange)
+        start(a)
+        session.begin(network, false)
+        start(b)
+        session.disconnect()
+        session.begin(network, false)
+        session.join(orange)
+        assertTrue(WaypointManager.getWaypointAt(a, SPADE_GUESS) != null)
+        assertNull(WaypointManager.getWaypointAt(b, SPADE_GUESS))
+        assertTrue(records.values.any { record -> record.progress.waypoints.any { it.pos == b } })
+    }
+
 }

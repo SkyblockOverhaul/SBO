@@ -84,7 +84,7 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
     }
 
     fun shouldRequest(now: Long): Boolean {
-        if (server == null || id != null || attempts >= 2 || now - lookupAt < 0) return false
+        if (server == null || id != null || attempts >= maxOf(2, staleIds + 1) || now - lookupAt < 0) return false
         attempts++
         lookupAt = now + delay
         return true

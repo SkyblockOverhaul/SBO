@@ -228,7 +228,6 @@ internal object DianaChainPersistence {
         fun join(next: Scope, now: DianaChainClock = DianaChainClock()) {
             if (scope == next) return
             if (scope != null || waiting?.let { it.account != next.account || it.alpha != next.alpha } == true) disconnect()
-            val retained = previous != null
             val same = previous == next
             val saved = suspended.remove(next) ?: read(next)
             val changes = journal?.checkpoint(capture(clock, now.nanoTime))
@@ -249,7 +248,7 @@ internal object DianaChainPersistence {
                 val valid = saved?.takeIf { it.version == VERSION }
                 when {
                     same -> Unit // Keep live arrows, in-flight digs and solver state intact.
-                    changes != null && (valid != null || retained) && !changes.cleared -> changes.applyTo(valid, clock)
+                    changes != null && !changes.cleared -> changes.applyTo(valid, clock)
                     changes == null && valid != null -> restore(valid, clock)
                     changes == null -> BurrowDetector.clearChainState()
                 }

@@ -308,4 +308,22 @@ class ProfileLookupTest {
             assertEquals(key, tracker.id)
         }
     }
+    @Test
+    fun `retries can resolve multiple outstanding replies after limbo`() {
+        lookup.outgoing(true, 0)
+        lookup.outgoing(true, second)
+        lookup.location(null, 2 * second)
+        lookup.location("hub2", 3 * second)
+        repeat(3) { attempt ->
+            val now = (8 + attempt * 5) * second
+            assertTrue(lookup.shouldRequest(now))
+            lookup.outgoing(true, now)
+            lookup.message(response, now + second)
+            buttons.forEach { lookup.message(it, now + second) }
+            if (attempt < 2) assertNull(lookup.id)
+        }
+        assertEquals(key, lookup.id)
+        assertFalse(lookup.shouldRequest(30 * second))
+    }
+
 }
