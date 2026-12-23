@@ -41,7 +41,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 
 @SboModule
 object CrownOfAvarice {
-    private const val MAX_COINS = 1_000_000_000L
+    internal const val MAX_COINS = 1_000_000_000L
     private const val RATE_REFRESH_MS = 5_000L
 
     private val PROFIT_TOOLTIP =
@@ -459,12 +459,15 @@ object CrownOfAvarice {
     /** Total profit from leveling COAs with [tracker]. The loot overlay passes its own tracker here. */
     fun getProfit(tracker: DianaTracker?): Double {
         val coins = tracker?.items?.COA_COINS ?: return 0.0
-        if (coins == 0L || Trackers.npcOnlyPrices) return 0.0
-        if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) updateCoaPrice()
-        if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) return 0.0
+        if (coins == 0L) return 0.0
+        return levelingValue(coins.toDouble()) ?: 0.0
+    }
 
-        val profitPerCOA = maxCOAPrice - cleanCOAPrice
-        return profitPerCOA.toDouble() * coins / MAX_COINS
+    internal fun levelingValue(coins: Double): Double? {
+        if (Trackers.npcOnlyPrices) return null
+        if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) updateCoaPrice()
+        if (cleanCOAPrice <= 0L || maxCOAPrice <= 0L) return null
+        return (maxCOAPrice - cleanCOAPrice).toDouble() * coins / MAX_COINS
     }
 
     /** Total coins made from leveling COAs with this tracker */
