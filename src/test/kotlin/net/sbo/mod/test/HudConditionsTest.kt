@@ -24,7 +24,7 @@ class HudConditionsTest {
         val cache = ScreenOverlayCache()
         val standard = Overlay("Chat", 0f, 0f)
         val inventory = Overlay("Inventory", 0f, 0f, allowedScreens = listOf(CRAFTING_PLAYER_INVENTORY_FILTER))
-        val custom = Overlay("Custom", 0f, 0f, allowedScreens = listOf({ false }))
+        val custom = Overlay("Custom", 0f, 0f, allowedScreens = listOf { false })
         val gameplay = listOf(custom, inventory, standard)
         assertEquals(listOf(custom, standard), cache.candidatesFor(CHAT_SCREEN_FILTER, gameplay))
         assertTrue(cache.hasCustomFilters)
@@ -69,7 +69,7 @@ class HudConditionsTest {
         assertFalse(standard.allowsUnfilteredHover(null))
 
         var enabled = false
-        val custom = Overlay("Custom", 0f, 0f, allowedScreens = listOf({ it == null && enabled }))
+        val custom = Overlay("Custom", 0f, 0f, allowedScreens = listOf { it == null && enabled })
         assertFalse(custom.allowsUnfilteredHover(null))
         enabled = true
         assertTrue(custom.allowsUnfilteredHover(null))

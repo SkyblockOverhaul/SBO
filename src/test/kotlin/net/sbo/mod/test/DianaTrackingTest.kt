@@ -11,7 +11,6 @@ import net.sbo.mod.diana.burrows.BurrowType
 import net.sbo.mod.diana.guide.menus.KnownPet
 import net.sbo.mod.diana.tracker.ArchfiendHelmet
 import net.sbo.mod.diana.tracker.Counters
-import net.sbo.mod.diana.tracker.RareDrops
 import net.sbo.mod.diana.tracker.RareMobs
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.diana.tracker.WaitingDrops
