@@ -18,9 +18,6 @@ import net.sbo.weaveui.fabric.entity.FakePlayer
 private const val OPAQUE = 0xFF000000.toInt()
 private const val NO_WORLD = "Join a world to see the preview."
 
-/** The tab names of the rare mobs, the full names do not fit. */
-private val SHORT_NAMES = mapOf(RareMob.INQ to "Inq", RareMob.MANTICORE to "Manti", RareMob.KING to "King", RareMob.SPHINX to "Sphinx")
-
 /** [rgb] as the glow of an entity element, null while the highlight is off. */
 private fun glowOf(on: Boolean, rgb: Int): Int? = if (on) OPAQUE or (rgb and 0xFFFFFF) else null
 
@@ -42,7 +39,7 @@ internal val RareMobGlowPreview: ComponentType<Unit> = component("RareMobGlowPre
     val glow = useLive { glowOf(RareMobs.HighlightRareMobs, picked.glowColor) }
     div(className = "sp-tabs") {
         RareMob.entries.forEach { mob ->
-            button(className = if (mob == picked) "sp-tab on" else "sp-tab", onClick = { picked = mob }) { +SHORT_NAMES.getValue(mob) }
+            button(className = if (mob == picked) "sp-tab on" else "sp-tab", onClick = { picked = mob }) { +mob.shortLabel }
         }
     }
     stage("sp-glow") {

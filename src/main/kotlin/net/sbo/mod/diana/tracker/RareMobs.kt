@@ -1,5 +1,10 @@
 package net.sbo.mod.diana.tracker
 
+import net.sbo.mod.diana.CommonMob
+import net.sbo.mod.diana.DianaMob
+import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.RareMobKillTime
+import java.util.EnumMap
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
 import net.sbo.mod.diana.guide.menus.KnownPet
@@ -14,8 +19,7 @@ import net.sbo.mod.utils.time.TimeUtil
 
 /** Mob spawns: the since counters and b2b streaks of the rare mobs. */
 internal object RareMobs {
-    private class RareMob(
-        val b2bName: String,
+    private class SpawnStats(
         val sinceName: String,
         val mobsSince: KMutableProperty1<DianaStatsData, Int>,
         val lastDate: KMutableProperty1<DianaStatsData, Long>,
@@ -35,16 +39,16 @@ internal object RareMobs {
             pet.tier == "MYTHIC" || !requiresMythicGriffin && pet.tier == "LEGENDARY"
     }
 
-    private val rareMobs = mapOf(
-        "King Minos" to RareMob(
-            "King Minos", "a King", DianaStatsData::mobsSinceKing, DianaStatsData::lastKingDate, DianaStatsData::b2bKing,
+    private val rareMobs = EnumMap(mapOf(
+        RareMob.KING to SpawnStats(
+            "a King", DianaStatsData::mobsSinceKing, DianaStatsData::lastKingDate, DianaStatsData::b2bKing,
             b2bAch = 87, b2b2bAch = 117, requiresMythicGriffin = true,
         ) {
             kingSinceWool += 1
             if (kingSinceWool >= 2) b2bWool = false
         },
-        "Manticore" to RareMob(
-            "Manticore", "a Manticore", DianaStatsData::mobsSinceManti, DianaStatsData::lastMantiDate, DianaStatsData::b2bManti,
+        RareMob.MANTICORE to SpawnStats(
+            "a Manticore", DianaStatsData::mobsSinceManti, DianaStatsData::lastMantiDate, DianaStatsData::b2bManti,
             b2bAch = 109, b2b2bAch = 110, requiresMythicGriffin = true,
         ) {
             mantiSinceCore += 1
@@ -52,15 +56,15 @@ internal object RareMobs {
             if (mantiSinceCore >= 2) b2bCore = false
             if (mantiSinceStinger >= 2) b2bStinger = false
         },
-        "Minos Inquisitor" to RareMob(
-            "Inquisitor", "a Minos Inquisitor", DianaStatsData::mobsSinceInq, DianaStatsData::lastInqDate, DianaStatsData::b2bInq,
+        RareMob.INQ to SpawnStats(
+            "a Minos Inquisitor", DianaStatsData::mobsSinceInq, DianaStatsData::lastInqDate, DianaStatsData::b2bInq,
             b2bAch = 6, b2b2bAch = 7, requiresMythicGriffin = false,
         ) {
             inqsSinceChim += 1
             if (inqsSinceChim >= 2) b2bChim = false
         },
-        "Sphinx" to RareMob(
-            "Sphinx", "a Sphinx", DianaStatsData::mobsSinceSphinx, DianaStatsData::lastSphinxDate, DianaStatsData::b2bSphinx,
+        RareMob.SPHINX to SpawnStats(
+            "a Sphinx", DianaStatsData::mobsSinceSphinx, DianaStatsData::lastSphinxDate, DianaStatsData::b2bSphinx,
             b2bAch = 107, b2b2bAch = 108, requiresMythicGriffin = false,
         ) {
             sphinxSinceFood += 1
@@ -68,24 +72,25 @@ internal object RareMobs {
             sphinxSinceLooting += 1
             if (sphinxSinceLooting >= 2) b2bLooting = false
         },
-    )
-    private val plainMobs = setOf("Gaia Construct", "Harpy", "Cretan Bull", "Stranded Nymph", "Siamese Lynxes", "Minos Hunter")
+    ))
 
-    fun countSpawn(mob: String, fromCocoon: Boolean) {
+    fun countSpawn(mob: DianaMob, fromCocoon: Boolean) {
+        if (mob is RareMob && !fromCocoon) RareMobKillTime.onMobSpawn(mob)
         val pet = PetReader.summonedPet()?.pet
         when (mob) {
-            in rareMobs -> onRareSpawn(mob, rareMobs.getValue(mob), fromCocoon, pet)
-            "Minos Champion" -> {
-                dianaStatsData.champsSinceRelic += 1
+            is RareMob -> onRareSpawn(mob, rareMobs.getValue(mob), fromCocoon, pet)
+            is CommonMob -> {
+                when (mob) {
+                    CommonMob.MINOS_CHAMPION -> dianaStatsData.champsSinceRelic += 1
+                    CommonMob.MINOTAUR -> {
+                        dianaStatsData.minotaursSinceStick += 1
+                        if (dianaStatsData.minotaursSinceStick >= 2) dianaStatsData.b2bStick = false
+                    }
+                    CommonMob.GAIA_CONSTRUCT, CommonMob.HARPY, CommonMob.CRETAN_BULL,
+                    CommonMob.STRANDED_NYMPH, CommonMob.SIAMESE_LYNXES, CommonMob.MINOS_HUNTER -> Unit
+                }
                 Tracker.trackMob(mob, pet)
             }
-            "Minotaur" -> {
-                dianaStatsData.minotaursSinceStick += 1
-                if (dianaStatsData.minotaursSinceStick >= 2) dianaStatsData.b2bStick = false
-                Tracker.trackMob(mob, pet)
-            }
-            in plainMobs -> Tracker.trackMob(mob, pet)
-            else -> Chat.chat("§6[SBO] §cUnknown diana mob spawned: $mob. Please report this.")
         }
     }
 
@@ -93,20 +98,20 @@ internal object RareMobs {
     fun countMob(stats: DianaStatsData) = countMatchingMobs(stats) { _, _ -> true }
 
     /** An observed rare spawn always counts toward its own streak. */
-    fun countMob(stats: DianaStatsData, pet: KnownPet, spawnedMob: String? = null) =
-        countMatchingMobs(stats) { name, rare -> name == spawnedMob || rare.canSpawnWith(pet) }
+    fun countMob(stats: DianaStatsData, pet: KnownPet, spawnedMob: DianaMob? = null) =
+        countMatchingMobs(stats) { mob, rare -> mob == spawnedMob || rare.canSpawnWith(pet) }
 
-    private inline fun countMatchingMobs(stats: DianaStatsData, matches: (String, RareMob) -> Boolean) {
-        for ((name, rare) in rareMobs) {
-            if (!matches(name, rare)) continue
+    private inline fun countMatchingMobs(stats: DianaStatsData, matches: (RareMob, SpawnStats) -> Boolean) {
+        for ((mob, rare) in rareMobs) {
+            if (!matches(mob, rare)) continue
             val mobsSince = rare.mobsSince.get(stats) + 1
             rare.mobsSince.set(stats, mobsSince)
             if (mobsSince >= 2) rare.b2b.set(stats, false)
         }
     }
 
-    private fun onRareSpawn(mob: String, rare: RareMob, fromCocoon: Boolean, pet: KnownPet?) {
-        val previousCount = Counters.totalCount(mob.toItemId())
+    private fun onRareSpawn(mob: RareMob, rare: SpawnStats, fromCocoon: Boolean, pet: KnownPet?) {
+        val previousCount = Counters.totalCount(mob.itemId)
         DianaMobDetect.onRareSpawn(mob, fromCocoon)
         Tracker.trackMob(mob, pet)
         rare.countForDrops(dianaStatsData)
@@ -119,7 +124,7 @@ internal object RareMobs {
         }
         rare.lastDate.value = dianaTrackerTotalData.items.TIME
 
-        announceB2b(rare.b2bName, mobsSince, previousCount, rare.b2b, rare.b2bAch, rare.b2b2bAch)
+        announceB2b(mob.label, mobsSince, previousCount, rare.b2b, rare.b2bAch, rare.b2b2bAch)
         rare.mobsSince.value = 0
     }
 

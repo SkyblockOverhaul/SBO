@@ -40,17 +40,15 @@ object KillTimer {
         val now = System.nanoTime()
         val running = RareMobKillTime.runningTimers(now)
         val lines = if (running.isNotEmpty()) {
-            running.map { (mob, aliveNs) -> "§e${label(mob)}: §b${TimeUtil.formatTime(aliveNs / 1_000_000L, decimalSeconds = true)}" }
+            running.map { (mob, aliveNs) -> "§e${mob.label}: §b${TimeUtil.formatTime(aliveNs / 1_000_000L, decimalSeconds = true)}" }
         } else {
             RareMobKillTime.lastKill
                 ?.takeIf { now - it.atNs <= LINGER_NS }
-                ?.let { listOf("§e${label(it.mob)} killed in §a${it.elapsed}") }
+                ?.let { listOf("§e${it.mob.label} killed in §a${it.elapsed}") }
                 .orEmpty()
         }
         if (lines == shown) return
         shown = lines
         overlay.setLines(lines.map { OverlayTextLine(it) })
     }
-
-    private fun label(mob: String): String = RareMob.entries.firstOrNull { it.display == mob }?.label ?: mob
 }

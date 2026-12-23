@@ -18,6 +18,12 @@ final class PlayerOpacityStateMixin {
             require = 0
     )
     private final void sbo$extractOpacity(@NonNull final Avatar entity, @NonNull final AvatarRenderState state, final float partialTick, @NonNull final CallbackInfo ci) {
-        state.setData(PlayerOpacity.OPACITY, PlayerOpacity.of(entity));
+        final float opacity = PlayerOpacity.of(entity);
+        if (opacity < 1.0F) {
+            state.setData(PlayerOpacity.OPACITY, opacity);
+        } else if (state.getData(PlayerOpacity.OPACITY) != null) {
+            // Avoid allocating a data map just to clear a missing value.
+            state.setData(PlayerOpacity.OPACITY, null);
+        }
     }
 }

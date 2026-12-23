@@ -50,11 +50,9 @@ object RenderUtils3D {
     internal fun renderWaypoint(
         context: LevelRenderContext,
         geometry: WaypointGeometryBatch,
-        renderText: Boolean,
-        textWidth: Int,
-        visualOrderText: FormattedCharSequence,
-        secondaryTextWidth: Int,
-        secondaryVisualOrderText: FormattedCharSequence?,
+        renderBlock: Boolean,
+        primaryLabel: WaypointLabel?,
+        secondaryLabel: WaypointLabel?,
         pos: SboVec,
         rgb: Int,
         textAlpha: Float,
@@ -67,7 +65,7 @@ object RenderUtils3D {
         val waypointColor = ARGB.color(alpha.coerceIn(0f, 1f), rgb)
         if (openFaces != null) {
             drawOpenFaces(geometry, pos, openFaces, rgb, alpha)
-        } else {
+        } else if (renderBlock) {
             drawFilledBox(geometry, pos, waypointColor)
         }
 
@@ -84,9 +82,9 @@ object RenderUtils3D {
             renderBeaconBeam(context, geometry, pos, rgb)
         }
 
-        if (renderText) {
+        if (primaryLabel != null) {
             val textColor = ARGB.color(textAlpha.coerceIn(0f, 1f), rgb)
-            drawWaypointText(context, pos, textWidth, visualOrderText, secondaryTextWidth, secondaryVisualOrderText, textColor)
+            drawWaypointText(context, pos, geometry.visibility, primaryLabel, secondaryLabel, textColor)
         }
     }
 
@@ -99,6 +97,10 @@ object RenderUtils3D {
 
         private val camera = context.getCamera()
         val cameraPos: Vec3 = camera.position()
+        val visibility by lazy(LazyThreadSafetyMode.NONE) {
+            val state = context.levelState().cameraRenderState
+            WaypointRenderer.projection?.let { WaypointVisibility(it, state.viewRotationMatrix, context.poseStack().last().pose(), cameraPos) }
+        }
         val forward: Vec3 by lazy(LazyThreadSafetyMode.NONE) {
             Vec3.directionFromRotation(camera.xRot(), camera.yRot())
         }
@@ -353,10 +355,9 @@ object RenderUtils3D {
     private fun drawWaypointText(
         context: LevelRenderContext,
         pos: SboVec,
-        textWidth: Int,
-        visualOrderText: FormattedCharSequence,
-        secondaryTextWidth: Int,
-        secondaryVisualOrderText: FormattedCharSequence?,
+        visibility: WaypointVisibility?,
+        primaryLabel: WaypointLabel,
+        secondaryLabel: WaypointLabel?,
         color: Int,
     ) {
         context.pushPop {
@@ -411,17 +412,21 @@ object RenderUtils3D {
             mulPose(Axis.YP.rotationDegrees(-cameraYaw))
             mulPose(Axis.XP.rotationDegrees(cameraPitch))
 
-            if (secondaryVisualOrderText != null) pushPose()
+            if (secondaryLabel != null) pushPose()
             val primary = primaryScale.toFloat()
             scale(-primary, -primary, primary)
-            submitText(context, -textWidth / 2f, 0f, visualOrderText, color, shadow)
+            if (visibility?.text(last().pose()) { primaryLabel.bounds(shadow) } != false) {
+                submitText(context, primaryLabel.offset, 0f, primaryLabel.sequence, color, shadow)
+            }
 
-            if (secondaryVisualOrderText != null) {
+            if (secondaryLabel != null) {
                 popPose()
                 if (lookAlike) translate(0.0, -10.0 * secondaryScale, 0.0)
                 val secondary = secondaryScale.toFloat()
                 scale(-secondary, -secondary, secondary)
-                submitText(context, -secondaryTextWidth / 2f, 0f, secondaryVisualOrderText, color, shadow)
+                if (visibility?.text(last().pose()) { secondaryLabel.bounds(shadow) } != false) {
+                    submitText(context, secondaryLabel.offset, 0f, secondaryLabel.sequence, color, shadow)
+                }
             }
         }
     }
@@ -647,7 +652,7 @@ object RenderUtils3D {
                 1.0f,
                 geometry.beamTime(world.gameTime),
                 0,
-                320,
+                WaypointVisibility.BEAM_HEIGHT,
                 ARGB.opaque(rgb),
                 0.2f,
                 0.25f

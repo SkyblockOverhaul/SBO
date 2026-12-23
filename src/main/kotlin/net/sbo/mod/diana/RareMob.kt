@@ -1,14 +1,27 @@
 package net.sbo.mod.diana
 
 import net.sbo.mod.config.Option
+import net.sbo.mod.diana.tracker.toItemId
 import net.sbo.mod.settings.categories.RareMobs
 
 // The rare Diana mobs, for detection and for the settings that pick mobs (share, receive, shuriken check, hide own waypoints)
-enum class RareMob(val display: String, override val label: String) : Option {
-    INQ("Minos Inquisitor", "Inquisitor"),
-    MANTICORE("Manticore", "Manticore"),
-    KING("King Minos", "King Minos"),
-    SPHINX("Sphinx", "Sphinx");
+enum class RareMob(
+    override val display: String,
+    override val label: String,
+    override val shortLabel: String,
+    val dropCounterLabel: String = label,
+    savedKey: String? = null
+) : DianaMob, Option {
+    INQ("Minos Inquisitor", "Inquisitor", "Inq", "Inquisitors", savedKey = "INQUISITOR"),
+    MANTICORE("Manticore", "Manticore", "Manti", "Manticores"),
+    KING("King Minos", "King Minos", "King"),
+    SPHINX("Sphinx", "Sphinx", "Sphinx");
+
+    override val itemId = display.toItemId()
+    override val trackerKey = savedKey ?: itemId
+    override val trackerLabel get() = label
+    val lootshareItemId = "${itemId}_LS"
+    override val bestiaryId = itemId.lowercase()
 
     // Read when needed: RareMobs uses this enum for its defaults, reading its colors while this class loads would loop
     val glowColor: Int
@@ -38,6 +51,9 @@ enum class RareMob(val display: String, override val label: String) : Option {
         }
 
     companion object {
+        /** Chat fields and tracker names must match exactly. Nametags can include prefixes and health. */
+        fun fromDisplay(display: String): RareMob? = DianaMob.fromDisplay(display) as? RareMob
+
         fun fromName(name: String): RareMob? {
             // Avoids Iterator object allocation, small optimization.
             for (i in 0..<entries.size) {

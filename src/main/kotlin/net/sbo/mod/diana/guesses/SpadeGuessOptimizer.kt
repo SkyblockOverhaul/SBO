@@ -6,6 +6,7 @@ import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
+import net.sbo.mod.diana.burrows.BurrowType
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -14,6 +15,10 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.math.SboVec.Companion.toSboVec
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.KNOWN_BURROW
+import net.sbo.mod.utils.waypoint.WaypointKind.SPADE_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.SPADE_SPOT
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.io.DataInputStream
 import java.util.concurrent.TimeUnit
@@ -28,7 +33,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 /**
  * Look For Max Chains: places to stand and use the spade to find a new chain.
  *
- * At startup, after a reset at Diana, after /sboclearburrows or when all targets disappear, it suggests places across the Hub until
+ * At startup, on lobby swaps, after Diana resets, after /sboclearburrows or when all targets disappear, it suggests places until
  * [STARTUP_CHAINS] burrows are known, or until [STARTUP_REPEATS] spade uses in a row point at burrows already known (no new
  * chain is left near enough). Those come before any burrow.
  *
@@ -56,8 +61,6 @@ import net.sbo.mod.utils.events.annotations.SboModule
 object SpadeGuessOptimizer {
     /** Every block a burrow can be on in the Hub, see [loadSpots] for the format. */
     private const val SPOTS_RESOURCE = "/assets/sbo/diana/hub_spots.bin.gz"
-    /** The waypoint type of the shown place, colored by [Burrows.LookForMaxChainsColor]. */
-    private const val WAYPOINT_TYPE = "spadeSpot"
     /** How far around where you held the spade every burrow showed, and the least reach a place needs. */
     private const val HOLD_SEARCH_RADIUS = BurrowParticleClock.SHOWN_RANGE
     /** Holding the spade only searches again after moving this far. */
@@ -85,7 +88,7 @@ object SpadeGuessOptimizer {
     /** A place is only worth going to with this share of all unsearched blocks within its reach. */
     private const val MIN_COVERED_SHARE = 0.03
     /** The waypoint types that are a burrow, found or guessed. */
-    private val BURROW_TYPES = listOf("burrow", "arrow", "guess")
+    private val BURROW_KINDS = listOf(KNOWN_BURROW, ARROW_GUESS, SPADE_GUESS)
 
     /** Every spot's block, one array per axis: a spot is its index in them. */
     private var spotX = IntArray(0)
@@ -211,7 +214,9 @@ object SpadeGuessOptimizer {
      * digging and points at the nearest burrow again.
      */
     @SboEvent
-    fun onWorldChange(event: WorldChangeEvent) {
+    fun onWorldChange(event: WorldChangeEvent) = onLobbySwap()
+
+    internal fun onLobbySwap() {
         undoThrow()
         clearThrow()
         show(null)
@@ -219,7 +224,11 @@ object SpadeGuessOptimizer {
         hiddenForUse = false
         spadeUsed = false
         spadeUseTime = 0L
-        pointsAtNearest = true
+        // Retry from the new lobby without clearing settled search coverage. update() rechecks the target cap.
+        stoppedAt = null
+        startupRepeats = 0
+        picked.clear()
+        resumeNearest()
     }
 
     /** The followed chain expired or Diana replaced all the burrows. */
@@ -232,9 +241,9 @@ object SpadeGuessOptimizer {
     internal fun onTargetsExpired() {
         val stopped = stoppedAt ?: return
         // A nearby Start discovered after the search stopped belongs to the next search.
-        if (BURROW_TYPES.all { type ->
-                WaypointManager.getWaypointsOfType(type).all {
-                    it.hidden || type == "burrow" && it.text == "Start" && it.creationNs - stopped > 0
+        if (BURROW_KINDS.all { kind ->
+                WaypointManager.getWaypointsOfKind(kind).all {
+                    it.hidden || kind == KNOWN_BURROW && it.burrowType == BurrowType.START && it.creationNs - stopped > 0
                 }
             }
         ) restartAfterExpiry = true
@@ -242,7 +251,7 @@ object SpadeGuessOptimizer {
 
     internal fun restartIfNeeded() {
         if (spadeUseTime != 0L || throwGuess != null) return
-        if (restartAfterExpiry || BURROW_TYPES.all { type -> WaypointManager.getWaypointsOfType(type).none { !it.hidden } }) {
+        if (restartAfterExpiry || BURROW_KINDS.all { kind -> WaypointManager.getWaypointsOfKind(kind).none { !it.hidden } }) {
             reset()
         }
     }
@@ -503,15 +512,15 @@ object SpadeGuessOptimizer {
     private fun knownBurrows(): List<SboVec> {
         val burrows = mutableListOf<SboVec>()
         val arrows = mutableListOf<SboVec>()
-        for (type in BURROW_TYPES) {
-            for (waypoint in WaypointManager.getWaypointsOfType(type)) {
+        for (kind in BURROW_KINDS) {
+            for (waypoint in WaypointManager.getWaypointsOfKind(kind)) {
                 if (waypoint.hidden) continue
                 val pos = waypoint.pos
-                val sameDistance = if (type == "arrow") KNOWN_BURROW_DISTANCE else SAME_BURROW_DISTANCE
+                val sameDistance = if (kind == ARROW_GUESS) KNOWN_BURROW_DISTANCE else SAME_BURROW_DISTANCE
                 if (burrows.any { it.distanceTo(pos) <= sameDistance }) continue
                 if (arrows.any { it.distanceTo(pos) <= KNOWN_BURROW_DISTANCE }) continue
                 burrows.add(pos)
-                if (type == "arrow") arrows.add(pos)
+                if (kind == ARROW_GUESS) arrows.add(pos)
             }
         }
         return burrows
@@ -720,7 +729,7 @@ object SpadeGuessOptimizer {
         waypoints.forEach { WaypointManager.removeWaypoint(it) }
         waypoints.clear()
         if (spot == null) return
-        val waypoint = Waypoint("Spade Spot", spotX[spot].toDouble(), spotY[spot].toDouble(), spotZ[spot].toDouble(), type = WAYPOINT_TYPE, ttl = 0)
+        val waypoint = Waypoint("Spade Spot", spotX[spot].toDouble(), spotY[spot].toDouble(), spotZ[spot].toDouble(), kind = SPADE_SPOT, ttl = 0)
         waypoint.preventInvalidRemoval = true
         WaypointManager.addWaypoint(waypoint)
         waypoints.add(waypoint)

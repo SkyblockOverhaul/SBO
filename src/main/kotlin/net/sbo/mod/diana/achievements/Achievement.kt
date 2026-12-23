@@ -15,14 +15,14 @@ class Achievement(
     val id: Int,
     val name: String,
     var description: String,
-    val rarity: String,
+    val rarity: AchievementRarity,
     val previousId: Int? = null,
     val hidden: Boolean = false,
     val repeatable: Boolean = false,
     // Only a chat message on unlock, no title and no sound
     private val chatOnly: Boolean = false,
 ) {
-    val color = AchievementManager.rarityColorDict[rarity] ?: "§f"
+    val color = rarity.color
 
     private fun checkYearReset() {
         val currentYear = DataManager.dianaTrackerMayorData.year
@@ -43,7 +43,7 @@ class Achievement(
 
         val player = mc.player
 
-        if (this.rarity == "Divine" || this.rarity == "Impossible" || this.rarity == "Celestial") {
+        if (rarity.challengeEffects) {
             Chat.chat(textComponent("§6[SBO] $unlockMessage §7>> $color§kd§r $color$name §kd§r", "$hiddenExtra§a$description"))
             if (chatOnly) return
             Chat.showTitle("§kd§r $color$name §kd§r", "$unlockMessage!", 0, 50, 20)

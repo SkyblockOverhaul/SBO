@@ -16,6 +16,7 @@ import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.AdditionalHubWarps
 import net.sbo.mod.utils.waypoint.WarpPoint
+import net.sbo.mod.utils.waypoint.WaypointKind.DIANA_RARE_MOB
 import net.sbo.mod.utils.waypoint.WaypointManager
 import net.sbo.mod.utils.waypoint.hubWarpPoint
 import java.io.DataInputStream
@@ -92,7 +93,7 @@ object TravelTime {
     private var landedTick = 0
 
     fun init() {
-        Register.onTick(1) { recordTick() }
+        Register.onTick { recordTick() }
         Register.command("sbotravel") { args ->
             val data = DataManager.sboData
             if (args.firstOrNull().equals("reset", ignoreCase = true)) {
@@ -169,7 +170,7 @@ object TravelTime {
         val pos = Player.getLastPosition()
         if (
             ticks == MAX_TICKS || !World.isInHub() || !DianaState.hasSpade ||
-            WaypointManager.getWaypointsOfType("rareMob").any { it.pos.distanceTo(pos) <= RARE_MOB_DISTANCE }
+            WaypointManager.getWaypointsOfKind(DIANA_RARE_MOB).any { it.pos.distanceTo(pos) <= RARE_MOB_DISTANCE }
         ) {
             tripFrom = null
             return

@@ -7,6 +7,7 @@ import net.sbo.mod.diana.DropMessages
 import net.sbo.mod.diana.LootshareDisplay
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.burrows.ChainTracker
+import net.sbo.mod.diana.burrows.BurrowType
 import net.sbo.mod.diana.guide.menus.KnownPet
 import net.sbo.mod.diana.tracker.ArchfiendHelmet
 import net.sbo.mod.diana.tracker.Counters
@@ -39,8 +40,8 @@ import java.util.concurrent.TimeUnit
 
 class DianaTrackingTest {
     private fun dropMessage(tracker: DianaTrackerSessionData, stats: DianaStatsData, itemId: String, lootshare: Boolean = false): String {
-        val drop = RareDrops.rareDrops.single { it.itemId == itemId }
-        return DropMessages.formatDropMessage(drop, "#{amount} {percentage} in {since}{lstext}", 400, lootshare, "1m", tracker, stats)
+        val drop = DropMessages.CustomDrop.valueOf(itemId)
+        return DropMessages.formatDrop("#{amount} {percentage} in {since}{lstext}", drop, 400, lootshare, tracker, stats)
     }
 
     @Test
@@ -131,7 +132,7 @@ class DianaTrackingTest {
     fun confirmedRareSpawnCountsTowardItsStreakEvenWithALowGriffin() {
         val stats = DianaStatsData(b2bKing = true)
         val before = stats.copy()
-        RareMobs.countMob(stats, KnownPet("GRIFFIN", "EPIC"), spawnedMob = "King Minos")
+        RareMobs.countMob(stats, KnownPet("GRIFFIN", "EPIC"), spawnedMob = RareMob.KING)
         assertEquals(before.copy(mobsSinceKing = 1), stats)
     }
 
@@ -230,8 +231,8 @@ class DianaTrackingTest {
     @Test
     @ResourceLock("Diana waypoint chains")
     fun startCannotTakeAChainEndFromANearbyTreasure() {
-        val start = Waypoint("Start", 5.0, 75.0, 0.0, "burrow")
-        val treasure = Waypoint("Treasure", 8.0, 75.0, 0.0, "burrow")
+        val start = Waypoint(BurrowType.START, 5.0, 75.0, 0.0)
+        val treasure = Waypoint(BurrowType.TREASURE, 8.0, 75.0, 0.0)
         try {
             WaypointManager.addWaypoint(start, playSound = false)
             ChainTracker.onBurrowDug(3, 4, null)

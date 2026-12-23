@@ -6,12 +6,20 @@ import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.burrows.DianaChainClock
 import net.sbo.mod.diana.burrows.DianaChainPersistence
 import net.sbo.mod.diana.burrows.StartedChainTracker
+import net.sbo.mod.diana.burrows.BurrowType
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.GuessEntry
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_SUB_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.OTHER_CHAT_COORDINATES
+import net.sbo.mod.utils.waypoint.WaypointKind.DEBUG_WAYPOINT
+import net.sbo.mod.utils.waypoint.WaypointKind.DIANA_RARE_MOB
+import net.sbo.mod.utils.waypoint.WaypointKind.KNOWN_BURROW
+import net.sbo.mod.utils.waypoint.WaypointKind.SPADE_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -49,6 +57,37 @@ class DianaChainPersistenceTest {
     }
 
     @Test
+    @ResourceLock("Diana waypoint chains")
+    fun `version one waypoint identifiers survive a restart and unsupported kinds are ignored`() {
+        val clock = DianaChainClock()
+        val expiry = clock.epochMillis + minuteMs
+        val labels = listOf("Start", "Mob", "Treasure", "Guess")
+        val types = listOf(BurrowType.START, BurrowType.MOB, BurrowType.TREASURE, BurrowType.UNKNOWN)
+        val legacy = labels.mapIndexed { index, label ->
+            DianaChainPersistence.SavedWaypoint("burrow", label, known.add(index.toDouble(), 0.0, 0.0), 0, true, emptySet(), expiry)
+        } + listOf(
+            DianaChainPersistence.SavedWaypoint("guess", "Spade Guess", spade, 0, false, emptySet(), expiry),
+            DianaChainPersistence.SavedWaypoint("arrow", "Guess", arrow, 0, false, emptySet(), expiry),
+            DianaChainPersistence.SavedWaypoint("subGuess", "Possible", alternative, 0, false, emptySet(), expiry),
+            DianaChainPersistence.SavedWaypoint("futureKind", "Unknown", known, 0, false, emptySet(), expiry)
+        )
+        try {
+            BurrowDetector.clearChainState()
+            val gson = Gson()
+            val saved = DianaChainPersistence.capture(clock).copy(waypoints = legacy)
+            val tree = gson.toJsonTree(saved).asJsonObject
+            assertEquals(1, tree["version"].asInt)
+            DianaChainPersistence.restore(DianaChainPersistence.decode(gson, tree, DianaChainPersistence.Snapshot::class.java), clock)
+            assertEquals(types, WaypointManager.getWaypointsOfKind(KNOWN_BURROW).map { it.burrowType })
+            val captured = DianaChainPersistence.capture(clock).waypoints
+            assertEquals(legacy.dropLast(1).map { it.type }, captured.map { it.type })
+            assertEquals(labels, captured.take(4).map { it.text })
+        } finally {
+            BurrowDetector.clearChainState()
+        }
+    }
+
+    @Test
     fun `recovery shows local date and time across midnight`() {
         assertEquals("1969-12-31 20:30:00", DianaChainPersistence.recoveryTime(0, ZoneOffset.of("-03:30")))
         assertEquals("1970-01-01 03:00:00", DianaChainPersistence.recoveryTime(0, ZoneOffset.ofHours(3)))
@@ -67,11 +106,11 @@ class DianaChainPersistenceTest {
     @ResourceLock("Diana waypoint chains")
     fun `Diana replaces every chain and restarts nearest search without removing shared waypoints`() {
         val clock = DianaChainClock()
-        val shared = listOf("world", "rareMob", "debug").map { Waypoint(it, known.x, known.y, known.z, it) }
+        val shared = listOf(OTHER_CHAT_COORDINATES, DIANA_RARE_MOB, DEBUG_WAYPOINT).map { Waypoint(it.id, known.x, known.y, known.z, it) }
         try {
             BurrowDetector.clearChainState()
             startChain(clock)
-            val burrow = Waypoint("Mob", known.x, known.y, known.z, "burrow")
+            val burrow = Waypoint(BurrowType.MOB, known.x, known.y, known.z)
             WaypointManager.addWaypoint(burrow, false)
             BurrowDetector.restoreBurrow(burrow, true)
             shared.forEach { WaypointManager.addWaypoint(it, false) }
@@ -95,7 +134,7 @@ class DianaChainPersistenceTest {
             assertNull(BurrowDetector.pendingUseSpadeTitle)
             assertNull(ChainTracker.onSpadeGuess(spade))
             assertNull(ChainTracker.onArrowGuess(known, listOf(arrow)))
-            shared.forEach { assertTrue(it in WaypointManager.getWaypointsOfType(it.type)) }
+            shared.forEach { assertTrue(it in WaypointManager.getWaypointsOfKind(it.kind)) }
             assertTrue(SpadeGuessOptimizer.pointsAtNearest)
             SpadeGuessOptimizer.checkTargetCount(6)
             assertTrue(SpadeGuessOptimizer.startup)
@@ -118,14 +157,14 @@ class DianaChainPersistenceTest {
             startChain(clock)
             session.disconnect()
             session.disconnect()
-            assertNull(WaypointManager.getWaypointAt(arrow, "arrow"))
+            assertNull(WaypointManager.getWaypointAt(arrow, ARROW_GUESS))
             val rejoin = DianaChainClock(clock.nanoTime + 3 * minuteNs, clock.epochMillis + 3 * minuteMs)
             session.join(main, now = rejoin)
             assertEquals(1, reads)
             assertEquals(StartedChainTracker.Estimate(1, 1, false), BurrowDetector.startedChains.estimate(rejoin.nanoTime))
-            val restored = requireNotNull(WaypointManager.getWaypointAt(arrow, "arrow"))
+            val restored = requireNotNull(WaypointManager.getWaypointAt(arrow, ARROW_GUESS))
             assertEquals(2, ChainTracker.stepAt(restored)?.step)
-            assertNotNull(WaypointManager.getWaypointAt(alternative, "subGuess"))
+            assertNotNull(WaypointManager.getWaypointAt(alternative, ARROW_SUB_GUESS))
             assertEquals(1, ArrowGuessBurrow.allGuesses.size)
             val expiry = clock.nanoTime + 30 * minuteNs
             ChainTracker.expire(expiry)
@@ -156,10 +195,10 @@ class DianaChainPersistenceTest {
             for (other in listOf(main.copy(alpha = true), main.copy(profile = "other"), main.copy(account = "other"))) {
                 session.join(other)
                 assertEquals(0, BurrowDetector.startedChains.estimate().max)
-                assertNull(WaypointManager.getWaypointAt(arrow, "arrow"))
+                assertNull(WaypointManager.getWaypointAt(arrow, ARROW_GUESS))
                 session.join(main)
                 assertEquals(1, BurrowDetector.startedChains.estimate().max)
-                assertNotNull(WaypointManager.getWaypointAt(arrow, "arrow"))
+                assertNotNull(WaypointManager.getWaypointAt(arrow, ARROW_GUESS))
                 session.disconnect()
             }
             val restarted = newSession()
@@ -170,7 +209,7 @@ class DianaChainPersistenceTest {
             restarted.join(main, now = DianaChainClock(clock.nanoTime + 31 * minuteNs, clock.epochMillis + 31 * minuteMs))
             assertFalse(ChainTracker.isActive(0))
             assertEquals(0, BurrowDetector.startedChains.estimate().max)
-            assertNull(WaypointManager.getWaypointAt(arrow, "arrow"))
+            assertNull(WaypointManager.getWaypointAt(arrow, ARROW_GUESS))
         } finally {
             BurrowDetector.clearChainState()
         }
@@ -188,12 +227,12 @@ class DianaChainPersistenceTest {
                     ChainTracker.SavedStep(listOf(known), 3, 10, 1)
                 )
             ), oldClock)
-            val middle = Waypoint("Treasure", alternative.x, alternative.y, alternative.z, "burrow")
+            val middle = Waypoint(BurrowType.TREASURE, alternative.x, alternative.y, alternative.z)
             assertEquals(1, ChainTracker.stepAt(middle)?.chain)
             middle.dianaChainIds = setOf(0, 1)
             assertEquals(0, ChainTracker.stepAt(middle)?.chain)
 
-            val far = Waypoint("Treasure", 50.0, 75.0, 50.0, "burrow")
+            val far = Waypoint(BurrowType.TREASURE, 50.0, 75.0, 50.0)
             assertNull(ChainTracker.stepAt(far))
             far.dianaChainIds = setOf(0, 1)
             assertEquals(1, ChainTracker.stepAt(far)?.chain)
@@ -225,14 +264,14 @@ class DianaChainPersistenceTest {
             assertNull(ChainTracker.failureTarget(alternative, now = 0))
             assertNull(ChainTracker.failureTarget(spade, now = 0))
             val failed = requireNotNull(ChainTracker.failureTarget(arrow, now = 0))
-            WaypointManager.removeWaypointAt(arrow, "arrow")
+            WaypointManager.removeWaypointAt(arrow, ARROW_GUESS)
 
             ChainTracker.onFailure(failed)
 
             assertFalse(ChainTracker.isActive(0))
             assertTrue(ChainTracker.isActive(1))
-            assertEquals(setOf(1), WaypointManager.getWaypointAt(alternative, "subGuess")?.dianaChainIds)
-            assertNotNull(WaypointManager.getWaypointAt(known, "arrow"))
+            assertEquals(setOf(1), WaypointManager.getWaypointAt(alternative, ARROW_SUB_GUESS)?.dianaChainIds)
+            assertNotNull(WaypointManager.getWaypointAt(known, ARROW_GUESS))
         } finally {
             BurrowDetector.clearChainState()
         }
@@ -260,7 +299,7 @@ class DianaChainPersistenceTest {
         val gson = Gson()
         val deadline = 30 * minuteNs
         val laterDeadline = 35 * minuteNs
-        val unrelated = Waypoint("Mob", 70.0, 75.0, 70.0, "rareMob")
+        val unrelated = Waypoint("Mob", 70.0, 75.0, 70.0, DIANA_RARE_MOB)
         try {
             ChainTracker.restore(ChainTracker.Snapshot(
                 mapOf(0 to oldClock.save(deadline), 1 to oldClock.save(laterDeadline)),
@@ -274,7 +313,7 @@ class DianaChainPersistenceTest {
             WaypointManager.addArrowSubGuess(alternative, 0, deadline)
             ArrowGuessBurrow.allGuesses.add(GuessEntry(mutableListOf(arrow, alternative), 0, deadline))
             WaypointManager.addSpadeGuess(spade, 0)
-            val burrow = Waypoint("Treasure", known.x, known.y, known.z, "burrow")
+            val burrow = Waypoint(BurrowType.TREASURE, known.x, known.y, known.z)
             burrow.dianaChainIds = setOf(1)
             burrow.timesDug = 1
             WaypointManager.addWaypoint(burrow, playSound = false)
@@ -286,25 +325,25 @@ class DianaChainPersistenceTest {
             val reloaded = gson.fromJson(gson.toJson(saved), DianaChainPersistence.Snapshot::class.java)
             DianaChainPersistence.restore(reloaded, restartedClock)
             assertEquals(1, BurrowDetector.startedChains.estimate(0).max)
-            val restoredBurrow = requireNotNull(WaypointManager.getWaypointAt(known, "burrow"))
+            val restoredBurrow = requireNotNull(WaypointManager.getWaypointAt(known, KNOWN_BURROW))
             assertEquals(1, restoredBurrow.timesDug)
             assertTrue(ChainTracker.isChainEnd(restoredBurrow))
             assertTrue(BurrowDetector.isParticleConfirmed(known))
-            assertNotNull(WaypointManager.getWaypointAt(spade, "guess"))
+            assertNotNull(WaypointManager.getWaypointAt(spade, SPADE_GUESS))
             val restoredArrow = ArrowGuessBurrow.allGuesses.single()
             assertTrue(restoredArrow.moveToNext())
-            assertNull(WaypointManager.getWaypointAt(arrow, "arrow"))
-            assertNull(WaypointManager.getWaypointAt(alternative, "subGuess"))
-            val promoted = requireNotNull(WaypointManager.getWaypointAt(alternative, "arrow"))
+            assertNull(WaypointManager.getWaypointAt(arrow, ARROW_GUESS))
+            assertNull(WaypointManager.getWaypointAt(alternative, ARROW_SUB_GUESS))
+            val promoted = requireNotNull(WaypointManager.getWaypointAt(alternative, ARROW_GUESS))
             assertEquals(4, ChainTracker.stepAt(promoted)?.step)
 
             ChainTracker.expire(3 * minuteNs)
-            assertNull(WaypointManager.getWaypointAt(spade, "guess"))
-            assertNull(WaypointManager.getWaypointAt(alternative, "arrow"))
+            assertNull(WaypointManager.getWaypointAt(spade, SPADE_GUESS))
+            assertNull(WaypointManager.getWaypointAt(alternative, ARROW_GUESS))
             assertTrue(ArrowGuessBurrow.allGuesses.isEmpty())
-            assertEquals(restoredBurrow, WaypointManager.getWaypointAt(known, "burrow"))
+            assertEquals(restoredBurrow, WaypointManager.getWaypointAt(known, KNOWN_BURROW))
             ChainTracker.expire(8 * minuteNs)
-            assertNull(WaypointManager.getWaypointAt(known, "burrow"))
+            assertNull(WaypointManager.getWaypointAt(known, KNOWN_BURROW))
             assertFalse(BurrowDetector.hasKnownBurrowAt(known))
         } finally {
             BurrowDetector.clearChainState()
@@ -334,8 +373,8 @@ class DianaChainPersistenceTest {
             ArrowGuessBurrow.allGuesses.add(GuessEntry(mutableListOf(known, alternative), 1, deadline))
 
             ArrowGuessBurrow.removeFromInternalState(arrow)
-            assertNull(WaypointManager.getWaypointAt(uniqueAlternative, "subGuess"))
-            assertEquals(setOf(1), WaypointManager.getWaypointAt(alternative, "subGuess")?.dianaChainIds)
+            assertNull(WaypointManager.getWaypointAt(uniqueAlternative, ARROW_SUB_GUESS))
+            assertEquals(setOf(1), WaypointManager.getWaypointAt(alternative, ARROW_SUB_GUESS)?.dianaChainIds)
 
             val gson = Gson()
             val saved = DianaChainPersistence.capture(oldClock, 25 * minuteNs)
@@ -344,10 +383,10 @@ class DianaChainPersistenceTest {
             val survivingArrow = ArrowGuessBurrow.allGuesses.single()
             assertEquals(listOf(alternative), survivingArrow.getRemaining())
             assertTrue(survivingArrow.moveToNext())
-            assertNull(WaypointManager.getWaypointAt(alternative, "subGuess"))
-            assertEquals(setOf(1), WaypointManager.getWaypointAt(alternative, "arrow")?.dianaChainIds)
+            assertNull(WaypointManager.getWaypointAt(alternative, ARROW_SUB_GUESS))
+            assertEquals(setOf(1), WaypointManager.getWaypointAt(alternative, ARROW_GUESS)?.dianaChainIds)
             ChainTracker.expire(3 * minuteNs)
-            assertNull(WaypointManager.getWaypointAt(alternative, "arrow"))
+            assertNull(WaypointManager.getWaypointAt(alternative, ARROW_GUESS))
         } finally {
             BurrowDetector.clearChainState()
         }

@@ -21,6 +21,13 @@ import net.sbo.mod.utils.events.impl.packets.ParticleReceiveEvent
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_SUB_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.OTHER_CHAT_COORDINATES
+import net.sbo.mod.utils.waypoint.WaypointKind.DEBUG_WAYPOINT
+import net.sbo.mod.utils.waypoint.WaypointKind.DIANA_RARE_MOB
+import net.sbo.mod.utils.waypoint.WaypointKind.KNOWN_BURROW
+import net.sbo.mod.utils.waypoint.WaypointKind.SPADE_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.*
 import java.util.regex.Pattern
@@ -32,6 +39,7 @@ import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 
 @SboModule
 object BurrowDetector {
+    private enum class BurrowSource { PARTICLE, CHAT }
     private val deathMessageRegex = Regex("""^§c ☠ §7You .+$""")
     internal val burrowResetPattern = Pattern.compile("""^Poof! You have cleared your griffin burrows!$""")
 
@@ -75,9 +83,9 @@ object BurrowDetector {
     fun init() {
         Register.command("sborecoverchains") { DianaChainPersistence.recover() }
         Register.command("sboclearburrows", "sbocb") {
-            WaypointManager.removeAllOfType("world")
-            WaypointManager.removeAllOfType("rareMob")
-            WaypointManager.removeAllOfType("debug")
+            WaypointManager.removeAllOfKind(OTHER_CHAT_COORDINATES)
+            WaypointManager.removeAllOfKind(DIANA_RARE_MOB)
+            WaypointManager.removeAllOfKind(DEBUG_WAYPOINT)
             clearAndSaveChains()
             Chat.chat("§6[SBO] §4Burrow Waypoints Cleared!")
         }
@@ -95,7 +103,7 @@ object BurrowDetector {
 
         Register.command("sboaddtestwaypoint") {
             val pos = Player.getLastPosition()
-            val wayp = Waypoint("Test", pos.x, pos.y, pos.z, type = "debug", ttl = 30)
+            val wayp = Waypoint("Test", pos.x, pos.y, pos.z, kind = DEBUG_WAYPOINT, ttl = 30)
             wayp.preventInvalidRemoval = true
 
             WaypointManager.addWaypoint(wayp)
@@ -103,8 +111,8 @@ object BurrowDetector {
 
         Register.command("sbodebugburrows") { // TODO: Maybe remove at some point once we're fully sure internal state cannot bug out
             for (known in burrows.values) {
-                if (!WaypointManager.waypointExists("burrow", known.pos).first) {
-                    val wayp = Waypoint("Internal Known (Debug)", known.pos.x, known.pos.y, known.pos.z, type = "debug", ttl = 30)
+                if (!WaypointManager.waypointExists(KNOWN_BURROW, known.pos).first) {
+                    val wayp = Waypoint("Internal Known (Debug)", known.pos.x, known.pos.y, known.pos.z, kind = DEBUG_WAYPOINT, ttl = 30)
                     wayp.preventInvalidRemoval = true
 
                     WaypointManager.addWaypoint(wayp)
@@ -113,8 +121,8 @@ object BurrowDetector {
 
             for (arrow in ArrowGuessBurrow.allGuesses) {
                 val curr = arrow.getCurrent()
-                if (!WaypointManager.waypointExists("arrow", curr).first) {
-                    val wayp = Waypoint("Internal Arrow (Debug)", curr.x, curr.y, curr.z, type = "debug", ttl = 30)
+                if (!WaypointManager.waypointExists(ARROW_GUESS, curr).first) {
+                    val wayp = Waypoint("Internal Arrow (Debug)", curr.x, curr.y, curr.z, kind = DEBUG_WAYPOINT, ttl = 30)
                     wayp.preventInvalidRemoval = true
 
                     WaypointManager.addWaypoint(wayp)
@@ -165,7 +173,7 @@ object BurrowDetector {
             val block = DianaEvents.confirmedDigBlock(System.nanoTime())
             val type = parseTypeFromChatMsg(message.string)
             DianaChainPersistence.pending?.record(PendingChains.Kind.FIRST_HIT, block, type = type)
-            pendingMobDig = block?.takeIf { type == "Mob" }?.let {
+            pendingMobDig = block?.takeIf { type == BurrowType.MOB }?.let {
                 MobDig(it, ChainTracker.failureTarget(it))
             }
             refreshBurrows(expectedTimesDug = 1, burrowType = type)
@@ -176,7 +184,7 @@ object BurrowDetector {
             updateInternalStateWaypoints()
             refreshUseSpadeTitle()
         }
-        Register.onTick(20) { DianaChainPersistence.save() }
+        Register.onTick(60) { DianaChainPersistence.save() }
     }
 
     @SboEvent
@@ -227,7 +235,7 @@ object BurrowDetector {
 
     internal fun restoreBurrow(waypoint: Waypoint, confirmedByParticles: Boolean) {
         burrows[blockKey(waypoint.pos)] = Burrow(waypoint.pos, fromParticles = confirmedByParticles,
-            type = waypoint.text.takeUnless { it == "Guess" }, waypoint = waypoint)
+            type = requireNotNull(waypoint.burrowType), waypoint = waypoint)
     }
 
     internal fun isParticleConfirmed(pos: SboVec): Boolean = burrows[blockKey(pos)]?.fromParticles == true
@@ -244,7 +252,7 @@ object BurrowDetector {
         val candidates = linkedMapOf<String, Pair<String, SboVec>>()
         if (burrows.isNotEmpty()) {
             burrows.values.forEach { known ->
-                if (!WaypointManager.waypointExists("burrow", known.pos).first) {
+                if (!WaypointManager.waypointExists(KNOWN_BURROW, known.pos).first) {
                     candidates.putIfAbsent(blockKey(known.pos), "Internal Known (Debug)" to known.pos)
                 }
             }
@@ -253,13 +261,13 @@ object BurrowDetector {
         if (allGuesses.isNotEmpty()) {
             allGuesses.forEach { arrow ->
                 val pos = arrow.getCurrent()
-                if (!WaypointManager.waypointExists("arrow", pos).first) {
+                if (!WaypointManager.waypointExists(ARROW_GUESS, pos).first) {
                     candidates.putIfAbsent(blockKey(pos), "Internal Arrow (Debug)" to pos)
                 }
             }
         }
 
-        val debugWaypoints = if (candidates.isEmpty()) emptyList() else WaypointManager.getWaypointsOfType("debug")
+        val debugWaypoints = if (candidates.isEmpty()) emptyList() else WaypointManager.getWaypointsOfKind(DEBUG_WAYPOINT)
         val existingDebugBlocks = if (debugWaypoints.isEmpty()) {
             emptySet()
         } else {
@@ -275,7 +283,7 @@ object BurrowDetector {
         candidates.forEach { (key, candidate) ->
             if (key in internalStateWaypoints || key in existingDebugBlocks) return@forEach
             val (text, pos) = candidate
-            val waypoint = Waypoint(text, pos.x, pos.y, pos.z, type = "debug", ttl = 0)
+            val waypoint = Waypoint(text, pos.x, pos.y, pos.z, kind = DEBUG_WAYPOINT, ttl = 0)
             waypoint.preventInvalidRemoval = true
             WaypointManager.addWaypoint(waypoint)
             internalStateWaypoints[key] = waypoint
@@ -287,12 +295,12 @@ object BurrowDetector {
         return "${block.x.toInt()} ${block.y.toInt()} ${block.z.toInt()}"
     }
 
-    private fun parseTypeFromChatMsg(message: String): String {
+    private fun parseTypeFromChatMsg(message: String): BurrowType {
         if ("Griffin Feather" in message || " coins!" in message || "Mythos Fragment" in message || "Braided Griffin Feather" in message || "Myth the Fish" in message) {
-            return "Treasure"
+            return BurrowType.TREASURE
         }
 
-        return "Mob" // assume mob if not a known treasure drop
+        return BurrowType.MOB // assume mob if not a known treasure drop
     }
 
     private fun canShowUseSpade() = Burrows.spadeGuess && DianaState.hasSpade && World.isInHub()
@@ -375,13 +383,13 @@ object BurrowDetector {
             markRecentlyRemoved(pos)
             removeFromInternalState(pos)
 
-            WaypointManager.removeWaypointAt(pos, "burrow")
-            WaypointManager.removeWaypointAt(pos, "arrow")
-            WaypointManager.removeWaypointAt(pos, "subGuess")
-            WaypointManager.removeWaypointAt(pos, "guess")
-            WaypointManager.removeWaypointAt(pos, "rareMob")
-            WaypointManager.removeWaypointAt(pos, "world")
-            WaypointManager.removeWaypointAt(pos, "debug")
+            WaypointManager.removeWaypointAt(pos, KNOWN_BURROW)
+            WaypointManager.removeWaypointAt(pos, ARROW_GUESS)
+            WaypointManager.removeWaypointAt(pos, ARROW_SUB_GUESS)
+            WaypointManager.removeWaypointAt(pos, SPADE_GUESS)
+            WaypointManager.removeWaypointAt(pos, DIANA_RARE_MOB)
+            WaypointManager.removeWaypointAt(pos, OTHER_CHAT_COORDINATES)
+            WaypointManager.removeWaypointAt(pos, DEBUG_WAYPOINT)
 
             ArrowGuessBurrow.removeSubGuessFromInternalState(pos)
             ArrowGuessBurrow.removeOrMoveFromInternalState(pos)
@@ -392,7 +400,7 @@ object BurrowDetector {
         burrowDetect(packet, event.burrowParticleType() ?: return)
     }
 
-    private fun burrowDetect(packet: ClientboundLevelParticlesPacket, particleType: String) {
+    private fun burrowDetect(packet: ClientboundLevelParticlesPacket, particleType: BurrowParticleType) {
         val pos = SboVec(packet.x, packet.y, packet.z).roundLocationToBlock().down()
         val posString = blockKey(pos)
 
@@ -401,111 +409,108 @@ object BurrowDetector {
         val type = when (particleType) {
             // Footsteps spread half a block around the burrow, one on the edge lands on the block next to it: they only
             // add to a burrow a particle in the middle of its block already found
-            "FOOTSTEP" -> {
+            BurrowParticleType.FOOTSTEP -> {
                 burrows[posString]?.hasFootstep = true
                 return
             }
-            "ENCHANT" -> {
+            BurrowParticleType.ENCHANT -> {
                 val burrow = burrows.getOrPut(posString) { Burrow(pos) }
                 burrow.hasEnchant = true
                 confirmFromParticles(burrow)
                 registerUnknownBurrow(burrow)
                 return
             }
-            "EMPTY" -> "Start"
-            "MOB" -> "Mob"
-            "TREASURE" -> "Treasure"
-            else -> return
+            BurrowParticleType.EMPTY -> BurrowType.START
+            BurrowParticleType.MOB -> BurrowType.MOB
+            BurrowParticleType.TREASURE -> BurrowType.TREASURE
         }
 
-        registerBurrow(pos, type, "particle")
+        registerBurrow(pos, type, BurrowSource.PARTICLE)
     }
 
     private fun registerUnknownBurrow(burrow: Burrow) {
-        if (burrow.type != null || burrow.waypoint != null) return
+        if (burrow.type != BurrowType.UNKNOWN || burrow.waypoint != null) return
 
-        val existingWaypoint = WaypointManager.getWaypointAt(burrow.pos, "burrow")
+        val existingWaypoint = WaypointManager.getWaypointAt(burrow.pos, KNOWN_BURROW)
         if (existingWaypoint != null) {
             burrow.waypoint = existingWaypoint
-            burrow.type = existingWaypoint.text.takeIf { it != "Guess" }
+            burrow.type = requireNotNull(existingWaypoint.burrowType)
             return
         }
 
-        val waypoint = Waypoint("Guess", burrow.pos.x, burrow.pos.y, burrow.pos.z, type = "burrow")
+        val waypoint = Waypoint(BurrowType.UNKNOWN, burrow.pos.x, burrow.pos.y, burrow.pos.z)
         ChainTracker.ownerAt(burrow.pos)?.let { waypoint.dianaChainIds = setOf(it) }
         burrow.waypoint = waypoint
         WaypointManager.addWaypoint(waypoint, playSound = false)
     }
 
+    private val guessKinds = EnumSet.of(ARROW_GUESS, ARROW_SUB_GUESS, SPADE_GUESS)
+
     private fun registerBurrow(
         pos: SboVec,
-        type: String,
-        source: String,
+        type: BurrowType,
+        source: BurrowSource,
         carriedTimesDug: Int? = null
     ) {
         if (!Burrows.closeBurrowDetection) return
 
         val posString = blockKey(pos)
-        val owner = if (type == "Start") null else ChainTracker.ownerAt(pos)
-        val replacedObservationDeadline = if (type == "Start" || owner != null) null else {
-            listOf("arrow", "subGuess", "guess").mapNotNull { waypointType ->
-                WaypointManager.getWaypointAt(pos, waypointType)?.observationDeadline()
-            }.minOrNull()
+        val owner = if (type == BurrowType.START) null else ChainTracker.ownerAt(pos)
+        val replacedObservationDeadline = if (type == BurrowType.START || owner != null) null else {
+            var earliest: Long? = null
+            for (kind in guessKinds) {
+                val deadline = WaypointManager.getWaypointAt(pos, kind)?.observationDeadline() ?: continue
+                if (earliest == null || deadline < earliest) earliest = deadline
+            }
+            earliest
         }
         val burrow = burrows.getOrPut(posString) {
             Burrow(pos)
         }
-        if (source == "particle") confirmFromParticles(burrow)
+        if (source == BurrowSource.PARTICLE) confirmFromParticles(burrow)
 
-        if (burrow.type == null || burrow.waypoint?.text == "Guess") {
+        if (burrow.type == BurrowType.UNKNOWN || burrow.waypoint?.burrowType == BurrowType.UNKNOWN) {
             burrow.type = type
         }
 
         ArrowGuessBurrow.removeArrowGuessFromSubGuess(pos)
         ArrowGuessBurrow.removeFromInternalState(pos)
-        WaypointManager.removeWaypointAt(pos, "guess")
+        WaypointManager.removeWaypointAt(pos, SPADE_GUESS)
 
         val existingTimesDug =
             carriedTimesDug
                 ?: burrow.waypoint?.timesDug
-                ?: WaypointManager.getWaypointAt(pos, "burrow")?.timesDug
-                ?: WaypointManager.getWaypointAt(pos, "arrow")?.timesDug
-                ?: WaypointManager.getWaypointAt(pos, "guess")?.timesDug
-                ?: WaypointManager.getWaypointAt(pos, "subGuess")?.timesDug
+                ?: WaypointManager.digWaypointAt(pos)?.timesDug
                 ?: 0
 
-        val existingBurrowWaypoint = WaypointManager.getWaypointAt(pos, "burrow")
+        val existingBurrowWaypoint = WaypointManager.getWaypointAt(pos, KNOWN_BURROW)
         if (existingBurrowWaypoint != null) {
-            val wasUnknownType = existingBurrowWaypoint.text == "Guess"
+            val wasUnknownType = existingBurrowWaypoint.burrowType == BurrowType.UNKNOWN
             if (wasUnknownType || existingBurrowWaypoint.timesDug != existingTimesDug) {
                 WaypointManager.markWaypointsChanged()
             }
             if (wasUnknownType) {
-                existingBurrowWaypoint.text = type
+                existingBurrowWaypoint.burrowType = type
                 burrow.type = type
             }
             existingBurrowWaypoint.timesDug = existingTimesDug
-            if (type == "Start") existingBurrowWaypoint.dianaChainIds = emptySet()
+            if (type == BurrowType.START) existingBurrowWaypoint.dianaChainIds = emptySet()
             else if (owner != null) existingBurrowWaypoint.dianaChainIds = setOf(owner)
             burrow.waypoint = existingBurrowWaypoint
-            if (wasUnknownType && source == "particle") {
+            if (wasUnknownType && source == BurrowSource.PARTICLE) {
                 WaypointManager.playBurrowFoundSound()
             }
             return
         }
 
-        val waypoint = Waypoint(
-            type,
-            pos.x, pos.y, pos.z,
-            type = "burrow"
-        )
+        val waypoint = Waypoint(type, pos.x, pos.y, pos.z)
 
         waypoint.timesDug = existingTimesDug
         if (owner != null) waypoint.dianaChainIds = setOf(owner)
         waypoint.dianaObservationDeadline = replacedObservationDeadline
 
         burrow.waypoint = waypoint
-        WaypointManager.addWaypoint(waypoint, source == "particle")
+        WaypointManager.addWaypoint(waypoint, source == BurrowSource.PARTICLE)
     }
 
     internal fun clearPendingMob() {
@@ -525,8 +530,8 @@ object BurrowDetector {
             ChainTracker.onFailure(target)
             startedChains.onFailure(dig.block, candidates = target.positions)
         }
-        val waypoint = WaypointManager.getWaypointAt(dig.block, "burrow")
-        if (waypoint?.text == "Mob" && waypoint.dianaChainIds.isEmpty()) {
+        val waypoint = WaypointManager.getWaypointAt(dig.block, KNOWN_BURROW)
+        if (waypoint?.burrowType == BurrowType.MOB && waypoint.dianaChainIds.isEmpty()) {
             removeFromInternalState(dig.block)
             WaypointManager.removeWaypoint(waypoint)
         }
@@ -534,28 +539,26 @@ object BurrowDetector {
         SpadeGuessOptimizer.reset(chainFinished = true)
     }
 
-    private fun refreshBurrows(expectedTimesDug: Int, burrowType: String? = null) {
+    private fun refreshBurrows(expectedTimesDug: Int, burrowType: BurrowType? = null) {
         val pos = DianaEvents.lastWaypointClicked ?: SboVec.ZERO
 
-        val knownWaypoint = WaypointManager.getWaypointAt(pos, "burrow")
+        val dugWaypoint = WaypointManager.digWaypointAt(pos)
+        val knownWaypoint = dugWaypoint?.takeIf { it.kind == KNOWN_BURROW }
 
-        // Try known burrow first, then arrow, then precise
-        val dugWaypoint = knownWaypoint ?: WaypointManager.getWaypointAt(pos, "arrow") ?: WaypointManager.getWaypointAt(pos, "guess") ?: WaypointManager.getWaypointAt(pos, "subGuess")
-
-        if (knownWaypoint?.text == "Guess" && burrowType != null) {
+        if (knownWaypoint?.burrowType == BurrowType.UNKNOWN && burrowType != null) {
             // Particle-confirmed burrows can still have an unknown type when dug.
             // Use the chat-derived type before applying Start/Mob cleanup rules.
             registerBurrow(
                 pos = pos,
                 type = burrowType,
-                source = "chat",
+                source = BurrowSource.CHAT,
                 carriedTimesDug = knownWaypoint.timesDug
             )
         }
 
         if (null != dugWaypoint) {
             val previousTimesDug = dugWaypoint.timesDug
-            val startBurrow = dugWaypoint.text == "Start"
+            val startBurrow = dugWaypoint.burrowType == BurrowType.START
             if (!startBurrow) {
                 dugWaypoint.timesDug++
             }
@@ -583,13 +586,13 @@ object BurrowDetector {
         // Counted timesDug above already
         ArrowGuessBurrow.flushRemovals()
 
-        if (dugWaypoint != null && (dugWaypoint.type == "guess" || dugWaypoint.type == "arrow" || dugWaypoint.type == "subGuess") && burrowType != null) {
+        if (dugWaypoint != null && dugWaypoint.kind in guessKinds && burrowType != null) {
             // The user dug a Guess waypoint before particles updated it into a real burrow type.
             // We promote it into a real burrow and preserve progression state.
             registerBurrow(
                 pos = pos,
                 type = burrowType,
-                source = "chat",
+                source = BurrowSource.CHAT,
                 carriedTimesDug = expectedTimesDug
             )
 

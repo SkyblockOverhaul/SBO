@@ -15,7 +15,6 @@ import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.http.SboApi
 import net.sbo.mod.utils.time.TimeUtil
-import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * With Global Achievements on, sends the ids of the unlocked achievements on the first SkyBlock join after the game
@@ -35,18 +34,19 @@ object GlobalAchievements {
         fun percent(id: Int): Double = if (players == 0) 0.0 else count(id) * 100.0 / players
     }
 
-    @Volatile var stats: Stats? = null
+    var stats: Stats? = null
         private set
-    @Volatile private var statsAt = 0L
-    @Volatile private var statsLoading = false
+    private var statsAt = 0L
+    private var statsLoading = false
 
     /** The ids of the last reported achievements per account since the game started. */
     private val sent = mutableMapOf<String, Set<Int>>()
-    @Volatile private var busy = false
-    @Volatile private var nextTryAt = 0L
-    @Volatile private var lastUploadAt = 0L
+    private var busy = false
+    private var nextTryAt = 0L
+    private var lastUploadAt = 0L
 
-    private val listeners = CopyOnWriteArrayList<() -> Unit>()
+    // Client-thread updates replace the list so callbacks can unregister during notification.
+    private var listeners = emptyList<() -> Unit>()
 
     val enabled: Boolean get() = Privacy.globalAchievements == Privacy.AchievementSharing.SHARE
 
@@ -68,20 +68,35 @@ object GlobalAchievements {
             return
         }
         if (!World.isInSkyblock()) return
-        val unlocked = unlockedIds()
         val last = sent[account]
-        if (last == unlocked) return
-        if (last != null && now - lastUploadAt < UPLOAD_GAP_MS) return
+        if (last != null && (now - lastUploadAt < UPLOAD_GAP_MS || matchesUnlockedIds(last))) return
+
+        val unlocked = HashSet<Int>()
+        forEachUnlockedId { unlocked.add(it) }
         upload(account, unlocked, now)
     }
 
-    private fun unlockedIds(): Set<Int> =
-        DataManager.achievementsData.totalAchievements.filterValues { it > 0 }.keys.filter { it in AchievementManager.achievements }.toSortedSet()
+    private fun matchesUnlockedIds(last: Set<Int>): Boolean {
+        var count = 0
+        forEachUnlockedId {
+            if (it !in last) return false
+            count++
+        }
+        // All current IDs were present. A smaller count means some were removed.
+        return count == last.size
+    }
+
+    private inline fun forEachUnlockedId(action: (Int) -> Unit) {
+        val registered = AchievementManager.achievements
+        DataManager.achievementsData.totalAchievements.forEach { (id, total) ->
+            if (total > 0 && id in registered) action(id)
+        }
+    }
 
     private fun upload(account: String, unlocked: Set<Int>, now: Long) {
         busy = true
         lastUploadAt = now
-        SboApi.shareAchievements(unlocked)
+        SboApi.shareAchievements(unlocked.sorted())
             .toJsonObject { body ->
                 mc.execute {
                     busy = false

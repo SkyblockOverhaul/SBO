@@ -1,5 +1,6 @@
 package net.sbo.mod.overlays
 
+import net.sbo.mod.diana.DianaMob
 import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.UNDERLINE
 import net.sbo.mod.utils.overlay.OverlayTextLine
@@ -10,8 +11,7 @@ object OverlayUtils {
         val name: String,
         val color: ChatFormatting,
         val combined: Boolean = false,
-        val dropMobId: String? = null,
-        val dropMobLsId: String? = null,
+        val dropMob: DianaMob? = null,
         val isRarerDrop: Boolean = false,
         val negativeValue: Boolean = false,
         // The name in the compact look, only the main loot has one

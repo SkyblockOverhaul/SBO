@@ -1,7 +1,15 @@
 package net.sbo.mod.test
 
+import net.minecraft.core.BlockPos
+import net.minecraft.core.SectionPos
+import net.minecraft.world.level.EmptyBlockGetter
+import net.minecraft.world.level.LightLayer
+import net.minecraft.world.level.chunk.DataLayer
+import net.minecraft.world.level.chunk.LightChunkGetter
+import net.minecraft.world.level.lighting.LevelLightEngine
 import net.sbo.mod.mixinbase.MixinHealth
 import net.sbo.mod.mixinbase.SBOMixinPlugin
+import net.sbo.mod.utils.hubcache.FakeLightExt
 import org.junit.jupiter.api.Assertions
 import org.junit.jupiter.api.Test
 import org.spongepowered.asm.mixin.MixinEnvironment
@@ -14,6 +22,40 @@ import org.spongepowered.asm.mixin.transformer.IMixinTransformer
  * Implementation inspired by [Skyblocker](https://github.com/SkyblockerMod/Skyblocker).
  */
 class MixinTest {
+
+    @Test
+    fun `fake light columns preserve section bounds and fall back to vanilla after removal`() {
+        val engine = LevelLightEngine(object : LightChunkGetter {
+            override fun getLevel() = EmptyBlockGetter.INSTANCE
+            override fun getChunkForLighting(x: Int, z: Int) = null
+        }, true, true)
+        val key = SectionPos.getZeroNode(-2, 3)
+        val neighbor = SectionPos.getZeroNode(-1, 3)
+        val pos = BlockPos(-17, -18, 50)
+        for (type in listOf(LightLayer.BLOCK, LightLayer.SKY)) {
+            val listener = engine.getLayerListener(type)
+            val fake = listener as FakeLightExt
+            val vanilla = listener.getLightValue(pos)
+            val bottom = DataLayer(4).apply { set(15, 14, 2, 9) }
+            val top = DataLayer(7)
+            fake.sbo_setFakeLightColumn(key, FakeLightExt.Column(-2, arrayOf(bottom, top)))
+            fake.sbo_setFakeLightColumn(neighbor, FakeLightExt.Column(-1, arrayOf(top)))
+            Assertions.assertSame(bottom, listener.getDataLayerData(SectionPos.of(-2, -2, 3)))
+            Assertions.assertSame(top, listener.getDataLayerData(SectionPos.of(-2, -1, 3)))
+            Assertions.assertEquals(9, listener.getLightValue(pos))
+            Assertions.assertNull(listener.getDataLayerData(SectionPos.of(-2, -3, 3)))
+            Assertions.assertNull(listener.getDataLayerData(SectionPos.of(-2, 0, 3)))
+
+            fake.sbo_setFakeLightColumn(key, FakeLightExt.Column(-2, arrayOf(top)))
+            Assertions.assertEquals(7, listener.getLightValue(pos))
+            Assertions.assertNull(listener.getDataLayerData(SectionPos.of(-2, -1, 3)))
+            fake.sbo_removeFakeLightColumn(key)
+            Assertions.assertEquals(vanilla, listener.getLightValue(pos))
+            Assertions.assertSame(top, listener.getDataLayerData(SectionPos.of(-1, -1, 3)))
+            fake.sbo_removeFakeLightColumn(neighbor)
+            Assertions.assertNull(listener.getDataLayerData(SectionPos.of(-1, -1, 3)))
+        }
+    }
 
     @Test
     fun `the portal hooks are applied to keyboard input and movement collision resolution`() {

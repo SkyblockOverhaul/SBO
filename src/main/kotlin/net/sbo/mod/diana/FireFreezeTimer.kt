@@ -14,6 +14,7 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.annotations.SboModule
+import net.sbo.mod.utils.events.impl.game.PlayerInteractAction
 import net.sbo.mod.utils.events.impl.game.PlayerInteractEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.ItemLookup
@@ -61,7 +62,7 @@ object FireFreezeTimer : LevelRenderEvents.CollectSubmits {
 
     @SboEvent
     fun onUse(event: PlayerInteractEvent) {
-        if (event.action != "useItem" || !RareMobs.fireFreezeTimer || !World.isInHub()) return
+        if (event.action != PlayerInteractAction.USE_ITEM || !RareMobs.fireFreezeTimer || !World.isInHub()) return
         val item = event.player.mainHandItem
         if (item.isEmpty || ItemLookup(item).sbId != STAFF_ID) return
         val now = System.nanoTime()

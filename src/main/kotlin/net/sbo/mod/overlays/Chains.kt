@@ -6,20 +6,20 @@ import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.div
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.StartedChainTracker
+import net.sbo.mod.diana.burrows.BurrowType
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.utils.events.Register
-import net.sbo.mod.utils.overlay.CHAT_SCREEN_FILTER
 import net.sbo.mod.utils.overlay.OverlayTextLine
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.KNOWN_BURROW
 import net.sbo.mod.utils.waypoint.WaypointManager
 import net.sbo.mod.utils.events.annotations.SboModule
 
 @SboModule
-object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.CHAINS, { Burrows.ongoingChainsDisplay },
-    allowedScreens = listOf(CHAT_SCREEN_FILTER)
-) {
+object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.CHAINS, { Burrows.ongoingChainsDisplay }) {
     private var failureTimes = 0
 
     internal fun onBurrowsReset() {
@@ -83,15 +83,15 @@ object Chains : DianaOverlay<Chains.View>("Diana Chains", Trackers.TrackerLook.C
     private fun state(): State {
         val started = BurrowDetector.startedChains.estimate()
 
-        val burrowWaypoints = WaypointManager.getWaypointsOfType("burrow")
+        val burrowWaypoints = WaypointManager.getWaypointsOfKind(KNOWN_BURROW)
 
-        val knownW = burrowWaypoints.count { !it.hidden && it.text != "Start" }
-        val knownWStart = burrowWaypoints.count { it.text == "Start" }
+        val knownW = burrowWaypoints.count { !it.hidden && it.burrowType != BurrowType.START }
+        val knownWStart = burrowWaypoints.count { it.burrowType == BurrowType.START }
 
-        val arrowW = WaypointManager.getWaypointsOfType("arrow").count { !it.hidden }
+        val arrowW = WaypointManager.getWaypointsOfKind(ARROW_GUESS).count { !it.hidden }
 
         val arrows = ArrowGuessBurrow.allGuesses.size
-        val known = BurrowDetector.burrows.filter { it.value.type != "Start" }.size
+        val known = BurrowDetector.burrows.filter { it.value.type != BurrowType.START }.size
 
         val internalState = arrows + known
 

@@ -1,5 +1,8 @@
 package net.sbo.mod.utils.data.configs.diana
 
+import net.sbo.mod.diana.DianaMob
+import net.sbo.mod.diana.CommonMob
+import net.sbo.mod.diana.RareMob
 import com.google.gson.annotations.SerializedName
 
 @Suppress("PropertyName")
@@ -22,3 +25,26 @@ data class DianaMobsData(
     @SerializedName("Manticore Ls") var MANTICORE_LS: Int = 0,
     @SerializedName("Sphinx Ls") var SPHINX_LS: Int = 0,
 )
+
+
+internal fun DianaMobsData.kills(mob: DianaMob): Int = when (mob) {
+    RareMob.KING -> KING_MINOS
+    RareMob.MANTICORE -> MANTICORE
+    RareMob.INQ -> MINOS_INQUISITOR
+    RareMob.SPHINX -> SPHINX
+    CommonMob.MINOS_CHAMPION -> MINOS_CHAMPION
+    CommonMob.MINOTAUR -> MINOTAUR
+    CommonMob.GAIA_CONSTRUCT -> GAIA_CONSTRUCT
+    CommonMob.HARPY -> HARPY
+    CommonMob.CRETAN_BULL -> CRETAN_BULL
+    CommonMob.STRANDED_NYMPH -> STRANDED_NYMPH
+    CommonMob.SIAMESE_LYNXES -> SIAMESE_LYNXES
+    CommonMob.MINOS_HUNTER -> MINOS_HUNTER
+}
+
+internal fun DianaMobsData.lootshareKills(mob: RareMob): Int = when (mob) {
+    RareMob.KING -> KING_MINOS_LS
+    RareMob.MANTICORE -> MANTICORE_LS
+    RareMob.INQ -> MINOS_INQUISITOR_LS
+    RareMob.SPHINX -> SPHINX_LS
+}
