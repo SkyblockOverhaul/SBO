@@ -38,7 +38,7 @@ class ProfileLookupTest {
         lookup.location("hub2", second)
         assertFalse(lookup.message(" §r§7§l$response", 2 * second))
         assertEquals(key, lookup.id)
-        assertFalse(lookup.message("§eProfile ID: ${"b".repeat(32)}", 3 * second))
+        assertTrue(lookup.message("§eProfile ID: ${"b".repeat(32)}", 3 * second))
         assertEquals(key, lookup.id)
         assertFalse(lookup.shouldRequest(7 * second))
     }
@@ -48,7 +48,7 @@ class ProfileLookupTest {
         lookup.outgoing(true, 0)
         assertFalse(lookup.message("§7$response", second))
         lookup.location("hub2", 2 * second)
-        assertFalse(lookup.message("§e$response", 3 * second))
+        assertTrue(lookup.message("§e$response", 3 * second))
         assertNull(lookup.id)
         assertTrue(lookup.shouldRequest(7 * second))
     }
@@ -154,13 +154,13 @@ class ProfileLookupTest {
     fun `server change invalidates old request and disconnect disables lookup`() {
         lookup.outgoing(true, second)
         lookup.location("hub2", 2 * second)
-        assertFalse(lookup.message(response, 3 * second))
+        assertTrue(lookup.message(response, 3 * second))
         assertNull(lookup.id)
         assertFalse(lookup.shouldRequest(5 * second))
         lookup.location("hub2", 6 * second)
         assertTrue(lookup.shouldRequest(7 * second))
         lookup.outgoing(true, 7 * second)
-        lookup.location(null, 8 * second)
+        lookup.disconnect(8 * second)
         assertFalse(lookup.message(response, 9 * second))
         assertNull(lookup.id)
         assertFalse(lookup.shouldRequest(20 * second))
@@ -209,5 +209,103 @@ class ProfileLookupTest {
         tracker.location("hub2", 7 * second)
         tracker.location(null, 8 * second)
         assertEquals(listOf("hub1" to null, "hub1" to "Apple", "hub1" to "Banana", "hub2" to null, null to null), resets)
+    }
+
+    @Test
+    fun `warps preserve only our remaining display decisions and reject stale data`() {
+        val lines = listOf(response) + buttons
+        for (ours in listOf(true, false)) for (split in 0..2) {
+            val tracker = ProfileLookup().apply { location("hub1", 0) }
+            tracker.outgoing(ours, 0)
+            lines.take(split).forEach { assertEquals(ours, tracker.message(it, second)) }
+            tracker.location("hub2", 2 * second)
+            tracker.location("hub3", 3 * second)
+            lines.drop(split).forEach { assertEquals(ours, tracker.message(it, 4 * second)) }
+            assertNull(tracker.id)
+            assertNull(tracker.wireId)
+            assertTrue(tracker.shouldRequest(8 * second))
+            tracker.outgoing(true, 8 * second)
+            lines.forEach { assertTrue(tracker.message(it, 9 * second)) }
+            assertEquals(key, tracker.id)
+        }
+    }
+
+    @Test
+    fun `external command overlapping a stale request leaves both visible in either order`() {
+        val other = "Profile ID: ${"d".repeat(32)}"
+        for (first in listOf(response, other)) {
+            val tracker = ProfileLookup().apply { location("hub1", 0) }
+            tracker.outgoing(true, 0)
+            tracker.location("hub2", second)
+            tracker.outgoing(false, 2 * second)
+            for (id in listOf(first, if (first == response) other else response)) {
+                assertFalse(tracker.message(id, 3 * second))
+                buttons.forEach { assertFalse(tracker.message(it, 3 * second)) }
+                assertNull(tracker.id)
+            }
+            tracker.outgoing(true, 8 * second)
+            assertTrue(tracker.message(response, 9 * second))
+            assertEquals(key, tracker.id)
+        }
+    }
+
+    @Test
+    fun `a timeout cannot turn a delayed external reply into our reply`() {
+        lookup.outgoing(false, 0)
+        lookup.location(null, second)
+        lookup.location("hub2", 2 * second)
+        lookup.outgoing(true, 8 * second)
+        repeat(2) {
+            assertFalse(lookup.message(response, 9 * second))
+            buttons.forEach { assertFalse(lookup.message(it, 9 * second)) }
+            if (it == 0) assertNull(lookup.id)
+        }
+        assertEquals(key, lookup.id)
+    }
+
+    @Test
+    fun `profile switch rejects expired ID even after a new announcement`() {
+        lookup.outgoing(true, 0)
+        lookup.message("Your profile was changed to: Apple", second)
+        lookup.message("§7$response", 2 * second)
+        assertFalse(lookup.message("Profile ID: ${"b".repeat(32)}", 9 * second))
+        assertEquals(key, lookup.id)
+        assertEquals(uuid, lookup.wireId)
+        assertEquals("Apple", lookup.name)
+    }
+
+    @Test
+    fun `late external buttons are visible even during a new lookup`() {
+        lookup.outgoing(false, 0)
+        assertFalse(lookup.message(response, second))
+        lookup.location("hub2", 2 * second)
+        lookup.outgoing(true, 8 * second)
+        assertTrue(lookup.message(response, 9 * second))
+        repeat(2) { buttons.forEach { assertFalse(lookup.message(it, 9 * second)) } }
+        assertEquals(key, lookup.id)
+    }
+
+    @Test
+    fun `only the missing external line stays visible until every copy arrives`() {
+        val lines = listOf(response) + buttons
+        for (missing in lines.indices) {
+            val tracker = ProfileLookup().apply { location("first", 0) }
+            tracker.outgoing(false, 0)
+            lines.forEachIndexed { i, text ->
+                if (i != missing) assertFalse(tracker.message(text, second))
+            }
+            tracker.location("next", 2 * second)
+            tracker.outgoing(true, 8 * second)
+            lines.forEachIndexed { i, text ->
+                assertEquals(i != missing, tracker.message(text, 9 * second))
+            }
+            if (missing == 0) assertNull(tracker.id) else assertEquals(key, tracker.id)
+            val late = if (missing == 0) "Profile ID: ${"b".repeat(32)}" else lines[missing]
+            assertFalse(tracker.message(late, 10 * second))
+            if (missing == 0) assertNull(tracker.id)
+            tracker.outgoing(true, 11 * second)
+            lines.forEach { assertTrue(tracker.message(it, 12 * second)) }
+            assertEquals(key, tracker.id)
+        }
     }
 }
