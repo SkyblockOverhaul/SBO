@@ -91,7 +91,7 @@ def main() -> None:
     roots = source_roots()
     rules = {}
     results = []
-    first_targets = {}
+    first_target_by_key = {}
     merged = None
     for target, report in reports:
         document = json.loads(report.read_text())
@@ -107,9 +107,10 @@ def main() -> None:
                 if "ruleId" in result:
                     result.pop("ruleIndex", None)
                 key = finding_key(result)
-                # Preserve repeated findings from the first target while
-                # skipping copies reported by other Minecraft versions.
-                if first_targets.setdefault(key, target) == target:
+                # Preserve repeated findings within a report while skipping
+                # copies reported by other Minecraft versions.
+                first_target = first_target_by_key.setdefault(key, target)
+                if first_target == target:
                     results.append(result)
 
     run = merged["runs"][0]
