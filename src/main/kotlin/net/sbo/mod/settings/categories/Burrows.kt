@@ -1,6 +1,7 @@
 package net.sbo.mod.settings.categories
 
 import java.awt.Color
+import net.sbo.mod.utils.waypoint.WaypointManager
 import net.sbo.mod.config.Category
 import net.sbo.mod.settings.previews.WaypointPreview
 import net.sbo.mod.settings.previews.WaypointScene
@@ -15,14 +16,14 @@ object Burrows : Category("Burrows") {
         }
     }
 
-    var arrowGuess by boolean(true) {
+    var arrowGuess by observable(boolean(true) {
         this.name = literal("Arrow Guess")
         this.preview = { WaypointPreview(WaypointScene.GUESSES) }
         this.description = literal("Guesses the burrow location from the arrow direction after digging a burrow. \n" +
             "§cHave Dust and Smoke Particles enabled and /particlequality extreme!\n" +
             "§aDo every burrow you see and Use Spade when the mod tells you to for doing Diana the fastest way!"
         )
-    }
+    }) { _, _ -> WaypointManager.markWaypointsChanged() }
 
     var ClosestGuessColor by color(
         Color(0.6f, 0.2f, 0.8f).rgb) {
@@ -63,11 +64,11 @@ object Burrows : Category("Burrows") {
         this.description = literal("Writes Possible on sub guesses too, not only the block highlight. Easier to see, but more clutter.")
     }
 
-    var spadeGuess by boolean(true) {
+    var spadeGuess by observable(boolean(true) {
         this.name = literal("Spade Guess")
         this.preview = { WaypointPreview(WaypointScene.GUESSES) }
         this.description = literal("Guesses the burrow from the trail your spade ability leaves. Needs Dripping Lava particles and /particlequality extreme.")
-    }
+    }) { _, _ -> WaypointManager.markWaypointsChanged() }
 
     var lookForMaxChains by boolean(false) {
         this.name = literal("Find Max Chains")
@@ -87,12 +88,12 @@ object Burrows : Category("Burrows") {
         this.allowAlpha = false
     }
 
-    var closeBurrowDetection by boolean(true) {
+    var closeBurrowDetection by observable(boolean(true) {
         this.name = literal("Burrow Detection")
         this.preview = { WaypointPreview(WaypointScene.BURROWS) }
         this.recommended = true
         this.description = literal("Finds burrows near you from their particles while you hold a shovel and marks them as Start, Mob or Treasure. Needs Critical Hit and Enchant particles and /particlequality extreme. /sboclearburrows resets the waypoints.")
-    }
+    }) { _, _ -> WaypointManager.markWaypointsChanged() }
 
     var StartColor by color(
         Color(0.333f, 1.0f, 0.333f).rgb) {
@@ -289,7 +290,7 @@ object Burrows : Category("Burrows") {
         this.range = 0..100
         this.name = literal("Opacity")
         dependsOff(::dynamicWaypointOpacity)
-        this.description = literal("The opacity of the rendered waypoints. 50 will make it 50% transparent, 100% fully opaque, 0% fully invisible, etc. (default 50)")
+        this.description = literal("Sets waypoint opacity. Values below 20% still render at 20% opacity. 100% is fully opaque. Default is 50%.")
     }
 
     var waypointText by boolean(true) {

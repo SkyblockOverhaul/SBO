@@ -1,12 +1,13 @@
 package net.sbo.mod.test
 
+import net.sbo.mod.utils.overlay.ToastKind
 import net.sbo.mod.utils.overlay.ToastMessage
 import net.sbo.mod.utils.overlay.ToastQueue
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 class ToastQueueTest {
-    private fun toast(message: String) = ToastMessage(message, "info", "SBO", 5000)
+    private fun toast(message: String) = ToastMessage(message, ToastKind.INFO, "SBO", 5000)
 
     @Test
     fun `two toasts at once are both shown, once`() {

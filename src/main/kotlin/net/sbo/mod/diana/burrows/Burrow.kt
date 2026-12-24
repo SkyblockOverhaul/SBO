@@ -8,7 +8,7 @@ internal class Burrow(
     var hasFootstep: Boolean = false,
     var hasEnchant: Boolean = false,
     var fromParticles: Boolean = false,
-    var type: String? = null,
+    var type: BurrowType = BurrowType.UNKNOWN,
     var waypoint: Waypoint? = null
 )
 

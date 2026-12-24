@@ -1,8 +1,12 @@
 package net.sbo.mod.general
 
+import net.sbo.mod.diana.GriffinRarity
+import net.sbo.mod.diana.ShurikenProfit
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.DianaDropChances
 import net.sbo.mod.guis.HubGui
+import net.sbo.mod.guis.PartyProfitGui
+import net.sbo.mod.diana.DianaSpawns
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboModule
@@ -19,8 +23,10 @@ object HelpCommand {
         mapOf("cmd" to "sborecoverchains", "desc" to "Review Diana chains saved before profile confirmation"),
         mapOf("cmd" to "sboimporttracker <profilename>", "desc" to "Import skyhanni tracker"), //todo: add sboimporttracker command
         mapOf("cmd" to "sboimporttrackerundo", "desc" to "Undo the tracker import"), // todo: add sboimporttrackerundo command
+        mapOf("cmd" to "sboshuriken [mf] [griffinrarity] [cost]", "desc" to "Shuriken profit and break-even prices"),
         mapOf("cmd" to "sbodc <mf> <griffinrarity>", "desc" to "Diana dropchances"),
-        mapOf("cmd" to "sbosc", "desc" to "Diana spawnchances"),
+        mapOf("cmd" to "sbopartyprofit", "desc" to "Compare solo and party Diana profit"),
+        mapOf("cmd" to "sbosc <tracking>", "desc" to "Diana spawnchances"),
         mapOf("cmd" to "sbopartyblacklist", "desc" to "Party commands blacklisting"), // todo: add sbopartyblacklist command
         mapOf("cmd" to "sbobacktrackachievements", "desc" to "Backtrack achievements"),
         mapOf("cmd" to "sboachievements", "desc" to "Opens the achievements GUI"),
@@ -57,41 +63,26 @@ object HelpCommand {
         }
 
         dropChances()
+        ShurikenProfit.register()
         spawnChances()
+        Register.command("sbopartyprofit") { mc.schedule { PartyProfitGui.open() } }
         copyLogs()
     }
 
     /** The griffin rarities /sbodc takes. */
-    private val RARITIES = listOf("epic", "legendary", "mythic")
+    private val RARITIES = GriffinRarity.entries.map { it.id }
 
     private fun spawnChances() {
         Register.command("sbosc", "sbospawnchances", argName = "tracking") { args ->
-            if (args.isEmpty()) {
-                Chat.chat("§6[SBO] §ePlease provide a tracking value. /sbosc <tracking>")
+            val tracking = args.singleOrNull()?.toDoubleOrNull()
+            if (tracking == null || !tracking.isFinite() || tracking < 0) {
+                Chat.chat("§6[SBO] §eEnter nonnegative Tracking. /sbosc 49.5")
                 return@command
             }
 
-            val tracking = args[0].toIntOrNull()
-
-            if (tracking == null) {
-                Chat.chat("§6[SBO] §ePlease provide valid numbers. /sbosc 75")
-                return@command
-            }
-
-            val defaultChances =  mapOf(
-                "Inquisitor" to 0.013,
-                "Sphinx" to 0.013,
-                "Manticore" to 0.0026,
-                "Minos King" to 0.0026
-            )
-
-            val postTrackingChances = defaultChances.mapValues { (_, chance) ->
-                chance * (1 + tracking / 100.0)
-            }
-
-            postTrackingChances.forEach { (mob, chance) ->
-                val formattedChance = "§b%.2f%% §7(§b1/%.0f§7)".format(Locale.ROOT, chance * 100, 1 / chance)
-                Chat.chat("§6[SBO] §e$mob $formattedChance [TRACKING:$tracking]")
+            DianaSpawns.chances(tracking).forEach { (mob, chance) ->
+                val formattedChance = "§b%.4f%% §7(§b1/%.0f§7)".format(Locale.ROOT, chance * 100, 1 / chance)
+                Chat.chat("§6[SBO] §e${mob.display} $formattedChance §7per Mythic mob [TRACKING:$tracking]")
             }
         }
     }
@@ -99,24 +90,18 @@ object HelpCommand {
     private fun dropChances() {
         Register.command("sbodc", "sbodropchances", argName = "mf> <griffinrarity", completions = { if (it.size == 1) RARITIES else emptyList() }) { args ->
             val mf = args.getOrNull(0)?.toIntOrNull()
-            val rarity = args.getOrNull(1)?.lowercase()?.trim().orEmpty()
-            if (mf == null || rarity !in RARITIES) {
+            val rarity = args.getOrNull(1)?.let(GriffinRarity::parse)
+            if (mf == null || rarity == null) {
                 Chat.chat("§6[SBO] §ePlease provide MF and griffin rarity. /sbodc 250 <epic|legendary|mythic>")
                 return@command
-            }
-
-            val items = when (rarity) {
-                "epic" -> listOf("Stick" to "stick", "Relic" to "relic")
-                "legendary" -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food", "Looting 7" to "looting")
-                else -> listOf("Chimera" to "chim", "Stick" to "stick", "Relic" to "relic", "Food" to "food", "Looting 7" to "looting", "Wool" to "wool", "Core" to "core", "Stinger" to "stinger")
             }
 
             val label = DianaDropChances.formatMagicFind(mf)
             listOf(false, true).forEach { lootshare ->
                 val chances = DianaDropChances.getChance(mf, rarity, lootshare)
                 val lsPrefix = if (lootshare) "§7[§bLS§7] " else ""
-                items.forEach { (name, key) ->
-                    Chat.chat("§6[SBO] $lsPrefix§e$name ${DianaDropChances.formatChances(chances[key] ?: 0.0, label)}")
+                chances.forEach { (drop, chance) ->
+                    Chat.chat("§6[SBO] $lsPrefix§e${drop.label} ${DianaDropChances.formatChances(chance, label)}")
                 }
             }
         }

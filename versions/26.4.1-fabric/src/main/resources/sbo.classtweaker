@@ -20,3 +20,5 @@ accessible  field   net/minecraft/world/entity/LivingEntity dead Z
 accessible	field	net/minecraft/client/renderer/rendertype/RenderType state Lnet/minecraft/client/renderer/rendertype/RenderSetup;
 accessible	field	net/minecraft/client/renderer/rendertype/RenderSetup textures Ljava/util/Map;
 accessible	class	net/minecraft/client/renderer/rendertype/RenderSetup$TextureBinding
+accessible	field	net/minecraft/world/level/chunk/ChunkAccess pendingBlockEntities Ljava/util/Map;
+accessible	method	net/minecraft/world/level/chunk/LevelChunk promotePendingBlockEntity (Lnet/minecraft/core/BlockPos;Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/world/level/block/entity/BlockEntity;

@@ -206,7 +206,7 @@ object LootshareParty : DianaOverlay<LootshareParty.View>("lootshareParty", Trac
         return Row(null, name, color, value, valueClass = colorClass(color))
     }
 
-    private val EXAMPLE = View("King Minos", listOf(
+    private val EXAMPLE = View(RareMob.KING.display, listOf(
         memberRow("Saotzuri", Status.SPAWNED),
         memberRow("Friend", Status.SHARED),
         memberRow("OtherFriend", Status.MISSING)

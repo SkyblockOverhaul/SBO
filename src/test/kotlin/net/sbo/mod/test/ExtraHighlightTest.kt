@@ -1,5 +1,6 @@
 package net.sbo.mod.test
 
+import net.sbo.mod.diana.CommonMob
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.highlight.DugMob
@@ -23,7 +24,7 @@ class ExtraHighlightTest {
 
     @Test
     fun aHarpyThatIsOneTickEarlierDoesNotTakeTheDig() {
-        val dug = DugMob("Harpy", Vec3.ZERO, start)
+        val dug = DugMob(CommonMob.HARPY, Vec3.ZERO, start)
         dug.observe(other, "Harpy", at(5.0), start, start)
         assertEquals(emptyList<UUID>(), dug.takeMatches(start, emptySet()))
 
@@ -34,7 +35,7 @@ class ExtraHighlightTest {
 
     @Test
     fun twoHarpiesOnConsecutiveTicksAtTheSameDistanceStayUnclaimed() {
-        val dug = DugMob("Harpy", Vec3.ZERO, start)
+        val dug = DugMob(CommonMob.HARPY, Vec3.ZERO, start)
         dug.observe(other, "Harpy", at(2.0), start, start)
         dug.observe(mine, "Harpy", at(2.0), start + tick, start + tick)
 
@@ -44,7 +45,7 @@ class ExtraHighlightTest {
 
     @Test
     fun theLoadTimeDecidesBetweenTwoCloseHarpies() {
-        val dug = DugMob("Harpy", Vec3.ZERO, start)
+        val dug = DugMob(CommonMob.HARPY, Vec3.ZERO, start)
         dug.observe(other, "Harpy", at(2.0), start - 20 * tick, start)
         dug.observe(mine, "Harpy", at(2.5), start + tick, start + tick)
 
@@ -53,7 +54,7 @@ class ExtraHighlightTest {
 
     @Test
     fun bothLynxesAreYoursAndAThirdOneIsNot() {
-        val dug = DugMob("Siamese Lynxes", Vec3.ZERO, start)
+        val dug = DugMob(CommonMob.SIAMESE_LYNXES, Vec3.ZERO, start)
         dug.observe(third, "Lynx", at(6.0), start, start)
         dug.observe(mine, "Lynx", at(1.0), start, start)
         dug.observe(other, "Lynx", at(2.0), start, start)
@@ -64,7 +65,7 @@ class ExtraHighlightTest {
 
     @Test
     fun theSecondLynxCanComeLater() {
-        val dug = DugMob("Siamese Lynxes", Vec3.ZERO, start)
+        val dug = DugMob(CommonMob.SIAMESE_LYNXES, Vec3.ZERO, start)
         dug.observe(mine, "Lynx", at(1.0), start, start)
         assertEquals(listOf(mine), dug.takeMatches(start + settle, emptySet()))
         assertFalse(dug.isOver(start + settle))
@@ -76,7 +77,7 @@ class ExtraHighlightTest {
 
     @Test
     fun aStandThatAnotherDigTookDoesNotShortenTheWait() {
-        val dug = DugMob("Harpy", Vec3.ZERO, start)
+        val dug = DugMob(CommonMob.HARPY, Vec3.ZERO, start)
         dug.observe(other, "Harpy", at(1.0), start, start)
 
         val taken = start + settle
@@ -89,7 +90,7 @@ class ExtraHighlightTest {
 
     @Test
     fun aStandFromBeforeTheCocoonCannotHatchFromIt() {
-        val cocoon = DugMob("Harpy", Vec3.ZERO, start, fromCocoon = true)
+        val cocoon = DugMob(CommonMob.HARPY, Vec3.ZERO, start, fromCocoon = true)
         cocoon.observe(other, "Harpy", at(1.0), start - tick, start)
         assertEquals(emptyList<UUID>(), cocoon.takeMatches(start + settle, emptySet()))
 

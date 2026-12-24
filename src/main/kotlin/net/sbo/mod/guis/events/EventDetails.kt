@@ -9,15 +9,16 @@ import java.util.Locale
 import kotlin.math.abs
 
 /** The tabs of the details by id. */
-internal val TABS = linkedMapOf("overview" to "Overview", "drops" to "Drops", "mobs" to "Mobs", "rates" to "Rates")
+internal enum class EventTab(val id: String, val label: String, val columns: List<List<String>>) {
+    OVERVIEW("overview", "Overview", listOf(listOf("profit"), listOf("burrows", "coa"))),
+    DROPS("drops", "Drops", listOf(listOf("rareDrops", "shards"), listOf("otherDrops", "coins"))),
+    MOBS("mobs", "Mobs", listOf(listOf("rareMobs", "mobs"))),
+    RATES("rates", "Rates", listOf(listOf("perHour"), listOf("timePerDrop")));
 
-/** The tables of each tab in columns, by table id. */
-private val TAB_COLUMNS = mapOf(
-    "overview" to listOf(listOf("profit"), listOf("burrows", "coa")),
-    "drops" to listOf(listOf("rareDrops", "shards"), listOf("otherDrops", "coins")),
-    "mobs" to listOf(listOf("rareMobs", "mobs")),
-    "rates" to listOf(listOf("perHour"), listOf("timePerDrop")),
-)
+    companion object {
+        fun fromId(id: String) = entries.firstOrNull { it.id == id } ?: OVERVIEW
+    }
+}
 
 /**
  * The details of one event or the total, the tables of [tab] in their columns. [summary] draws the tiles on top of the overview.
@@ -27,25 +28,25 @@ internal fun NodeBuilder.eventDetails(
     data: DianaTracker,
     total: Boolean,
     profit: Long,
-    tab: String,
+    tab: EventTab,
     averages: Map<String, List<Double>>?,
     summary: NodeBuilder.() -> Unit,
 ) {
     val tables = eventStats(data, total)
     val compare = if (averages != null) " ▲ / ▼ against the average of your past events (hover for it)." else ""
-    if (tab == "overview") {
+    if (tab == EventTab.OVERVIEW) {
         div(className = "ev-details-summary") { summary() }
         EventsPortfolio(PortfolioProps(profitSlices(data, tables), profit))
     }
     div(className = "ev-hint") {
         +when (tab) {
-            "drops" -> "Coins are the worth of the drops at today's prices. Empty LS lines are hidden.$compare"
-            "mobs" -> "Every is the playtime per mob. Empty LS lines are hidden.$compare"
-            else -> "/h is per hour of playtime.$compare"
+            EventTab.DROPS -> "Coins are the worth of the drops at today's prices. Empty LS lines are hidden.$compare"
+            EventTab.MOBS -> "Every is the playtime per mob. Empty LS lines are hidden.$compare"
+            EventTab.RATES, EventTab.OVERVIEW -> "/h is per hour of playtime.$compare"
         }
     }
-    div(className = "ev-details ev-tab-$tab") {
-        TAB_COLUMNS[tab].orEmpty().forEach { ids ->
+    div(className = "ev-details ev-tab-${tab.id}") {
+        tab.columns.forEach { ids ->
             div(className = "ev-column") {
                 ids.forEach { id -> tables[id]?.let { statTable(it, averages?.get(id)) } }
             }

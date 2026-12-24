@@ -2,6 +2,7 @@ package net.sbo.mod.diana
 
 import java.util.concurrent.TimeUnit
 import java.util.regex.Pattern
+import java.util.EnumSet
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.settings.categories.Trackers
@@ -25,23 +26,15 @@ object DianaState {
     var allowSackTracking: Boolean = true
     var hasSpade: Boolean = false
     private var lastDianaMobDeath: Long = 0L
-    private var lastInqDeath: Long = 0L
-    private var lastKingDeath: Long = 0L
-    private var lastSphinxDeath: Long = 0L
-    private var lastMantiDeath: Long = 0L
-
-    private var hasTrackedInq: Boolean = false
-    private var hasTrackedKing: Boolean = false
-    private var hasTrackedSphinx: Boolean = false
-    private var hasTrackedManti: Boolean = false
+    private val trackedLootshares = EnumSet.noneOf(RareMob::class.java)
 
     private fun onLootShare() {
         lastLootShare = System.nanoTime()
     }
 
-    private fun notifyUserOfLs(mob: String) {
+    private fun notifyUserOfLs(mob: RareMob) {
         if (Trackers.assumeAllLS) {
-            Chat.chat("§6[SBO] §eRegistered Lootshare $mob!", true)
+            Chat.chat("§6[SBO] §eRegistered Lootshare ${mob.display}!", true)
         }
     }
 
@@ -86,64 +79,24 @@ object DianaState {
 
     private fun handleDianaMobDeath(name: String, dist: Float, pos: SboVec) {
         val nearby = dist <= 30
-        val last = Tracker.lastSpawnedMob
+        val last = Tracker.lastSpawnedMobName
         val lsOverride = Trackers.assumeAllLS && nearby && (last == null || !name.contains(last)) // we need to check if dying mob is not spawned by user by comparing to last spawned mob to avoid counting self-mob as lootshare
-        when {
-            name.contains("Minos Inquisitor") -> {
-                RareMobKillTime.onMobDeath("Minos Inquisitor", nearby)
-                removeNearbyRareMobWaypointAt(pos)
-                if (lsOverride) onLootShare() // makes the gotLootShareRecently condition below always pass
-                if (gotLootShareRecently() && !hasTrackedInq) {
-                    hasTrackedInq = true
-                    notifyUserOfLs("Minos Inquisitor")
-                    Tracker.trackItem("MINOS_INQUISITOR_LS", 1)
-                    sleep(2000) {
-                        hasTrackedInq = false
-                    }
-                }
-                lastInqDeath = System.nanoTime()
-            }
-            name.contains("King Minos") -> {
-                RareMobKillTime.onMobDeath("King Minos", nearby)
-                removeNearbyRareMobWaypointAt(pos)
-                if (lsOverride) onLootShare() // makes the gotLootShareRecently condition below always pass
-                if (gotLootShareRecently() && !hasTrackedKing) {
-                    hasTrackedKing = true
-                    notifyUserOfLs("King Minos")
-                    Tracker.trackItem("KING_MINOS_LS", 1)
-                    sleep(2000) {
-                        hasTrackedKing = false
-                    }
-                }
-                lastKingDeath = System.nanoTime()
-            }
-            name.contains("Sphinx") -> {
-                RareMobKillTime.onMobDeath("Sphinx", nearby)
-                removeNearbyRareMobWaypointAt(pos)
-                if (lsOverride) onLootShare() // makes the gotLootShareRecently condition below always pass
-                if (gotLootShareRecently() && !hasTrackedSphinx) {
-                    hasTrackedSphinx = true
-                    notifyUserOfLs("Sphinx")
-                    Tracker.trackItem("SPHINX_LS", 1)
-                    sleep(2000) {
-                        hasTrackedSphinx = false
-                    }
-                }
-                lastSphinxDeath = System.nanoTime()
-            }
-            name.contains("Manticore") -> {
-                RareMobKillTime.onMobDeath("Manticore", nearby)
-                removeNearbyRareMobWaypointAt(pos)
-                if (lsOverride) onLootShare() // makes the gotLootShareRecently condition below always pass
-                if (gotLootShareRecently() && !hasTrackedManti) {
-                    hasTrackedManti = true
-                    notifyUserOfLs("Manticore")
-                    Tracker.trackItem("MANTICORE_LS", 1)
-                    sleep(2000) {
-                        hasTrackedManti = false
-                    }
-                }
-                lastMantiDeath = System.nanoTime()
+        // Preserve the original death-message match priority for names containing multiple mobs.
+        val mob = when {
+            RareMob.INQ.display in name -> RareMob.INQ
+            RareMob.KING.display in name -> RareMob.KING
+            RareMob.SPHINX.display in name -> RareMob.SPHINX
+            RareMob.MANTICORE.display in name -> RareMob.MANTICORE
+            else -> null
+        }
+        if (mob != null) {
+            RareMobKillTime.onMobDeath(mob, nearby)
+            removeNearbyRareMobWaypointAt(pos)
+            if (lsOverride) onLootShare()
+            if (gotLootShareRecently() && trackedLootshares.add(mob)) {
+                notifyUserOfLs(mob)
+                Tracker.trackLootshare(mob)
+                sleep(2000) { trackedLootshares.remove(mob) }
             }
         }
 

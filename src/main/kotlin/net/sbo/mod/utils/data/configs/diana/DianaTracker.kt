@@ -1,5 +1,7 @@
 package net.sbo.mod.utils.data.configs.diana
 
+import net.sbo.mod.diana.tracker.Counters
+
 interface DianaTracker {
     var items: DianaItemsData
     var mobs: DianaMobsData
@@ -15,7 +17,7 @@ interface DianaTracker {
     }
 
     fun getAmountOf(itemId: String): Int =
-        ITEM_COUNT_GETTERS[itemId]?.invoke(items)
+        Counters.items[itemId]?.get(items)
             ?: (ITEM_PROPERTIES[itemId]?.get(items) as? Number)?.toInt()
             ?: 0
 }

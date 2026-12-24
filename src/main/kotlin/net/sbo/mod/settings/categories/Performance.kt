@@ -1,6 +1,7 @@
 package net.sbo.mod.settings.categories
 
 import net.sbo.mod.config.Category
+import net.sbo.mod.utils.hubcache.hubIslandFilter
 
 object Performance : Category("Performance") {
     override val description = "The Chunk Cache keeps the hub loaded. Recommended for Diana: with the whole hub cached, arrow guesses are false less often."
@@ -38,11 +39,11 @@ object Performance : Category("Performance") {
         this.description = literal("In the Hub, only caches the Hub island, not the islands you see from it. Saves memory, but those islands stop rendering past the server view distance.")
     }
 
-    var chunkCacheRenderHubIslandOnly by boolean(false) {
+    var chunkCacheRenderHubIslandOnly by observable(boolean(false) {
         this.name = literal("Render Hub Island Only")
         this.recommended = true
         this.description = literal("In the Hub, only renders the Hub island and hides most of the islands around it. Better performance, works without Chunk Cache.")
-    }
+    }) { _, enabled -> hubIslandFilter.settingChanged(enabled) }
 
     var chunkCacheAboveServerOnly by boolean(false) {
         this.name = literal("Above Server Distance Only")
@@ -54,7 +55,7 @@ object Performance : Category("Performance") {
         this.name = literal("Save to Disk")
         this.since = "0.8.1-beta.4"
         depends(::hubChunkCache)
-        this.description = literal("Saves the cached chunks to disk and loads them when you join that area again, so far chunks show right away. Uses disk space.")
+        this.description = literal("Saves the cached chunks to disk and loads them when you join that area again, so far chunks show without visiting them again. Uses disk space. Chunks will appear as they load from the disk in background with low priority, might not be instant when joining a world first time in that session.")
     }
 
     var chunkCacheBudgetMs by int(16) {
@@ -63,6 +64,6 @@ object Performance : Category("Performance") {
         this.name = literal("Chunk Install Budget (ms)")
         depends(::hubChunkCache)
         this.since = "0.9.0"
-        this.description = literal("Advanced. Replacements and background loading each get this much time per tick. Higher values can reduce pop-in but may cause stutters. Set to 0 for unlimited time.")
+        this.description = literal("Limits time per tick for background chunk loading and missing-light retries. Fresh replacements always run immediately. Higher values load terrain faster but may cause stutters. Set to 0 for unlimited time.")
     }
 }

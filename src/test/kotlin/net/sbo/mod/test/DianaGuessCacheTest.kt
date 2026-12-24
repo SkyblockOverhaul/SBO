@@ -3,9 +3,11 @@ package net.sbo.mod.test
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.burrows.DianaChainClock
+import net.sbo.mod.diana.burrows.BurrowType
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -27,7 +29,7 @@ class DianaGuessCacheTest {
     @Test
     fun `chain ends follow changes between renders without reformatting`() {
         val target = SboVec(20.0, 75.0, 20.0)
-        val burrow = Waypoint("Treasure", 21.0, 75.0, 20.0, "burrow")
+        val burrow = Waypoint(BurrowType.TREASURE, 21.0, 75.0, 20.0)
         WaypointManager.addWaypoint(burrow, false)
         assertFalse(burrow.isChainEnd())
         val owner = 1
@@ -36,14 +38,14 @@ class DianaGuessCacheTest {
         val deadline = clock.save(clock.nanoTime + DianaChainClock.LIFETIME_NANOS)
         ChainTracker.restore(ChainTracker.Snapshot(mapOf(owner to deadline), listOf(step)), clock)
         assertTrue(burrow.isChainEnd())
-        val closer = Waypoint("Start", 20.0, 75.0, 20.0, "burrow")
+        val closer = Waypoint(BurrowType.START, 20.0, 75.0, 20.0)
         WaypointManager.addWaypoint(closer, false)
         assertTrue(burrow.isChainEnd())
-        closer.text = "Mob"
+        closer.burrowType = BurrowType.MOB
         assertFalse(burrow.isChainEnd())
         closer.pos = target.add(2.0, 0.0, 0.0)
         assertTrue(burrow.isChainEnd())
-        val arrow = Waypoint("Guess", 20.0, 75.0, 20.0, "arrow")
+        val arrow = Waypoint("Guess", 20.0, 75.0, 20.0, ARROW_GUESS)
         WaypointManager.addWaypoint(arrow, false)
         assertFalse(burrow.isChainEnd())
         WaypointManager.removeWaypoint(arrow)

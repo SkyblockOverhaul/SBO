@@ -7,6 +7,8 @@ import net.sbo.mod.utils.events.impl.game.TickEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.KNOWN_BURROW
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 
@@ -108,8 +110,8 @@ object ChainTracker {
         DianaChainPersistence.pending?.record(PendingChains.Kind.ARROW, origin, now, owner = dig.chain, targets = candidates)
         add(candidates, dig.step + 1, dig.max, dig.chain, arrowTime)
         BurrowDetector.startedChains.onArrowTargets(dig.pos, dig.step, dig.max, candidates, dig.time)
-        candidates.mapNotNull { WaypointManager.getWaypointAt(it, "burrow") }
-            .distinct().singleOrNull()?.takeIf { it.text != "Start" }?.let { it.dianaChainIds = setOf(dig.chain) }
+        candidates.mapNotNull { WaypointManager.getWaypointAt(it, KNOWN_BURROW) }
+            .distinct().singleOrNull()?.takeIf { it.burrowType != BurrowType.START }?.let { it.dianaChainIds = setOf(dig.chain) }
         return dig.chain
     }
 
@@ -148,7 +150,7 @@ object ChainTracker {
     fun onTick(event: TickEvent) {
         expire(System.nanoTime())
         if (steps.isEmpty() || ++ticks % PRUNE_TICKS != 0) return
-        val owners = DianaChainPersistence.waypointTypes.flatMap { WaypointManager.getWaypointsOfType(it) }
+        val owners = DianaChainPersistence.waypointKinds.flatMap { WaypointManager.getWaypointsOfKind(it) }
             .flatMapTo(mutableSetOf()) { it.dianaChainIds }
         if (steps.removeAll { it.chain !in owners }) invalidateChainEnds()
         val currentSpadeStep = spadeStep
@@ -162,12 +164,12 @@ object ChainTracker {
      */
     fun isChainEnd(waypoint: Waypoint): Boolean {
         val step = stepAt(waypoint)?.takeIf { it.isChainEnd } ?: return false
-        if (waypoint.type != "burrow") return true
-        if (waypoint.text == "Start") return false
+        if (waypoint.kind != KNOWN_BURROW) return true
+        if (waypoint.burrowType == BurrowType.START) return false
         val distance = step.distanceTo(waypoint.pos)
-        return WaypointManager.getWaypointsOfType("burrow").none {
-            it.text != "Start" && step.distanceTo(it.pos) < distance
-        } && WaypointManager.getWaypointsOfType("arrow").none { step.distanceTo(it.pos) < distance }
+        return WaypointManager.getWaypointsOfKind(KNOWN_BURROW).none {
+            it.burrowType != BurrowType.START && step.distanceTo(it.pos) < distance
+        } && WaypointManager.getWaypointsOfKind(ARROW_GUESS).none { step.distanceTo(it.pos) < distance }
     }
 
     /** Use ownership first so a nearby waypoint from a different chain cannot change this label. */
@@ -195,8 +197,8 @@ object ChainTracker {
     }
 
     internal fun ownerAt(pos: SboVec, allowNearby: Boolean = true, matches: (Step) -> Boolean = { true }): Int? {
-        val marked = DianaChainPersistence.waypointTypes.flatMap { type ->
-            WaypointManager.getWaypointAt(pos, type)?.dianaChainIds.orEmpty()
+        val marked = DianaChainPersistence.waypointKinds.flatMap { kind ->
+            WaypointManager.getWaypointAt(pos, kind)?.dianaChainIds.orEmpty()
         }.toSet()
         val candidates = steps.filter(matches)
         if (marked.isNotEmpty()) return candidates.asSequence().map { it.chain }.distinct().singleOrNull { it in marked }
@@ -240,12 +242,12 @@ object ChainTracker {
         if (steps.removeAll { it.chain == chain }) invalidateChainEnds()
         digsWaitingForArrow.removeAll { it.chain == chain }
         ArrowGuessBurrow.allGuesses.removeAll { it.chainId == chain }
-        for (type in DianaChainPersistence.waypointTypes) {
-            WaypointManager.getWaypointsOfType(type).filter { chain in it.dianaChainIds }.forEach { waypoint ->
+        for (kind in DianaChainPersistence.waypointKinds) {
+            WaypointManager.getWaypointsOfKind(kind).filter { chain in it.dianaChainIds }.forEach { waypoint ->
                 waypoint.dianaChainIds -= chain
                 if (waypoint.dianaChainIds.isEmpty()) {
                     WaypointManager.removeWaypoint(waypoint)
-                    if (type == "burrow") BurrowDetector.removeFromInternalState(waypoint.pos)
+                    if (kind == KNOWN_BURROW) BurrowDetector.removeFromInternalState(waypoint.pos)
                 }
             }
         }

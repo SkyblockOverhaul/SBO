@@ -1,5 +1,6 @@
 package net.sbo.mod.guis
 
+import net.sbo.mod.diana.achievements.AchievementRarity
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
 import net.sbo.mod.guis.look.useSboScale
@@ -35,7 +36,7 @@ import net.sbo.mod.guis.look.closeButton
 @SboModule
 object AchievementsGui {
     private val STYLES = listOf("sbo:ui/achievements/achievements.css", SboLook.STYLE)
-    private val RARITIES = listOf("Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic", "Divine", "Celestial", "Impossible")
+    private val rarityLabels = AchievementRarity.entries.map { it.label }
 
     /** Opens the window. Must run on the client thread. */
     fun open() {
@@ -44,6 +45,17 @@ object AchievementsGui {
 
     fun init() {
         Register.command("sboachievements") { mc.schedule { open() } }
+    }
+
+    private enum class AchievementStatus(val id: String, val label: String) {
+        ALL("all", "All"),
+        LOCKED("locked", "Locked"),
+        UNLOCKED("unlocked", "Unlocked"),
+        CLIPPED("clipped", "Clipped");
+
+        companion object {
+            fun fromId(id: String) = entries.firstOrNull { it.id == id } ?: ALL
+        }
     }
 
     private data class Entry(val achievement: Achievement, val unlocked: Boolean, val times: Int, val thisEvent: Boolean)
@@ -91,7 +103,7 @@ object AchievementsGui {
         // The camera only shows while Medal or OBS clips achievements
         val clipping = Drops.medalEnabled && Drops.medalAchievementClips || Drops.obsEnabled && Drops.obsAchievementClips
         val onClip: (() -> Unit)? = if (clipping) forceUpdate else null
-        val status = if (view.status == "clipped" && !clipping) "all" else view.status
+        val status = AchievementStatus.fromId(view.status).takeUnless { it == AchievementStatus.CLIPPED && !clipping } ?: AchievementStatus.ALL
 
         val ofType = entries().filter { type != "repeatable" || it.achievement.repeatable }
         val unlockedCount = ofType.count { it.unlocked }
@@ -100,21 +112,21 @@ object AchievementsGui {
             .asSequence()
             .filter { e ->
                 when (status) {
-                    "locked" -> !e.unlocked
-                    "unlocked" -> e.unlocked
-                    "clipped" -> AchievementClipRule.clips(e.achievement)
-                    else -> true
+                    AchievementStatus.LOCKED -> !e.unlocked
+                    AchievementStatus.UNLOCKED -> e.unlocked
+                    AchievementStatus.CLIPPED -> AchievementClipRule.clips(e.achievement)
+                    AchievementStatus.ALL -> true
                 }
             }
-            .filter { it.achievement.rarity !in view.hiddenRarities }
+            .filter { it.achievement.rarity.label !in view.hiddenRarities }
             .filter { (achievement, unlocked) ->
                 // The description of a locked secret achievement stays hidden, also from the search
                 val description = if (achievement.hidden && !unlocked) "" else achievement.description
-                query.isBlank() || listOf(achievement.name, description, achievement.rarity).any { it.contains(query.trim(), ignoreCase = true) }
+                query.isBlank() || listOf(achievement.name, description, achievement.rarity.label).any { it.contains(query.trim(), ignoreCase = true) }
             }
             .sortedWith(
                 when (sort) {
-                    "rarity" -> compareBy({ RARITIES.indexOf(it.achievement.rarity) }, { it.achievement.id })
+                    "rarity" -> compareBy({ it.achievement.rarity }, { it.achievement.id })
                     SORT_GLOBAL -> globalOrder
                     else -> null
                 } ?: compareBy { it.achievement.id }
@@ -137,11 +149,10 @@ object AchievementsGui {
 
             div(className = "ach-toolbar") {
                 input(type = "text", value = query, placeholder = "Search...", onChange = { query = it.value }, className = "ach-search")
-                select(value = status, onChange = { e -> update(view.copy(status = e.value)) }) {
-                    option("all", "All")
-                    option("locked", "Locked")
-                    option("unlocked", "Unlocked")
-                    if (clipping) option("clipped", "Clipped")
+                select(value = status.id, onChange = { e -> update(view.copy(status = AchievementStatus.fromId(e.value).id)) }) {
+                    AchievementStatus.entries.forEach {
+                        if (clipping || it != AchievementStatus.CLIPPED) option(it.id, it.label)
+                    }
                 }
                 segmented(value = sort, onChange = { update(view.copy(sort = it)) }) {
                     option("id", "Default")
@@ -162,26 +173,26 @@ object AchievementsGui {
                 }
             }
             chips(
-                values = RARITIES.filter { it !in view.hiddenRarities },
-                onChange = { shownRarities -> update(view.copy(hiddenRarities = RARITIES.asSequence().filter { it !in shownRarities }
+                values = rarityLabels.filter { it !in view.hiddenRarities },
+                onChange = { shownRarities -> update(view.copy(hiddenRarities = rarityLabels.asSequence().filter { it !in shownRarities }
                     .toMutableList())) },
                 className = "ach-rarities"
             ) {
-                RARITIES.forEach { option(it, it, className = rarityClass(it)) }
+                AchievementRarity.entries.forEach { option(it.label, it.label, className = rarityClass(it)) }
             }
 
             scroll(className = "ach-list weaveui-autohide") {
                 when {
                     shown.isEmpty() -> div(className = "ach-empty") { +"No achievements match." }
-                    grouped -> RARITIES.forEach { rarity ->
+                    grouped -> AchievementRarity.entries.forEach { rarity ->
                         val group = shown.filter { it.achievement.rarity == rarity }
                         if (group.isEmpty()) return@forEach
                         val all = ofType.filter { it.achievement.rarity == rarity }
-                        div(className = classNames("ach-group-title", rarityClass(rarity)), key = "group:$rarity") {
-                            span(className = "ach-group-name") { +rarity }
+                        div(className = classNames("ach-group-title", rarityClass(rarity)), key = "group:${rarity.label}") {
+                            span(className = "ach-group-name") { +rarity.label }
                             span(className = "ach-group-count") { +"${all.count { it.unlocked }}/${all.size}" }
                         }
-                        div(className = "ach-grid", key = "grid:$rarity") { group.forEach { card(it, global, onClip) } }
+                        div(className = "ach-grid", key = "grid:${rarity.label}") { group.forEach { card(it, global, onClip) } }
                     }
                     else -> div(className = "ach-grid") { shown.forEach { card(it, global, onClip) } }
                 }
@@ -199,7 +210,7 @@ object AchievementsGui {
             }
             div(className = "ach-desc") { +a.description }
             div(className = "ach-card-foot") {
-                span(className = "ach-rarity") { +a.rarity }
+                span(className = "ach-rarity") { +a.rarity.label }
                 if (a.hidden) span(className = "ach-tag", title = "Hidden until unlocked") { +"Secret" }
                 if (a.repeatable) span(className = "ach-tag", title = "Can be unlocked again every Diana event") { +"Repeatable" }
                 if (entry.times > 1) span(className = "ach-tag", title = "Unlocked ${entry.times} times") { +"×${entry.times}" }
@@ -227,7 +238,7 @@ object AchievementsGui {
         ) { img(src = "sbo:ui/achievements/clip.svg", className = "ach-clip-icon") }
     }
 
-    private fun rarityClass(rarity: String) = "ach-r-${rarity.lowercase()}"
+    private fun rarityClass(rarity: AchievementRarity) = "ach-r-${rarity.label.lowercase()}"
 
     /** An achievement only very few players have shows as <0.1% instead of 0%. */
     private fun percentText(percent: Double, count: Int): String =

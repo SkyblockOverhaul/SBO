@@ -11,10 +11,13 @@ import net.sbo.mod.diana.burrows.DianaChainPersistence.Scope
 import net.sbo.mod.diana.burrows.DianaChainPersistence.Session
 import net.sbo.mod.diana.burrows.DianaChainPersistence.Snapshot
 import net.sbo.mod.diana.burrows.PendingChains
+import net.sbo.mod.diana.burrows.BurrowType
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.GuessEntry
 import net.sbo.mod.utils.data.pendingChainFiles
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.waypoint.WaypointKind.KNOWN_BURROW
+import net.sbo.mod.utils.waypoint.WaypointKind.SPADE_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -66,11 +69,81 @@ class PendingChainsTest {
     }
 
     @Test
+    fun `idle transfers keep live guesses until confirmation without renewing deadlines`() {
+        session.join(orange)
+        start(a)
+        val original = WaypointManager.getWaypointAt(a, SPADE_GUESS)!!
+        val clock = DianaChainClock()
+        val deadlines = ChainTracker.snapshot(clock).deadlines
+        repeat(3) {
+            session.begin(network, false)
+            assertSame(original, WaypointManager.getWaypointAt(a, SPADE_GUESS))
+        }
+        session.join(orange)
+        assertSame(original, WaypointManager.getWaypointAt(a, SPADE_GUESS))
+        assertEquals(deadlines, ChainTracker.snapshot(clock).deadlines)
+        assertTrue(records.isEmpty())
+    }
+
+    @Test
+    fun `expiring an observation between rapid transfers keeps unrelated guesses visible`() {
+        session.join(orange)
+        start(a)
+        val original = WaypointManager.getWaypointAt(a, SPADE_GUESS)!!
+        val now = DianaChainClock()
+        WaypointManager.addArrowGuess(b, null, now.nanoTime + 1_000_000_000L)
+        session.begin(network, false, now = now)
+        session.begin(network, false, now = DianaChainClock(now.nanoTime + 2_000_000_000L, now.epochMillis + 2000))
+        assertSame(original, WaypointManager.getWaypointAt(a, SPADE_GUESS))
+        assertTrue(records.isEmpty())
+    }
+
+    @Test
+    fun `profile change or network boundary ends idle retention immediately`() {
+        for (next in listOf(network, network.copy(alpha = true), network.copy(account = "other"))) {
+            session.join(orange)
+            start(a)
+            session.begin(network, false)
+            assertTrue(WaypointManager.getWaypointAt(a, SPADE_GUESS) != null)
+            if (next == network) session.begin(next, true, "Apple") else session.begin(next, false)
+            assertNull(WaypointManager.getWaypointAt(a, SPADE_GUESS))
+            session.disconnect()
+        }
+    }
+
+    @Test
+    fun `different confirmation after idle transfers only receives new progress`() {
+        session.join(orange)
+        start(a)
+        repeat(3) { session.begin(network, false) }
+        val frozen = files.getValue(orange)
+        start(b)
+        session.join(apple)
+        assertEquals(frozen, files[orange])
+        assertEquals(listOf(b), files.getValue(apple).waypoints.map { it.pos })
+        assertNull(WaypointManager.getWaypointAt(a, SPADE_GUESS))
+    }
+
+    @Test
+    fun `interrupted progress stays unassigned even with a retained profile`() {
+        session.join(orange)
+        start(a)
+        session.begin(network, false)
+        start(b)
+        session.begin(network, false)
+        session.join(apple)
+        session.save()
+        assertEquals(listOf(b), records.values.single().progress.waypoints.map { it.pos })
+        assertTrue(files.getValue(apple).waypoints.isEmpty())
+        assertEquals(listOf(a), files.getValue(orange).waypoints.map { it.pos })
+    }
+
+    @Test
     fun `same profile keeps live objects and confirmed saves never journal`() {
         session.join(orange)
         start(a)
         session.save()
-        val original = WaypointManager.getWaypointAt(a, "guess")!!
+        val original = WaypointManager.getWaypointAt(a, SPADE_GUESS)!!
         assertNull(DianaChainPersistence.pending)
         session.begin(network, false)
         session.save()
@@ -80,7 +153,7 @@ class PendingChainsTest {
         assertEquals(1, files.getValue(orange).waypoints.size)
         assertEquals(1, records.size)
         session.join(orange)
-        assertSame(original, WaypointManager.getWaypointAt(a, "guess"))
+        assertSame(original, WaypointManager.getWaypointAt(a, SPADE_GUESS))
         assertEquals(2, files.getValue(orange).waypoints.size)
         assertNull(DianaChainPersistence.pending)
         assertTrue(records.isEmpty())
@@ -111,7 +184,7 @@ class PendingChainsTest {
         session.join(orange)
         start(b)
         session.begin(network, true, "Apple")
-        assertTrue(WaypointManager.getWaypointsOfType("guess").isEmpty())
+        assertTrue(WaypointManager.getWaypointsOfKind(SPADE_GUESS).isEmpty())
         start(b)
         session.join(apple)
         val snapshot = files.getValue(apple)
@@ -199,8 +272,8 @@ class PendingChainsTest {
         session.disconnect()
         session = open()
         session.join(apple)
-        assertNull(WaypointManager.getWaypointAt(a, "guess"))
-        val guess = requireNotNull(WaypointManager.getWaypointAt(b, "guess"))
+        assertNull(WaypointManager.getWaypointAt(a, SPADE_GUESS))
+        val guess = requireNotNull(WaypointManager.getWaypointAt(b, SPADE_GUESS))
         assertEquals(2, ChainTracker.stepAt(guess)?.step)
         assertEquals(1, BurrowDetector.startedChains.estimate().max)
     }
@@ -250,7 +323,7 @@ class PendingChainsTest {
         session.disconnect()
         session = open()
         session.join(orange)
-        assertTrue(WaypointManager.getWaypointsOfType("guess").isEmpty())
+        assertTrue(WaypointManager.getWaypointsOfKind(SPADE_GUESS).isEmpty())
         assertEquals(1, records.size)
     }
 
@@ -281,7 +354,7 @@ class PendingChainsTest {
         start(b)
         val earlier = record.copy(progress = record.progress.copy(startedAt = now.epochMillis - 1000))
         assertFalse(session.recover(orange, path, earlier))
-        assertEquals(b, WaypointManager.getWaypointsOfType("guess").single().pos)
+        assertEquals(b, WaypointManager.getWaypointsOfKind(SPADE_GUESS).single().pos)
     }
 
     @Test
@@ -290,13 +363,14 @@ class PendingChainsTest {
         start(a)
         session.disconnect()
         session.begin(network, false)
-        session.journal!!.record(PendingChains.Kind.FIRST_HIT, a, type = "Mob")
+        session.journal!!.record(PendingChains.Kind.FIRST_HIT, a, type = BurrowType.MOB)
         session.join(apple)
-        val burrow = WaypointManager.getWaypointAt(a, "burrow")!!
+        val burrow = WaypointManager.getWaypointAt(a, KNOWN_BURROW)!!
         assertEquals(1, burrow.timesDug)
+        assertEquals(BurrowType.MOB, burrow.burrowType)
         assertEquals("Mob", burrow.text)
         assertEquals(0, burrow.dianaChainIds.single())
-        assertNull(WaypointManager.getWaypointAt(a, "guess"))
+        assertNull(WaypointManager.getWaypointAt(a, SPADE_GUESS))
     }
 
     @Test
@@ -309,7 +383,7 @@ class PendingChainsTest {
         start(b)
         session.join(apple)
         session.join(orange)
-        assertEquals(a, WaypointManager.getWaypointsOfType("guess").single().pos)
+        assertEquals(a, WaypointManager.getWaypointsOfKind(SPADE_GUESS).single().pos)
     }
 
     @Test
@@ -379,6 +453,30 @@ class PendingChainsTest {
         val point = files.getValue(orange).waypoints.single()
         assertEquals(setOf(0, 1), point.owners)
         ChainTracker.retire(0)
-        assertEquals(setOf(1), WaypointManager.getWaypointAt(a, "guess")!!.dianaChainIds)
+        assertEquals(setOf(1), WaypointManager.getWaypointAt(a, SPADE_GUESS)!!.dianaChainIds)
     }
+    @Test
+    fun `first confirmation restores progress collected during its lookup`() {
+        session.begin(network, true, "Orange")
+        start(a)
+        session.join(orange)
+        assertTrue(WaypointManager.getWaypointAt(a, SPADE_GUESS) != null)
+        assertEquals(listOf(a), files.getValue(orange).waypoints.map { it.pos })
+        assertTrue(records.isEmpty())
+    }
+
+    @Test
+    fun `limbo restores confirmed progress while leaving uncertain progress isolated`() {
+        session.join(orange)
+        start(a)
+        session.begin(network, false)
+        start(b)
+        session.disconnect()
+        session.begin(network, false)
+        session.join(orange)
+        assertTrue(WaypointManager.getWaypointAt(a, SPADE_GUESS) != null)
+        assertNull(WaypointManager.getWaypointAt(b, SPADE_GUESS))
+        assertTrue(records.values.any { record -> record.progress.waypoints.any { it.pos == b } })
+    }
+
 }

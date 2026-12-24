@@ -1,5 +1,6 @@
 package net.sbo.mod.guis
 
+import net.sbo.mod.utils.overlay.ToastKind
 import net.sbo.mod.SBO
 import net.sbo.mod.guis.look.SboLook
 import net.sbo.mod.guis.look.UiScale
@@ -69,7 +70,7 @@ object CloudSyncGui {
 
         // Toasts of CloudSync land here while the window is open
         useEffect {
-            CloudSync.toaster = { kind, title, message -> toast.show(message, kind, title, durationMs = if (kind == "error") 6000 else 3500) }
+            CloudSync.toaster = { kind, title, message -> toast.show(message, kind.id, title, durationMs = if (kind == ToastKind.ERROR) 6000 else 3500) }
             onCleanup { CloudSync.toaster = null }
         }
 

@@ -11,7 +11,7 @@ import net.minecraft.util.ARGB
  * visible in a frame with a vanilla beam, seen with Mesa 26.2.7.
  */
 internal object PlainBeam {
-    private const val HEIGHT = 320f
+    private const val HEIGHT = WaypointVisibility.BEAM_HEIGHT * 1f
     private const val CORE_RADIUS = 0.15f
     private const val GLOW_RADIUS = 0.25f
     private const val GLOW_ALPHA = 32

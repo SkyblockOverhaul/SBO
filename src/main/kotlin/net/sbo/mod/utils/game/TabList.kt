@@ -14,11 +14,9 @@ object TabList {
     /**
      * Holds cached tab lines, rebuilt only when the tab list changed.
      */
-    @Volatile
     private var cachedTabLines = emptyList<String>()
 
     /** The same lines with their color codes. */
-    @Volatile
     private var cachedFormattedLines = emptyList<String>()
 
     /**

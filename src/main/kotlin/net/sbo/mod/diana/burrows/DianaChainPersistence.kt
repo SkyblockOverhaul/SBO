@@ -4,7 +4,6 @@ import com.google.gson.Gson
 import com.google.gson.JsonObject
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.GuessEntry
-import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
@@ -12,6 +11,10 @@ import net.sbo.mod.utils.data.NewerDataVersion
 import net.sbo.mod.utils.data.SkyBlockProfile
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_SUB_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.KNOWN_BURROW
+import net.sbo.mod.utils.waypoint.WaypointKind.SPADE_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import org.slf4j.LoggerFactory
 import java.time.Instant
@@ -23,7 +26,9 @@ import java.util.concurrent.Future
 
 /** The local restart snapshot. The diagnostic and waypoint trackers each restore their own evidence. */
 internal object DianaChainPersistence {
-    val waypointTypes = listOf("burrow", "guess", "arrow", "subGuess")
+    // Order also determines which marker wins during pending first-hit recovery.
+    val waypointKinds = listOf(KNOWN_BURROW, SPADE_GUESS, ARROW_GUESS, ARROW_SUB_GUESS)
+    private val kindsById = waypointKinds.associateBy { it.id }
     private const val VERSION = 1
     private val logger = LoggerFactory.getLogger("sbo")
     private val recoveryFormat = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT)
@@ -36,7 +41,9 @@ internal object DianaChainPersistence {
         val confirmedByParticles: Boolean,
         val owners: Set<Int>,
         val observationExpiry: Long
-    )
+    ) {
+        val burrowType: BurrowType get() = BurrowType.fromSavedId(text)
+    }
 
     internal data class SavedArrow(val candidates: List<SboVec>, val owner: Int?, val observationExpiry: Long)
 
@@ -191,6 +198,10 @@ internal object DianaChainPersistence {
             private set
 
         fun begin(network: Network, isolate: Boolean, name: String? = null, now: DianaChainClock = DianaChainClock()) {
+            // A rapid warp can interrupt an idle lookup. Keep the original clock and live solver
+            // only when there is no progress that could belong to the intervening server.
+            if (!isolate && name == null && waiting == network && previous != null && path == null &&
+                journal?.canRetain(capture(clock, now.nanoTime)) == true) return
             if (waiting != null) disconnect()
             val old = scope
             val retain = !isolate && old != null && old.account == network.account && old.alpha == network.alpha
@@ -217,11 +228,10 @@ internal object DianaChainPersistence {
         fun join(next: Scope, now: DianaChainClock = DianaChainClock()) {
             if (scope == next) return
             if (scope != null || waiting?.let { it.account != next.account || it.alpha != next.alpha } == true) disconnect()
-            val retained = previous != null
             val same = previous == next
             val saved = suspended.remove(next) ?: read(next)
             val changes = journal?.checkpoint(capture(clock, now.nanoTime))
-            // Queue the last partial second before replay. If a write fails or the process
+            // Queue any remaining changes before replay. If a write fails or the process
             // exits during confirmation, the isolated recovery still contains the whole interval.
             if (changes != null) checkpoint(changes)
             val pendingPath = path
@@ -238,7 +248,7 @@ internal object DianaChainPersistence {
                 val valid = saved?.takeIf { it.version == VERSION }
                 when {
                     same -> Unit // Keep live arrows, in-flight digs and solver state intact.
-                    changes != null && (valid != null || retained) && !changes.cleared -> changes.applyTo(valid, clock)
+                    changes != null && !changes.cleared -> changes.applyTo(valid, clock)
                     changes == null && valid != null -> restore(valid, clock)
                     changes == null -> BurrowDetector.clearChainState()
                 }
@@ -335,12 +345,12 @@ internal object DianaChainPersistence {
         val started = BurrowDetector.startedChains
         started.estimate(now)
         ChainTracker.expire(now)
-        val waypoints = waypointTypes.flatMap { type ->
-            WaypointManager.getWaypointsOfType(type).mapNotNull { waypoint ->
+        val waypoints = waypointKinds.flatMap { kind ->
+            WaypointManager.getWaypointsOfKind(kind).mapNotNull { waypoint ->
                 val deadline = waypoint.observationDeadline()
                 if (waypoint.dianaChainIds.isEmpty() && now - deadline >= 0) return@mapNotNull null
-                SavedWaypoint(type, waypoint.text, waypoint.pos, waypoint.timesDug,
-                    type == "burrow" && BurrowDetector.isParticleConfirmed(waypoint.pos),
+                SavedWaypoint(kind.id, waypoint.burrowType?.savedId ?: waypoint.text, waypoint.pos, waypoint.timesDug,
+                    kind == KNOWN_BURROW && BurrowDetector.isParticleConfirmed(waypoint.pos),
                     waypoint.dianaChainIds, clock.save(deadline))
             }
         }
@@ -361,29 +371,27 @@ internal object DianaChainPersistence {
 
     internal fun restoreObservations(waypoints: List<SavedWaypoint>, arrows: List<SavedArrow>, clock: DianaChainClock) {
         for (entry in waypoints) {
-            if (entry.type !in waypointTypes) continue
+            val kind = kindsById[entry.type] ?: continue
             val owners = entry.owners.filterTo(mutableSetOf(), ChainTracker::isActive)
             if (entry.owners.isNotEmpty() && owners.isEmpty()) continue
             val deadline = clock.restore(entry.observationExpiry)
             if (owners.isEmpty() && deadline == null) continue
             val pos = entry.pos
-            val type = entry.type
-            val text = if (type == "subGuess") {
-                if (Burrows.showTextOnSubGuess) "Possible" else ""
-            } else entry.text
-            val existing = WaypointManager.getWaypointAt(pos, type)
+            val text = if (kind == ARROW_SUB_GUESS) WaypointManager.SUB_GUESS_LABEL else entry.text
+            val existing = WaypointManager.getWaypointAt(pos, kind)
             if (existing != null) {
                 existing.dianaChainIds += owners
                 existing.timesDug = maxOf(existing.timesDug, entry.timesDug)
-                if (type == "burrow" && entry.confirmedByParticles) BurrowDetector.restoreBurrow(existing, true)
+                if (kind == KNOWN_BURROW && entry.confirmedByParticles) BurrowDetector.restoreBurrow(existing, true)
                 continue
             }
-            val waypoint = Waypoint(text, pos.x, pos.y, pos.z, type)
+            val waypoint = if (kind == KNOWN_BURROW) Waypoint(entry.burrowType, pos.x, pos.y, pos.z)
+            else Waypoint(text, pos.x, pos.y, pos.z, kind)
             waypoint.dianaChainIds = owners
             waypoint.dianaObservationDeadline = deadline
             waypoint.timesDug = entry.timesDug
             WaypointManager.addWaypoint(waypoint, playSound = false)
-            if (type == "burrow") BurrowDetector.restoreBurrow(waypoint, entry.confirmedByParticles)
+            if (kind == KNOWN_BURROW) BurrowDetector.restoreBurrow(waypoint, entry.confirmedByParticles)
         }
 
         for (entry in arrows) {
@@ -391,9 +399,9 @@ internal object DianaChainPersistence {
             if (entry.owner != null && !ChainTracker.isActive(entry.owner)) continue
             val deadline = clock.restore(entry.observationExpiry)
             if (entry.owner == null && deadline == null) continue
-            val marker = WaypointManager.getWaypointAt(first, "arrow") ?: continue
+            val marker = WaypointManager.getWaypointAt(first, ARROW_GUESS) ?: continue
             val candidates = listOf(first) + entry.candidates.drop(1).filter {
-                WaypointManager.getWaypointAt(it, "subGuess") != null
+                WaypointManager.getWaypointAt(it, ARROW_SUB_GUESS) != null
             }
             ArrowGuessBurrow.allGuesses.add(GuessEntry(candidates.toMutableList(), entry.owner,
                 deadline ?: marker.creationNs))

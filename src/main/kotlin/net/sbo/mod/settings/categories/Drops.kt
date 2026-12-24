@@ -183,26 +183,31 @@ object Drops : Category("Drops") {
         this.description = literal("{since}: kings it took to drop the wool.")
     }
 
+    var customDaedalusStickMessage: Array<String> by strings("") {
+        this.template = "&6[SBO] &6&lRARE DROP! &6Daedalus Stick! &b+{mf} ✯ Magic Find &b#{amount}"
+        this.name = literal("Daedalus Stick")
+        this.since = "0.9.1"
+        this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customDaedalusStickMessage)) }
+        this.description = literal("{since} shows the number of Minotaurs since your last Daedalus Stick.")
+    }
+
+    var customMinosRelicMessage: Array<String> by strings("") {
+        this.template = "&6[SBO] &6&lRARE DROP! &5Minos Relic! &b+{mf} ✯ Magic Find &b#{amount}"
+        this.name = literal("Minos Relic")
+        this.since = "0.9.1"
+        this.preview = { MessagePreview(MessageProps(MessageKind.DROP, ::customMinosRelicMessage)) }
+        this.description = literal("{since} shows the number of Minos Champions since your last Minos Relic.")
+    }
+
     init {
         button {
             title = "Send All Test Messages"
             text = "Send Test"
-            description = "Sends a test message for all rare drop messages."
+            description = "Shows each nonblank custom drop message in your chat."
             onClick {
-                if (DropMessages.checkCustomDropMessage("Chimera", 400, false).first) {
-                    val drops = mutableListOf<String>()
-                    if (customChimeraMessage.isNotEmpty()) drops.add("Chimera")
-                    if (customBrainFoodMessage.isNotEmpty()) drops.add("Brain Food")
-                    if (customLootingMessage.isNotEmpty()) drops.add("Looting")
-                    if (customShimmeringWoolMessage.isNotEmpty()) drops.add("Wool")
-                    if (customManticoreMessage.isNotEmpty()) drops.add("Core")
-                    if (customFatefulStingerMessage.isNotEmpty()) drops.add("Stinger")
-
-                    for (drop: String in drops) {
-                        Chat.chat(
-                            DropMessages.checkCustomDropMessage(drop, 400, false).second
-                        )
-                    }
+                for (drop in DropMessages.CustomDrop.entries) {
+                    val result = DropMessages.checkCustomDropMessage(drop.name, 400, false)
+                    if (result.first) Chat.chat(result.second)
                 }
             }
         }

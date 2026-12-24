@@ -29,7 +29,6 @@ internal class ProfileSaved<T>(
 
     private var loadedKey: String? = null
 
-    @Volatile
     private var value: T? = null
 
     /** The value of the current profile. It is loaded from the file when the profile changed since the last call. */

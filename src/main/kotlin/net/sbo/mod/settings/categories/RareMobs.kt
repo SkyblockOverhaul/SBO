@@ -421,25 +421,25 @@ object RareMobs : Category("Rare Mobs") {
     var announceInqText: Array<String> by strings("") {
         this.name = literal("Inquisitor")
         this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceInqText)) }
-        this.description = literal("Sends a text on Inq spawn.")
+        this.description = literal("Sends a party message when you spawn an Inquisitor, even if coordinate sharing is off or this mob is deselected.")
     }
 
     var announceMantiText: Array<String> by strings("") {
         this.name = literal("Manticore")
         this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceMantiText)) }
-        this.description = literal("Sends a text on Manti spawn.")
+        this.description = literal("Sends a party message when you spawn a Manticore, even if coordinate sharing is off or this mob is deselected.")
     }
 
     var announceKingText: Array<String> by strings("") {
         this.name = literal("King Minos")
         this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceKingText)) }
-        this.description = literal("Sends a text on King spawn.")
+        this.description = literal("Sends a party message when you spawn King Minos, even if coordinate sharing is off or this mob is deselected.")
     }
 
     var announceSphinxText: Array<String> by strings("") {
         this.name = literal("Sphinx")
         this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceSphinxText)) }
-        this.description = literal("Sends a text on Sphinx spawn.")
+        this.description = literal("Sends a party message when you spawn a Sphinx, even if coordinate sharing is off or this mob is deselected.")
     }
 
     init {
@@ -448,10 +448,10 @@ object RareMobs : Category("Rare Mobs") {
             text = "Send Test"
             description = "Sends all test messages for the Rare Mob spawn message."
             onClick {
-                Chat.chat("Inq Message: " + DropMessages.getSpawnMessage(announceInqText[0], "inq"))
-                Chat.chat("Sphinx Message: " + DropMessages.getSpawnMessage(announceSphinxText[0], "sphinx"))
-                Chat.chat("Manti Message: " + DropMessages.getSpawnMessage(announceMantiText[0], "manti"))
-                Chat.chat("King Message: " + DropMessages.getSpawnMessage(announceKingText[0], "king"))
+                Chat.chat("Inq Message: " + DropMessages.getSpawnMessage(announceInqText[0], RareMob.INQ))
+                Chat.chat("Sphinx Message: " + DropMessages.getSpawnMessage(announceSphinxText[0], RareMob.SPHINX))
+                Chat.chat("Manti Message: " + DropMessages.getSpawnMessage(announceMantiText[0], RareMob.MANTICORE))
+                Chat.chat("King Message: " + DropMessages.getSpawnMessage(announceKingText[0], RareMob.KING))
             }
         }
     }
