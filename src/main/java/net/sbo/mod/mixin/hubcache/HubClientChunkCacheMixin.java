@@ -1,8 +1,6 @@
 package net.sbo.mod.mixin.hubcache;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-import org.slf4j.Logger;
 
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -86,12 +84,6 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
         final var manager = this.sbo$fakeChunkManager;
         // Also when nothing is loaded here: it must not come back over the real chunk later.
         if (manager != null) manager.unload(x, z, true);
-    }
-
-    // "Render Hub Island Only" rejects the chunks around the island on purpose, vanilla would warn for each one.
-    @WrapWithCondition(method = {"replaceWithPacketData", "replaceBiomes"}, at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V", remap = false))
-    private final boolean sbo$shouldWarnForChunk(@NonNull final Logger logger, @NonNull final String message, @NonNull final Object x, @NonNull final Object z) {
-        return !HubChunkCache.hidesChunk((Integer) x, (Integer) z);
     }
 
     @Inject(method = "drop", at = @At("HEAD"))

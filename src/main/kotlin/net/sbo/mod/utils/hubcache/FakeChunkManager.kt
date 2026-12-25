@@ -19,8 +19,6 @@ import net.sbo.mod.settings.categories.Debug
 import net.sbo.mod.settings.categories.Performance
 import java.util.concurrent.TimeUnit
 
-fun renderHubIslandOnlyEnabled(): Boolean = Performance.chunkCacheRenderHubIslandOnly
-
 /**
  * Shows fake chunks in one level (one Hub server). Chunks the server unloads are copied into the
  * [store] and replaced with a fake copy, and chunks from the store fill everything within the client
@@ -87,7 +85,7 @@ class FakeChunkManager internal constructor(
     }
 
     fun getChunk(chunkX: Int, chunkZ: Int): LevelChunk? {
-        if (!hasFakeChunks || HubChunkCache.hidesChunk(chunkX, chunkZ)) return null
+        if (!hasFakeChunks) return null
         return fakeChunks[ChunkPos.pack(chunkX, chunkZ)]
     }
 
@@ -118,7 +116,7 @@ class FakeChunkManager internal constructor(
         val center = player.chunkPosition()
         val radius = mc.options.renderDistance().get()
         val fullIsland = hubIslandOnly && HubIsland.coveredBy(center.x(), center.z(), radius)
-        val connect = HubChunkCache.sodiumLoaded && fullIsland && HubChunkCache.hidesOutsideIsland()
+        val connect = HubChunkCache.sodiumLoaded && fullIsland && HubIslandRendering.isFiltering(level)
         if (connect != bridgeGaps) {
             SodiumCompat.setVisibilityGaps(level, connect)
             bridgeGaps = connect
@@ -223,7 +221,6 @@ class FakeChunkManager internal constructor(
         val chunkX = ChunkPos.getX(key)
         val chunkZ = ChunkPos.getZ(key)
         if (!view.contains(chunkX, chunkZ) || fakeChunks.containsKey(key)) return
-        if (HubChunkCache.hidesChunk(chunkX, chunkZ)) return
         // A real chunk can arrive while a replacement waits for the next tick.
         if (chunkCache.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false) != null) return
         val snapshot = store[key] ?: return

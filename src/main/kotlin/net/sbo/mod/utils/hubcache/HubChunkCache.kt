@@ -2,7 +2,6 @@ package net.sbo.mod.utils.hubcache
 
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.multiplayer.ClientLevel
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.chunk.PalettedContainerFactory
 import net.sbo.mod.SBO
@@ -56,9 +55,6 @@ object HubChunkCache {
     @Volatile
     private var manager: FakeChunkManager? = null
 
-    @Volatile
-    private var hubRenderAreaConfirmed = false
-
     private var levelChangedAt = System.nanoTime()
     /** A level that was already checked and gets no fake chunks (not a cached world, or Bobby runs in it). */
     private var skippedLevel: ClientLevel? = null
@@ -92,28 +88,6 @@ object HubChunkCache {
     @JvmStatic
     fun isActive(): Boolean = manager != null
 
-    /**
-     * True for chunks outside [HubIsland] while "Render Hub Island Only" hides them. Runs for every chunk lookup, so
-     * the plain field checks go before the setting.
-     */
-    @JvmStatic
-    fun hidesChunk(chunkX: Int, chunkZ: Int): Boolean = hidesOutsideIsland() && !HubIsland.contains(chunkX, chunkZ)
-
-    @JvmStatic
-    fun hidesOutsideIsland(): Boolean =
-        hubRenderAreaConfirmed && World.isInHub() && renderHubIslandOnlyEnabled()
-
-    fun resetHubRenderArea() {
-        hubRenderAreaConfirmed = false
-    }
-
-    fun confirmHubRenderArea(packet: ClientboundPlayerInfoUpdatePacket) {
-        // Rebuilding the tab list can still pick up the previous server's Area entry.
-        if (!hubRenderAreaConfirmed && packet.entries().any { it.displayName()?.string?.trim() == "Area: Hub" }) {
-            hubRenderAreaConfirmed = true
-        }
-    }
-
     /** Debug line for F3, appended to the client chunk cache stats. */
     @JvmStatic
     fun debugString(current: FakeChunkManager): String = "SBO: F ${current.fakeChunkCount} S ${current.storedChunkCount}"
@@ -134,7 +108,6 @@ object HubChunkCache {
             SBO.logger.debug("[HubChunkCache] Left ${it.world}, ${it.storedChunkCount} chunks stored")
         }
         clearManager()
-        resetHubRenderArea()
         skippedLevel = null
         levelChangedAt = System.nanoTime()
     }
@@ -145,7 +118,6 @@ object HubChunkCache {
         mc.execute {
             manager?.close(unloadFakes = false)
             clearManager()
-            resetHubRenderArea()
             skippedLevel = null
             saveDirty()
             // Biomes in the snapshots belong to this connection's registries.
