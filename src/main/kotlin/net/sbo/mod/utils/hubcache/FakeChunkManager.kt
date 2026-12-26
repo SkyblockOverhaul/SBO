@@ -241,8 +241,15 @@ class FakeChunkManager internal constructor(
 
         markLoaded(chunkX, chunkZ, chunk)
         level.onChunkLoaded(ChunkPos(chunkX, chunkZ))
+        refreshGeometry(chunkX, chunkZ, chunk, preserveGeometry)
+        if (HubChunkCache.sodiumLoaded) SodiumCompat.onFakeChunkAdded(level, chunkX, chunkZ)
+    }
+
+    private fun refreshGeometry(chunkX: Int, chunkZ: Int, chunk: FakeChunk, preserveGeometry: Boolean) {
+        val filtering = HubIslandRendering.isFiltering(level)
         if (preserveGeometry) {
             stats?.let { it.immediate++ }
+            if (filtering && !HubIsland.containsTerrain(chunkX, chunkZ)) return
             // The blocks and light just came from this column. Renderers can retain references to
             // the old block entities, though, so refresh their sections without dirtying neighbors.
             for ((index, section) in chunk.sections.withIndex()) {
@@ -253,13 +260,14 @@ class FakeChunkManager internal constructor(
             }
         } else {
             stats?.let { it.fullInstalls++ }
+            // A hidden column still supplies blocks and light to a visible neighbor one chunk away.
+            if (filtering && !HubIsland.contains(chunkX, chunkZ)) return
             // Union of the 3x3x3 neighborhoods, without scheduling interior sections three times.
             level.setSectionRangeDirty(
                 chunkX - 1, level.minSectionY - 1, chunkZ - 1,
                 chunkX + 1, level.maxSectionY + 1, chunkZ + 1
             )
         }
-        if (HubChunkCache.sodiumLoaded) SodiumCompat.onFakeChunkAdded(level, chunkX, chunkZ)
     }
 
     /**

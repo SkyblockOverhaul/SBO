@@ -16,4 +16,11 @@ final class HubSectionOcclusionGraphMixin {
     private boolean sbo$hideOutsideHub(final boolean empty, @Local(ordinal = 1) final long sectionNode) {
         return empty || HubIslandRendering.hidesTerrain((SectionOcclusionGraph) (Object) this, sectionNode);
     }
+
+    // Geometry compiled before the filter was enabled can still be in memory. Let visibility pass through it.
+    @ModifyExpressionValue(method = "runUpdates", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/SectionOcclusionGraph$Node;hasSourceDirections()Z"))
+    private boolean sbo$skipHiddenOccluders(final boolean hasSourceDirections, @Local(ordinal = 1) final long sectionNode) {
+        return hasSourceDirections && !HubIslandRendering.hidesTerrain((SectionOcclusionGraph) (Object) this, sectionNode);
+    }
 }

@@ -1,6 +1,7 @@
 package net.sbo.mod.utils.hubcache
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet
+import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer
 import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkStatus
 import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkTrackerHolder
 import net.minecraft.client.multiplayer.ClientLevel
@@ -16,6 +17,19 @@ internal object SodiumCompat {
     }
 
     fun isVisibilityGap(x: Int, z: Int): Boolean = visibilityGaps.contains(ChunkPos.pack(x, z))
+
+    fun refreshOutsideIsland(level: ClientLevel) {
+        val renderer = SodiumWorldRenderer.instanceNullable() ?: return
+        val columns = ChunkTrackerHolder.get(level).readyChunks.iterator()
+        val minY = level.minSectionY
+        val maxY = level.maxSectionY
+        while (columns.hasNext()) {
+            val key = columns.nextLong()
+            val x = ChunkPos.getX(key)
+            val z = ChunkPos.getZ(key)
+            if (!HubIsland.containsTerrain(x, z)) renderer.scheduleRebuildForChunks(x, minY, z, x, maxY, z, false)
+        }
+    }
 
     // Connect the visibility graph across gaps outside the cached island and the server's view distance.
     fun setVisibilityGaps(level: ClientLevel, enabled: Boolean) {
