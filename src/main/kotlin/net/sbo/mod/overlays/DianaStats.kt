@@ -71,7 +71,8 @@ object DianaStats : DianaOverlay<DianaStats.View>("Diana Stats", Trackers.Tracke
         Stat("STATS_SPHINXES_SINCE_FOOD", "Sphinxes since Food", "Food", DARK_PURPLE, { dianaStatsData.sphinxSinceFood }, { dianaStatsData.sphinxSinceLsFood }),
         Stat("STATS_SPHINXES_SINCE_LOOTING", "Sphinxes since Looting 7", "Loot 7", LIGHT_PURPLE, { dianaStatsData.sphinxSinceLooting }, { dianaStatsData.sphinxSinceLsLooting }),
         Stat("STATS_CHAMPS_SINCE_RELIC", "Champs since Relic", "Relic", DARK_PURPLE, { dianaStatsData.champsSinceRelic }),
-        Stat("STATS_MINOTAURS_SINCE_STICK", "Minotaurs since Stick", "Stick", GOLD, { dianaStatsData.minotaursSinceStick })
+        Stat("STATS_MINOTAURS_SINCE_STICK", "Minotaurs since Stick", "Stick", GOLD, { dianaStatsData.minotaursSinceStick }),
+        Stat("STATS_BURROWS_SINCE_BRAIDED", "Burrows since Braided", "Braided", DARK_PURPLE, { dianaStatsData.burrowsSinceBraided })
     )
 
     private const val ORDER = "stats"
@@ -160,6 +161,7 @@ object DianaStats : DianaOverlay<DianaStats.View>("Diana Stats", Trackers.Tracke
             createStatLine("STATS_MINOTAURS_SINCE_STICK", "$GRAY - ${GOLD}Minotaurs since Stick: $AQUA${NumberUtil.formatNumber(dianaStatsData.minotaursSinceStick,
                 withCommas = true
             )}"),
+            createStatLine("STATS_BURROWS_SINCE_BRAIDED", "$GRAY - ${DARK_PURPLE}Burrows since Braided: $AQUA${NumberUtil.formatNumber(dianaStatsData.burrowsSinceBraided, withCommas = true)}"),
         )
         sortedStats().mapTo(lines) { statLines[STATS.indexOf(it)] }
         return lines

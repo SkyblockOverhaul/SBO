@@ -39,6 +39,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.settings.categories.ChatSettings.BurrowLootMessage
 import net.sbo.mod.settings.categories.ChatSettings.BurrowMessage
+import net.sbo.mod.settings.categories.Drops
 
 /** The Diana tracker: reads the chat, pickup log and sacks and counts into the mayor, session and total tracker. */
 @SboModule
@@ -287,6 +288,15 @@ object Tracker {
         MayorReset.check()
         val itemName = TextUtil.toUpperSnakeCase(item)
         when (itemName) {
+            "TOTAL_BURROWS" -> {
+                Counters.countBurrow(dianaStatsData, amount, isItemOnCooldown("BRAIDED_GRIFFIN_FEATHER"))
+                DataManager.save(DataManager::dianaStatsData)
+            }
+            "BRAIDED_GRIFFIN_FEATHER" -> {
+                val took = Counters.countBraided(dianaStatsData, isItemOnCooldown("TOTAL_BURROWS"))
+                DataManager.save(DataManager::dianaStatsData)
+                if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c$took §eBurrows to get a Braided Griffin Feather!")
+            }
             "MINOS_INQUISITOR_LS" -> dianaStatsData.inqsSinceLsChim += 1
             "KING_MINOS_LS" -> dianaStatsData.kingSinceLsWool += 1
             "MANTICORE_LS" -> {

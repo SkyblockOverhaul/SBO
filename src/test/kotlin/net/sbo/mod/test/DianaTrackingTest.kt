@@ -38,6 +38,21 @@ import org.junit.jupiter.api.parallel.ResourceLock
 import java.util.concurrent.TimeUnit
 
 class DianaTrackingTest {
+    @Test
+    fun braidedCounterPersistsAndExcludesTheWinningBurrowFromTheNextCount() {
+        val gson = Gson()
+        val stats = gson.fromJson("{}", DianaStatsData::class.java)
+        assertEquals(0, stats.burrowsSinceBraided)
+        Counters.countBurrow(stats, 1, braidedAlreadyTracked = false)
+        val loaded = gson.fromJson(gson.toJson(stats), DianaStatsData::class.java)
+        assertEquals(2, Counters.countBraided(loaded, burrowAlreadyTracked = false))
+        Counters.countBurrow(loaded, 1, braidedAlreadyTracked = true)
+        assertEquals(0, loaded.burrowsSinceBraided)
+        Counters.countBurrow(loaded, 1, braidedAlreadyTracked = false)
+        assertEquals(1, Counters.countBraided(loaded, burrowAlreadyTracked = true))
+        assertEquals(0, loaded.burrowsSinceBraided)
+    }
+
     private fun dropMessage(tracker: DianaTrackerSessionData, stats: DianaStatsData, itemId: String, lootshare: Boolean = false): String {
         val drop = RareDrops.rareDrops.single { it.itemId == itemId }
         return DropMessages.formatDropMessage(drop, "#{amount} {percentage} in {since}{lstext}", 400, lootshare, "1m", tracker, stats)

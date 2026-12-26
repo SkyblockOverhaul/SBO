@@ -69,6 +69,13 @@ class PartyCommandsTest {
     }
 
     @Test
+    fun reportsBurrowsSinceBraided() {
+        val command = requireNotNull(parse("§9Party §8> §7Steve§f: !since braided"))
+        val stats = DianaStatsData(burrowsSinceBraided = 1234)
+        assertEquals("Burrows since braided: 1234", PartyCommands.sinceResponse(command.secondArg, stats))
+    }
+
+    @Test
     fun keepsTargetAndChannelSeparate() {
         assertEquals(ChatCommand("!stats", "Alex", "Steve", true), parse("§bCo-op > §7Steve§f: !stats Alex"))
         assertEquals(ChatCommand("!stats", null, "Steve", false), parse("§9Party §8> §7Steve§f: !stats"))

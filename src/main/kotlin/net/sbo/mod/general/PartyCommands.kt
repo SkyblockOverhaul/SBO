@@ -87,7 +87,7 @@ object PartyCommands {
         "!kingshard", "!sphinxshard", "!minotaurshard", "!cretanshard", "!harpyshard",
         "!profit", "!playtime", "!mobs", "!burrows", "!mf", "!pb",
         "!stats <playername>",
-        "!since (chim, chimls, relic, stick, inq, king, manti, core, corels, stinger, stingerls, wool, woolls, sphinx, food, foodls, looting, lootingls)"
+        "!since (chim, chimls, relic, stick, braided, inq, king, manti, core, corels, stinger, stingerls, wool, woolls, sphinx, food, foodls, looting, lootingls)"
     )
 
     private fun help() {
@@ -386,6 +386,7 @@ object PartyCommands {
             "foodls", "brainfoodls", "lsfood", "lsbrainfood", "lsbrain" -> "Sphinx since lootshare brain food: ${dianaStatsData.sphinxSinceLsFood}"
             "stinger", "stingers", "fatefulstinger" -> "Mantis since stinger: ${dianaStatsData.mantiSinceStinger}"
             "stingerls", "lsstinger", "fatefulstingerls", "lsfatefulstinger" -> "Mantis since lootshare stinger: ${dianaStatsData.mantiSinceLsStinger}"
+            "braided", "braideds", "braidedfeather", "bradedfeather", "braidedfeathers" -> "Burrows since braided: ${dianaStatsData.burrowsSinceBraided}"
             else -> null
         }
     }
