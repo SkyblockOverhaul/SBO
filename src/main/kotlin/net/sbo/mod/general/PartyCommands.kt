@@ -7,6 +7,7 @@ import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.partyfinder.StatReporter
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.settings.categories.ChatSettings
+import net.sbo.mod.settings.categories.RareMobs
 import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.utils.data.DataManager.dianaStatsData
 import net.sbo.mod.utils.data.configs.diana.DianaStatsData
@@ -255,14 +256,14 @@ object PartyCommands {
             "Profit: ${formatNumber(profit)} (${TextUtil.toTitleCase(offerType)}) ${formatNumber(profitHour)}/h"
         },
         PartyCommand(listOf("!pb", "!pbs", "!personalbest", "!personalbests")) {
-            personalBestsResponse(DataManager.sboData)
+            personalBestsResponse(DataManager.sboData, RareMobs.showKillTimeHundredths)
         },
     )
 
-    internal fun personalBestsResponse(data: SboData): String =
+    internal fun personalBestsResponse(data: SboData, showHundredths: Boolean): String =
         RareMob.entries.joinToString(" · ", prefix = "Personal bests: ") { mob ->
-            val best = data.rareMobKillTimeBestsNs[mob.display]?.let(::formatKillTime) ?: "0.0s"
-            val average = data.rareMobKillTimeTotals[mob.display]?.averageNs?.let(::formatKillTime) ?: "-"
+            val best = formatKillTime(data.rareMobKillTimeBestsNs[mob.display] ?: 0L, showHundredths)
+            val average = data.rareMobKillTimeTotals[mob.display]?.averageNs?.let { formatKillTime(it, showHundredths) } ?: "-"
             "${mob.display}: $best (avg $average)"
         }
 

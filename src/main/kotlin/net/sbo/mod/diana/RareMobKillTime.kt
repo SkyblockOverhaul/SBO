@@ -144,12 +144,13 @@ object RareMobKillTime {
         val elapsedNs = now - timer.startNs
         if (!nearby || elapsedNs <= 0L) return
 
-        val elapsed = formatKillTime(elapsedNs)
+        val hundredths = RareMobs.showKillTimeHundredths
+        val elapsed = formatKillTime(elapsedNs, hundredths)
         lastKill = FinishedKill(mob, elapsed, now)
         val hatch = timer.hatchMs?.let { " (cocoon hatch: ${TimeUtil.formatTime(it, decimalSeconds = true)})" }
             ?: if (timer.cocoon) " (cocoon hatch time unavailable)" else ""
         val data = DataManager.sboData
-        val personalBest = recordKillTime(data, mob, elapsedNs, elapsed)
+        val personalBest = recordKillTime(data, mob, elapsedNs, elapsed, hundredths)
         data.save()
         if (RareMobs.showKillTimeMessage) Chat.chat("§6[SBO] §e$mob killed in §6$elapsed§e$hatch$personalBest")
         val shareType = when (mob) {
@@ -182,16 +183,22 @@ object RareMobKillTime {
     /** A kill of a rare mob you spawned, [elapsed] as the chat message shows it, [atNs] from [System.nanoTime]. */
     internal data class FinishedKill(val mob: String, val elapsed: String, val atNs: Long)
 
-    internal fun formatKillTime(elapsedNs: Long): String =
-        TimeUtil.formatTime(elapsedNs / 1_000_000L, decimalSeconds = true)
+    internal fun formatKillTime(elapsedNs: Long, showHundredths: Boolean): String {
+        if (!showHundredths && elapsedNs < 1_000_000L) return "0.0s"
+        if (!showHundredths || elapsedNs >= 10_000_000_000L) {
+            return TimeUtil.formatTime(elapsedNs / 1_000_000L, decimalSeconds = true)
+        }
+        val hundredths = (elapsedNs + 5_000_000L) / 10_000_000L
+        return "${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')}s"
+    }
 
-    internal fun recordKillTime(data: SboData, mob: String, elapsedNs: Long, elapsed: String): String {
+    internal fun recordKillTime(data: SboData, mob: String, elapsedNs: Long, elapsed: String, showHundredths: Boolean): String {
         // Count every timed kill at full precision, including ties and slower kills.
         val totals = data.rareMobKillTimeTotals[mob] ?: KillTimeTotals()
         val updated = KillTimeTotals(totals.totalNs + elapsedNs, totals.count + 1)
         data.rareMobKillTimeTotals = data.rareMobKillTimeTotals + (mob to updated)
 
-        val previousBest = data.rareMobKillTimeBestsNs[mob]?.let(::formatKillTime)
+        val previousBest = data.rareMobKillTimeBestsNs[mob]?.let { formatKillTime(it, showHundredths) }
         if (previousBest != null && !isFasterKillTime(elapsed, previousBest)) {
             return " §8· §7PB: $previousBest"
         }

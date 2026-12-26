@@ -15,9 +15,20 @@ import org.junit.jupiter.api.Test
 class PartyCommandsTest {
     private fun parse(line: String) = PartyCommands.commandRegex.find(line)?.let(PartyCommands::parseCommand)
 
-    private fun record(data: SboData, mob: String, ms: Long) {
+    private fun record(data: SboData, mob: String, ms: Long, showHundredths: Boolean = false): String {
         val ns = ms * 1_000_000L
-        RareMobKillTime.recordKillTime(data, mob, ns, RareMobKillTime.formatKillTime(ns))
+        val elapsed = RareMobKillTime.formatKillTime(ns, showHundredths)
+        return RareMobKillTime.recordKillTime(data, mob, ns, elapsed, showHundredths)
+    }
+
+    @Test
+    fun comparesBothTimesAtTheSelectedPrecision() {
+        val data = SboData()
+        val mob = "Manticore"
+        record(data, mob, 2_030)
+        assertTrue(record(data, mob, 2_010).contains("PB: 2.0s"))
+        assertTrue(record(data, mob, 2_010, showHundredths = true).contains("New PB"))
+        assertTrue(record(data, mob, 2_006, showHundredths = true).contains("PB: 2.01s"))
     }
 
     @Test
@@ -25,13 +36,13 @@ class PartyCommandsTest {
         val gson = Gson()
         val data = gson.fromJson("""{"rareMobKillTimeBestsNs":{"Minos Inquisitor":2100000000}}""", SboData::class.java)
         assertEquals(
-            "Personal bests: Minos Inquisitor: 2.1s (avg -) · Manticore: 0.0s (avg -) · King Minos: 0.0s (avg -) · Sphinx: 0.0s (avg -)",
-            PartyCommands.personalBestsResponse(data)
+            "Personal bests: Minos Inquisitor: 2.10s (avg -) · Manticore: 0.00s (avg -) · King Minos: 0.00s (avg -) · Sphinx: 0.00s (avg -)",
+            PartyCommands.personalBestsResponse(data, showHundredths = true)
         )
         record(data, "Minos Inquisitor", 3_000)
         val reloaded = gson.fromJson(gson.toJson(data), SboData::class.java)
         record(reloaded, "Minos Inquisitor", 5_000)
-        assertTrue(PartyCommands.personalBestsResponse(reloaded).contains("Minos Inquisitor: 2.1s (avg 4.0s)"))
+        assertTrue(PartyCommands.personalBestsResponse(reloaded, showHundredths = false).contains("Minos Inquisitor: 2.1s (avg 4.0s)"))
     }
 
     @Test
@@ -46,8 +57,8 @@ class PartyCommandsTest {
         record(data, "Sphinx", 2_100)
         assertEquals(3L, data.rareMobKillTimeTotals["Minos Inquisitor"]?.count)
         assertEquals(
-            "Personal bests: Minos Inquisitor: 3.0s (avg 3.1s) · Manticore: 2.0s (avg 3.5s) · King Minos: 6.7s (avg 6.7s) · Sphinx: 2.1s (avg 2.1s)",
-            PartyCommands.personalBestsResponse(data)
+            "Personal bests: Minos Inquisitor: 3.04s (avg 3.07s) · Manticore: 2.00s (avg 3.50s) · King Minos: 6.70s (avg 6.70s) · Sphinx: 2.10s (avg 2.10s)",
+            PartyCommands.personalBestsResponse(data, showHundredths = true)
         )
     }
 

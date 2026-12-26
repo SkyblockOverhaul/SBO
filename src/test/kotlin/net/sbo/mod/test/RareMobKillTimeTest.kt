@@ -1,7 +1,6 @@
 package net.sbo.mod.test
 
 import net.sbo.mod.diana.RareMobKillTime
-import net.sbo.mod.utils.time.TimeUtil
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -9,15 +8,26 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class RareMobKillTimeTest {
+    private fun preciseTime(ns: Long) = RareMobKillTime.formatKillTime(ns, showHundredths = true)
+
     @Test
     fun onlyCountsFasterDisplayedTimes() {
-        val previousBest = TimeUtil.formatTime(2_140L, decimalSeconds = true)
-        val sameDisplayedTime = TimeUtil.formatTime(2_060L, decimalSeconds = true)
-        val fasterDisplayedTime = TimeUtil.formatTime(2_040L, decimalSeconds = true)
+        val previousBest = preciseTime(2_140_000_000L)
+        val sameDisplayedTime = preciseTime(2_135_000_000L)
+        val fasterDisplayedTime = preciseTime(2_134_999_999L)
 
         assertFalse(RareMobKillTime.isFasterKillTime(sameDisplayedTime, previousBest))
         assertTrue(RareMobKillTime.isFasterKillTime(fasterDisplayedTime, previousBest))
         assertFalse(RareMobKillTime.isFasterKillTime(previousBest, fasterDisplayedTime))
+    }
+
+    @Test
+    fun showsHundredthsOnlyBelowTenSeconds() {
+        assertEquals("0.05s", preciseTime(50_000_000L))
+        assertEquals("9.99s", preciseTime(9_994_000_000L))
+        assertEquals("10.00s", preciseTime(9_995_000_000L))
+        assertEquals("10.0s", preciseTime(10_000_000_000L))
+        assertEquals("10.2s", preciseTime(10_150_000_000L))
     }
 
     @Test

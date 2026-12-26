@@ -462,6 +462,12 @@ object RareMobs : Category("Rare Mobs") {
         this.since = "0.8.1-beta.5"
     }
 
+    var showKillTimeHundredths by boolean(false) {
+        this.name = literal("Show Kill Time Hundredths")
+        this.description = literal("Show two decimal places for kill times and !pb results under 10 seconds.")
+        this.since = "0.9.0"
+    }
+
     var sendKillTimeMessage by boolean(true) {
         this.name = literal("Kill Time Party Message")
         this.description = literal("Sends the kill time of a rare mob you spawned to your party, for the mobs picked in Share Mobs. When off, SBO sends a short message instead that SBO users do not see. Their waypoint of the mob goes away either way.")
