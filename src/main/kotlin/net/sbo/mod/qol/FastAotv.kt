@@ -20,6 +20,7 @@ object FastAotv {
     @JvmStatic
     fun delay(player: LocalPlayer?): Int {
         if (!Tools.fastAotv || player == null) return -1
+        if (Tools.fastAotvDisableWhileSneaking && player.isShiftKeyDown) return -1
         if (!Tools.fastAotvEverywhere && (!World.isInHub() || !DianaState.hasSpade)) return -1
         if (ItemLookup(player.mainHandItem).sbId != AOTV) return -1
         val base = Tools.fastAotvDelay.coerceIn(2, 4)
