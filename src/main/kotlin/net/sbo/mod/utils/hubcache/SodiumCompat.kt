@@ -1,6 +1,7 @@
 package net.sbo.mod.utils.hubcache
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet
+import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer
 import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkStatus
 import net.caffeinemc.mods.sodium.client.render.chunk.map.ChunkTrackerHolder
 import net.minecraft.client.multiplayer.ClientLevel
@@ -17,8 +18,20 @@ internal object SodiumCompat {
 
     fun isVisibilityGap(x: Int, z: Int): Boolean = visibilityGaps.contains(ChunkPos.pack(x, z))
 
-    // The island filter rejects packets here and getChunk returns vanilla's empty fallback.
-    // Only Sodium needs these columns, to connect its visibility graph across empty space.
+    fun refreshOutsideIsland(level: ClientLevel) {
+        val renderer = SodiumWorldRenderer.instanceNullable() ?: return
+        val columns = ChunkTrackerHolder.get(level).readyChunks.iterator()
+        val minY = level.minSectionY
+        val maxY = level.maxSectionY
+        while (columns.hasNext()) {
+            val key = columns.nextLong()
+            val x = ChunkPos.getX(key)
+            val z = ChunkPos.getZ(key)
+            if (!HubIsland.containsTerrain(x, z)) renderer.scheduleRebuildForChunks(x, minY, z, x, maxY, z, false)
+        }
+    }
+
+    // Connect the visibility graph across gaps outside the cached island and the server's view distance.
     fun setVisibilityGaps(level: ClientLevel, enabled: Boolean) {
         val tracker = ChunkTrackerHolder.get(level)
         val gaps = visibilityGaps.iterator()
@@ -26,11 +39,11 @@ internal object SodiumCompat {
             val key = gaps.nextLong()
             val x = ChunkPos.getX(key)
             val z = ChunkPos.getZ(key)
+            // The render filter leaves real chunks in place. Let Sodium track those normally.
+            if (level.chunkSource.getChunk(x, z, VanillaChunkStatus.FULL, false) != null) continue
             if (enabled) {
                 tracker.onChunkStatusAdded(x, z, ChunkStatus.FLAG_ALL)
-            } else if (level.chunkSource.getChunk(x, z, VanillaChunkStatus.FULL, false) == null) {
-                // ClientLevel.hasChunk always returns true. Keep flags if real data has arrived
-                // since the filter was turned off.
+            } else {
                 tracker.onChunkStatusRemoved(x, z, ChunkStatus.FLAG_ALL)
             }
         }
