@@ -4,10 +4,16 @@ import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.burrows.DianaChainClock
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
+import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.waypoint.AdditionalHubWarps
 import net.sbo.mod.utils.waypoint.Waypoint
 import net.sbo.mod.utils.waypoint.WaypointManager
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -59,6 +65,24 @@ class SpadeGuessOptimizerTest {
         assertTrue(optimizer.startup)
         optimizer.checkTargetCount(7)
         assertFalse(optimizer.startup)
+    }
+
+    @Test
+    fun `a search goes to the wizard and castle warps once and skips what finds nothing new`() {
+        fun stops(known: SboVec, allowed: Set<AdditionalHubWarps> = AdditionalHubWarps.entries.toSet()): Pair<Int?, Int?> {
+            optimizer.reset()
+            return optimizer.pickStop(listOf(known)) { it in allowed } to optimizer.pickStop(listOf(known)) { it in allowed }
+        }
+        assertTrue(optimizer.isSpot(SboVec(-74.0, 72.0, 12.0)))
+        val (wizard, castle) = stops(SboVec(-74.0, 72.0, 12.0))
+        assertNotNull(wizard)
+        assertNotNull(castle)
+        assertNotEquals(wizard, castle)
+        assertNull(optimizer.pickStop(listOf(SboVec(-74.0, 72.0, 12.0))) { true })
+        assertEquals(castle to null, stops(AdditionalHubWarps.WIZARD.pos))
+        assertEquals(wizard to null, stops(AdditionalHubWarps.CASTLE.pos))
+        assertEquals(castle to null, stops(SboVec(-74.0, 72.0, 12.0), setOf(AdditionalHubWarps.CASTLE)))
+        assertFalse(optimizer.isSpot(AdditionalHubWarps.CASTLE.pos))
     }
 
     @Test

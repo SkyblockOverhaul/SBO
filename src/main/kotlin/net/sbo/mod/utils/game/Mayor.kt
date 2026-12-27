@@ -19,7 +19,7 @@ object Mayor {
     private const val ELECTION_DAY_OF_YEAR = (ELECTION_MONTH - 1) * DAYS_IN_MONTH + ELECTION_DAY - 1
 
     private const val FALLBACK_MAYOR = "Diana"
-    private const val FALLBACK_PERK = "Mythological Ritual"
+    private const val RITUAL_PERK = "Mythological Ritual"
 
     private var mayor: String? = null
     private var perks: MutableSet<String> = mutableSetOf()
@@ -33,6 +33,10 @@ object Mayor {
     /** The SkyBlock year of the election the current mayor won, worked out from the server time on every read so it can't go stale. */
     val mayorElectedYear: Int
         get() = electedYearAt(Http.serverTimeMillis())
+
+    /** Whether the Mythological Ritual can be active. True as well while the mayor is not known, better a hint too many than none under Diana. */
+    val mayHaveRitual: Boolean
+        get() = mayor == null || RITUAL_PERK in perks || ministerPerk == RITUAL_PERK
 
     fun init() {
         refreshMayorData()
@@ -97,6 +101,6 @@ object Mayor {
 
     private fun applyFallback() {
         mayor = FALLBACK_MAYOR
-        perks = mutableSetOf(FALLBACK_PERK)
+        perks = mutableSetOf(RITUAL_PERK)
     }
 }
