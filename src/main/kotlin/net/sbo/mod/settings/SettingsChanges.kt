@@ -89,6 +89,23 @@ object SettingsChanges {
         Triple("0.8.1", "Diana Stats", "Only a Griffin below the needed rarity skips the rare mob counters. Other pets, like an Autopet swap in combat, count."),
         Triple("0.8.1", "Waypoints on 26.3", "The game no longer crashes with Improved Transparency on."),
         Triple("0.8.1", "Customizer", "A selected preset with the default look no longer leaves the window empty."),
+        Triple("0.9.0", "Minecraft 26.4", "SBO runs on Minecraft 26.4 and 26.4.1 now, next to 26.2 and 26.3."),
+        Triple("0.9.0", "Overlays", "Overlays make room for the chat while it is open. In /sboguis you select, drag and snap them exactly where you see them."),
+        Triple("0.9.0", "OBS Password", "Set it with the WebSocket Password button in the OBS settings. /sboobspassword is gone, because Minecraft saves every command you type to a file."),
+        Triple("0.9.0", "Diana Chains", "Burrows, guesses and running chains are kept per SkyBlock profile. /sborecoverchains brings back progress from before SBO knew your profile."),
+        Triple("0.9.0", "Arrow Guesses", "SBO tries a failed guess again before it tells you to use your spade. Right click digging starts a guess too."),
+        Triple("0.9.0", "Look For Max Chains", "Starts again after you reset your burrows at Diana or when no waypoints are left."),
+        Triple("0.9.0", "Lootshare", "Lootshare Secured triggers on your first qualifying hit again and works without the Lootshare Display. Damage is only sent for mobs you shared with your current party."),
+        Triple("0.9.0", "Party Commands", "They work in co-op chat too. !pb sends your best and average rare mob kill times, and !stats without a name sends your own stats."),
+        Triple("0.9.0", "Party Finder", "Auto requeue only lists your party again when it left the queue because it was full and you are still on its island."),
+        Triple("0.9.0", "Hide Messages", "Mobs TP hides the message when a Diana mob strayed too far and returned to its burrow."),
+        Triple("0.9.0", "Mod Conflicts", "SBO tells you in chat when SkyHanni or Skysoft do the same Diana job twice. Click the message to open that setting."),
+        Triple("0.9.0", "Party Messages", "Several messages in a row, like drop, kill time and damage, no longer end in Hypixel telling you to slow down."),
+        Triple("0.9.0", "Rare Drops", "The drop message you see shows the right drop chance again."),
+        Triple("0.9.0", "Crown of Avarice", "Its coins count in the loot tracker with the Crown tracker off. They are worth nothing with NPC only prices."),
+        Triple("0.9.0", "Saved Data", "Damaged SBO files are repaired where possible and the original is kept. Profiles no longer overwrite each other."),
+        Triple("0.9.0", "Settings Codes", "Codes for sharing settings are much shorter. Old codes still work, but older SBO versions can not read the new ones."),
+        Triple("0.9.0", "Copy Logs", "/sbocopylogs uploads a game log to mclo.gs and copies the link. Handy when you need help on our Discord."),
     )
 
     /** The [NOTES] since the last update as name and description, newest first. Empty on a new install. */

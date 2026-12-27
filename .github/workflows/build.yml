@@ -201,15 +201,17 @@ jobs:
 
           for jar in jars/*.jar; do
             mc=$(sed -E 's/.*\+(.*)-fabric\.jar/\1/' <<< "$(basename "$jar")")
+            label="$mc"
             game_versions="[\"$mc\"]"
             if [[ "$mc" == "26.4.1" ]]; then
+              label="26.4.x"
               game_versions='["26.4", "26.4.1"]'
             fi
 
             data=$(jq -n \
               --arg project "$PROJECT_ID" \
               --arg name "Skyblock Overhaul (SBO) $version" \
-              --arg number "$version-$mc" \
+              --arg number "$version-$label" \
               --arg changelog "$changelog" \
               --arg type "$type" \
               --argjson featured "$featured" \

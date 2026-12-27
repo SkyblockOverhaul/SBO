@@ -111,20 +111,20 @@ object RareMobs : Category("Rare Mobs") {
 
     var filterDianaGhosts by boolean(false) {
         this.name = literal("Filter Glitched Diana Mobs")
-        this.since = "0.8.1"
+        this.since = "0.9.0"
         this.description = literal("Skip highlights and Lootshare labels on suspected leftover player models. Uses matched Diana nametags. Turn off to restore normal matching.")
     }
 
     var hideDianaGhosts by boolean(false) {
         this.name = literal("Hide Glitched Diana Mobs")
-        this.since = "0.8.1"
+        this.since = "0.9.0"
         this.description = literal("Hide stationary Diana player models missing their nametag for 5 seconds, lingering Harpy corpses and orphaned Bleeds counters. May hide real mobs. Turn off to show them immediately.")
     }
 
     var simpleMobHighlight by boolean(false) {
         this.name = literal("Simple Highlight")
         this.preview = { RareMobGlowPreview() }
-        this.since = "0.8.1"
+        this.since = "0.9.0"
         this.description = literal("Draw a box around highlighted rare mobs and the hittable Siamese Lynx instead of using vanilla glow.")
         dependsAny(::HighlightRareMobs, ::highlightLynx)
     }
@@ -317,7 +317,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var everyoneLootsharedNotification by boolean(false) {
         this.name = literal("Everyone Lootshared Notification")
-        this.since = "0.8.1"
+        this.since = "0.9.0"
         this.description = literal("Plays a level-up sound and shows a green title when everyone except the spawner has a checkmark on the lootshare overlay.")
         depends(::lootsharePartyOverlay)
     }

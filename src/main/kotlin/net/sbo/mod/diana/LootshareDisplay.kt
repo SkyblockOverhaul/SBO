@@ -632,9 +632,19 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
 
     private fun hasCriticalMarker(name: String) = name.startsWith('✧') || name.startsWith('✯')
 
+    /**
+     * Other mods shorten splashes and can add spaces or a decimal comma. "✧ 3,7M ✧" becomes "✧3.7M✧".
+     * A comma in a number without a suffix still separates thousands.
+     */
+    private fun normalizeSplash(name: String): String {
+        val compact = name.filterNot { it.isWhitespace() }
+        val decimalComma = '.' !in compact && compact.any { it.uppercaseChar() in "KMB" }
+        return if (decimalComma) compact.replace(',', '.') else compact.replace(",", "")
+    }
+
     internal fun criticalSplashDamage(name: String): Double? {
         if (!hasCriticalMarker(name)) return null
-        val match = damageSplashRegex.matchEntire(name.replace(",", "")) ?: return null
+        val match = damageSplashRegex.matchEntire(normalizeSplash(name)) ?: return null
         return parseNumber(match.groupValues[1])
     }
 
@@ -656,7 +666,7 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
     private fun observeSplash(stand: ArmorStand, loaded: Long, finished: Boolean, winner: Target? = null) {
         val name = stand.customName?.string?.removeFormatting()
         if (name == null && !finished) return
-        val match = name?.let { damageSplashRegex.matchEntire(it.replace(",", "")) }
+        val match = name?.let { damageSplashRegex.matchEntire(normalizeSplash(it)) }
         val rejection = when {
             name == null -> "NO_NAME"
             match == null -> "FORMAT"

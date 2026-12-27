@@ -4,19 +4,14 @@ import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.qol.PortalBlocker
 import net.sbo.mod.qol.PortalBlocker.Movement
-import net.sbo.mod.qol.PortalBlocker.clipSpiderMovement
 import net.sbo.mod.qol.RiftAccessBlocker
 import net.sbo.mod.settings.categories.Tools.HubPortal
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.awt.geom.Rectangle2D
-import kotlin.math.cos
-import kotlin.math.sin
 
 class PortalBlockerTest {
     private val spiderPad = buildSet {
@@ -45,17 +40,11 @@ class PortalBlockerTest {
     }
 
     @Test
-    fun `direct rear approaches brake before the perimeter even after releasing the keys`() {
+    fun `direct rear approaches stop the keys before the perimeter`() {
         val rear = Vec3(-144.5, 74.0, -192.5)
         assertEquals(Movement(0f, 0f), PortalBlocker.filterSpiderInput(rear, 0f, 1f, 0f))
         assertNull(PortalBlocker.filterSpiderInput(rear, 0f, -1f, 0f))
         assertNull(PortalBlocker.filterSpiderInput(rear, 0f, 0f, 1f))
-        val sprint = Vec3(0.0, 0.42, 0.9)
-        val clipped = clipSpiderMovement(rear.x, rear.y, rear.z, sprint)
-        assertEquals(0.6, clipped.z, 1e-8)
-        assertEquals(sprint.y, clipped.y)
-        val walk = Vec3(0.0, 0.0, 0.2)
-        assertSame(walk, clipSpiderMovement(rear.x, rear.y, rear.z, walk))
     }
 
     @Test
@@ -118,9 +107,7 @@ class PortalBlockerTest {
     @Test
     fun `the former isolated block on the dirt path is walkable again`() {
         val pos = Vec3(-142.5, 75.0, -182.5)
-        val step = Vec3(0.0, 0.0, -1.5)
         assertNull(PortalBlocker.filterSpiderInput(pos, 180f, 1f, 0f))
-        assertSame(step, clipSpiderMovement(pos.x, pos.y, pos.z, step))
     }
 
     @Test
@@ -137,44 +124,10 @@ class PortalBlockerTest {
     }
 
     @Test
-    fun `the rear barrier at minus 147 75 minus 188 stops movement from the lower grass`() {
-        val jump = Vec3(0.0, 0.42, 0.95)
-        assertEquals(Vec3(0.0, 0.42, 0.5), clipSpiderMovement(-147.5, 74.0, -189.5, jump))
-        assertEquals(Vec3.ZERO, clipSpiderMovement(-147.5, 74.0, -189.0, Vec3(0.0, 0.0, 0.2)))
-    }
-
-    @Test
-    fun `the rear limit steps by a block on each row`() {
-        val move = Vec3(0.0, 0.0, 7.0)
-        for (step in 0..3) {
-            val clipped = clipSpiderMovement(-148.5 + step, 74.0, -193.0, move)
-            assertEquals(5.0 - step, clipped.z)
-        }
-    }
-
-    @Test
     fun `grass beside the staircase stays reachable in both directions`() {
         val corner = Vec3(-148.0, 74.0, -189.0)
         assertNull(PortalBlocker.filterSpiderInput(corner, -90f, 1f, 0f))
         assertNull(PortalBlocker.filterSpiderInput(corner, 180f, 1f, 0f))
-        val along = Vec3(1.0, 0.0, 0.0)
-        assertSame(along, clipSpiderMovement(-148.0, 74.0, -189.0, along))
-        val back = Vec3(-1.0, 0.0, 0.0)
-        assertSame(back, clipSpiderMovement(-147.0, 74.0, -189.0, back))
-        assertEquals(along, clipSpiderMovement(-148.0, 74.0, -189.0, Vec3(1.0, 0.0, 0.5)))
-    }
-
-    @Test
-    fun `diagonal movement cannot cut through a step`() {
-        val move = clipSpiderMovement(-147.5, 74.0, -189.5, Vec3(0.9, 0.0, 0.9))
-        assertEquals(Vec3(0.5, 0.0, 0.0), move)
-    }
-
-    @Test
-    fun `a sprint across the rear corner stops at the first face even when the endpoint is clear`() {
-        val move = clipSpiderMovement(-149.2, 74.0, -187.6, Vec3(0.4, 0.0, -0.45))
-        assertEquals(-149.0, -149.2 + move.x, 1e-8)
-        assertEquals(-0.45, move.z)
     }
 
     @Test
@@ -192,70 +145,19 @@ class PortalBlockerTest {
     }
 
     @Test
-    fun `sprinting at the perimeter from any side never crosses the one block limit`() {
-        // Check the whole returned path against each marked block, allowing contact at its edge.
-        val gap = 1.0 - 1e-8
-        val limits = spiderPad.map {
-            Rectangle2D.Double(it.x - gap, it.z - gap, 1 + 2 * gap, 1 + 2 * gap)
-        }
-        val sprints = (0 until 360 step 5).flatMap {
-            val angle = Math.toRadians(it.toDouble())
-            listOf(0.35, 0.8, 1.25, 2.0, 4.0, 8.0).map { speed ->
-                Vec3(speed * sin(angle), 0.0, speed * cos(angle))
-            }
-        }
-        // Quarter-block starts across the launch pad and the adjoining grass.
-        for (ix in -151 * 4..-140 * 4) for (iz in -193 * 4..-181 * 4) {
-            val x = ix / 4.0
-            val z = iz / 4.0
-            if (limits.any { it.contains(x, z) }) continue
-            for (sprint in sprints) {
-                val move = clipSpiderMovement(x, 74.0, z, sprint)
-                if (limits.any { it.intersectsLine(x, z, x + move.x, z + move.z) }) {
-                    throw AssertionError("Crossed the limit from ($x, $z) with $sprint clipped to $move")
-                }
-            }
-        }
-    }
-
-    @Test
-    fun `braking against the front slime is capped at one extra block`() {
-        val move = Vec3(0.0, -0.1, -6.0)
-        assertEquals(Vec3(0.0, -0.1, -1.0), clipSpiderMovement(-145.5, 75.0, -182.0, move))
-    }
-
-    @Test
-    fun `approaches from both sides preserve vertical movement`() {
-        assertEquals(Vec3(0.0, 0.25, 0.1), clipSpiderMovement(-141.5, 75.0, -187.5, Vec3(-0.9, 0.25, 0.1)))
-        assertEquals(Vec3(0.5, 0.25, 0.1), clipSpiderMovement(-149.5, 75.0, -187.5, Vec3(0.9, 0.25, 0.1)))
-    }
-
-    @Test
-    fun `landing inside the margin permits retreat without a snap back`() {
-        val retreat = Vec3(0.0, 0.0, -0.3)
-        assertSame(retreat, clipSpiderMovement(-147.5, 74.0, -188.35, retreat))
-        assertEquals(Vec3.ZERO, clipSpiderMovement(-147.5, 74.0, -188.35, Vec3(0.0, 0.0, 0.2)))
-    }
-
-    @Test
     fun `rear jumps stay protected through block Y 80`() {
         for (y in listOf(79.9, 80.0, 80.5, 80.99)) {
             val pos = Vec3(-147.5, y, -189.0)
             assertEquals(Movement(0f, 0f), PortalBlocker.filterSpiderInput(pos, 0f, 1f, 0f))
             assertNull(PortalBlocker.filterSpiderInput(pos, 0f, -1f, 0f))
-            val jump = Vec3(0.0, 0.42, 0.4)
-            assertEquals(Vec3(0.0, jump.y, 0.0), clipSpiderMovement(pos.x, y, pos.z, jump))
         }
-        val descent = Vec3(0.0, -0.5, 0.4)
-        assertEquals(Vec3(0.0, descent.y, 0.0), clipSpiderMovement(-147.5, 81.25, -189.0, descent))
     }
 
     @Test
-    fun `other locations and movement above or below the arch are unaffected`() {
-        val move = Vec3(0.0, 0.0, 1.0)
-        assertSame(move, clipSpiderMovement(-147.5, 81.0, -189.0, move))
-        assertSame(move, clipSpiderMovement(-147.5, 73.0, -189.0, move))
-        assertSame(move, clipSpiderMovement(-225.0, 75.0, -16.0, move))
-        assertSame(move, clipSpiderMovement(44.5, 119.0, 96.5, move))
+    fun `other locations and input above or below the arch are unaffected`() {
+        assertNull(PortalBlocker.filterSpiderInput(Vec3(-147.5, 81.0, -189.0), 0f, 1f, 0f))
+        assertNull(PortalBlocker.filterSpiderInput(Vec3(-147.5, 73.0, -189.0), 0f, 1f, 0f))
+        assertNull(PortalBlocker.filterSpiderInput(Vec3(-225.0, 75.0, -16.0), 0f, 1f, 0f))
+        assertNull(PortalBlocker.filterSpiderInput(Vec3(44.5, 119.0, 96.5), 0f, 1f, 0f))
     }
 }

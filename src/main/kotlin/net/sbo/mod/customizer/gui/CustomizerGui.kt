@@ -149,7 +149,7 @@ private val App = component("Customizer") {
                             draft = settings
                             if (closeAfterSave) WeaveUI.close()
                         }
-                        toast.success("Others see your new look within a few minutes.", title = "Saved")
+                        toast.success("Others see your new look within the next 10 minutes.", title = "Saved")
                     } else {
                         toast.error(response.error ?: "Could not save.", title = "SBO Customizer", durationMs = 6000)
                     }

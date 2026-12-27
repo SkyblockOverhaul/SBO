@@ -62,7 +62,7 @@ object Performance : Category("Performance") {
         this.slider = true
         this.name = literal("Chunk Install Budget (ms)")
         depends(::hubChunkCache)
-        this.since = "0.8.1"
+        this.since = "0.9.0"
         this.description = literal("Advanced. Replacements and background loading each get this much time per tick. Higher values can reduce pop-in but may cause stutters. Set to 0 for unlimited time.")
     }
 }
