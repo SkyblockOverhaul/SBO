@@ -5,6 +5,7 @@
  * the outer box is rounded and everything inside is a plain fill. 8px is the Minecraft font's own size.
  * .inter, .no-bg and .outline come from the tracker look settings (Trackers.lookClasses),
  * .loot/.mobs/... set the accent.
+ * The HUD editor (OverlayStyles.kt) sets --accent, --title-size, --value and --detail inline on the box.
  */
 
 .tracker {
@@ -38,6 +39,7 @@
 .tracker-title {
     flex: 1;
     color: var(--accent);
+    font-size: var(--title-size, 1em);
 }
 
 .tracker-badge {
@@ -69,7 +71,7 @@
     margin-right: 4px;
 }
 
-.tracker-value { color: #e8e9ec; }
+.tracker-value { color: var(--value, #e8e9ec); }
 
 .tracker-value.coins { color: #ffaa00; }
 .tracker-value.profit { color: #5ee08a; }
@@ -106,7 +108,7 @@
 .tracker-coins { color: #ffaa00; }
 .tracker-coins.loss { color: #ff6b6b; }
 
-.tracker-extra { color: #6b6d74; }
+.tracker-extra { color: var(--detail, #6b6d74); }
 
 .tracker-price {
     min-width: 30px;
@@ -147,7 +149,7 @@
 
 .tracker-hint {
     margin-top: 2px;
-    color: #6b6d74;
+    color: var(--detail, #6b6d74);
 }
 
 .tracker-notice {
@@ -177,7 +179,7 @@
     gap: 3px;
 }
 
-.tracker-ctitle { color: var(--accent); }
+.tracker-ctitle { color: var(--accent); font-size: var(--title-size, 1em); }
 .tracker-dot { color: #55575d; }
 
 /* Minecraft's color codes */
@@ -195,8 +197,8 @@
 
 /* Inter: smaller sizes and weights look right with it, unlike the Minecraft font */
 .tracker.inter { font-family: inter; font-size: 7px; }
-.tracker.inter .tracker-title { font-size: 8px; font-weight: 600; }
-.tracker.inter .tracker-badge, .tracker.inter .tracker-hint { font-size: 6px; }
+.tracker.inter .tracker-title { font-size: var(--title-size, 1.1429em); font-weight: 600; }
+.tracker.inter .tracker-badge, .tracker.inter .tracker-hint { font-size: 0.8571em; }
 .tracker.inter .tracker-notice-title { font-weight: 600; }
 .tracker.inter .tracker-value, .tracker.inter .tracker-price { font-weight: 500; }
 

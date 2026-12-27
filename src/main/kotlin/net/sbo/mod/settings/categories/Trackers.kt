@@ -443,9 +443,19 @@ object Trackers : Category("Trackers") {
 
     fun hasBackground(look: TrackerLook): Boolean = look in trackerBackground
 
-    /** The classes of [look]'s box for the look settings: font, background and outline. */
-    fun lookClasses(look: TrackerLook): String = buildString {
-        if (trackerFont == TrackerFont.INTER) append(" inter")
+    fun hasOutline(look: TrackerLook): Boolean = look in trackerOutline
+
+    const val MINECRAFT_FONT = "minecraft"
+
+    /** [trackerFont] as its CSS font family. */
+    val fontKey: String get() = if (trackerFont == TrackerFont.INTER) "inter" else MINECRAFT_FONT
+
+    /** The color of the box with "Tracker Background Opacity". */
+    val boxColor: Int get() = (trackerBackgroundOpacity * 255 / 100 shl 24) or 0x0E0E10
+
+    /** The classes of [look]'s box for the look settings: font, background and outline. [font] overrides the font setting. */
+    fun lookClasses(look: TrackerLook, font: String = fontKey): String = buildString {
+        if (font != MINECRAFT_FONT) append(" inter")
         if (!hasBackground(look)) append(" no-bg")
         if (look in trackerOutline) append(" outline")
     }

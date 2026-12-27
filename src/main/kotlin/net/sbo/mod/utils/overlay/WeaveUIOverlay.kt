@@ -8,6 +8,7 @@ import net.sbo.weaveui.fabric.font.FontManager
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.fabric.WeaveUIHud
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.settings.categories.Trackers.TrackerLook
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.render.RenderUtils2D
 import java.util.function.BooleanSupplier
@@ -18,6 +19,7 @@ import kotlin.math.ceil
  * Call [setContent] whenever the shown data changes; drawing reuses the last content every frame, so it stays cheap.
  * It gets no mouse input of its own. In the [allowedScreens], [onClick] runs for a click on it (or on one element of it),
  * [onElementClick] and [tooltip] for the element with an id under the mouse.
+ * With a [tracker] its box takes the look settings and the style from the HUD editor, see [boxStyle].
  */
 class WeaveUIOverlay(
     name: String,
@@ -25,7 +27,8 @@ class WeaveUIOverlay(
     y: Float,
     scale: Float = 1.0f,
     allowedScreens: List<(screen: Screen?) -> Boolean> = listOf(CHAT_SCREEN_FILTER),
-    private val stylesheets: List<String> = emptyList()
+    private val stylesheets: List<String> = emptyList(),
+    internal val tracker: TrackerLook? = null
 ) : HudElement(name, x, y, scale, allowedScreens) {
     // Made on first draw, WeaveUI documents can't be made while the game is still starting
     private var hud: WeaveUIHud? = null
@@ -72,6 +75,16 @@ class WeaveUIOverlay(
     fun setContent(content: NodeBuilder.() -> Unit) {
         this.content = content
         contentChanged = true
+    }
+
+    override fun restyled() {
+        contentChanged = content != null
+    }
+
+    /** The inline style of the outer box: the [base] of the settings, then the HUD editor, which wins. Key the box on [style] too. */
+    internal fun boxStyle(base: String?): String? {
+        val edited = style?.box ?: return base
+        return if (base == null) edited else "$base; $edited"
     }
 
     private var measuredWidth = 0

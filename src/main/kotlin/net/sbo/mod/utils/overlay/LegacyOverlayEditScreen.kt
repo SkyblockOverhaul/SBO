@@ -137,7 +137,7 @@ class LegacyOverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) 
     override fun mouseClicked(click: MouseButtonEvent, doubled: Boolean): Boolean {
         val mouseX = click.x
         val mouseY = click.y
-        if (click.buttonInfo().button == 0) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             if (overAddonHint(mouseX, mouseY)) {
                 AddonsGui.open()
                 return true
@@ -164,7 +164,7 @@ class LegacyOverlayEditScreen : Screen(Component.literal("SBO_Overlay_Editor")) 
     }
 
     override fun mouseReleased(click: MouseButtonEvent): Boolean {
-        if (click.buttonInfo().button == 0) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT) {
             isDragging = false
             guideX = null
             guideY = null

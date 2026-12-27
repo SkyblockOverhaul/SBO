@@ -96,6 +96,12 @@ internal object CustomizerChat {
     private val animatedLines: MutableMap<FormattedCharSequence, AnimatedLine> = MapMaker().weakKeys().makeMap()
     private const val CHAT_FRAME_MS = 25L
 
+    /** Another mod shows [message] as [shown] with a [counter] behind it. Its names keep moving there. */
+    fun repeated(message: Component, shown: Component, counter: Component) {
+        val moving = animatedMessages[message] ?: return
+        animatedMessages[shown] = AnimatedMessage(Component.empty().append(moving.original).append(counter))
+    }
+
     /** The chat split a message into lines; lines of a message with moving customizers are remembered. */
     fun splitChatLines(content: Component, width: Int, lines: List<FormattedCharSequence>) {
         if (animatedMessages.isEmpty()) return

@@ -59,7 +59,8 @@ object CrownOfAvarice {
     private val overlay = WeaveUIOverlay(
         OVERLAY_NAME, 10f, 10f,
         allowedScreens = listOf(CRAFTING_PLAYER_INVENTORY_FILTER, CHAT_SCREEN_FILTER),
-        stylesheets = listOf("sbo:ui/coa/coa.css")
+        stylesheets = listOf("sbo:ui/coa/coa.css"),
+        tracker = Trackers.TrackerLook.COA
     )
         .setCondition { Trackers.coaTracker != Trackers.TrackerMode.OFF && !Trackers.isLegacy(Trackers.TrackerLook.COA) }
         .onlyInHub()
@@ -411,9 +412,9 @@ object CrownOfAvarice {
 
     private fun NodeBuilder.content(view: View) {
         val classes = buildString {
-            append("coa").append(view.lookClasses)
+            append("coa").append(overlay.style?.font?.let { Trackers.lookClasses(Trackers.TrackerLook.COA, it) } ?: view.lookClasses)
         }
-        div(className = classes, style = view.boxStyle) {
+        div(className = classes, style = overlay.boxStyle(view.boxStyle), key = overlay.style) {
             div(className = "coa-head") {
                 view.icon?.let { item(it, className = "coa-icon", decorations = false) }
                 span(className = "coa-title") { +"Crown of Avarice" }

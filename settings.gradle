@@ -106,6 +106,7 @@ if (tapestryLocal && ideSync) {
         dependencySubstitution {
             substitute(module("net.sbo:tapestry-26.2-fabric")).using(project(":26.2-fabric"))
             substitute(module("net.sbo:tapestry-26.3-fabric")).using(project(":26.3-fabric"))
+            substitute(module("net.sbo:tapestry-26.4.1-fabric")).using(project(":26.4.1-fabric"))
         }
     }
 }

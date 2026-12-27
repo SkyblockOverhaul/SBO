@@ -7,6 +7,7 @@ import net.sbo.mod.customizer.CustomizerRecolor.recolored
 import net.sbo.mod.customizer.SboCustomizer.byName
 import net.sbo.mod.customizer.SboCustomizer.byUuid
 import net.sbo.mod.customizer.SboCustomizer.logo
+import net.sbo.mod.customizer.SboCustomizer.movingInTab
 import net.sbo.mod.customizer.SboCustomizer.own
 import net.sbo.mod.customizer.SboCustomizer.safe
 import net.sbo.mod.customizer.SboCustomizer.showInTab
@@ -30,6 +31,11 @@ internal object CustomizerTab {
     }
 
     fun decorateTab(info: PlayerInfo, line: Component): Component = safe(line) { decorateTabOf(info, line) }
+
+    /** Whether the name this entry shows has colors that move for the viewer. The custom tab list of Tapestry asks to draw it often. */
+    fun movesInTab(info: PlayerInfo): Boolean = safe(false) {
+        movingInTab.isNotEmpty() && tabPlayerOf(info)?.let { it.lowercase() in movingInTab && shown(showInTab, it) } == true
+    }
 
     private fun decorateTabOf(info: PlayerInfo, line: Component): Component {
         if (compactReading || !showInTab && team.isEmpty() && own() == null || byUuid.isEmpty() && tabTags.isEmpty()) return line

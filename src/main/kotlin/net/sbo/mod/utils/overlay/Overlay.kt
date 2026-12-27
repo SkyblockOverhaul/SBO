@@ -104,22 +104,23 @@ class Overlay(
         if (!allows(mc.gui.screen())) return
         if (!isOverOverlay(mouseX, mouseY)) return
 
-        forEachVisibleLine(contentWidth()) { line, x, y ->
+        measureContent()
+        forEachVisibleLine(measuredWidth, inset) { line, x, y ->
             line.lineClicked(mouseX, mouseY, renderX + x * scale, renderY + y * scale, scale)
         }
     }
 
     // Use the same local coordinates for drawing, hovering and clicking, including centered lines.
-    private inline fun forEachVisibleLine(width: Int, action: (OverlayTextLine, Int, Int) -> Unit) {
-        var x = 0
-        var y = 0
+    private inline fun forEachVisibleLine(width: Int, inset: Int, action: (OverlayTextLine, Int, Int) -> Unit) {
+        var x = inset
+        var y = inset
         getLines().fastForEach { line ->
             if (!line.checkCondition()) return@fastForEach
             val left = if (line.centered) x + (width - line.width) / 2 else x
             action(line, left, y)
             if (line.linebreak) {
                 y += line.height
-                x = 0
+                x = inset
             } else {
                 x += line.width
             }
@@ -180,14 +181,26 @@ class Overlay(
         measured = true
     }
 
+    /** Room around the lines for the box from the HUD editor. */
+    private val inset: Int get() = style?.takeIf { it.legacyBox.isNotEmpty() }?.legacyPadding ?: 0
+
     override fun contentHeight(): Int {
         measureContent()
-        return measuredHeight
+        return if (measuredHeight > 0) measuredHeight + inset * 2 else 0
     }
 
     override fun contentWidth(): Int {
         measureContent()
-        return measuredWidth
+        return if (measuredWidth > 0) measuredWidth + inset * 2 else 0
+    }
+
+    private var box: OverlayBox? = null
+
+    override fun restyled() {
+        if (style == null) {
+            box?.release()
+            box = null
+        }
     }
 
     private class HoverLines {
@@ -214,9 +227,10 @@ class Overlay(
         val textRenderer = mc.font
 
         measureContent()
-        val totalWidth = measuredWidth
-        val totalHeight = measuredHeight
-        if (totalWidth <= 0 || totalHeight <= 0) return
+        if (measuredWidth <= 0 || measuredHeight <= 0) return
+        val inset = inset
+        val totalWidth = measuredWidth + inset * 2
+        val totalHeight = measuredHeight + inset * 2
         updateRenderPosition(totalWidth, totalHeight)
 
         val screen = mc.gui.screen()
@@ -228,13 +242,18 @@ class Overlay(
         try {
             // Minecraft's font is sampled without smoothing: off the screen's pixels its strokes get uneven or vanish.
             val guiScale = mc.window.guiScale
+            val left = snapToPixel(renderX, guiScale)
+            val top = snapToPixel(renderY, guiScale)
+            style?.legacyBox?.takeIf { it.isNotEmpty() }?.let { css ->
+                (box ?: OverlayBox().also { box = it }).draw(drawContext, left, top, scale, totalWidth, totalHeight, css)
+            }
             val pose = drawContext.pose()
             pose.pushMatrix()
             try {
-                pose.translate(snapToPixel(renderX, guiScale), snapToPixel(renderY, guiScale))
+                pose.translate(left, top)
                 pose.scale(scale, scale)
                 val textBatch = OverlayTextBatch(drawContext, textRenderer)
-                forEachVisibleLine(totalWidth) { line, x, y ->
+                forEachVisibleLine(measuredWidth, inset) { line, x, y ->
                     if (hover != null && line.hasMouseInteraction()) hover.add(line, x, y)
                     line.draw(drawContext, x, y, textRenderer, textBatch)
                 }

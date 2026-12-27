@@ -1,19 +1,19 @@
 package net.sbo.mod.utils.overlay
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.input.MouseButtonEvent
 import net.sbo.mod.utils.data.DataManager
-import net.sbo.tapestry.api.EditorSettings
-import net.sbo.tapestry.api.EditorTarget
-import net.sbo.tapestry.api.HudContext
-import net.sbo.tapestry.api.HudLayout
-import net.sbo.tapestry.api.HudEditorScreen
+import net.sbo.tapestry.api.editor.EditorSettings
+import net.sbo.tapestry.api.editor.EditorTarget
+import net.sbo.tapestry.api.hud.HudContext
+import net.sbo.tapestry.api.hud.HudLayout
+import net.sbo.tapestry.api.editor.HudEditorScreen
 import net.sbo.tapestry.api.Tapestry
 
 /** Keep preview hit testing on the same coordinates used by the SBO renderer. */
 internal class OverlayTarget(val element: HudElement) : EditorTarget {
     override val editorBox get() = (element as? WeaveUIOverlay)?.editorBox
     override val editorId = OverlaySource.sourceId(element.name)
+    override val styleParts get() = if (Tapestry.enabled) OverlayStyles.parts(element) else emptyList()
     override val label get() = element.label
     override val renderX get() = element.renderX
     override val renderY get() = element.renderY
@@ -76,11 +76,9 @@ internal class OverlayTarget(val element: HudElement) : EditorTarget {
 
 /** SBO host for the shared WeaveUI editor. The original data remains editable while Tapestry is off. */
 class OverlayEditScreen : HudEditorScreen(
-    Tapestry.editor ?: DataManager.sboData.run { EditorSettings(hudEditorGrid, hudEditorSnap, hudEditorBlur) }
+    Tapestry.editor ?: DataManager.sboData.run { EditorSettings.of(hudEditorGrid, hudEditorSnap, hudEditorBlur) }
 ) {
     internal val edited = mutableSetOf<HudElement>()
-
-    override fun primary(click: MouseButtonEvent) = click.buttonInfo().button == 0
 
     override fun renderHost(ctx: GuiGraphicsExtractor) {
         OverlayManager.renderEditor(ctx, this)

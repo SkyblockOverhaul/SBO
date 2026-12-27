@@ -40,7 +40,7 @@ abstract class DianaOverlay<V : Any>(
     final override val overlay = Overlay(name, x, y, allowedScreens = allowedScreens, exampleView = exampleLines)
         .setCondition { shown.asBoolean && Trackers.isLegacy(look) }
 
-    private val modern = WeaveUIOverlay(name, x, y, allowedScreens = allowedScreens, stylesheets = listOf("sbo:ui/tracker/tracker.css"))
+    private val modern = WeaveUIOverlay(name, x, y, allowedScreens = allowedScreens, stylesheets = listOf("sbo:ui/tracker/tracker.css"), tracker = look)
         .setCondition { shown.asBoolean && !Trackers.isLegacy(look) }
 
     init {
@@ -230,14 +230,14 @@ abstract class DianaOverlay<V : Any>(
         }
     }
 
-    /** The outer box, with the look settings. */
+    /** The outer box, with the look settings and the style from the HUD editor. */
     protected fun NodeBuilder.tracker(accent: String, compact: Boolean = false, children: NodeBuilder.() -> Unit) {
         val classes = buildString {
             append("tracker ").append(accent)
             if (compact) append(" compact")
-            append(Trackers.lookClasses(look))
+            append(Trackers.lookClasses(look, modern.style?.font ?: Trackers.fontKey))
         }
-        div(className = classes, style = Trackers.boxStyle(look)) {
+        div(className = classes, style = modern.boxStyle(Trackers.boxStyle(look)), key = modern.style) {
             children()
             if (showLookNotice()) lookNotice("tracker")
         }

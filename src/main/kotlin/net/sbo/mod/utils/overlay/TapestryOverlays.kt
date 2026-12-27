@@ -4,16 +4,24 @@ import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
+import net.minecraft.client.multiplayer.PlayerInfo
+import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.Style
+import net.minecraft.util.FormattedCharSequence
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.customizer.CustomizerEffects
+import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.SboFolder
-import net.sbo.tapestry.api.ChatTransform
-import net.sbo.tapestry.api.HudContext
-import net.sbo.tapestry.api.EditorSettings
-import net.sbo.tapestry.api.HudBounds as SourceBounds
-import net.sbo.tapestry.api.HudLayout
-import net.sbo.tapestry.api.HudSource
+import net.sbo.tapestry.api.hud.ChatTransform
+import net.sbo.tapestry.api.hud.HudContext
+import net.sbo.tapestry.api.editor.EditorSettings
+import net.sbo.tapestry.api.style.ElementStyle
+import net.sbo.tapestry.api.hud.HudBounds as SourceBounds
+import net.sbo.tapestry.api.hud.HudLayout
+import net.sbo.tapestry.api.hud.HudSource
+import net.sbo.tapestry.api.style.StyleProp
 import net.sbo.tapestry.api.Tapestry
 import net.sbo.tapestry.api.TapestryHost
 import java.util.IdentityHashMap
@@ -54,6 +62,7 @@ internal class OverlaySource(private val variants: List<HudElement>) : HudSource
     /** Reuses the SBO renderer and its pose. No additional allocations or content measurements. */
     override fun render(ctx: GuiGraphicsExtractor, layout: HudLayout, mouseX: Double, mouseY: Double) {
         if (layout.hidden) return
+        animate()
         val screen = mc.gui.screen()
         val variant = visible(screen is OverlayEditScreen) ?: return
         if (screen == null) {
@@ -62,6 +71,42 @@ internal class OverlaySource(private val variants: List<HudElement>) : HudSource
             variant.hideEye()
         }
         variant.render(ctx, mouseX, mouseY)
+    }
+
+    private var style: ElementStyle? = null
+    private var look: OverlayLook? = null
+
+    /** Both looks take the same [next] style, the hidden one shows it after a switch. */
+    fun restyle(next: ElementStyle?) {
+        if (next != style) {
+            style = next
+            moving = StyleProp.moves(next)
+            look = OverlayStyles.look(next)
+        }
+        for (i in variants.indices) variants[i].style = look
+    }
+
+    private var away = false
+
+    /** Takes over whether the overlay belongs on this island. One check per frame while no overlay has such a rule. */
+    fun followArea() {
+        val next = !Tapestry.shows(id)
+        if (next == away) return
+        away = next
+        for (i in variants.indices) variants[i].awayByLayout = next
+    }
+
+    private var moving = false
+    private var step = 0L
+
+    /** Takes over the next step of a moving color. Without one it only checks a flag. On a screen the overlays draw without [render]. */
+    fun animate() {
+        if (!moving) return
+        val now = StyleProp.step()
+        if (now == step) return
+        step = now
+        look = OverlayStyles.look(style)
+        for (i in variants.indices) variants[i].style = look
     }
 
     fun resolve(width: Int, height: Int) {
@@ -112,6 +157,15 @@ internal object TapestryOverlays : TapestryHost, TapestryAdapter {
         clearBindings()
     }
 
+    /** Customizer names keep moving in the custom chat of Tapestry. */
+    override fun animatedText(text: FormattedCharSequence) = SboCustomizer.animatedChatLine(text)
+
+    override fun repeated(message: Component, shown: Component, counter: Component) = SboCustomizer.repeatedChat(message, shown, counter)
+
+    override fun dropOf(style: Style) = CustomizerEffects.dropOf(style)
+
+    override fun animatesTab(info: PlayerInfo) = SboCustomizer.movesInTab(info)
+
     var context = HudContext.GAME
         private set
 
@@ -134,6 +188,17 @@ internal object TapestryOverlays : TapestryHost, TapestryAdapter {
     private val sourcesByElement = IdentityHashMap<HudElement, OverlaySource>()
     private val targetsByElement = IdentityHashMap<HudElement, OverlayTarget>()
     private var transformedChat: HudBounds? = null
+
+    private var styles: Map<String, ElementStyle> = emptyMap()
+
+    override fun onStyles(styles: Map<String, ElementStyle>) {
+        this.styles = styles
+        restyle()
+    }
+
+    private fun restyle() {
+        for (i in sources.indices) sources[i].restyle(styles[sources[i].id])
+    }
 
     fun bind(element: HudElement, source: OverlaySource) {
         sourcesByElement[element] = source
@@ -174,7 +239,9 @@ internal object TapestryOverlays : TapestryHost, TapestryAdapter {
             sources = emptyList()
             sourcesByElement.clear()
             OverlayManager.overlays.forEach {
+                it.style = null
                 it.hiddenByLayout = false
+                it.awayByLayout = false
                 it.pushX = 0f
                 it.pushY = 0f
                 it.loadPosition()
@@ -182,9 +249,13 @@ internal object TapestryOverlays : TapestryHost, TapestryAdapter {
         }
     }
 
+    /** An overlay without a place in this layout starts at its SBO position, not where the previous profile had it. */
     override fun activate() {
+        sourcesByElement.clear()
+        OverlayManager.overlays.forEach { if (Tapestry.layout(OverlaySource.sourceId(it.name)) == null) it.loadPosition() }
         sources = OverlayManager.overlays.groupBy { it.name }.values.map(::OverlaySource)
         sources.forEach(Tapestry::register)
+        restyle()
         resolve()
     }
 
@@ -201,7 +272,7 @@ internal object TapestryOverlays : TapestryHost, TapestryAdapter {
 
     override fun migrate(): Pair<EditorSettings, Map<String, HudLayout>> {
         val data = DataManager.sboData
-        val settings = EditorSettings(data.hudEditorGrid, data.hudEditorSnap, data.hudEditorBlur)
+        val settings = EditorSettings.of(data.hudEditorGrid, data.hudEditorSnap, data.hudEditorBlur)
         val window = mc.window
         val layouts = DataManager.overlayData.overlays.entries.associate { (name, value) ->
             OverlaySource.sourceId(name) to HudLayout().moved(
@@ -225,6 +296,7 @@ internal object TapestryOverlays : TapestryHost, TapestryAdapter {
         ensureSize()
         for (i in sources.indices) {
             val source = sources[i]
+            source.followArea()
             source.render(ctx, source.layout, mouseX, mouseY)
         }
     }
@@ -242,6 +314,10 @@ internal object TapestryOverlays : TapestryHost, TapestryAdapter {
             else -> HudContext.GAME
         })
         ensureSize()
+        for (i in sources.indices) {
+            sources[i].followArea()
+            sources[i].animate()
+        }
     }
 
     override fun drawMode(screen: Screen, element: HudElement) =
@@ -274,6 +350,8 @@ internal object TapestryOverlays : TapestryHost, TapestryAdapter {
         val source = sourcesByElement[element] ?: return
         source.edit(element)
     }
+
+    override fun flush() = save()
 
     override fun save() {
         if (dirty.isEmpty()) return

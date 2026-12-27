@@ -151,7 +151,8 @@ if (mc264) {
             "renderScreen, drawContext, mouseX, mouseY, _ ->", "renderScreen, drawContext ->",
             "GuiPostRenderEvent(renderScreen, drawContext, mouseX, mouseY)", "GuiPostRenderEvent(renderScreen, drawContext, drawContext.mouseX(), drawContext.mouseY())",
             "extractRenderState(context: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, delta: Float)", "extractRenderState(context: GuiGraphicsExtractor)",
-            "super.extractRenderState(context, mouseX, mouseY, delta)", "super.extractRenderState(context)"
+            "super.extractRenderState(context, mouseX, mouseY, delta)", "super.extractRenderState(context)",
+            "drawAddonHint(context, mouseX, mouseY)", "drawAddonHint(context, context.mouseX(), context.mouseY())"
     ]
 }
 

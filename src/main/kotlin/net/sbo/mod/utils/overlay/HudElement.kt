@@ -43,6 +43,19 @@ abstract class HudElement(
 ) {
     internal var hiddenByLayout = false
 
+    /** True while the user wants the overlay only on other islands, set in the Tapestry editor. */
+    internal var awayByLayout = false
+
+    /** The style from the HUD editor, null for the normal look. */
+    internal var style: OverlayLook? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            restyled()
+        }
+
+    protected open fun restyled() {}
+
     internal fun measureWidth(): Int = contentWidth()
 
     internal fun measureHeight(): Int = contentHeight()
@@ -234,12 +247,12 @@ abstract class HudElement(
     }
 
     // Never cache an editor preview as visible in gameplay or chat.
-    fun checkCondition(editing: Boolean = inEditingScreen()): Boolean = enabled && (meetsRequirements || editing) && !hiddenByLayout
+    fun checkCondition(editing: Boolean = inEditingScreen()): Boolean = enabled && (meetsRequirements && !awayByLayout || editing) && !hiddenByLayout
 
     internal fun editorAvailable() = enabled
 
     /** Turned on but not shown in the game right now, for example a Diana overlay outside the hub. The editor shows its example. */
-    internal open val inactiveNow get() = enabled && !meetsRequirements
+    internal open val inactiveNow get() = enabled && (!meetsRequirements || awayByLayout)
 
     internal fun allows(screen: Screen?): Boolean {
         for (i in allowedScreens.indices) if (allowedScreens[i](screen)) return true
