@@ -59,13 +59,14 @@ object Tools : Category("Tools") {
     var preventRiftEntry by boolean(false) {
         this.name = literal("Portal Blocker")
         this.since = "0.9.0"
-        this.description = literal("Stops you from walking into selected Hub portals while you have a Diana spade. Only the Rift also blocks AOTV use.")
+        this.description = literal("Stops you from walking into selected Hub portals while you have a Diana spade. Only the Rift also blocks AOTV use. §c⚠ USE AT YOUR OWN RISK ⚠")
+        this.warning = "It never presses a key for you, but it ignores your movement keys in front of a portal, and AOTV use at the Rift. This is a gray zone, Hypixel neither explicitly approves nor disallows it."
     }
 
     var blockedPortals by options(HubPortal.entries) {
         this.name = literal("Blocked Portals")
         this.since = "0.9.0"
-        this.description = literal("Choose which portals to avoid. Spider's Den keeps you one block from the launch pad and its rear barriers.")
+        this.description = literal("Choose which portals to avoid. Only your movement keys are stopped, so with a lot of speed or a jump you can still slide in.")
         depends(::preventRiftEntry)
     }
 
