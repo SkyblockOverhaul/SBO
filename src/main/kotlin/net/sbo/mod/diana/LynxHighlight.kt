@@ -1,6 +1,7 @@
 package net.sbo.mod.diana
 
 import net.minecraft.core.particles.ParticleTypes
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.animal.feline.Cat
 import net.minecraft.world.phys.AABB
@@ -66,12 +67,27 @@ object LynxHighlight {
         if (hittable.isNotEmpty()) hittable.remove(event.entity)
     }
 
+    /** The particles of this packet are cats ones and the player hides them. */
+    @JvmStatic
+    fun isParticleHidden(packet: ClientboundLevelParticlesPacket): Boolean {
+        if (!RareMobs.hideLynxParticles || packet.particle.type != ParticleTypes.ANGRY_VILLAGER) return false
+        return World.isInHub() && catsAt(packet.x, packet.y, packet.z).isNotEmpty()
+    }
+
     /** The cat a particle belongs to, null when there is none or two cats are too close to tell apart. */
     private fun findCat(x: Double, y: Double, z: Double): Cat? {
-        val level = mc.level ?: return null
+        val cats = catsAt(x, y, z)
+        val nearest = cats.firstOrNull() ?: return null
+        if (cats.size > 1 && cats[1].second - nearest.second < MARGIN) return null
+        return nearest.first
+    }
+
+    /** The cats a particle can belong to, with how far each is from it sideways, nearest first. */
+    private fun catsAt(x: Double, y: Double, z: Double): List<Pair<Cat, Double>> {
+        val level = mc.level ?: return emptyList()
         // A wider box than needed: it checks where the cats are drawn, which lags behind where the server has them
         val area = AABB(x, y, z, x, y, z).inflate(MAX_HEIGHT + 1.0)
-        val cats = level.getEntitiesOfClass(Cat::class.java, area) { it.isValidEntityInHub() }
+        return level.getEntitiesOfClass(Cat::class.java, area) { it.isValidEntityInHub() }
             .mapNotNull { cat ->
                 // Where the server last said the cat is, the particles are placed by that
                 val pos = cat.positionCodec.base
@@ -79,9 +95,5 @@ object LynxHighlight {
                 if (sideways > MAX_SIDEWAYS || y - pos.y !in -MAX_HEIGHT..MAX_HEIGHT) null else cat to sideways
             }
             .sortedBy { it.second }
-
-        val nearest = cats.firstOrNull() ?: return null
-        if (cats.size > 1 && cats[1].second - nearest.second < MARGIN) return null
-        return nearest.first
     }
 }

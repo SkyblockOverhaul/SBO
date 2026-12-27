@@ -182,6 +182,13 @@ object RareMobs : Category("Rare Mobs") {
         this.allowAlpha = false
     }
 
+    var hideLynxParticles by boolean(false) {
+        this.name = literal("Hide Siamese Lynx Particles")
+        this.since = "0.9.1"
+        depends(::highlightLynx)
+        this.description = literal("Hides the angry particles on the Siamese Lynx. The glow still shows which cat you can hit.")
+    }
+
     var extraHighlight by boolean(false) {
         this.name = literal("Extra Highlight")
         this.since = "0.8.1"
