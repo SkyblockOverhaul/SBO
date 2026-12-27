@@ -75,7 +75,7 @@ object Burrows : Category("Burrows") {
         this.recommended = true
         depends(::spadeGuess)
         this.since = "0.8.0"
-        this.description = literal("Shows where to use your spade until you have 7 chains. Starts on launch, after resetting burrows at Diana, after /sboclearburrows, or when no burrow, arrow or guess waypoints remain. The guess line and warp key go there. It stops after 4 spade uses in a row find no new chain.")
+        this.description = literal("Shows where to use your spade until you have 7 chains, while Diana's Mythological Ritual is active. Starts on launch, after resetting burrows at Diana, after /sboclearburrows, or when no burrow, arrow or guess waypoints remain. The first spade use is right where you are, then at the Wizard and Castle warps if you allow them in Warps. The guess line and warp key go there. It stops after 4 spade uses in a row find no new chain.")
     }
 
     var LookForMaxChainsColor by color(

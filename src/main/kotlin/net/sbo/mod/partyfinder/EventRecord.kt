@@ -6,6 +6,7 @@ import com.google.gson.JsonParser
 import net.sbo.mod.SBO.logger
 import net.sbo.mod.diana.guide.menus.PetReader
 import net.sbo.mod.partyfinder.api.BphRecordProfile
+import net.sbo.mod.partyfinder.api.EventRecordData
 import net.sbo.mod.partyfinder.api.PartyFinderApi
 import net.sbo.mod.utils.AFK_TIMEOUT_SECONDS
 import net.sbo.mod.utils.HypixelModApi
@@ -23,13 +24,13 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.Base64
+import java.util.concurrent.Executors
 import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * Burrows and playtime of each SkyBlock profile per mayor term, counted apart from the Diana trackers.
  *
- * Playtime counts from one tracked activity to the next, but only when they are at most [GAP_LIMIT_MS] apart (the
- * trackers' AFK timeout). Unlike the trackers' timer it never counts idle time first and takes it back later.
+ * Playtime counts from one tracked activity to the next when they are at most the trackers' AFK timeout apart.
  *
  * File `config/sbo/<uuid>/eventRecord.dat`: a short notice, a line with `---`, then the JSON as Base64:
  * ```
@@ -49,15 +50,11 @@ internal object EventRecord {
         "SBO event record. Do not edit, move or copy this file.",
         "Changes to this file can get you banned from the SBO API.",
     )
-    /** Playtime between two activities counts up to this gap, the trackers' AFK timeout. */
     internal const val GAP_LIMIT_MS = AFK_TIMEOUT_SECONDS * 1000L
     private const val SAVE_EVERY_TICKS = 20 * 30
-    /** A failed sync with the server copy is tried again after this. */
-    private const val SYNC_RETRY_MS = 5 * 60_000L
+    private const val SYNC_RETRY_MS = 60_000L
 
-    /** Burrows dug while SBO did not know the summoned pet. */
     internal const val UNKNOWN_GRIFFIN = "UNKNOWN"
-    /** Burrows dug without a Griffin count like a common one. */
     internal const val NO_GRIFFIN = "COMMON"
 
     internal data class Counts(
@@ -69,58 +66,52 @@ internal object EventRecord {
 
     /** Profile id to mayor year to counts. */
     private var profiles: MutableMap<String, MutableMap<Int, Counts>> = mutableMapOf()
-    /** The account [profiles] belong to, empty before the first load. */
     private var owner = ""
-    /** Profile and term pairs this game started from zero, the file had none: everything in them is new play. */
+    /** Profiles and terms that had no counts in the file. Everything counted for them is new play. */
     private val startedHere = mutableSetOf<Pair<String, Int>>()
     private var lastActivityAt: Long? = null
     private var lastActivityKey: Pair<String, Int>? = null
     @Volatile private var dirty = false
-    @Volatile internal var synced = false
-        private set
+    @Volatile private var syncedFor: String? = null
+    internal val synced: Boolean get() = syncedFor == SboFolder.uuid
     private var syncTriedAt = 0L
+
+    private val saver = Executors.newSingleThreadExecutor { Thread(it, "SBO event record saves").apply { isDaemon = true } }
 
     internal fun init() {
         Register.onTick(SAVE_EVERY_TICKS) { if (dirty) save() }
     }
 
-    /** Whether activity counts now: only on the main network, for the account the files belong to, in a known profile. */
     private fun counting(): Boolean =
         Mayor.mayorElectedYear != 0 && !HypixelModApi.isAlpha && !DataManager.alphaActive && SboFolder.sameAccount() &&
             ProfileData.current != ProfileData.UNASSIGNED
 
-    /** Something was tracked: burrows dug (0 for a mob or a drop) with the Griffin rarity at that time. */
     @Synchronized
     internal fun onTracked(burrows: Int, now: Long = TimeUtil.currentTimeMillis(), griffin: String = summonedGriffin()) {
-        val key = countingKey() ?: return
-        val counts = profiles.getValue(key.first)[key.second] ?: Counts()
-        val playtime = if (lastActivityKey == key) addedPlaytime(lastActivityAt, now, GAP_LIMIT_MS) else 0L
-        profiles.getValue(key.first)[key.second] = added(counts, burrows, playtime, griffin)
-        lastActivityAt = now
-        lastActivityKey = key
-        dirty = true
+        updateCounts { key, counts ->
+            val playtime = if (lastActivityKey == key) addedPlaytime(lastActivityAt, now, GAP_LIMIT_MS) else 0L
+            lastActivityAt = now
+            lastActivityKey = key
+            added(counts, burrows, playtime, griffin)
+        }
     }
 
-    /** A burrow spawned a mob, with the Griffin rarity at that time. Its burrow and the kill are tracked on their own. */
+    /** The burrow itself and the kill are tracked separately. */
     @Synchronized
     internal fun onMobBurrow(griffin: String = summonedGriffin()) {
-        val key = countingKey() ?: return
-        val counts = profiles.getValue(key.first)[key.second] ?: Counts()
-        profiles.getValue(key.first)[key.second] = counts.copy(mobs = plus(counts.mobs, griffin, 1))
-        dirty = true
+        updateCounts { _, counts -> counts.copy(mobs = plus(counts.mobs, griffin, 1)) }
     }
 
-    /** The profile and mayor term that count now, null when nothing counts. */
-    private fun countingKey(): Pair<String, Int>? {
-        if (!counting()) return null
+    private fun updateCounts(change: (key: Pair<String, Int>, counts: Counts) -> Counts) {
+        if (!counting()) return
         ensureLoaded()
         val key = ProfileData.current to Mayor.mayorElectedYear
         val years = profiles.getOrPut(key.first) { mutableMapOf() }
         if (key.second !in years) startedHere += key
-        return key
+        years[key.second] = change(key, years[key.second] ?: Counts())
+        dirty = true
     }
 
-    /** The profiles of mayor term [year] with something counted, for the report. */
     @Synchronized
     internal fun eventProfiles(year: Int): List<BphRecordProfile> {
         ensureLoaded()
@@ -133,7 +124,6 @@ internal object EventRecord {
         }
     }
 
-    /** The counts of the profile the player is on in mayor term [year]. */
     @Synchronized
     internal fun current(year: Int): Counts {
         ensureLoaded()
@@ -141,53 +131,60 @@ internal object EventRecord {
     }
 
     /**
-     * Once per game and account: the server's copy of the record replaces a lower local count, e.g. on a second PC or
-     * after the file was lost. [then] runs afterwards in any case, a failure keeps the local counts.
+     * Once per game and account: merges the server's copy of the record into the local counts, e.g. on a second PC or
+     * after the file was lost. The callback runs on the HTTP thread.
      */
-    internal fun syncWithServer(now: Long = TimeUtil.currentTimeMillis(), then: () -> Unit) {
-        if (synced || now - syncTriedAt < SYNC_RETRY_MS) return then()
-        syncTriedAt = now
+    internal fun syncWithServer(now: Long = TimeUtil.currentTimeMillis(), onSynced: () -> Unit) {
+        val account = synchronized(this) {
+            ensureLoaded()
+            if (synced || now - syncTriedAt < SYNC_RETRY_MS) return
+            syncTriedAt = now
+            owner
+        }
         PartyFinderApi.eventRecord(onError = { error ->
             logger.info("[SBO] Event record not synced: ${error.code}")
-            then()
         }) { copy ->
-            synchronized(this) {
-                ensureLoaded()
-                val year = copy.mayorYear
-                copy.profiles.forEach { remote ->
-                    val years = profiles.getOrPut(remote.id) { mutableMapOf() }
-                    val server = Counts(remote.burrows, remote.playtimeMs)
-                    years[year] = merged(years[year] ?: Counts(), server, remote.id to year in startedHere)
-                }
-                synced = true
-                dirty = true
-            }
-            then()
+            if (merge(copy, account)) onSynced()
         }
+    }
+
+    @Synchronized
+    private fun merge(copy: EventRecordData, account: String): Boolean {
+        ensureLoaded()
+        if (owner != account || synced) return false
+        val year = copy.mayorYear
+        copy.profiles.forEach { remote ->
+            val years = profiles.getOrPut(remote.id) { mutableMapOf() }
+            val server = Counts(remote.burrows, remote.playtimeMs)
+            years[year] = merged(years[year] ?: Counts(), server, remote.id to year in startedHere)
+        }
+        syncedFor = account
+        dirty = true
+        return true
     }
 
     @SboEvent
     fun onDisconnect(event: DisconnectEvent) {
-        // A new session starts with the next activity, the time in between never counts
         synchronized(this) { lastActivityAt = null }
         if (dirty) save()
     }
 
     @SboEvent
     fun onGameClose(event: GameCloseEvent) {
-        if (dirty) save()
+        // The game doesn't wait for the background thread, so the queued saves finish first and the last one runs here
+        saver.submit {}.get()
+        if (dirty) prepareSave()?.run()
     }
 
-    private fun file(): Path = SboFolder.account.resolve(FILE)
+    private fun file(): Path = SboFolder.root.resolve(owner).resolve(FILE)
 
-    /** Loads the file of the account SBO plays on, a new account starts with its own file. */
     @Synchronized
     private fun ensureLoaded() {
         val uuid = SboFolder.uuid
         if (uuid.isEmpty() || uuid == owner) return
         owner = uuid
         startedHere.clear()
-        synced = false
+        syncedFor = null
         syncTriedAt = 0L
         lastActivityAt = null
         lastActivityKey = null
@@ -195,32 +192,39 @@ internal object EventRecord {
             ?.mapValues { (_, years) -> years.toMutableMap() }?.toMutableMap() ?: mutableMapOf()
     }
 
+    private fun save() {
+        prepareSave()?.let(saver::execute)
+    }
+
+    /** Encodes the record under the lock, the returned write runs without it. */
     @Synchronized
-    internal fun save() {
-        if (owner.isEmpty()) return
+    private fun prepareSave(): Runnable? {
+        if (owner.isEmpty()) return null
         val year = Mayor.mayorElectedYear
         if (year != 0) profiles = prune(profiles, year).mapValues { (_, years) -> years.toMutableMap() }.toMutableMap()
+        val target = file()
+        val text = encode(owner, profiles)
+        dirty = false
+        return Runnable { write(target, text) }
+    }
+
+    private fun write(target: Path, text: String) {
         try {
-            val target = file()
             Files.createDirectories(target.parent)
             val temp = target.resolveSibling("$FILE.tmp")
-            Files.writeString(temp, encode(owner, profiles), StandardCharsets.UTF_8)
+            Files.writeString(temp, text, StandardCharsets.UTF_8)
             Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-            dirty = false
         } catch (e: Exception) {
+            dirty = true
             logger.warn("[SBO] Event record not saved: ${e.message}")
         }
     }
 
-    /** The rarity of the summoned Griffin. */
     private fun summonedGriffin(): String {
         val summoned = PetReader.summonedPet() ?: return UNKNOWN_GRIFFIN
         return summoned.pet?.takeIf { it.type == "GRIFFIN" }?.tier ?: NO_GRIFFIN
     }
 
-    // Everything below is pure and also used by the tests
-
-    /** The counts after more burrows dug with that Griffin rarity and more playtime. */
     internal fun added(counts: Counts, burrows: Int, playtime: Long, griffin: String): Counts {
         val split = if (burrows > 0) plus(counts.griffin, griffin, burrows.toLong()) else counts.griffin
         return counts.copy(burrows = counts.burrows + burrows, playtimeMs = counts.playtimeMs + playtime, griffin = split)
@@ -230,7 +234,6 @@ internal object EventRecord {
 
     private fun sum(a: Map<String, Long>, b: Map<String, Long>): Map<String, Long> = (a.keys + b.keys).associateWith { (a[it] ?: 0L) + (b[it] ?: 0L) }
 
-    /** The playtime between the last activity at [last] and this one at [now], none after a longer break. */
     internal fun addedPlaytime(last: Long?, now: Long, gapLimit: Long): Long {
         if (last == null || now <= last) return 0L
         val gap = now - last
@@ -238,8 +241,8 @@ internal object EventRecord {
     }
 
     /**
-     * The local counts with the server's copy: counts this game started from zero are all new play and go on top of the
-     * copy, counts from a file are the same play as the copy, then the higher one wins.
+     * Merges the local counts with the server's copy. Counts that started from zero in this game are new play and get
+     * added. Counts from a file cover the same play, so the higher one wins.
      */
     internal fun merged(local: Counts, server: Counts, startedHere: Boolean): Counts =
         if (startedHere) {
@@ -251,11 +254,9 @@ internal object EventRecord {
             higher(local, server)
         }
 
-    /** The higher of two counts of the same profile and term, never their sum: both counted the same play. */
     internal fun higher(a: Counts, b: Counts): Counts =
         if (b.burrows > a.burrows || b.burrows == a.burrows && b.playtimeMs > a.playtimeMs) b else a
 
-    /** Only the current and the last mayor term. */
     internal fun prune(all: Map<String, Map<Int, Counts>>, year: Int): Map<String, Map<Int, Counts>> =
         all.mapValues { (_, years) -> years.filterKeys { it == year || it == year - 1 } }.filterValues { it.isNotEmpty() }
 
@@ -281,7 +282,6 @@ internal object EventRecord {
         return (NOTICE + SEPARATOR + body).joinToString("\n", postfix = "\n")
     }
 
-    /** The counts in a file of account [uuid], null when it is broken or belongs to another account. */
     internal fun decode(text: String, uuid: String): Map<String, Map<Int, Counts>>? = runCatching {
         val body = text.substringAfter("\n$SEPARATOR\n", "").trim()
         if (body.isEmpty()) return null
@@ -301,7 +301,6 @@ internal object EventRecord {
 
     private fun counts(all: Map<String, Long>): JsonObject = JsonObject().apply { all.forEach { (k, n) -> addProperty(k, n) } }
 
-    /** Counts by key from the file, only those above zero. */
     private fun counts(json: JsonElement?): Map<String, Long> = (json as? JsonObject)?.entrySet()
         ?.mapNotNull { (k, n) -> runCatching { n.asLong }.getOrNull()?.takeIf { it > 0 }?.let { k to it } }?.toMap().orEmpty()
 }
