@@ -93,10 +93,11 @@ if (weaveUiLocal && ideSync) {
     }
 }
 
-// Tapestry (HUD editor) lives in its own repository and works like WeaveUI: Maven release by default, a checkout at
-// ../Tapestry (or tapestry.dir) is built from source. Disable with -Ptapestry.local=false.
+// Tapestry (HUD editor) is a standalone mod in its own repository. SBO only compiles against its release on Modrinth.
+// A checkout at ../Tapestry (or tapestry.dir) is built from source instead. Disable with -Ptapestry.local=false.
 def tapestryDir = file(providers.gradleProperty("tapestry.dir").orNull ?: "../Tapestry")
 def tapestryLocal = tapestryDir.isDirectory() && providers.gradleProperty("tapestry.local").orNull != "false"
+gradle.ext.tapestryLocal = tapestryLocal
 if (tapestryLocal && ideSync) {
     def props = new Properties()
     new File(tapestryDir, "gradle.properties").withInputStream { props.load(it) }
