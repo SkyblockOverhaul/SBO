@@ -5,7 +5,11 @@ import net.sbo.mod.guis.ScreenBack
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.overlay.TapestryBridge
 
-/** Metadata for one official standalone SBO addon. */
+/**
+ * Metadata for one official standalone SBO addon.
+ *
+ * @property modrinthId The project id and not the slug. A slug can change and then belong to a foreign project.
+ */
 internal data class AddonSpec(
     val id: String,
     val name: String,
@@ -13,7 +17,7 @@ internal data class AddonSpec(
     val description: String,
     val highlights: List<String>,
     val icon: String,
-    val modrinthSlug: String,
+    val modrinthId: String,
     val modrinthUrl: String,
     val githubUrl: String,
     val openLabel: String? = null,
@@ -39,8 +43,8 @@ internal object AddonCatalog {
                 "Profiles & Templates",
             ),
             icon = "sbo:ui/addons/tapestry.svg",
-            modrinthSlug = "tapestry",
-            modrinthUrl = "https://modrinth.com/mod/tapestry",
+            modrinthId = "fniQSVaQ",
+            modrinthUrl = "https://modrinth.com/mod/tapestry-skyblockoverhaul",
             githubUrl = "https://github.com/SkyblockOverhaul/Tapestry",
             openLabel = "Open Editor",
             openAction = {

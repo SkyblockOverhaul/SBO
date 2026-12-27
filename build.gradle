@@ -72,8 +72,9 @@ def mcVersion = mcProject.replace("-fabric", "")
 def weaveUiVersion = gradle.ext.has("weaveUiMavenLocalVersion") ? gradle.ext.weaveUiMavenLocalVersion : project.property("weaveui.version")
 def tapestryVersion = gradle.ext.has("tapestryMavenLocalVersion") ? gradle.ext.tapestryMavenLocalVersion : project.property("tapestry.version")
 // A local checkout has one project per Minecraft version, Modrinth one version number like 0.1.0-26.2.
+// fniQSVaQ is the project id of Tapestry on Modrinth. The slug tapestry belongs to another project.
 def tapestryModule = gradle.ext.tapestryLocal ? "net.sbo:tapestry-$mcProject:$tapestryVersion"
-        : "maven.modrinth:tapestry:$tapestryVersion-${mcVersion == "26.4.1" ? "26.4.x" : mcVersion}"
+        : "maven.modrinth:fniQSVaQ:$tapestryVersion-${mcVersion == "26.4.1" ? "26.4.x" : mcVersion}"
 
 String versionedProperty(String name, String fallbackName = null) {
     def version = project.name.replace("-fabric", "")
@@ -337,7 +338,7 @@ repositories {
             includeModule("maven.modrinth", "iris")
             includeModule("maven.modrinth", "sodium")
             includeModule("maven.modrinth", "spark")
-            includeModule("maven.modrinth", "tapestry")
+            includeModule("maven.modrinth", "fniQSVaQ") // Tapestry
         }
     }
 

@@ -176,7 +176,7 @@ internal object AddonInstaller {
         }
         val loaders = URLEncoder.encode("""["fabric"]""", StandardCharsets.UTF_8)
         val mc = URLEncoder.encode("""["${SBO.mcVersion}"]""", StandardCharsets.UTF_8)
-        val url = "https://api.modrinth.com/v2/project/${spec.modrinthSlug}/version?loaders=$loaders&game_versions=$mc"
+        val url = "https://api.modrinth.com/v2/project/${spec.modrinthId}/version?loaders=$loaders&game_versions=$mc"
         Http.sendGetRequest(url).toJson<List<ModrinthAddonVersion>>(ignoreUnknownKeys = true) { versions ->
             val release = versions.firstNotNullOfOrNull(::toRelease)
             update(spec) { current ->
