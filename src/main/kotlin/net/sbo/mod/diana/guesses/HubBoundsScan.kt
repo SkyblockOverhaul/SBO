@@ -45,8 +45,8 @@ import net.sbo.mod.settings.categories.Performance
  *   island is cached.
  * - `/sbodebughubscan stop` (or no argument) scans all cached and loaded Hub chunks. The main island gets its grass
  *   extents in chat, a height histogram and the [HubIsland] chunk list in sbo_hubscan.txt, and sbo_hubscan.png in the
- *   game folder shows a top-down map of all grass. It also writes hub_spots.bin.gz and hub_surface.bin.gz to the game
- *   folder, see [writeResourceFiles]. Copy them to src/main/resources/assets/sbo/diana to ship them.
+ *   game folder shows a top-down map of all grass. It also writes hub_surface.bin.gz to the game folder, see
+ *   [writeSurfaceFile]. Copy it to src/main/resources/assets/sbo/diana to ship it.
  *
  * Needs the Chunk Cache with "Cache Hub Island Only" off, otherwise chunks outside [HubIsland] are never stored.
  * Grass counts like in [ArrowGuessBurrow]: a grass block with air directly above it.
@@ -64,7 +64,7 @@ object HubBoundsScan {
     private const val UPDATE_TICKS = 20
     /** Cached chunks read per HUD update, so starting the HUD does not freeze the game. */
     private const val NEW_CHUNKS_PER_UPDATE = 150
-    /** Highest y the resource files can hold, they store it in one unsigned byte. */
+    /** Highest y the surface file can hold, it stores it in one unsigned byte. */
     private const val MAX_STORED_Y = 255
 
     /** Clockwise from straight ahead, one per 45 degrees. */
@@ -450,33 +450,19 @@ object HubBoundsScan {
         txt.writeText(details.joinToString("\n"))
         Chat.chat("§6[SBO] §eHeight histogram: ${txt.absolutePath}")
         SBO.logger.info("[HubBoundsScan]\n" + report.joinToString("\n"))
-        if (gaps.isNotEmpty()) Chat.chat("§6[SBO] §cMissed chunks next to the island, the resource files below are incomplete")
-        writeResourceFiles(minY, chunks, mainGrass)
+        if (gaps.isNotEmpty()) Chat.chat("§6[SBO] §cMissed chunks next to the island, the surface file below is incomplete")
+        writeSurfaceFile(minY, chunks)
     }
 
     /**
-     * Writes hub_spots.bin.gz for [SpadeGuessOptimizer] and hub_surface.bin.gz for TravelTime to the game folder.
-     *
-     * The spots are every grass block with air above on the main island, covered ones too. Format: an int count, then
-     * per spot a short x, an unsigned byte y and a short z.
+     * Writes hub_surface.bin.gz for TravelTime to the game folder.
      *
      * The surface covers all [chunks]. Format: ints min x, min z, size x, size z, then per block (x first) the y of the
      * top block (0 for void or unknown), then one bit per block that is set when the top block is leaves.
      *
      * @param minY Lowest y of the level. Columns without a block above it are void.
      */
-    private fun writeResourceFiles(minY: Int, chunks: Map<Long, LevelChunk>, mainGrass: List<Grass>) {
-        val spots = mainGrass.filter { it.y in 0..MAX_STORED_Y }
-        val spotsFile = File(mc.gameDirectory, "hub_spots.bin.gz")
-        writeGzip(spotsFile) { out ->
-            out.writeInt(spots.size)
-            for (spot in spots) {
-                out.writeShort(spot.x)
-                out.writeByte(spot.y)
-                out.writeShort(spot.z)
-            }
-        }
-
+    private fun writeSurfaceFile(minY: Int, chunks: Map<Long, LevelChunk>) {
         val minX = chunks.keys.minOf { ChunkPos.getX(it) } * 16
         val minZ = chunks.keys.minOf { ChunkPos.getZ(it) } * 16
         val sizeX = chunks.keys.maxOf { ChunkPos.getX(it) } * 16 + 16 - minX
@@ -503,7 +489,7 @@ object HubBoundsScan {
             out.write(topY)
             out.write(treeTops.toByteArray().copyOf((topY.size + 7) / 8))
         }
-        Chat.chat("§6[SBO] §e${spots.size} spots and ${sizeX}x$sizeZ surface written to ${mc.gameDirectory.absolutePath}")
+        Chat.chat("§6[SBO] §e${sizeX}x$sizeZ surface written to ${mc.gameDirectory.absolutePath}")
     }
 
     /** Writes [file] gzipped through [write]. */

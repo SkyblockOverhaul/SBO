@@ -18,7 +18,8 @@ object Burrows : Category("Burrows") {
     var arrowGuess by boolean(true) {
         this.name = literal("Arrow Guess")
         this.preview = { WaypointPreview(WaypointScene.GUESSES) }
-        this.description = literal("Guesses the burrow location from the arrow direction after digging a burrow. \n" +
+        this.description = literal("Guesses the burrow location from the arrow direction after digging a burrow. " +
+            "Guess 62% is how likely the guess is when the arrow can point at more than one block.\n" +
             "§cHave Dust and Smoke Particles enabled and /particlequality extreme!\n" +
             "§aDo every burrow you see and Use Spade when the mod tells you to for doing Diana the fastest way!"
         )
