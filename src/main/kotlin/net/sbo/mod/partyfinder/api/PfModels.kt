@@ -29,6 +29,7 @@ data class PfError(
         const val REPORT_NOT_ALLOWED = "REPORT_NOT_ALLOWED"
         const val INTERNAL_ERROR = "INTERNAL_ERROR"
         const val MOD_OUTDATED = "MOD_OUTDATED"
+        const val TOO_SOON = "TOO_SOON"
         const val KEY_NOT_YOURS = MojangAuth.KEY_NOT_YOURS
         const val MOJANG_BUSY = MojangAuth.MOJANG_BUSY
     }
@@ -439,7 +440,7 @@ enum class ReportReason(val id: String, val label: String) {
     }
 }
 
-/** The event record of the current mayor term, see EventRecord. [burrows] and [playtimeMs] add up its profiles. */
+/** The event record of the current mayor term, see EventRecord. Its burrows and playtime are the sum of all profiles. */
 @Serializable
 internal data class BphReport(
     val burrows: Long,
