@@ -8,11 +8,9 @@ import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.BurrowParticleClock
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Warps
-import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
-import net.sbo.mod.utils.game.Mayor
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.math.SboVec.Companion.toSboVec
@@ -336,12 +334,8 @@ object SpadeGuessOptimizer {
         shownBeforeUse?.let { if (it !in picked) picked.add(it) }
     }
 
-    /**
-     * Whether places to use the spade are shown: while Look For Max Chains is looking. Never without Spade Guess, spade uses are not seen then,
-     * and never without the ritual, there are no burrows then.
-     */
-    private fun isActive() =
-        Burrows.spadeGuess && Burrows.lookForMaxChains && startup && (Mayor.mayHaveRitual || HypixelModApi.isAlpha)
+    /** Whether places to use the spade are shown: while Look For Max Chains is looking. Never without Spade Guess, spade uses are not seen then. */
+    private fun isActive() = Burrows.spadeGuess && Burrows.lookForMaxChains && startup
 
     /** Whether the spade finds a new burrow from wherever you are: none is known. */
     private fun findsAnywhere(burrows: List<SboVec>) = burrows.isEmpty() && pointsAtNearest
