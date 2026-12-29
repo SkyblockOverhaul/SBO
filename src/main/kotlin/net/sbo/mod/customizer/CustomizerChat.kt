@@ -36,6 +36,7 @@ import java.util.WeakHashMap
 internal object CustomizerChat {
     /** The sender stands before the first ": " of a chat line: "[296] [MVP+] Name: hi", "Party > Name: hi", "From Name: hi". */
     private const val MAX_SENDER_LENGTH = 80
+    private const val NPC_TAG = "[NPC] "
     // Only Guild chat can put a bracketed rank between the sender and the colon.
     private const val SENDER_NAME = """(?<![A-Za-z0-9_])([A-Za-z0-9_]{1,16})"""
     private val SENDER = Regex("""$SENDER_NAME\s*$""")
@@ -156,6 +157,7 @@ internal object CustomizerChat {
     }
 
     internal fun senderOf(beforeColon: String): MatchGroup? {
+        if (NPC_TAG in beforeColon) return null
         val pattern = if (beforeColon.startsWith("Guild > ")) GUILD_SENDER else SENDER
         return pattern.find(beforeColon)?.groups?.get(1)
     }
@@ -260,6 +262,14 @@ internal object CustomizerChat {
         return result
     }
 
+    // Replace Everywhere also sees chat lines. Skip the NPC label and speaker, keeping mentions in the dialogue.
+    internal fun nameScanStart(plain: CharSequence): Int {
+        val tag = plain.indexOf(NPC_TAG)
+        if (tag < 0) return 0
+        val colon = plain.indexOf(": ")
+        return if (colon in (tag + NPC_TAG.length)..MAX_SENDER_LENGTH) colon + 2 else 0
+    }
+
     /**
      * Customizer holders' names in the text, written exactly like theirs; empty when it holds none. Whole words only, so the
      * end of a longer word never reads as a name; no regex, this runs for every new text.
@@ -270,7 +280,7 @@ internal object CustomizerChat {
         if (plain.indexOf(LOGO) >= 0) return emptyList()
         var found: MutableList<FoundName>? = null
         var start = -1
-        for (i in 0..plain.length) {
+        for (i in nameScanStart(plain)..plain.length) {
             val inWord = i < plain.length && isNameChar(plain[i])
             if (inWord) {
                 if (start < 0) start = i
