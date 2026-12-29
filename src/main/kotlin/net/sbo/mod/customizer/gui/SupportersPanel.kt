@@ -19,10 +19,10 @@ internal data class SupportersProps(
     val textSizes: TextSizes,
     val onTextSizes: (TextSizes) -> Unit,
     val onChanged: () -> Unit,
-    val openBlacklist: () -> Unit,
+    val hoverPlayer: (String, Boolean) -> Unit,
 )
 
-internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (textSizes, onTextSizes, onChanged, openBlacklist) ->
+internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (textSizes, onTextSizes, onChanged, hoverPlayer) ->
     val data = DataManager.sboData
     var inTab by useState(data.customizerInTab)
     var inChat by useState(data.customizerInChat)
@@ -63,11 +63,7 @@ internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (
             saved(relook = true)
         }) { +if (allOff) "Turn everything on" else "Turn everything off" }
     }
-    row("Name blacklist", "Choose where each player's custom name and rank can appear. Changes stay on this PC.") {
-        button(title = "Manage usernames and preview chat, menus, the tab list and name tags", onClick = { openBlacklist() }) {
-            +"Manage (${data.customizerBlacklist.size})"
-        }
-    }
+    BlacklistPanel(BlacklistProps(hoverPlayer) { saved(relook = true) })
     section("Above heads", "The line and name tag over their head.")
     row("Colors and effects above heads", "Off removes the logo and all colors, effects and symbols above their head. Their stat line stays in plain white.") {
         switch(checked = headColors, onChange = { headColors = it.checked; data.customizerPlainHeads = !it.checked; saved(relook = true) })

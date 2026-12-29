@@ -73,7 +73,7 @@ private val App = component("Customizer") {
     var textSizes by useState(TextSizes(SboCustomizer.lineSize(), SboCustomizer.nameSize()))
     /** Counts the changes on Supporters, so the sample supporter draws again with them. */
     var supportersChanges by useState(0)
-    var blacklistOpen by useState(false)
+    var hoveredPlayer by useState<String?>(null)
     useSboScale()
     useSboTheme("customizer")
 
@@ -178,15 +178,8 @@ private val App = component("Customizer") {
             else -> WeaveUI.close()
         }
     }
-    useEscapeBack(blacklistOpen || unpublished || edited || saving) {
-        if (blacklistOpen) blacklistOpen = false else close()
-    }
+    useEscapeBack(unpublished || edited || saving) { close() }
     val fit = useFitScale("customizer")
-
-    if (blacklistOpen) {
-        BlacklistPage(BlacklistProps { blacklistOpen = false })
-        return@component
-    }
 
     div(className = "cz-window", ref = fit.ref, style = fit.style) {
         header(className = "cz-header") {
@@ -213,9 +206,11 @@ private val App = component("Customizer") {
             closeButton("cz-close") { close() }
         }
         div(className = "cz-body") {
-            val supportersProps = SupportersProps(textSizes, { textSizes = it }, { supportersChanges++ }, { blacklistOpen = true })
+            val supportersProps = SupportersProps(textSizes, { textSizes = it }, { supportersChanges++ }) { player, inside ->
+                if (inside) hoveredPlayer = player else if (hoveredPlayer == player) hoveredPlayer = null
+            }
             if (load is Load.Failed || ready != null && section == SUPPORTERS) {
-                SupportersStage(SupportersStageProps(textSizes, supportersChanges))
+                SupportersStage(SupportersStageProps(textSizes, supportersChanges, hoveredPlayer))
             } else {
                 Stage(StageProps(ready?.customizer, settings, textSizes))
             }
@@ -235,7 +230,10 @@ private val App = component("Customizer") {
                             gradients.remove(book.selectedPreset)
                             draft = it
                         })
-                        nav(customizer, section) { section = it }
+                        nav(customizer, section) {
+                            hoveredPlayer = null
+                            section = it
+                        }
                         scroll(className = "cz-panel weaveui-autohide", key = "panel:${book.selectedPreset}:$section") {
                             when (section) {
                                 PLAYER -> playerPanel(customizer, settings, symbolPart, { symbolPart = it }) { draft = it }

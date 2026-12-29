@@ -79,6 +79,26 @@ class CustomizerChatTest {
     }
 
     @Test
+    fun hoveringAPlayerAppliesOnlyTheirScopeAndLeavingRestoresTheSample() {
+        val data = SboData(customizerNamesInChat = "all", customizerReplaceEverywhere = true)
+        val player = "PersonA"
+        fun preview(scope: CustomizerScope?) = SampleVisibility(data, player, scope, hidden = false)
+
+        val senderOnly = preview(CustomizerScope.SENDER_ONLY)
+        assertFalse(senderOnly.rules.hidesSender(player))
+        assertTrue(senderOnly.rules.hidesMention(player))
+        assertFalse(senderOnly.tab)
+        assertFalse(senderOnly.menu)
+        assertFalse(senderOnly.outside)
+
+        val sample = preview(null)
+        assertFalse(sample.rules.hidesMention(player))
+        assertTrue(sample.tab)
+        assertTrue(sample.menu)
+        assertTrue(sample.outside)
+    }
+
+    @Test
     fun previewRespectsViewerPreferencesBeforeApplyingTheBlacklist() {
         val data = SboData(customizerNamesInChat = "all", customizerReplaceEverywhere = true)
         fun preview(scope: CustomizerScope, hidden: Boolean = false) = SampleVisibility(data, "Alex", scope, hidden)
