@@ -21,6 +21,7 @@ import net.sbo.mod.customizer.SboCustomizer.ranks
 import net.sbo.mod.customizer.SboCustomizer.uuidOf
 import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.configs.sbo.SboData
 import java.util.regex.Pattern
 
 /** A team tag: the rank gives its text, the member's customizer its colors (the rank's while their customizer is off). */
@@ -50,8 +51,8 @@ internal object CustomizerRecolor {
      * Symbols around a part as the viewer sees them, with the space between them and the part: other players' only while
      * allowed, your own always; none where text keeps its width. Backends before symbols per part only had the name's.
      */
-    fun symbolsOf(customizer: PlayerCustomizer?, part: String, keepWidth: Boolean = false): Pair<String, String> {
-        if (customizer == null || keepWidth || !stylesShown(customizer)) return NO_SYMBOLS
+    fun symbolsOf(customizer: PlayerCustomizer?, part: String, show: Boolean = stylesShown(customizer)): Pair<String, String> {
+        if (customizer == null || !show) return NO_SYMBOLS
         val color = customizer.colors?.get(part)
         val look = customizer.look.takeIf { part == CustomizerPart.NAME }
         val before = color?.before ?: look?.before
@@ -62,7 +63,8 @@ internal object CustomizerRecolor {
     private val NO_SYMBOLS = "" to ""
 
     /** Whether the viewer sees the customizer's text styles: other players' only while allowed, your own always. */
-    fun stylesShown(customizer: PlayerCustomizer?): Boolean = customizer != null && (DataManager.sboData.customizerLooksOfOthers || isOwn(customizer))
+    fun stylesShown(customizer: PlayerCustomizer?, viewer: SboData = DataManager.sboData): Boolean =
+        customizer != null && (viewer.customizerLooksOfOthers || isOwn(customizer))
 
     /** "[SBO Dev] " in the given color or the rank's, null for ranks without a tag. */
     fun tagOf(rank: String, partColor: PartColor? = null): Component? {
@@ -164,7 +166,7 @@ internal object CustomizerRecolor {
      * color it came with. Brackets and plus can keep them on their own. A wave then leaves them standing still.
      *
      * @param from the name is looked for from this char on
-     * @param nameOnly leaves level and rank in front of the name alone (names inside a message)
+     * @param mention leaves the level alone and follows the viewer's Ranks in messages setting
      * @param forceRank the rank takes its color even where the customizer doesn't show it (names recolored everywhere)
      * @param keepWidth names recolored everywhere keep their width: no symbols, no bold
      * @param moveChars chars move above heads, and in chat while chat animations are on
@@ -178,14 +180,17 @@ internal object CustomizerRecolor {
         afterName: Component? = null,
         animate: Boolean = false,
         from: Int = 0,
-        nameOnly: Boolean = false,
+        mention: Boolean = false,
         forceRank: Boolean = false,
         keepWidth: Boolean = false,
         moveChars: Boolean = animate && place == TeamTagPlace.HEAD,
+        viewer: SboData = DataManager.sboData,
     ): Component {
         val nameColor = customizer?.takeIf { it.shows(CustomizerPart.NAME, place) }?.colorOf(CustomizerPart.NAME)
-        val levelColor = customizer?.takeIf { !nameOnly && it.shows(CustomizerPart.LEVEL, place) }?.colorOf(CustomizerPart.LEVEL)
-        val rankColor = customizer?.takeIf { !nameOnly && (forceRank || it.shows(CustomizerPart.RANK, place)) }?.colorOf(CustomizerPart.RANK)
+        val levelColor = customizer?.takeIf { !mention && it.shows(CustomizerPart.LEVEL, place) }?.colorOf(CustomizerPart.LEVEL)
+        val rankColor = customizer?.takeIf {
+            (!mention || viewer.customizerNamesRank) && (forceRank || it.shows(CustomizerPart.RANK, place))
+        }?.colorOf(CustomizerPart.RANK)
         val tagInfo = tag?.let { ranks[it.rank] }
         val tagText = tagInfo?.tag
         if (nameColor == null && levelColor == null && rankColor == null && tagText == null && afterName == null) return line
@@ -216,7 +221,8 @@ internal object CustomizerRecolor {
         }
         if (foreign && tagText == null && afterName == null) return line
 
-        val styles = stylesShown(customizer)
+        val styles = stylesShown(customizer, viewer)
+        val showSymbols = styles && !keepWidth
 
         val rankMatch = if (!foreign && (rankColor != null || levelColor != null)) {
             RANK.matcher(readPlain).region(0, foundName.first).takeIf { it.find() }
@@ -233,7 +239,7 @@ internal object CustomizerRecolor {
         var shift = 0
         fun withSymbols(range: IntRange, part: String): IntRange {
             val at = range.first + shift..range.last + shift
-            val (before, after) = symbolsOf(customizer, part, keepWidth)
+            val (before, after) = symbolsOf(customizer, part, showSymbols)
             if (before.isEmpty() && after.isEmpty()) return at
             if (after.isNotEmpty()) {
                 val last = read[at.last].style
@@ -251,7 +257,7 @@ internal object CustomizerRecolor {
         foundName = if (nameColor != null && !foreign) withSymbols(foundName, CustomizerPart.NAME) else foundName.first + shift..foundName.last + shift
 
         val insertAt = if (place == TeamTagPlace.HEAD) 0 else foundName.first
-        val (tagBefore, tagAfter) = if (tagText != null) symbolsOf(customizer, CustomizerPart.TAG, keepWidth) else NO_SYMBOLS
+        val (tagBefore, tagAfter) = if (tagText != null) symbolsOf(customizer, CustomizerPart.TAG, showSymbols) else NO_SYMBOLS
         val tagChars = tagText?.let { "$tagBefore[$it]$tagAfter " }.orEmpty()
         fun moved(range: IntRange) = if (range.first >= insertAt) range.first + tagChars.length..range.last + tagChars.length else range
         val name = moved(foundName)

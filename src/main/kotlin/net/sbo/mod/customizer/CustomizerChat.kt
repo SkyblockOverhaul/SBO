@@ -148,7 +148,7 @@ internal object CustomizerChat {
         if (LOGO in plain) return line
         var out = line
         forEachChatName(plain, blacklist, wantedNames()) { name, start, mention ->
-            if (mention || shownInChat(name)) out = decorateChatName(out, name, from = start, nameOnly = mention, animate = animate)
+            if (mention || shownInChat(name)) out = decorateChatName(out, name, from = start, mention = mention, animate = animate)
         }
         return out
     }
@@ -199,16 +199,16 @@ internal object CustomizerChat {
     /** Your own name while you have a customizer or a team tag in chat. */
     private fun ownName(): String? = own()?.name ?: team[ownUuid()]?.name?.takeIf { it.lowercase() in chatTags }
 
-    /** [name] in [line]; with [nameOnly] (a name inside the message) level and rank stay as they are, no logo, the tag only while the viewer wants it. */
-    private fun decorateChatName(line: Component, name: String, from: Int = 0, nameOnly: Boolean = false, animate: Boolean = false): Component {
+    /** Mentions can have a rank and team tag. Only senders get the logo. */
+    private fun decorateChatName(line: Component, name: String, from: Int, mention: Boolean, animate: Boolean): Component {
         val customizer = byName[name.lowercase()]
         val moving = animate && animatesInChat(name)
         return recolor(
             line, name, customizer, TeamTagPlace.CHAT,
-            tag = chatTags[name.lowercase()]?.takeIf { !nameOnly || DataManager.sboData.customizerNamesTag },
-            afterName = customizer?.takeIf { !nameOnly && it.shows(CustomizerPart.LOGO, TeamTagPlace.CHAT) }?.let { Component.literal(" ").append(logo()) },
+            tag = chatTags[name.lowercase()]?.takeIf { !mention || DataManager.sboData.customizerNamesTag },
+            afterName = customizer?.takeIf { !mention && it.shows(CustomizerPart.LOGO, TeamTagPlace.CHAT) }?.let { Component.literal(" ").append(logo()) },
             from = from,
-            nameOnly = nameOnly,
+            mention = mention,
             animate = moving && colorsMove(name),
             moveChars = moving,
         )
@@ -250,9 +250,10 @@ internal object CustomizerChat {
             if (known.found.isEmpty()) return null
             known.still?.let { return it }
         }
+        val chat = text in chatLines
         val found = known?.found ?: run {
             val wanted = wantedNames() ?: return null
-            val hidden = if (text in chatLines) blacklist::hidesMention else blacklist::hidesOutsideChat
+            val hidden = if (chat) blacklist::hidesMention else blacklist::hidesOutsideChat
             namesIn(text, list) { name -> wanted(name) && !hidden(name) }
         }
         if (found.isEmpty() || isPlainNameTag(text)) {
@@ -278,7 +279,8 @@ internal object CustomizerChat {
         for (name in found.asReversed()) {
             out = recolor(
                 out, name.name, list[name.name.lowercase()], TeamTagPlace.CHAT,
-                animate = name.name.lowercase() in movingEverywhere, from = name.start, forceRank = true, keepWidth = true,
+                animate = name.name.lowercase() in movingEverywhere, from = name.start,
+                mention = chat, forceRank = !chat, keepWidth = true,
             )
         }
         val result = out.visualOrderText

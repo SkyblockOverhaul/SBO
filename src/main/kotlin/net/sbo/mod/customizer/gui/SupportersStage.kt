@@ -71,12 +71,11 @@ internal val SupportersStage = component<SupportersStageProps>("CustomizerSuppor
 
     /** Names inside a message get the supporter's look only for "Everyone". */
     val namesMode = data.customizerNamesInChat
-    fun message(text: String) = legacyText("§2Guild > §7Steve§f: $text")
-    val messageStart = "Guild > Steve: ".length
+    val message = legacyText("$SAMPLE_RANK§b$SAMPLE_NAME §eslid into the lobby!")
     val mention = if (namesMode == SboCustomizer.NAMES_ALL && data.customizerInChat) {
-        SboCustomizer.previewMention(customizer, message("gg $SAMPLE_NAME"), SAMPLE_NAME, messageStart, animate = chatMoves, moveChars = chatAllowed)
+        SboCustomizer.previewMention(customizer, message, SAMPLE_NAME, 0, animate = chatMoves, moveChars = chatAllowed)
     } else {
-        message("gg $SAMPLE_NAME")
+        message
     }
     val elsewhereText = "§eParty Leader: $SAMPLE_RANK§b$SAMPLE_NAME"
     val elsewhere = if (data.customizerReplaceEverywhere && namesMode == SboCustomizer.NAMES_ALL && data.customizerInChat) {

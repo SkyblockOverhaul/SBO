@@ -414,7 +414,7 @@ object SboCustomizer {
         safe(base) {
             recolor(
                 base, name, customizer, TeamTagPlace.CHAT,
-                from = from, nameOnly = !everywhere, forceRank = everywhere, keepWidth = everywhere,
+                from = from, mention = !everywhere, forceRank = everywhere, keepWidth = everywhere,
                 animate = animate, moveChars = moveChars && !everywhere,
             )
         }

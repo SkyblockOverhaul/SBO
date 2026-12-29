@@ -27,6 +27,7 @@ internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (
     var inTab by useState(data.customizerInTab)
     var inChat by useState(data.customizerInChat)
     var namesInChat by useState(data.customizerNamesInChat)
+    var namesRank by useState(data.customizerNamesRank)
     var namesTag by useState(data.customizerNamesTag)
     var everywhere by useState(data.customizerReplaceEverywhere)
     var colors by useState(data.customizerAnimationsOfOthers)
@@ -103,6 +104,9 @@ internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (
         }
     }
     if (namesInChat != SboCustomizer.NAMES_OFF) {
+        row("Ranks in messages", "Style ranks like [MVP+] before these names in chat, lobby joins and party invites. Uses each player's chat rank style.") {
+            switch(checked = namesRank, onChange = { namesRank = it.checked; data.customizerNamesRank = it.checked; saved(relook = true) })
+        }
         row("Tags on them", "Show their tag in front of those names.") {
             switch(checked = namesTag, onChange = { namesTag = it.checked; data.customizerNamesTag = it.checked; saved() })
         }

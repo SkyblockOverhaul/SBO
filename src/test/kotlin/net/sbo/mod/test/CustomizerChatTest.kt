@@ -1,9 +1,15 @@
 package net.sbo.mod.test
 
 import com.google.gson.Gson
+import net.minecraft.network.chat.Component
 import net.sbo.mod.customizer.CustomizerBlacklist
 import net.sbo.mod.customizer.CustomizerChat
+import net.sbo.mod.customizer.CustomizerPlaces
+import net.sbo.mod.customizer.CustomizerRecolor
+import net.sbo.mod.customizer.PlayerCustomizer
+import net.sbo.mod.customizer.TeamTagPlace
 import net.sbo.mod.customizer.gui.SampleVisibility
+import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
 import net.sbo.mod.utils.data.configs.sbo.CustomizerScope
 import net.sbo.mod.utils.data.configs.sbo.SboData
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -13,6 +19,29 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class CustomizerChatTest {
+    @Test
+    fun ranksInNoticesFollowTheSettingWithoutChangingSenderRanksOrLevels() {
+        val viewer = SboData()
+        val chat = listOf(TeamTagPlace.CHAT)
+        val player = PlayerCustomizer(
+            uuid = "00000000-0000-4000-8000-000000000001", name = "Alex", rank = "supporter", color = "#123456",
+            places = CustomizerPlaces(name = chat, level = chat, rank = chat)
+        )
+        fun styled(text: String, mention: Boolean, holder: PlayerCustomizer = player): String {
+            val line = CustomizerRecolor.recolor(Component.literal(text), "Alex", holder, TeamTagPlace.CHAT, mention = mention, viewer = viewer)
+            return buildString {
+                line.forEachStyledPart { style, part -> if (style.color?.value == 0x123456) append(part) }
+            }
+        }
+        val lobby = "[350] [MVP+] Alex slid into the lobby!"
+        assertEquals("Alex", styled(lobby, mention = true))
+        assertEquals("[MVP+]Alex", styled("Party > [MVP+] Alex: Hi", mention = false))
+        viewer.customizerNamesRank = true
+        assertEquals("[MVP+]Alex", styled(lobby, mention = true))
+        assertEquals("[MVP+]Alex", styled("[MVP+] Alex invited [VIP] Steve to the party!", mention = true))
+        assertEquals("Alex", styled(lobby, true, player.copy(places = CustomizerPlaces(name = chat))))
+    }
+
     @Test
     fun scopesDistinguishTheSenderFromTheSameNameInTheMessage() {
         val line = "[MVP+] PersonA: Hi I'm PersonA"

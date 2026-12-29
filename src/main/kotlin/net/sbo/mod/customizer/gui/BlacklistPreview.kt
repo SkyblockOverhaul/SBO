@@ -61,6 +61,7 @@ internal val BlacklistPreview = component<BlacklistPreviewProps>("BlacklistPrevi
         previewRow("Party · sender", chat("§9Party §8> $ranked§f: Ready!"))
         previewRow("Guild · sender", chat("§2Guild > $ranked §a[Officer]§f: Hey!"))
         previewRow("Mention by another player", chat("§7$other§f: Nice work, $name!"))
+        previewRow("Lobby announcement", chat("$ranked §eslid into the lobby!"))
         val menu = legacyText("§eParty leader: $ranked")
         previewRow("Menus and scoreboard", example?.menu(menu) ?: CustomizerChat.previewMenu(menu, name))
         val base = legacyText("§8[§d350§8] $ranked")

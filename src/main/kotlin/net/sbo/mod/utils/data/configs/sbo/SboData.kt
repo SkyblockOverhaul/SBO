@@ -45,6 +45,8 @@ data class SboData(
     @SerializedName("customizerOwnInF5", alternate = ["badgeOwnInF5"]) var customizerOwnInF5: Boolean = true,
     /** Whose names inside chat messages look like the sender's: "off", "own" or "all", see [SboCustomizer.NAMES_OFF]. */
     @SerializedName("customizerNamesInChat", alternate = ["badgeNamesInChat"]) var customizerNamesInChat: String = "off",
+    /** Apply the player's chat rank style to ranks before names in messages and server notices. */
+    var customizerNamesRank: Boolean = false,
     /** Names inside chat messages get the team tag too, not only their color. */
     @SerializedName("customizerNamesTag", alternate = ["badgeNamesTag"]) var customizerNamesTag: Boolean = true,
     /** The names [customizerNamesInChat] picks are colored in all drawn text: menus, titles, scoreboard, signs. */
