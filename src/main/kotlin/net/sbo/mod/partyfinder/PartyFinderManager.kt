@@ -1010,7 +1010,9 @@ object PartyFinderManager {
         if (!inQueue) return
         inQueue = false
         queuedParty = null
-        Chat.chat("§6[SBO] §4Party removed from queue: ${ProblemText.error(error)}")
+        val text = "§6[SBO] §4Party removed from queue: ${ProblemText.error(error)}"
+        if (error.code == PfError.PARTY_TOO_OLD) Chat.clickableChat("$text §eClick to requeue it.", "/sborequeue", "/sborequeue")
+        else Chat.chat(text)
     }
 
     // The backend already checked the player against the party
