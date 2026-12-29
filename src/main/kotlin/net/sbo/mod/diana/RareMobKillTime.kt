@@ -75,6 +75,18 @@ object RareMobKillTime {
     )
 
     fun init() {
+        Register.command("sboresetpb") {
+            Chat.clickableChat(
+                "§6[SBO] §cReset all rare mob kill time personal bests? This cannot be undone. §7Averages will be kept. §e§nClick here to reset.",
+                "Click to clear all kill time personal bests"
+            ) {
+                val data = DataManager.sboData
+                resetPersonalBests(data)
+                data.save()
+                Chat.chat("§6[SBO] §aRare mob kill time personal bests have been reset.")
+            }
+        }
+
         Register.onTick {
             trackCocoonHatches()
         }
@@ -190,6 +202,10 @@ object RareMobKillTime {
         }
         val hundredths = (elapsedNs + 5_000_000L) / 10_000_000L
         return "${hundredths / 100}.${(hundredths % 100).toString().padStart(2, '0')}s"
+    }
+
+    internal fun resetPersonalBests(data: SboData) {
+        data.rareMobKillTimeBestsNs = emptyMap()
     }
 
     internal fun recordKillTime(data: SboData, mob: String, elapsedNs: Long, elapsed: String, showHundredths: Boolean): String {

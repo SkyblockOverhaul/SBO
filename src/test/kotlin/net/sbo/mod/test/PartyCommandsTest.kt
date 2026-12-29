@@ -22,6 +22,22 @@ class PartyCommandsTest {
     }
 
     @Test
+    fun resettingPersonalBestsKeepsAveragesAndLetsTheNextKillSetANewBest() {
+        val data = SboData()
+        record(data, "Manticore", 2_000)
+        record(data, "King Minos", 3_000)
+        val totals = data.rareMobKillTimeTotals
+
+        RareMobKillTime.resetPersonalBests(data)
+
+        assertTrue(data.rareMobKillTimeBestsNs.isEmpty())
+        assertEquals(totals, data.rareMobKillTimeTotals)
+        assertTrue(PartyCommands.personalBestsResponse(data, showHundredths = false).contains("Manticore: 0.0s (avg 2.0s)"))
+        assertTrue(record(data, "Manticore", 4_000).contains("New PB"))
+        assertEquals(4_000_000_000L, data.rareMobKillTimeBestsNs["Manticore"])
+    }
+
+    @Test
     fun comparesBothTimesAtTheSelectedPrecision() {
         val data = SboData()
         val mob = "Manticore"
