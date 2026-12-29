@@ -186,7 +186,8 @@ internal object RareDrops {
 
     fun onBraidedFeather() {
         Clips.onDrop(MedalDrop.BRAIDED_GRIFFIN_FEATHER)
-        DropAnnouncer.onRareDrop("Braided Griffin Feather", showMessageOrTitle = true, magicFind = 0)
+        DropAnnouncer.onRareDrop("Braided Griffin Feather", showMessageOrTitle = true, magicFind = 0) ?: return
+        DropAnnouncer.playSound(SoundSettingsData::braidedFeatherSound, SoundSettingsData::braidedFeatherVolume)
         DropAnnouncer.announceLootToParty("Braided Griffin Feather", "Braided Griffin Feather", amount = dianaTrackerMayorData.items.BRAIDED_GRIFFIN_FEATHER)
     }
 

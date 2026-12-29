@@ -70,6 +70,7 @@ object SoundsGui {
             SoundSetting("Shimmering Wool Drop", SoundSettingsData::woolSound, SoundSettingsData::woolVolume),
             SoundSetting("Minos Relic Drop", SoundSettingsData::relicSound, SoundSettingsData::relicVolume),
             SoundSetting("Daedalus Stick Drop", SoundSettingsData::stickSound, SoundSettingsData::stickVolume),
+            SoundSetting("Braided Feather", SoundSettingsData::braidedFeatherSound, SoundSettingsData::braidedFeatherVolume),
             SoundSetting("Misc Drop", SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume),
         ),
     )

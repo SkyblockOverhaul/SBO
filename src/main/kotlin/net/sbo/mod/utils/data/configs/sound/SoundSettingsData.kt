@@ -45,6 +45,8 @@ data class SoundSettingsData(
     var relicVolume: Float = 1.0f,
     var stickSound: String = "",
     var stickVolume: Float = 1.0f,
+    var braidedFeatherSound: String = "",
+    var braidedFeatherVolume: Float = 1.0f,
     var miscDropSound: String = "",
     var miscDropVolume: Float = 1.0f,
     var masterVolume: Float = 1.0f,
