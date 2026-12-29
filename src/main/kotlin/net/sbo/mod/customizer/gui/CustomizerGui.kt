@@ -73,6 +73,7 @@ private val App = component("Customizer") {
     var textSizes by useState(TextSizes(SboCustomizer.lineSize(), SboCustomizer.nameSize()))
     /** Counts the changes on Supporters, so the sample supporter draws again with them. */
     var supportersChanges by useState(0)
+    var blacklistOpen by useState(false)
     useSboScale()
     useSboTheme("customizer")
 
@@ -177,8 +178,15 @@ private val App = component("Customizer") {
             else -> WeaveUI.close()
         }
     }
-    useEscapeBack(unpublished || edited || saving) { close() }
+    useEscapeBack(blacklistOpen || unpublished || edited || saving) {
+        if (blacklistOpen) blacklistOpen = false else close()
+    }
     val fit = useFitScale("customizer")
+
+    if (blacklistOpen) {
+        BlacklistPage(BlacklistProps { blacklistOpen = false })
+        return@component
+    }
 
     div(className = "cz-window", ref = fit.ref, style = fit.style) {
         header(className = "cz-header") {
@@ -205,7 +213,7 @@ private val App = component("Customizer") {
             closeButton("cz-close") { close() }
         }
         div(className = "cz-body") {
-            val supportersProps = SupportersProps(textSizes, { textSizes = it }) { supportersChanges++ }
+            val supportersProps = SupportersProps(textSizes, { textSizes = it }, { supportersChanges++ }, { blacklistOpen = true })
             if (load is Load.Failed || ready != null && section == SUPPORTERS) {
                 SupportersStage(SupportersStageProps(textSizes, supportersChanges))
             } else {

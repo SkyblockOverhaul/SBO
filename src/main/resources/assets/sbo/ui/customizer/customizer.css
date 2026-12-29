@@ -173,6 +173,27 @@ body { display: flex; align-items: center; justify-content: center; }
 .cz-stop { padding: 1px; gap: 0; }
 .cz-stop .weaveui-color-hex { display: none; }
 .cz-select { min-width: 96px; }
+.cz-blacklist { width: 650px; }
+.cz-bl-editor { width: 282px; flex-shrink: 0; }
+.cz-blacklist-input { flex-grow: 1; min-width: 0; }
+.cz-blacklist-scope { width: 106px; }
+.cz-bl-list { height: 224px; }
+.cz-bl-row { padding: 3px 4px; margin-bottom: 2px; }
+.cz-bl-name { flex-grow: 1; min-width: 0; background-color: transparent; border-color: transparent; }
+.cz-bl-active, .cz-bl-active:hover { background-color: var(--accent-soft); }
+.cz-bl-active .cz-bl-name { color: var(--title); }
+.cz-bl-preview {
+    flex-grow: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background-color: var(--panel);
+    padding: 8px;
+    border-radius: 5px;
+}
+.cz-bl-rule { color: var(--banner-text); background-color: var(--banner-bg); padding: 5px; border-radius: 3px; }
+.cz-bl-example { display: flex; flex-direction: column; gap: 3px; background-color: var(--bg); padding: 4px 6px; border-radius: 3px; }
 .cz-symbol { min-width: 44px; }
 .cz-symbol-part { min-width: 64px; }
 .cz-slider { width: 130px; }

@@ -61,6 +61,8 @@ data class SboData(
     @SerializedName("customizerSizesOfOthers", alternate = ["badgeSizesOfOthers"]) var customizerSizesOfOthers: Boolean = true,
     /** Hides other supporters in Dungeons and Kuudra. The team and your own customizer still show. */
     var customizerHideInRuns: Boolean = false,
+    /** Local display preferences, keyed by the username as entered. */
+    var customizerBlacklist: Map<String, CustomizerScope> = emptyMap(),
     /** Other supporters above heads: names keep the colors Hypixel gives them and the stat line shows plain. Tab list and chat stay. */
     var customizerPlainHeads: Boolean = false,
     /** Text size of the customizer line above heads, only on your screen. */
@@ -89,6 +91,13 @@ data class SboData(
     var travelWarpSeconds: MutableMap<String, Double> = mutableMapOf(),
 ) {
     fun save() = DataManager.save(DataManager::sboData)
+}
+
+enum class CustomizerScope(val label: String, val description: String) {
+    OUTSIDE_CHAT("Hide outside chat", "Hide their custom name and rank in menus, the scoreboard, the tab list and above their head. Leave chat unchanged."),
+    MENTIONS("Hide mentions", "Hide their custom name in what people say, including their own messages. Leave the sender and other places unchanged."),
+    SENDER_ONLY("Sender only", "Only allow their custom name and rank when they send a chat message. Hide mentions and all styling outside chat."),
+    EVERYWHERE("Hide everywhere", "Hide their custom name and rank everywhere, including when they send a message.")
 }
 
 data class KillTimeTotals(val totalNs: Long = 0, val count: Long = 0) {

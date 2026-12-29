@@ -83,6 +83,7 @@ internal object CustomizerTab {
         NAME.findAll(text.trim()).map { it.groupValues[1] }.firstOrNull { it.lowercase() in byName || it.lowercase() in tabTags }
 
     private fun decorateTab(line: Component, player: String): Component {
+        if (SboCustomizer.blacklist.hidesOutsideChat(player)) return line
         val decorated = recolored(line, player, TeamTagPlace.TAB, tabTags[player.lowercase()])
         val logo = byName[player.lowercase()]?.shows(CustomizerPart.LOGO, TeamTagPlace.TAB) == true
         return if (logo) decorated.copy().append(" ").append(logo()) else decorated

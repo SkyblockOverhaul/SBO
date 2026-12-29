@@ -17,6 +17,7 @@ import net.sbo.mod.customizer.SboCustomizer.NAMES_ALL
 import net.sbo.mod.customizer.SboCustomizer.NAMES_OFF
 import net.sbo.mod.customizer.SboCustomizer.NAMES_OWN
 import net.sbo.mod.customizer.SboCustomizer.animates
+import net.sbo.mod.customizer.SboCustomizer.blacklist
 import net.sbo.mod.customizer.SboCustomizer.byName
 import net.sbo.mod.customizer.SboCustomizer.chatTags
 import net.sbo.mod.customizer.SboCustomizer.logo
@@ -59,6 +60,16 @@ internal object CustomizerChat {
         decorated
     }
 
+    /** Use the live chat rules without registering the preview as a message in chat history. */
+    internal fun previewChat(line: Component): Component = safe(line) { decorateChatOf(line, animate = true) }
+
+    internal fun previewMenu(line: Component, name: String): Component {
+        val data = DataManager.sboData
+        if (!data.customizerReplaceEverywhere || blacklist.hidesOutsideChat(name) || wantedNames()?.invoke(name) != true) return line
+        val player = byName[name.lowercase()] ?: return line
+        return SboCustomizer.previewMention(player, line, name, 0, animate = name.lowercase() in movingEverywhere, everywhere = true)
+    }
+
     /** Whether a name the chat line decorates has moving colors or chars that the viewer lets move in chat. */
     private fun movesInChat(line: Component): Boolean {
         if (DataManager.sboData.customizerAnimationsInChat == NAMES_OFF) return false
@@ -95,10 +106,13 @@ internal object CustomizerChat {
     /** By the objects themselves (weak, by identity), gone once the chat drops the message; [animatedLines] the same. */
     private val animatedMessages: MutableMap<Component, AnimatedMessage> = MapMaker().weakKeys().makeMap()
     private val animatedLines: MutableMap<FormattedCharSequence, AnimatedLine> = MapMaker().weakKeys().makeMap()
+    // The font hook sees wrapped chat and non-chat text alike, including lines with no sender.
+    private val chatLines: MutableMap<FormattedCharSequence, Boolean> = MapMaker().weakKeys().makeMap()
     private const val CHAT_FRAME_MS = 25L
 
     /** The chat split a message into lines; lines of a message with moving customizers are remembered. */
     fun splitChatLines(content: Component, width: Int, lines: List<FormattedCharSequence>) {
+        for (line in lines) chatLines[line] = true
         if (animatedMessages.isEmpty()) return
         val message = animatedMessages[content] ?: return
         lines.forEachIndexed { i, line -> animatedLines[line] = AnimatedLine(message, width, i, lines.size) }
@@ -132,18 +146,25 @@ internal object CustomizerChat {
         if (mentions != NAMES_OWN && !showInChat && team.isEmpty() && own() == null || byName.isEmpty() && chatTags.isEmpty()) return line
         val plain = plainOf(line) ?: return line
         if (LOGO in plain) return line
-        val colon = plain.indexOf(": ").takeIf { it in 1..MAX_SENDER_LENGTH }
-        val sender = colon?.let { end -> senderOf(plain.take(end)) }
-        val wanted = wantedNames()
         var out = line
-        if (wanted != null) {
-            MENTION.findAll(plain, colon?.plus(2) ?: 0).filter { wanted(it.value) }.toList().asReversed()
-                .forEach { out = decorateChatName(out, it.value, from = it.range.first, nameOnly = true, animate = animate) }
-        }
-        if (sender != null && shownInChat(sender.value)) {
-            out = decorateChatName(out, sender.value, from = sender.range.first, animate = animate)
+        forEachChatName(plain, blacklist, wantedNames()) { name, start, mention ->
+            if (mention || shownInChat(name)) out = decorateChatName(out, name, from = start, nameOnly = mention, animate = animate)
         }
         return out
+    }
+
+    internal inline fun forEachChatName(
+        plain: String, rules: CustomizerBlacklist, noinline wanted: ((String) -> Boolean)?,
+        visit: (name: String, start: Int, mention: Boolean) -> Unit
+    ) {
+        val colon = plain.indexOf(": ").takeIf { it in 1..MAX_SENDER_LENGTH }
+        if (wanted != null) {
+            val mentions = MENTION.findAll(plain, colon?.plus(2) ?: 0)
+                .filter { wanted(it.value) && !rules.hidesMention(it.value) }
+            for (match in mentions.toList().asReversed()) visit(match.value, match.range.first, true)
+        }
+        val sender = colon?.let { end -> senderOf(plain.take(end)) } ?: return
+        if (!rules.hidesSender(sender.value)) visit(sender.value, sender.range.first, false)
     }
 
     /**
@@ -229,7 +250,11 @@ internal object CustomizerChat {
             if (known.found.isEmpty()) return null
             known.still?.let { return it }
         }
-        val found = known?.found ?: namesIn(text, list, wantedNames() ?: return null)
+        val found = known?.found ?: run {
+            val wanted = wantedNames() ?: return null
+            val hidden = if (text in chatLines) blacklist::hidesMention else blacklist::hidesOutsideChat
+            namesIn(text, list) { name -> wanted(name) && !hidden(name) }
+        }
         if (found.isEmpty() || isPlainNameTag(text)) {
             synchronized(scans) { scans[text] = Scan(list, mode, inChat, emptyList(), null) }
             return null

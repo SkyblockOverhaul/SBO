@@ -27,7 +27,7 @@ private const val SAMPLE_NAME = "SkyblockOverhaul"
 private const val SAMPLE_SIZE = 0.75f
 
 /** Moving colors, letters, symbols, bold and a size, so every setting on Supporters changes something. */
-private val SAMPLE_CUSTOMIZER = PlayerCustomizer(
+internal val SAMPLE_CUSTOMIZER = PlayerCustomizer(
     uuid = "00000000-0000-4000-8000-00000000005b",
     name = SAMPLE_NAME,
     rank = "supporter",
