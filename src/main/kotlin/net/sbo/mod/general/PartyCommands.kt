@@ -2,6 +2,7 @@ package net.sbo.mod.general
 
 import net.sbo.mod.SBO
 import net.sbo.mod.diana.DianaStats
+import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.partyfinder.StatReporter
@@ -86,7 +87,7 @@ object PartyCommands {
         "!chim", "!chimls", "!stick", "!relic", "!dye", "!feathers",
         "!shelmet", "!remedies", "!plushie", "!claws", "!crown", "!souvenir", "!myth",
         "!kingshard", "!sphinxshard", "!minotaurshard", "!cretanshard", "!harpyshard",
-        "!profit", "!playtime", "!mobs", "!burrows", "!mf", "!pb",
+        "!profit", "!coa", "!playtime", "!mobs", "!burrows", "!mf", "!pb",
         "!stats <playername>",
         "!since (chim, chimls, relic, stick, braided, inq, king, manti, core, corels, stinger, stingerls, wool, woolls, sphinx, food, foodls, looting, lootingls)"
     )
@@ -255,10 +256,21 @@ object PartyCommands {
             val profitHour = DianaLoot.profitPerHour(tracker, profit)
             "Profit: ${formatNumber(profit)} (${TextUtil.toTitleCase(offerType)}) ${formatNumber(profitHour)}/h"
         },
+        PartyCommand(listOf("!coa")) {
+            coaResponse(CrownOfAvarice.wornStats())
+        },
         PartyCommand(listOf("!pb", "!pbs", "!personalbest", "!personalbests")) {
             personalBestsResponse(DataManager.sboData, RareMobs.showKillTimeHundredths)
         },
     )
+
+    internal fun coaResponse(stats: CrownOfAvarice.Stats?): String {
+        if (stats == null) return "No CoA being tracked."
+        return "Current CoA: ${formatNumber(stats.coins)}/1b · " +
+            "Earned ${formatNumber(stats.earned)} coins (${formatNumber(stats.earnedPerHour)}/h) · " +
+            "Profit: ${formatNumber(stats.profit)} coins (${formatNumber(stats.profitPerHour)}/h) · " +
+            "Maxed in: ${stats.maxedIn}"
+    }
 
     internal fun personalBestsResponse(data: SboData, showHundredths: Boolean): String =
         RareMob.entries.joinToString(" · ", prefix = "Personal bests: ") { mob ->

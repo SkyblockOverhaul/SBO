@@ -5,6 +5,7 @@ import net.sbo.mod.diana.DianaStats
 import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.general.PartyCommands
 import net.sbo.mod.general.PartyCommands.ChatCommand
+import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.utils.data.configs.diana.DianaStatsData
 import net.sbo.mod.utils.data.configs.sbo.SboData
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -35,6 +36,25 @@ class PartyCommandsTest {
         assertTrue(PartyCommands.personalBestsResponse(data, showHundredths = false).contains("Manticore: 0.0s (avg 2.0s)"))
         assertTrue(record(data, "Manticore", 4_000).contains("New PB"))
         assertEquals(4_000_000_000L, data.rareMobKillTimeBestsNs["Manticore"])
+    }
+
+    @Test
+    fun coaReportsWornBalanceAndRatesForTheTrackedPeriod() {
+        assertEquals(ChatCommand("!coa", null, "Steve", false), parse("§9Party §8> §7Steve§f: !coa"))
+        val stats = CrownOfAvarice.Stats(500_000_000L, 200_000_000L, 30_000_000.0, 7_200_000L)
+        assertEquals(
+            "Current CoA: 500.0m/1b · Earned 200.0m coins (100.0m/h) · Profit: 30.0m coins (15.0m/h) · Maxed in: 5h 0m",
+            PartyCommands.coaResponse(stats)
+        )
+    }
+
+    @Test
+    fun coaHandlesMissingCrownsAndUnknownRates() {
+        assertEquals("No CoA being tracked.", PartyCommands.coaResponse(null))
+        val fresh = CrownOfAvarice.Stats(0L, 0L, 0.0, 0L)
+        assertEquals("Current CoA: 0/1b · Earned 0 coins (0/h) · Profit: 0 coins (0/h) · Maxed in: -", PartyCommands.coaResponse(fresh))
+        val maxed = CrownOfAvarice.Stats(1_000_000_000L, 0L, 0.0, 0L)
+        assertTrue(PartyCommands.coaResponse(maxed).endsWith("Maxed in: Maxed!"))
     }
 
     @Test
