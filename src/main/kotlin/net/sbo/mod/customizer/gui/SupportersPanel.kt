@@ -63,7 +63,10 @@ internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (
             saved(relook = true)
         }) { +if (allOff) "Turn everything on" else "Turn everything off" }
     }
-    BlacklistPanel(BlacklistProps(hoverPlayer) { saved(relook = true) })
+    BlacklistPanel(BlacklistProps(data.customizerBlacklist, hoverPlayer) {
+        data.customizerBlacklist = it
+        saved(relook = true)
+    })
     section("Above heads", "The line and name tag over their head.")
     row("Colors and effects above heads", "Off removes the logo and all colors, effects and symbols above their head. Their stat line stays in plain white.") {
         switch(checked = headColors, onChange = { headColors = it.checked; data.customizerPlainHeads = !it.checked; saved(relook = true) })

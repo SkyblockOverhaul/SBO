@@ -173,10 +173,12 @@ body { display: flex; align-items: center; justify-content: center; }
 .cz-stop { padding: 1px; gap: 0; }
 .cz-stop .weaveui-color-hex { display: none; }
 .cz-select { min-width: 96px; }
-.cz-blacklist-input { flex-grow: 1; min-width: 0; }
-.cz-blacklist-scope { width: 106px; }
 .cz-bl-row { padding: 2px 4px; }
-.cz-bl-row:hover { background-color: var(--accent-soft); }
+.cz-blacklist-input { flex-grow: 1; min-width: 0; }
+.cz-bl-row .cz-label { padding-left: 5px; }
+.cz-blacklist-scope { width: 106px; }
+.cz-bl-action { width: 50px; flex-shrink: 0; padding: 3px 4px; }
+.cz-row.cz-bl-row:hover { background-color: var(--accent-soft); }
 .cz-bl-row:hover .cz-label { color: var(--title); }
 /* Fit the extra hover examples without moving the blacklist under the pointer. */
 .cz-supporters-stage { min-height: 269px; }

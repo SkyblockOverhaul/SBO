@@ -1,6 +1,5 @@
 package net.sbo.mod.customizer.gui
 
-import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.sbo.CustomizerScope
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
@@ -12,11 +11,13 @@ import net.sbo.weaveui.core.dsl.span
 
 private val USERNAME = Regex("[A-Za-z0-9_]{1,16}")
 
-internal data class BlacklistProps(val hoverPlayer: (String, Boolean) -> Unit, val onChanged: () -> Unit)
+internal data class BlacklistProps(
+    val entries: Map<String, CustomizerScope>,
+    val hoverPlayer: (String, Boolean) -> Unit,
+    val save: (Map<String, CustomizerScope>) -> Unit,
+)
 
-internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") { (hoverPlayer, onChanged) ->
-    val data = DataManager.sboData
-    var entries by useState(data.customizerBlacklist)
+internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") { (entries, hoverPlayer, save) ->
     var draft by useState("")
     var scope by useState(CustomizerScope.EVERYWHERE)
     val name = draft.trim()
@@ -27,12 +28,6 @@ internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") {
         else -> null
     }
 
-    fun save(updated: Map<String, CustomizerScope>) {
-        entries = updated
-        data.customizerBlacklist = updated
-        onChanged()
-    }
-
     fun add() {
         if (name.isEmpty() || error != null) return
         save(entries + (name to scope))
@@ -40,11 +35,11 @@ internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") {
     }
 
     section("Name blacklist", "Hover over a player to preview their rule on the left. Changes stay on this PC.")
-    div(className = "cz-inline cz-note") {
+    div(className = "cz-inline cz-bl-row") {
         input(value = draft, placeholder = "Username", className = "cz-blacklist-input",
             onInput = { draft = it.value }, onKeyDown = { if (it.key == "Enter") add() })
         scopePicker(scope) { scope = it }
-        button(className = "cz-primary", disabled = name.isEmpty() || error != null, onClick = { add() }) { +"Add" }
+        button(className = "cz-primary cz-bl-action", disabled = name.isEmpty() || error != null, onClick = { add() }) { +"Add" }
     }
     if (error != null) div(className = "cz-hint cz-note") { +error }
     for ((player, rule) in entries) {
@@ -56,7 +51,7 @@ internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") {
         ) {
             span(className = "cz-label", title = rule.description) { +player }
             scopePicker(rule) { save(entries + (player to it)) }
-            button(title = "Remove $player from the blacklist", onClick = {
+            button(className = "cz-bl-action", title = "Remove $player from the blacklist", onClick = {
                 hoverPlayer(player, false)
                 save(entries - player)
             }) { +"Remove" }
