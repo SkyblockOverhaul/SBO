@@ -50,7 +50,8 @@ object CrownOfAvarice {
 
     private const val MAXED_MESSAGE = "§6[SBO] §aYour CoA just reached 1B coins! §7Put on your next CoA and SBO tracks it on its own. §b[Click]"
 
-    private const val NOT_WORN = "No CoA worn. Put on a CoA to track it. Another CoA takes over the tracking on its own."
+    private const val NOT_WORN = "No CoA worn. Put on a CoA to track it."
+    private const val AUTO_SWITCH = "Another CoA takes over the tracking on its own."
 
     // Both looks share one name, so they share the saved position; only the chosen one is shown
     private const val OVERLAY_NAME = "Diana Crown Of Avarice"
@@ -390,7 +391,10 @@ object CrownOfAvarice {
             OverlayTextLine("§7 - §aCoAs Maxed: §b${view.maxedCount}")
         )
         if (view.alpha) lines += OverlayTextLine("§7 - §cNot tracked on Alpha (Separate Alpha Data off)")
-        else if (view.notEquipped) lines += OverlayTextLine("§7 - §c$NOT_WORN")
+        else if (view.notEquipped) {
+            lines += OverlayTextLine("§7 - §c$NOT_WORN")
+            lines += OverlayTextLine("   §c$AUTO_SWITCH")
+        }
         if (view.inventory) lines.add(0, changeView)
         return lines
     }
@@ -417,7 +421,10 @@ object CrownOfAvarice {
             row("Maxed in", view.maxedIn)
             row("CoAs maxed", view.maxedCount)
             if (view.alpha) div(className = "coa-warn") { +"Not tracked on Alpha (Separate Alpha Data off)" }
-            else if (view.notEquipped) div(className = "coa-warn") { +NOT_WORN }
+            else if (view.notEquipped) {
+                div(className = "coa-warn") { +NOT_WORN }
+                div(className = "coa-warn") { +AUTO_SWITCH }
+            }
             if (view.inventory) div(className = "coa-hint") { +"Click the view to change it" }
             if (view.lookNotice) lookNotice("coa")
         }
