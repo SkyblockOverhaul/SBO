@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder
 
+import net.sbo.mod.SBO
 import net.sbo.mod.SBO.logger
 import net.sbo.mod.partyfinder.api.BphReport
 import net.sbo.mod.partyfinder.api.PartyFinderApi
@@ -38,9 +39,7 @@ internal object StatReporter {
     private const val STARTUP_DELAY_MS = 30_000L
     /** Spreads the reports, so players who start together don't all report together. */
     private const val MAX_JITTER_MS = MINUTE_MS
-    /** The server takes at most one report a minute, a few seconds more cover the way there. */
     private const val MIN_GAP_MS = MINUTE_MS + 5000L
-    /** Closing the game waits this long at most. */
     private const val CLOSE_WAIT_MS = 2000L
 
     private const val TRIGGER_START = "start"
@@ -51,31 +50,37 @@ internal object StatReporter {
     private const val TRIGGER_PRIVATE = "private"
 
     private val jitterMs = Random.nextLong(MAX_JITTER_MS)
+    private val normalPaceMs = INTERVAL_MS + jitterMs
     private val startedAt = TimeUtil.currentTimeMillis()
 
     @Volatile private var lastSent: BphReport? = null
-    /** When the last report went out, and when the last one was taken. A failed one is tried again after a minute. */
     @Volatile private var lastSentAt = 0L
     @Volatile private var lastOkAt = 0L
     @Volatile private var startSent = false
     /** The pace the server asked for, null for the normal one. */
     @Volatile private var paceMs: Long? = null
-    /** The profile and the record playtime at which it shows a value, from the last answer. */
-    @Volatile private var hourAt: Pair<String, Long>? = null
-    /** What the party finder shows for the profile the player is on, from the last answer. */
-    @Volatile internal var partyFinderBph: Int? = null
-        private set
+    @Volatile private var lastAnswer: ProfileAnswer? = null
     @Volatile private var inFlight: CountDownLatch? = null
-    /** A report that came too soon after the last one, it goes out once the minute is over. */
+    /** The trigger of a report that came too soon after the last one. */
     @Volatile private var waiting: String? = null
     @Volatile private var outdatedShown = false
     private var wasOnSkyblock = false
     /** The account whose sharing the server stopped in this game, null while sharing. */
     @Volatile private var privateFor: String? = null
 
-    /** What the party finder shows for the profile the player is on, "off" while the player doesn't share. */
     internal val partyFinderText: String?
-        get() = if (!sharing()) "off" else partyFinderBph?.let { "$it/h" }
+        get() = if (!sharing()) "off" else currentAnswer()?.partyFinderBph?.let { "$it/h" }
+
+    private class ProfileAnswer(
+        val account: String,
+        val profile: String,
+        val partyFinderBph: Int?,
+        /** The record playtime at which the party finder shows a value, null once it shows one. */
+        val showsAtMs: Long?,
+    )
+
+    private fun currentAnswer(): ProfileAnswer? =
+        lastAnswer?.takeIf { it.account == SboFolder.uuid && it.profile == ProfileData.current }
 
     private fun sharing(): Boolean = Privacy.bphSharing == Privacy.BphSharing.SHARE
 
@@ -84,36 +89,38 @@ internal object StatReporter {
     }
 
     private fun tick(now: Long = TimeUtil.currentTimeMillis()) {
-        // Leaving SkyBlock (lobby, another game): the last numbers go out now
         if (wasOnSkyblock && !HypixelModApi.isOnSkyblock) report(TRIGGER_LEAVE, now)
         wasOnSkyblock = HypixelModApi.isOnSkyblock
         if (!sharing()) {
             if (privateFor != SboFolder.uuid && inFlight == null && now - lastSentAt >= MIN_GAP_MS) stopSharing(now)
             return
         }
-        val hidden = privateFor
-        if (hidden != null) {
-            // Sharing again: a report goes out as soon as the server takes one and shows the player again
+        val hiddenAccount = privateFor
+        if (hiddenAccount != null) {
             privateFor = null
             lastSent = null
             waiting = TRIGGER_SCHEDULED
         }
+        val delayed = waiting
         when {
-            waiting != null && now - lastSentAt >= MIN_GAP_MS -> waiting?.let { report(it, now) }
+            delayed != null && now - lastSentAt >= MIN_GAP_MS -> report(delayed, now)
             !startSent -> if (now - startedAt >= STARTUP_DELAY_MS + jitterMs) {
                 startSent = true
                 report(TRIGGER_START, now)
             }
-            now - lastOkAt >= paceMs ?: INTERVAL_MS + jitterMs -> report(TRIGGER_SCHEDULED, now)
+            scheduledDue(now) -> report(TRIGGER_SCHEDULED, now)
             hourDue() -> report(TRIGGER_HOUR, now)
         }
     }
 
-    /** Whether the profile the player is on has the playtime the server said it needs for a value. */
+    private fun scheduledDue(now: Long): Boolean {
+        val pace = paceMs ?: normalPaceMs
+        return now - lastOkAt >= pace
+    }
+
     private fun hourDue(): Boolean {
-        val (profile, playtime) = hourAt ?: return false
-        if (profile != ProfileData.current || Mayor.mayorElectedYear == 0) return false
-        return EventRecord.current(Mayor.mayorElectedYear).playtimeMs >= playtime
+        val showsAt = currentAnswer()?.showsAtMs ?: return false
+        return Mayor.mayorElectedYear != 0 && EventRecord.current(Mayor.mayorElectedYear).playtimeMs >= showsAt
     }
 
     @SboEvent
@@ -132,8 +139,7 @@ internal object StatReporter {
         inFlight?.await(left(), TimeUnit.NANOSECONDS)
     }
 
-    /** Sends the event record if it changed since the last report. [trigger] says why, see [StatsReportBody.trigger]. */
-    internal fun report(trigger: String, now: Long = TimeUtil.currentTimeMillis()) {
+    private fun report(trigger: String, now: Long = TimeUtil.currentTimeMillis()) {
         if (!sharing() || !canReport()) return
         if (inFlight != null || now - lastSentAt < MIN_GAP_MS) {
             // Leaving and the first hour should not get lost, they go out a bit later
@@ -141,39 +147,27 @@ internal object StatReporter {
             return
         }
         waiting = null
-        // First the server's copy, so a second PC or a lost file goes on from there
-        if (!EventRecord.synced && trigger != TRIGGER_CLOSE) return EventRecord.syncWithServer(now) { send(trigger, now) }
-        send(trigger, now)
+        // Reports wait for the first sync. Otherwise the server's copy would already contain the counts just sent, and
+        // the sync would add them a second time.
+        if (EventRecord.synced) send(trigger, now)
+        else EventRecord.syncWithServer(now) { SBO.mc.execute { report(trigger) } }
     }
 
-    /**
-     * Only from the main network: burrows on the Alpha Network don't count. After an account switch the record belongs to
-     * the other account.
-     */
     private fun canReport(): Boolean =
         SboKey.get().startsWith("sbo") && Mayor.mayorElectedYear != 0 && !HypixelModApi.isAlpha && !DataManager.alphaActive &&
             SboFolder.sameAccount()
 
-    /** Tells the server once per game and account that the player doesn't share, it then shows nothing of them. */
     private fun stopSharing(now: Long) {
         if (!canReport()) return
         val account = SboFolder.uuid
-        val latch = CountDownLatch(1)
-        inFlight = latch
-        lastSentAt = now
         val body = BphReport(burrows = 0, playtimeMs = 0, mayorYear = Mayor.mayorElectedYear, modified = false, share = false)
-        PartyFinderApi.reportStats(StatsReportBody(body, TRIGGER_PRIVATE), onError = { error ->
+        request(body, TRIGGER_PRIVATE, now, onError = { error ->
             logger.warn("[SBO] Burrows per hour not hidden: ${error.code} ${error.message}")
-            inFlight = null
-            latch.countDown()
         }) {
             privateFor = account
             lastSent = null
-            partyFinderBph = null
+            lastAnswer = null
             paceMs = null
-            hourAt = null
-            inFlight = null
-            latch.countDown()
         }
     }
 
@@ -191,42 +185,49 @@ internal object StatReporter {
             eventRecord = profiles,
         )
         if (next == lastSent) return
-        val latch = CountDownLatch(1)
-        inFlight = latch
-        lastSentAt = now
-        PartyFinderApi.reportStats(StatsReportBody(next, trigger), onError = { error ->
-            if (error.code == PfError.MOD_OUTDATED) {
-                showOutdated()
-                // Nothing will change that until an update, the normal pace is enough
-                lastOkAt = now
-            } else if (error.code == "TOO_SOON") {
-                // Another report of this account came first, this one goes out after the next minute
-                waiting = trigger
-            } else {
-                logger.warn("[SBO] Burrows per hour not reported: ${error.code} ${error.message}")
-            }
-            inFlight = null
-            latch.countDown()
-        }) { answer ->
+        val account = SboFolder.uuid
+        val profile = ProfileData.current
+        request(next, trigger, now, onError = { error -> onError(error, trigger, now) }) { answer ->
             lastSent = next
             lastOkAt = now
-            onAnswer(answer, year, trigger)
-            inFlight = null
-            latch.countDown()
+            paceMs = answer.nextReportSeconds?.let { maxOf(MIN_GAP_MS, it * 1000L) }
+            val playtime = profiles.firstOrNull { it.id == profile }?.playtimeMs ?: 0L
+            lastAnswer = ProfileAnswer(account, profile, answer.partyFinderBph, answer.showsAfterMs[profile]?.let { playtime + it })
+            if (trigger == TRIGGER_HOUR && answer.partyFinderBph != null) reloadOwnStats()
         }
     }
 
-    private fun onAnswer(answer: StatsReportAnswer, year: Int, trigger: String) {
-        paceMs = answer.nextReportSeconds?.let { maxOf(MIN_GAP_MS, it * 1000L) }
-        partyFinderBph = answer.partyFinderBph
-        // The report at an hour of playtime loads the first verified bph value
-        if (trigger == TRIGGER_HOUR && answer.partyFinderBph != null) reloadOwnStats()
-        // Once this profile has the playtime for a value, report right away instead of waiting for the next one
-        val profile = ProfileData.current
-        hourAt = answer.showsAfterMs[profile]?.let { profile to EventRecord.current(year).playtimeMs + it }
+    private fun onError(error: PfError, trigger: String, now: Long) {
+        when (error.code) {
+            PfError.MOD_OUTDATED -> {
+                showOutdated()
+                // Nothing will change that until an update, the normal pace is enough
+                lastOkAt = now
+            }
+            PfError.TOO_SOON -> waiting = trigger
+            else -> logger.warn("[SBO] Burrows per hour not reported: ${error.code} ${error.message}")
+        }
     }
 
-    /** Loads the own stats again from SBO */
+    private fun request(
+        body: BphReport, trigger: String, now: Long, onError: (PfError) -> Unit, onAnswer: (StatsReportAnswer) -> Unit,
+    ) {
+        val latch = CountDownLatch(1)
+        inFlight = latch
+        lastSentAt = now
+        fun done() {
+            inFlight = null
+            latch.countDown()
+        }
+        PartyFinderApi.reportStats(StatsReportBody(body, trigger), onError = { error ->
+            onError(error)
+            done()
+        }) { answer ->
+            onAnswer(answer)
+            done()
+        }
+    }
+
     private fun reloadOwnStats() {
         PlayerStatsCache.own(fromCache = false, onError = { logger.info("[SBO] Own stats not reloaded: ${it.code}") }) {}
     }
