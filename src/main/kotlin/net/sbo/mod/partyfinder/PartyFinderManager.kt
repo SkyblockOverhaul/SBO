@@ -19,6 +19,7 @@ import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.Problem
 import net.sbo.mod.partyfinder.api.RolesBody
 import net.sbo.mod.settings.Settings
+import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.events.TickScheduler.sleep
@@ -696,7 +697,7 @@ object PartyFinderManager {
 
     // "!role <role>" in party chat; only the mod of the leader of a listed party answers
     private fun onRoleCommand(playerName: String, wanted: String) {
-        if (!inQueue || !isLeader || !TextUtil.isPlayerName(playerName)) return
+        if (!ChatSettings.roleCommand || !inQueue || !isLeader || !TextUtil.isPlayerName(playerName)) return
         val target = currentTarget() ?: return
         if (target.roles.isEmpty()) return
         val member = queuedParty?.members?.firstOrNull { it.name.equals(playerName, ignoreCase = true) } ?: return
