@@ -54,6 +54,13 @@ object HubIsland {
     fun coveredBy(x: Int, z: Int, radius: Int): Boolean =
         x - radius <= minX && x + radius >= maxX && z - radius <= minZ && z + radius >= maxZ
 
+    private val terrain = BooleanArray(width * depth).apply {
+        for ((z, ranges) in ISLAND_CHUNKS) for (range in ranges) {
+            val offset = (z - minZ) * width - minX
+            fill(true, offset + range.first, offset + range.last + 1)
+        }
+    }
+
     /**
      * [ISLAND_CHUNKS] plus one chunk around them (vanilla only renders a chunk once its neighbors are there), as a grid
      * over their bounds: [contains] runs for every chunk lookup, an array index is cheaper than a hash set.
@@ -67,14 +74,16 @@ object HubIsland {
     /** Only the scanned island can contribute geometry. The neighbor ring may contain other islands. */
     @JvmStatic
     fun containsTerrain(chunkX: Int, chunkZ: Int): Boolean =
-        ISLAND_CHUNKS[chunkZ]?.any { chunkX in it } == true
+        contains(terrain, chunkX, chunkZ)
 
     /** True for chunks of the Hub island and the ring around it. Runs for every chunk lookup. */
     @JvmStatic
-    fun contains(chunkX: Int, chunkZ: Int): Boolean {
+    fun contains(chunkX: Int, chunkZ: Int): Boolean = contains(chunks, chunkX, chunkZ)
+
+    private fun contains(mask: BooleanArray, chunkX: Int, chunkZ: Int): Boolean {
         val x = chunkX - minX
         val z = chunkZ - minZ
-        return x in 0 until width && z in 0 until depth && chunks[z * width + x]
+        return x in 0 until width && z in 0 until depth && mask[z * width + x]
     }
 
     /**
