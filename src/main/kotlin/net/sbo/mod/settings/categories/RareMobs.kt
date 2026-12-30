@@ -123,7 +123,7 @@ object RareMobs : Category("Rare Mobs") {
 
     var hideRareMobDamage by boolean(false) {
         this.name = literal("Hide Damage Near Rare Mobs")
-        this.since = "0.9.1"
+        this.since = "0.9.1-beta.1"
         this.description = literal("Hides damage numbers within 5 blocks of a rare mob. (King Minos, Manticore, Sphinx, Inquisitor)")
     }
 
