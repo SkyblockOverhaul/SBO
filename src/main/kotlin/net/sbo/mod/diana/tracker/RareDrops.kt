@@ -1,5 +1,7 @@
 package net.sbo.mod.diana.tracker
 
+import net.sbo.mod.diana.DianaMobDetect
+import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
 import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.diana.DianaState.gotLootShareRecently
@@ -26,7 +28,7 @@ internal object RareDrops {
         val match: Regex,
         val customKey: String,
         val sinceText: String,
-        val droppedBy: String,
+        val mob: RareMob,
         val since: KMutableProperty1<DianaStatsData, Int>,
         val lsSince: KMutableProperty1<DianaStatsData, Int>,
         val b2b: KMutableProperty1<DianaStatsData, Boolean>,
@@ -40,25 +42,30 @@ internal object RareDrops {
         val lsB2b2bAch: Int? = null,
     ) {
         val itemId = name.toItemId()
+        val droppedBy = when (mob) {
+            RareMob.INQ -> "Inquisitors"
+            RareMob.MANTICORE -> "Manticores"
+            else -> mob.display
+        }
     }
 
     val rareDrops = listOf(
-        RareDrop("Shimmering Wool", Regex("Shimmering Wool"), "wool", "Shimmering Wool", "King Minos",
+        RareDrop("Shimmering Wool", Regex("Shimmering Wool"), "wool", "Shimmering Wool", RareMob.KING,
             DianaStatsData::kingSinceWool, DianaStatsData::kingSinceLsWool, DianaStatsData::b2bWool, DianaStatsData::b2bWoolLs,
             SoundSettingsData::woolSound, SoundSettingsData::woolVolume, { Clips.onDrop(MedalDrop.SHIMMERING_WOOL) }, b2bAch = 81, lsB2bAch = 82),
-        RareDrop("Manti-core", Regex("Manti-core"), "core", "Manti-core", "Manticores",
+        RareDrop("Manti-core", Regex("Manti-core"), "core", "Manti-core", RareMob.MANTICORE,
             DianaStatsData::mantiSinceCore, DianaStatsData::mantiSinceLsCore, DianaStatsData::b2bCore, DianaStatsData::b2bCoreLs,
             SoundSettingsData::coreSound, SoundSettingsData::coreVolume, { Clips.onDrop(MedalDrop.MANTI_CORE) }, b2bAch = 94, lsB2bAch = 95),
-        RareDrop("Fateful Stinger", Regex("Fateful Stinger"), "stinger", "Fateful Stinger", "Manticores",
+        RareDrop("Fateful Stinger", Regex("Fateful Stinger"), "stinger", "Fateful Stinger", RareMob.MANTICORE,
             DianaStatsData::mantiSinceStinger, DianaStatsData::mantiSinceLsStinger, DianaStatsData::b2bStinger, DianaStatsData::b2bStingerLs,
             SoundSettingsData::stingerSound, SoundSettingsData::stingerVolume, { Clips.onDrop(MedalDrop.FATEFUL_STINGER) }),
-        RareDrop("Chimera", Regex("Enchanted Book.*Chimera"), "chimera", "a Chimera", "Inquisitors",
+        RareDrop("Chimera", Regex("Enchanted Book.*Chimera"), "chimera", "a Chimera", RareMob.INQ,
             DianaStatsData::inqsSinceChim, DianaStatsData::inqsSinceLsChim, DianaStatsData::b2bChim, DianaStatsData::b2bChimLs,
             SoundSettingsData::chimSound, SoundSettingsData::chimVolume, { Clips.onDrop(MedalDrop.CHIMERA) }, b2bAch = 1, b2b2bAch = 2, lsB2bAch = 66, lsB2b2bAch = 67),
-        RareDrop("Brain Food", Regex("Brain Food"), "brain food", "Brain Food", "Sphinx",
+        RareDrop("Brain Food", Regex("Brain Food"), "brain food", "Brain Food", RareMob.SPHINX,
             DianaStatsData::sphinxSinceFood, DianaStatsData::sphinxSinceLsFood, DianaStatsData::b2bFood, DianaStatsData::b2bFoodLs,
             SoundSettingsData::bfSound, SoundSettingsData::bfVolume, { Clips.onDrop(MedalDrop.BRAIN_FOOD) }, b2bAch = 97, b2b2bAch = 98, lsB2bAch = 99, lsB2b2bAch = 100),
-        RareDrop("Looting 7", Regex("""Enchanted Book.*Looting (7|VII)\b"""), "looting", "a Looting 7", "Sphinx",
+        RareDrop("Looting 7", Regex("""Enchanted Book.*Looting (7|VII)\b"""), "looting", "a Looting 7", RareMob.SPHINX,
             DianaStatsData::sphinxSinceLooting, DianaStatsData::sphinxSinceLsLooting, DianaStatsData::b2bLooting, DianaStatsData::b2bLootingLs,
             SoundSettingsData::lootingSound, SoundSettingsData::lootingVolume, { Clips.onDrop(MedalDrop.LOOTING_7) }),
     )
@@ -79,7 +86,7 @@ internal object RareDrops {
      * The drop from a "RARE DROP!" message.
      * @param amount how many of it, the [ArchfiendHelmet] doubles drops. 0 when it deleted the drop
      */
-    fun onChatDrop(drop: String, amount: Int = 1) {
+    fun onChatDrop(drop: String, amount: Int = 1, receivedAt: Long = System.nanoTime()) {
         if (amount == 0) {
             onDeletedDrop(drop)
             return
@@ -88,6 +95,11 @@ internal object RareDrops {
         val magicFind = DianaRates.getMagicFind(drop)
         val rareDrop = rareDrops.firstOrNull { rare -> rare.match.containsMatchIn(drop) }
         val miscDrop = miscDrops.firstOrNull { drop.contains(it.first) }
+
+        if ("You dug out" !in drop) {
+            val source = rareDrop?.mob ?: RareMob.KING.takeIf { "Crown of Greed" in drop }
+            if (source != null) DianaMobDetect.cocoons.dropped(source, receivedAt)
+        }
 
         when {
             rareDrop != null -> onMobRareDrop(rareDrop, magicFind, isLootShare, amount)

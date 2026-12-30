@@ -51,11 +51,11 @@ object Drops : Category("Drops") {
         companion object {
             private val IDS: Map<Int, AchievementKind> = buildMap {
                 // b2b and b2b2b of drops and mobs, Inquisitor Double Trouble (6) and Back-to-Back Goat (75)
-                listOf(1, 2, 3, 5, 6, 7, 66, 67, 75, 81, 82, 87, 94, 95, 97, 98, 99, 100, 107, 108, 109, 110, 117).forEach { put(it, BACK_TO_BACK) }
+                listOf(1, 2, 3, 5, 6, 7, 66, 67, 75, 81, 82, 87, 94, 95, 97, 98, 99, 100, 107, 108, 109, 110, 117, 140).forEach { put(it, BACK_TO_BACK) }
                 // First drops, and the first Manticore (112), Sphinx (115) and King Minos (116)
                 listOf(12, 13, 14, 16, 83, 111, 112, 113, 114, 115, 116).forEach { put(it, FIRSTS) }
                 // Lootshared Stick and Relic, Phoenix, Myth the Fish, King's soul, Dye, Stinger, a drop at 210 and 240 Magic Find
-                listOf(15, 17, 41, 42, 77, 86, 118, 119, 130).forEach { put(it, RARE_DROPS) }
+                listOf(15, 17, 41, 42, 77, 86, 118, 119, 130, 141).forEach { put(it, RARE_DROPS) }
                 // The drop that makes a count of one event: Chimera V-VIII, lootshare Chimera, swords, wool, brain food, crowns, cores, every drop
                 listOf(8, 9, 10, 11, 73, 74, 78, 79, 85, 125, 126, 127, 128, 129, 131).forEach { put(it, BIG_HAULS) }
             }

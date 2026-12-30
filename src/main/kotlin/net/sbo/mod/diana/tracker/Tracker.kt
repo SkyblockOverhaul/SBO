@@ -140,7 +140,12 @@ object Tracker {
 
         Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
             val drop = matchResult.group(1)
-            if ("You dug out" in drop) RareDrops.onChatDrop(drop) else ArchfiendHelmet.resolve(drop) { amount -> RareDrops.onChatDrop(drop, amount) }
+            if ("You dug out" in drop) {
+                RareDrops.onChatDrop(drop)
+            } else {
+                val receivedAt = System.nanoTime()
+                ArchfiendHelmet.resolve(drop) { amount -> RareDrops.onChatDrop(drop, amount, receivedAt) }
+            }
             true
         }
 

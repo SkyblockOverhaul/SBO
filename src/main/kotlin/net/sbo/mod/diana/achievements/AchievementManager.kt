@@ -526,7 +526,7 @@ object AchievementManager {
     }
 
     private fun addAllAchievements() {
-        // Last added achievement id: 138
+        // Last added achievement id: 141
 
         // inquisitor
         addAchievement(1, "Back-to-Back Chimera", "Get 2 Chimera in a row", "Mythic")
@@ -675,6 +675,11 @@ object AchievementManager {
         // Archfiend Helmet
         addAchievement(137, "Sounds like a W!", "Reach 1b net profit with the Archfiend Helmet", "Divine", repeatable = false)
         addAchievement(138, "Yeah.. Maybe the helmet is not for you", "Reach 1b net loss with the Archfiend Helmet", "Celestial", repeatable = false)
+
+        // Cocoons
+        addAchievement(139, "One more for ya", "Cocoon a rare mob", "Epic")
+        addAchievement(140, "Surely I'm gonna get that rare drop", "Cocoon the rare mob that hatched from your cocoon", "Celestial", 139)
+        addAchievement(141, "That's what I bought bloodshot for!", "Get a rare drop from a rare mob that hatched from your cocoon", "Divine")
 
         // Other
         addAchievement(73, "Can I craft a Chimera sword now?", "Get 1 stick & 2 chimeras in 1 event", "Epic")

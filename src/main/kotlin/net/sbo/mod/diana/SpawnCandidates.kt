@@ -11,14 +11,18 @@ import kotlin.math.abs
  * @param useLoadTime Whether the mob shows up right after the spawn, so the load time can decide between close stands.
  */
 internal class SpawnCandidates(private val spawnTimeNs: Long, private val useLoadTime: Boolean) {
-    private class Candidate(val uuid: UUID, val distance: Double, val delayNs: Long, val seenNs: Long)
+    private inner class Candidate(val uuid: UUID, val distance: Double, val loadTimeNs: Long, val seenNs: Long) {
+        val delayNs = abs(loadTimeNs - spawnTimeNs)
+    }
 
     private val candidates = mutableMapOf<UUID, Candidate>()
     val uuids: Set<UUID> get() = candidates.keys
 
     fun observe(uuid: UUID, distance: Double, loadTimeNs: Long, now: Long) {
-        if (uuid !in candidates) candidates[uuid] = Candidate(uuid, distance, abs(loadTimeNs - spawnTimeNs), now)
+        if (uuid !in candidates) candidates[uuid] = Candidate(uuid, distance, loadTimeNs, now)
     }
+
+    fun loadTimeNs(uuid: UUID): Long = candidates.getValue(uuid).loadTimeNs
 
     fun remove(uuids: Collection<UUID>) {
         candidates.keys.removeAll(uuids.toSet())
