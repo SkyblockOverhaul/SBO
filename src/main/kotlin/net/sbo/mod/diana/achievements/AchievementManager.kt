@@ -7,9 +7,11 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.CustomData
 import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.tracker.ArchfiendHelmet
 import net.sbo.mod.SBO.logger
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.ConfirmGui
+import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot.totalProfit
 import net.sbo.mod.utils.TextUtil.removeFormatting
@@ -29,6 +31,7 @@ import net.sbo.mod.utils.events.impl.entity.EntityHitEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.game.ItemPrices
 import net.sbo.mod.utils.game.isCrownOfAvarice
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -84,7 +87,11 @@ object AchievementManager {
         addAllAchievements()
 
         kingSoul()
-        Register.onTick(20) { trackCOA() }
+        Register.onTick(20) {
+            trackCOA()
+            // Existing totals and new drops can qualify once the price lists finish loading.
+            if (ArchfiendHelmet.isWorn) trackArchfiend()
+        }
 
         // Die to a Minos King
         // Register.onChatMessage()
@@ -401,6 +408,24 @@ object AchievementManager {
         }
     }
 
+    internal fun needsArchfiendPrices(): Boolean {
+        val total = DataManager.archfiendHelmetData.total
+        if (total.doubled.isEmpty() && total.deleted.isEmpty()) return false
+        val unlocked = achievementsData.totalAchievements
+        return unlocked.getOrDefault(137, 0) == 0 || unlocked.getOrDefault(138, 0) == 0
+    }
+
+    internal fun archfiendAchievement(profit: Long): Int? = when {
+        profit >= 1_000_000_000L -> 137
+        profit <= -1_000_000_000L -> 138
+        else -> null
+    }
+
+    internal fun trackArchfiend() {
+        if (!isOnHypixel || !needsArchfiendPrices() || !ItemPrices.archfiendPricesReady()) return
+        archfiendAchievement(ArchfiendTracker.totalProfit())?.let(::unlockAchievement)
+    }
+
     private fun trackCOA() {
         if (!World.isInHub() || !DianaState.hasSpade) return
 
@@ -501,7 +526,7 @@ object AchievementManager {
     }
 
     private fun addAllAchievements() {
-        // Last added achievement id: 136
+        // Last added achievement id: 138
 
         // inquisitor
         addAchievement(1, "Back-to-Back Chimera", "Get 2 Chimera in a row", "Mythic")
@@ -646,6 +671,10 @@ object AchievementManager {
         // Braided
         addAchievement(134, "That's not a regular feather?", "Get a braided feather", "Rare")
         addAchievement(135, "2 feathers? Surely I can fly with this", "Get 2 braided feather in an event", "Mythic")
+
+        // Archfiend Helmet
+        addAchievement(137, "Sounds like a W!", "Reach 1b net profit with the Archfiend Helmet", "Divine", repeatable = false)
+        addAchievement(138, "Yeah.. Maybe the helmet is not for you", "Reach 1b net loss with the Archfiend Helmet", "Celestial", repeatable = false)
 
         // Other
         addAchievement(73, "Can I craft a Chimera sword now?", "Get 1 stick & 2 chimeras in 1 event", "Epic")

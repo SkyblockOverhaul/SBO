@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.tracker
 
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.settings.categories.Trackers
 import net.sbo.mod.utils.TextUtil.removeFormatting
@@ -108,8 +109,8 @@ object ArchfiendHelmet {
         return !own.isNullOrEmpty() && dyePlayer.find(player.removeFormatting().trim())?.groupValues?.get(1).equals(own, ignoreCase = true)
     }
 
-    /** Whether the prices of all items are needed: only while the helmet is worn, the tracker is not shown without it. */
-    fun needsPrices(): Boolean = isWorn && Trackers.archfiendTracker != Trackers.HelmetTrackerMode.OFF
+    /** The lifetime achievements also need prices when the overlay is hidden. */
+    fun needsPrices(): Boolean = isWorn && (Trackers.archfiendTracker != Trackers.HelmetTrackerMode.OFF || AchievementManager.needsArchfiendPrices())
 
     /**
      * Calls [onResult] with how many of a drop the player got: 2 when the helmet doubled it, 0 when it deleted it.
@@ -133,6 +134,7 @@ object ArchfiendHelmet {
     private fun track(item: String, amount: Int, doubled: Boolean) {
         TrackerLock.change { DataManager.archfiendHelmetData.count(item, amount, doubled, Mayor.mayorElectedYear, Http.serverTimeMillis()) }
         DataManager.save(DataManager::archfiendHelmetData)
+        AchievementManager.trackArchfiend()
         ArchfiendTracker.updateLines()
     }
 

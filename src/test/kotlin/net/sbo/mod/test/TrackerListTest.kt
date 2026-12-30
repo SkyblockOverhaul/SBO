@@ -12,6 +12,7 @@ import net.sbo.weaveui.core.dsl.div
 import net.sbo.weaveui.core.layout.FontMetrics
 import net.sbo.weaveui.core.layout.TextMeasurer
 import net.sbo.weaveui.core.layout.TextStyle
+import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.ScrollList
 import net.sbo.mod.overlays.trackerGrid
@@ -150,6 +151,22 @@ class TrackerListTest {
 
         val details = ArchfiendTracker.details(item("Chimera I", 8, 7, 23_000_000)).removeFormatting().split("\n")
         assertEquals(listOf("Chimera I", "Doubled: 8x (+184.0m)", "Deleted: 7x (-161.0m)", "Profit: +23.0m", "Current price: 23.0m"), details)
+    }
+
+    @Test
+    fun helmetAchievementsUseNetValueAcrossAllDrops() {
+        fun achievement(gained: Long, lost: Long): Int? {
+            val items = listOf(item("A", 1, 0, gained), item("B", 0, 1, lost).copy(hidden = true))
+            return AchievementManager.archfiendAchievement(ArchfiendTracker.Sum.of(items).profit)
+        }
+
+        assertNull(achievement(2_000_000_000, 2_000_000_000))
+        assertNull(achievement(1_500_000_000, 500_000_001))
+        assertNull(achievement(500_000_001, 1_500_000_000))
+        assertEquals(137, achievement(1_500_000_000, 500_000_000))
+        assertEquals(138, achievement(500_000_000, 1_500_000_000))
+        assertEquals(137, achievement(4_000_000_000, 2_000_000_000))
+        assertEquals(138, achievement(2_000_000_000, 4_000_000_000))
     }
 
     @Test

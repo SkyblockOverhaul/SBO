@@ -306,6 +306,9 @@ object ArchfiendTracker : DianaOverlay<ArchfiendTracker.View>(
         }
     }
 
+    /** The Total view before any display filters, regardless of which view is selected. */
+    internal fun totalProfit(): Long = Sum.of(items(DataManager.archfiendHelmetData.total)).profit
+
     /** Every item of [counts]. Hiding one has its own key, so it stays in Diana Loot. */
     private fun items(counts: HelmetCounts): List<Item> = (counts.doubled.keys + counts.deleted.keys).map { name ->
         val id = ArchfiendHelmet.itemId(name)

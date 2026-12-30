@@ -166,6 +166,10 @@ object ItemPrices {
 
     private fun normalizeName(name: String) = name.replace(formatting, "").trim().lowercase()
 
+    /** Missing prices on either side of the helmet balance could permanently award the wrong achievement. */
+    internal fun archfiendPricesReady(): Boolean =
+        itemList.value != null && (Trackers.npcOnlyPrices || (priceDataBazaar != null && allAhPrices.value != null))
+
     /** The id of an item by its name as SkyBlock shows it, like "Enchanted Gold Ingot". Null while unknown or not loaded. */
     fun idByName(name: String): String? = itemList.value?.idsByName?.get(normalizeName(name))
 
