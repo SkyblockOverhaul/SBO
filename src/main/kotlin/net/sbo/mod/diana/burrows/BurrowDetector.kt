@@ -2,6 +2,7 @@ package net.sbo.mod.diana.burrows
 
 import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket
 import net.sbo.mod.SBO
+import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.diana.guesses.PreciseGuessBurrow
@@ -47,6 +48,11 @@ object BurrowDetector {
 
     var pendingUseSpadeTitle: String? = null
     private var useSpadeReason = ""
+    private var spadeTitleYields = false
+
+    /** The Use Spade title while every other title goes over it, null while it does not show or goes over the others. */
+    val yieldingSpadeTitle: String?
+        get() = if (spadeTitleYields) pendingUseSpadeTitle else null
 
     // The optimizer rechecks proximity itself when a failed use brings the spot back.
     val restorableSpadeTitle: String?
@@ -301,19 +307,28 @@ object BurrowDetector {
     private fun refreshUseSpadeTitle() {
         val title = pendingUseSpadeTitle ?: return
         if (canShowUseSpade()) {
-            Chat.showTitle(title, "", 0, 1, 0)
+            if (!spadeTitleYields || !isOtherTitleShowing(title)) Chat.showTitle(title, "", 0, 1, 0)
         } else {
             pendingUseSpadeTitle = null
         }
     }
 
-    fun requestSpade(reason: String) {
+    private fun isOtherTitleShowing(title: String): Boolean {
+        val hud = mc.gui.hud
+        if (hud.titleTime <= 0) return false
+        val current = hud.title?.string ?: return false
+        return current != title && (current.isNotEmpty() || !hud.subtitle?.string.isNullOrEmpty())
+    }
+
+    /** @param yields Whether other titles go over this one, for a title that can stay up for long. */
+    fun requestSpade(reason: String, yields: Boolean = false) {
         if (!canShowUseSpade()) return
 
         val color = if (reason == "failure") "c" else "e"
 
         pendingUseSpadeTitle = "§${color}Use Spade!"
         useSpadeReason = reason
+        spadeTitleYields = yields
         refreshUseSpadeTitle()
         val message = if (reason == "expired") "The spade pointed at an expired chain, use it again!" else "Use spade!"
         Chat.chat("§6[SBO] §${color}$message", true)

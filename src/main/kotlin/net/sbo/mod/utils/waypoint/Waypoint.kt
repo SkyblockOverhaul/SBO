@@ -7,7 +7,9 @@ import net.minecraft.network.chat.Component
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.ChainTracker
+import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Warps
 import net.sbo.mod.utils.Player
@@ -230,6 +232,7 @@ class Waypoint(
 
         val waypointDistanceText = getWaypointDistanceText()
         val chainStepText = getChainStepText()
+        val name = "${this.text}${getChanceText()}"
 
         if (isClosest && !hidden) {
             val closest = when {
@@ -238,8 +241,8 @@ class Waypoint(
             }
 
             this.formattedText = closest?.let {
-                "$text§7 (warp ${it.commandName})$waypointDistanceText$chainStepText$timesDugText"
-            } ?: "${this.text}$waypointDistanceText$chainStepText$timesDugText"
+                "$name§7 (warp ${it.commandName})$waypointDistanceText$chainStepText$timesDugText"
+            } ?: "$name$waypointDistanceText$chainStepText$timesDugText"
 
             val title = Warps.showTitleWhenWarpAvailable
             if (title && closest != null && World.isInHub() && DianaState.hasSpade) {
@@ -258,7 +261,8 @@ class Waypoint(
                 val currentSubtitle = mc.gui.hud.subtitle?.string.orEmpty()
                 val isEmpty = currentTitle.isEmpty() && currentSubtitle.isEmpty()
                 val isOurs = currentTitle == lastWarpTitle && currentSubtitle == lastWarpSubtitle
-                val titleBusy = mc.gui.hud.title != null && mc.gui.hud.titleTime > 0 && !isEmpty && !isOurs
+                val titleBusy = mc.gui.hud.title != null && mc.gui.hud.titleTime > 0 && !isEmpty && !isOurs &&
+                    currentTitle != BurrowDetector.yieldingSpadeTitle
 
                 if (!titleBusy) {
                     Chat.showTitle(title, subtitle, 0, 1, 0) // 1 tick because next tick this will be called again
@@ -267,8 +271,15 @@ class Waypoint(
                 }
             }
         } else {
-            this.formattedText = "${this.text}$waypointDistanceText$chainStepText$timesDugText"
+            this.formattedText = "$name$waypointDistanceText$chainStepText$timesDugText"
         }
+    }
+
+    /** How likely an arrow guess is the burrow when its arrow can point at more than one block, like " 62%". */
+    private fun getChanceText(): String {
+        if (this.type != "arrow") return ""
+        val chance = ArrowGuessBurrow.chanceAt(this.pos) ?: return ""
+        return " $chance%"
     }
 
     /** Which burrow of the chain a spade or arrow guess is, like " (3/10)", on the main line with and without Look Alike. */
