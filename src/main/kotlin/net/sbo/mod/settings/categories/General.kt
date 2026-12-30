@@ -2,6 +2,7 @@ package net.sbo.mod.settings.categories
 
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.Category
+import net.sbo.mod.config.Option
 import net.sbo.mod.guis.ResetDataGui
 import net.sbo.mod.guis.SoundsGui
 
@@ -60,7 +61,21 @@ object General : Category("General") {
                 SoundsGui.open()
             }
         }
+    }
 
+    enum class DoubleSoundOrder(override val label: String, override val description: String) : Option {
+        BEFORE("Before", "Play the helmet sound first, then the item's drop sound."),
+        REPLACE("Replace", "Play only the helmet sound when one is set."),
+        AFTER("After", "Play the item's drop sound first, then the helmet sound."),
+    }
+
+    var archfiendDoubleSoundOrder by option(DoubleSoundOrder.BEFORE) {
+        this.name = literal("Archfiend Helmet Double Sound")
+        this.since = "0.9.0"
+        this.description = literal("When the helmet doubles a drop, play its sound before, instead of, or after the item's sound. Pick both sounds in /sbosounds.")
+    }
+
+    init {
         sub {
             this.title = "Your Data"
         }

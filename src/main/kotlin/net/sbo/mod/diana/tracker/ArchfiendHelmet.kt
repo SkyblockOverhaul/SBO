@@ -89,14 +89,18 @@ object ArchfiendHelmet {
             val doubled = match.group(1) == "DOUBLED"
             val item = match.group(2)
             val amount = match.group(3)?.replace(",", "")?.toIntOrNull() ?: 1
-            val drop = waiting.finish(if (doubled) 2 else 0) { item in it }
+            val multiplier = if (doubled) 2 else 0
+            val drop = waiting.finish(multiplier) { item in it }
+            // A matched rare drop plays both sounds together. Other items only have the helmet sound.
+            if (drop == null) DropAnnouncer.playDropSounds(multiplier)
             if (drop == null || waiting.isCurrent(drop)) track(item, amount, doubled)
             true
         }
 
         Register.onChatMessageCancelable(dyeMessage, noFormatting = true) { _, match ->
             val doubled = match.group(1) == "DOUBLED"
-            waiting.finish(if (doubled) 2 else 0) { it.endsWith(" Dye") }?.let { if (waiting.isCurrent(it)) track(it.name, 1, doubled) }
+            val drop = waiting.finish(if (doubled) 2 else 0) { it.endsWith(" Dye") }
+            if (drop != null && waiting.isCurrent(drop)) track(drop.name, 1, doubled)
             true
         }
     }

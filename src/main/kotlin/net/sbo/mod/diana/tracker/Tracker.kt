@@ -152,7 +152,10 @@ object Tracker {
         Register.onChatMessageCancelable(ArchfiendHelmet.dyeDrop, noFormatting = true) { _, matchResult ->
             val dye = matchResult.group(2)
             if (ArchfiendHelmet.isDyeOf(matchResult.group(1), Player.getName())) {
-                ArchfiendHelmet.resolve(dye) { amount -> if (dye == ArchfiendHelmet.DYE) RareDrops.onMythologicalDye(amount) }
+                ArchfiendHelmet.resolve(dye) { amount ->
+                    if (amount != 1) DropAnnouncer.playDropSounds(amount)
+                    if (dye == ArchfiendHelmet.DYE) RareDrops.onMythologicalDye(amount)
+                }
             }
             true
         }

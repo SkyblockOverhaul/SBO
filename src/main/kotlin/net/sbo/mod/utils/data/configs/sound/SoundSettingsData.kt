@@ -49,6 +49,10 @@ data class SoundSettingsData(
     var braidedFeatherVolume: Float = 1.0f,
     var miscDropSound: String = "",
     var miscDropVolume: Float = 1.0f,
+    var archfiendDoubleSound: String = "",
+    var archfiendDoubleVolume: Float = 1.0f,
+    var archfiendDeleteSound: String = "",
+    var archfiendDeleteVolume: Float = 1.0f,
     var masterVolume: Float = 1.0f,
     // Master volume used to be in the config (Customization), SoundHandler copies it over once
     var masterVolumeMigrated: Boolean = false,

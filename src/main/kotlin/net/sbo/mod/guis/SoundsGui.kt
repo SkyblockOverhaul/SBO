@@ -17,6 +17,9 @@ import net.sbo.weaveui.core.dsl.span
 import net.sbo.weaveui.core.dsl.useToast
 import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.settings.Settings
+import net.sbo.mod.settings.categories.General
+import net.sbo.mod.settings.categories.General.DoubleSoundOrder
 import net.sbo.mod.utils.SoundHandler
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
@@ -46,6 +49,7 @@ object SoundsGui {
         val volume: KMutableProperty1<SoundSettingsData, Float>
     )
 
+    private const val HELMET = "Archfiend Helmet"
     private val GROUPS = listOf(
         "Spawns" to listOf(
             SoundSetting("Inquisitor Spawn", SoundSettingsData::inqSound, SoundSettingsData::inqVolume),
@@ -73,6 +77,10 @@ object SoundsGui {
             SoundSetting("Braided Feather", SoundSettingsData::braidedFeatherSound, SoundSettingsData::braidedFeatherVolume),
             SoundSetting("Misc Drop", SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume),
         ),
+        HELMET to listOf(
+            SoundSetting("Doubled Drop", SoundSettingsData::archfiendDoubleSound, SoundSettingsData::archfiendDoubleVolume),
+            SoundSetting("Deleted Drop", SoundSettingsData::archfiendDeleteSound, SoundSettingsData::archfiendDeleteVolume),
+        ),
     )
 
     private val App = component("Sounds") {
@@ -94,6 +102,7 @@ object SoundsGui {
             else toast.success("${changes.joinToString(", ")}, ${after.size} sounds in the folder.", title = "Sounds reloaded")
         }
         var master by useState(percent(settings.masterVolume))
+        var doubleOrder by useState(General.archfiendDoubleSoundOrder)
         var uiScale by useState(UiScale.own(settings.uiScale))
         useSboScale(uiScale)
         useSboTheme("sounds")
@@ -142,6 +151,15 @@ object SoundsGui {
                 GROUPS.forEach { (title, group) ->
                     h2(className = "snd-section", key = "title:$title") { +title }
                     group.forEach { setting -> SoundRow(SoundRowProps(setting, sounds.value), key = setting.label) }
+                    if (title == HELMET) settingRow("Double Sound Order", doubleOrder.description) {
+                        select(value = doubleOrder.name, className = "snd-scale-select", onChange = {
+                            doubleOrder = DoubleSoundOrder.valueOf(it.value)
+                            General.archfiendDoubleSoundOrder = doubleOrder
+                            Settings.save()
+                        }) {
+                            DoubleSoundOrder.entries.forEach { option(it.name, it.label, title = it.description) }
+                        }
+                    }
                 }
             }
         }

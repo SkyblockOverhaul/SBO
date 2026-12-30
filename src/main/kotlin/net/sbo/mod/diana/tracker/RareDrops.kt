@@ -88,6 +88,7 @@ internal object RareDrops {
      */
     fun onChatDrop(drop: String, amount: Int = 1, receivedAt: Long = System.nanoTime()) {
         if (amount == 0) {
+            DropAnnouncer.playDropSounds(amount)
             onDeletedDrop(drop)
             return
         }
@@ -104,11 +105,14 @@ internal object RareDrops {
         when {
             rareDrop != null -> onMobRareDrop(rareDrop, magicFind, isLootShare, amount)
 
-            drop.contains("Enchanted Book") -> return // a book other than Chimera and Looting 7
+            drop.contains("Enchanted Book") -> {
+                if (amount == 2) DropAnnouncer.playDropSounds(amount)
+                return // a book other than Chimera and Looting 7
+            }
 
             drop.contains("Daedalus Stick") -> {
                 val previousCount = Counters.totalCount("DAEDALUS_STICK")
-                DropAnnouncer.playSound(SoundSettingsData::stickSound, SoundSettingsData::stickVolume)
+                DropAnnouncer.playSound(SoundSettingsData::stickSound, SoundSettingsData::stickVolume, amount)
                 Clips.onDrop(MedalDrop.DAEDALUS_STICK)
                 val customMsg = DropAnnouncer.onRareDrop(
                     "Daedalus Stick", showMessageOrTitle = true, magicFind = magicFind, amount = amount, isLootShare = isLootShare
@@ -124,7 +128,7 @@ internal object RareDrops {
             drop.contains("Minos Relic") -> {
                 val previousCount = Counters.totalCount("MINOS_RELIC")
                 Clips.onDrop(MedalDrop.MINOS_RELIC)
-                DropAnnouncer.playSound(SoundSettingsData::relicSound, SoundSettingsData::relicVolume)
+                DropAnnouncer.playSound(SoundSettingsData::relicSound, SoundSettingsData::relicVolume, amount)
                 val customMsg = DropAnnouncer.onRareDrop(
                     "Minos Relic", showMessageOrTitle = true, magicFind = magicFind, amount = amount, isLootShare = isLootShare
                 ) ?: return
@@ -146,13 +150,14 @@ internal object RareDrops {
             miscDrop != null -> {
                 miscDrop.second()
                 DropAnnouncer.onRareDrop(miscDrop.first, showMessageOrTitle = false, magicFind = magicFind, amount = amount)
-                DropAnnouncer.playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume)
+                DropAnnouncer.playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume, amount)
             }
 
             drop.contains("Crown of Greed") -> DropAnnouncer.onRareDrop("Crown of Greed", showMessageOrTitle = true, magicFind = magicFind, amount = amount)
 
             // sound played by onRareDrop for hilt
             drop.contains("Hilt of Revelations") -> DropAnnouncer.onRareDrop("Hilt of Revelations", showMessageOrTitle = Drops.hiltDropMessage, magicFind = magicFind, amount = amount, actuallyRare = false)
+            amount == 2 -> DropAnnouncer.playDropSounds(amount)
         }
         DataManager.save(DataManager::sboData)
         DataManager.save(DataManager::dianaStatsData)
@@ -169,7 +174,7 @@ internal object RareDrops {
     private fun onMobRareDrop(drop: RareDrop, magicFind: Int, isLootShare: Boolean, amount: Int) {
         val previousCount = Counters.totalCount(if (isLootShare) drop.itemId + "_LS" else drop.itemId)
         drop.clip()
-        DropAnnouncer.playSound(drop.sound, drop.volume)
+        DropAnnouncer.playSound(drop.sound, drop.volume, amount)
         val customMsg = DropAnnouncer.onRareDrop(drop.name, showMessageOrTitle = true,
             isLootShare = isLootShare,
             magicFind = magicFind,

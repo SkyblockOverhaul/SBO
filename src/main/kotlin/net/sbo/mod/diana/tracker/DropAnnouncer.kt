@@ -5,7 +5,11 @@ import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
 import net.sbo.mod.settings.categories.Drops
 import net.sbo.mod.diana.DianaState.gotLootShareRecently
 import net.sbo.mod.utils.TextUtil.removeFormatting
-import net.sbo.mod.utils.SoundHandler.playCustomSound
+import net.sbo.mod.settings.categories.General
+import net.sbo.mod.settings.categories.General.DoubleSoundOrder
+import net.sbo.mod.utils.CustomSound
+import net.sbo.mod.utils.SoundHandler
+import net.sbo.mod.utils.SoundSequence
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
@@ -51,8 +55,32 @@ internal object DropAnnouncer {
 
     private fun mfText(magicFind: Int) = if (magicFind > 0) " (+$magicFind ✯ Magic Find)" else ""
 
-    fun playSound(sound: KProperty1<SoundSettingsData, String>, volume: KProperty1<SoundSettingsData, Float>) =
-        playCustomSound(sound.get(DataManager.soundSettingsData), volume = volume.get(DataManager.soundSettingsData))
+    fun playSound(sound: KProperty1<SoundSettingsData, String>, volume: KProperty1<SoundSettingsData, Float>, amount: Int = 1) {
+        val settings = DataManager.soundSettingsData
+        playDropSounds(amount, CustomSound(sound.get(settings), volume.get(settings)))
+    }
+
+    fun playDropSounds(amount: Int, item: CustomSound? = null) {
+        dropSounds(amount, item, DataManager.soundSettingsData, General.archfiendDoubleSoundOrder)?.let(SoundHandler::playSounds)
+    }
+
+    /** [amount] is the helmet multiplier, independent of the stack size in the JACKPOT message. */
+    internal fun dropSounds(amount: Int, item: CustomSound?, settings: SoundSettingsData, order: DoubleSoundOrder): SoundSequence? {
+        fun CustomSound.audible() = name.isNotEmpty() && volume > 0f
+        val normal = item?.takeIf { it.audible() }
+        if (amount == 0) {
+            val deleted = CustomSound(settings.archfiendDeleteSound, settings.archfiendDeleteVolume)
+            return if (deleted.audible()) SoundSequence(deleted) else null
+        }
+        val doubled = CustomSound(settings.archfiendDoubleSound, settings.archfiendDoubleVolume)
+        if (amount != 2 || !doubled.audible()) return normal?.let { SoundSequence(it) }
+        if (normal == null) return SoundSequence(doubled)
+        return when (order) {
+            DoubleSoundOrder.BEFORE -> SoundSequence(doubled, normal)
+            DoubleSoundOrder.REPLACE -> SoundSequence(doubled, normal, fallbackOnly = true)
+            DoubleSoundOrder.AFTER -> SoundSequence(normal, doubled)
+        }
+    }
 
     /**
      * Tracks the drop first and then announces it. The messages read the counters, so they only include this drop in that order.
@@ -72,7 +100,10 @@ internal object DropAnnouncer {
         val ls = isLootShare && itemId !in lootShareBlocklist
         val trackedId = if (drop != null && ls) itemId + "_LS" else itemId
 
-        if (Tracker.isItemOnCooldown(trackedId) && enforceCooldown) return null
+        if (Tracker.isItemOnCooldown(trackedId) && enforceCooldown) {
+            if (amount == 2 && (itemId == "CROWN_OF_GREED" || itemId == "HILT_OF_REVELATIONS")) playDropSounds(amount)
+            return null
+        }
 
         if (!ls) {
             highestMagicFind[itemId]?.let { if (magicFind > it.value) it.value = magicFind }
@@ -85,7 +116,7 @@ internal object DropAnnouncer {
         val isCoG = itemId == "CROWN_OF_GREED"
 
         if (isCoG || itemId == "HILT_OF_REVELATIONS") {
-            playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume)
+            playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume, amount)
 
             if (isCoG) {
                 Clips.onDrop(MedalDrop.CROWN_OF_GREED)
