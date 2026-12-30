@@ -16,6 +16,10 @@ internal object SodiumCompat {
         HubIsland.forEachVisibilityGap { x, z -> add(ChunkPos.pack(x, z)) }
     }
 
+    /** True while [refreshOutsideIsland] runs, so sections whose first build still runs get rebuilt too. */
+    @JvmField
+    var refreshing = false
+
     fun isVisibilityGap(x: Int, z: Int): Boolean = visibilityGaps.contains(ChunkPos.pack(x, z))
 
     fun refreshOutsideIsland(level: ClientLevel) {
@@ -23,11 +27,16 @@ internal object SodiumCompat {
         val columns = ChunkTrackerHolder.get(level).readyChunks.iterator()
         val minY = level.minSectionY
         val maxY = level.maxSectionY
-        while (columns.hasNext()) {
-            val key = columns.nextLong()
-            val x = ChunkPos.getX(key)
-            val z = ChunkPos.getZ(key)
-            if (!HubIsland.containsTerrain(x, z)) renderer.scheduleRebuildForChunks(x, minY, z, x, maxY, z, false)
+        refreshing = true
+        try {
+            while (columns.hasNext()) {
+                val key = columns.nextLong()
+                val x = ChunkPos.getX(key)
+                val z = ChunkPos.getZ(key)
+                if (!HubIsland.containsTerrain(x, z)) renderer.scheduleRebuildForChunks(x, minY, z, x, maxY, z, false)
+            }
+        } finally {
+            refreshing = false
         }
     }
 
