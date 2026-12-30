@@ -343,7 +343,7 @@ object SpadeGuessOptimizer {
     private fun requestTitle(spot: Int) {
         if (spot == titled || BurrowDetector.pendingUseSpadeTitle != null) return
         titled = spot
-        BurrowDetector.requestSpade("spot")
+        BurrowDetector.requestSpade("spot", yields = spot == ANYWHERE)
     }
 
     private fun clearSpotTitle() {

@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Component
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.settings.categories.Burrows
@@ -260,7 +261,8 @@ class Waypoint(
                 val currentSubtitle = mc.gui.hud.subtitle?.string.orEmpty()
                 val isEmpty = currentTitle.isEmpty() && currentSubtitle.isEmpty()
                 val isOurs = currentTitle == lastWarpTitle && currentSubtitle == lastWarpSubtitle
-                val titleBusy = mc.gui.hud.title != null && mc.gui.hud.titleTime > 0 && !isEmpty && !isOurs
+                val titleBusy = mc.gui.hud.title != null && mc.gui.hud.titleTime > 0 && !isEmpty && !isOurs &&
+                    currentTitle != BurrowDetector.yieldingSpadeTitle
 
                 if (!titleBusy) {
                     Chat.showTitle(title, subtitle, 0, 1, 0) // 1 tick because next tick this will be called again
