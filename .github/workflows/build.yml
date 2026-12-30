@@ -2,14 +2,43 @@ name: build
 on: [pull_request, push]
 
 jobs:
+  python-tests:
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: run Python unit tests
+        run: python3 -B -m unittest discover -s .github/scripts
+
   targets:
-    permissions: {}
+    permissions:
+      contents: read
     runs-on: ubuntu-26.04
     outputs:
       versions: ${{ steps.matrix.outputs.versions }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - id: matrix
-        run: echo 'versions=["26.2-fabric","26.3-fabric","26.4.1-fabric"]' >> "$GITHUB_OUTPUT"
+        name: discover Minecraft targets
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json
+          import re
+          from pathlib import Path
+
+          root_gradle = Path("root.gradle").read_text()
+          versions = list(dict.fromkeys(
+              re.findall(r'createNode\(\s*["\']([^"\']+)["\']', root_gradle)
+          ))
+          if not versions:
+              raise SystemExit("No Minecraft targets found in root.gradle")
+          print("versions=" + json.dumps(versions))
+          PY
 
   # One job per MC version, each on its own runner, so the jars are ready sooner
   build:
@@ -94,8 +123,17 @@ jobs:
         with:
           sarif_file: sarif-output/error-prone.sarif
           category: error-prone
+      - name: retain merged error-prone report
+        if: success() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+        uses: actions/upload-artifact@v7
+        with:
+          name: analysis-error-prone-${{ github.sha }}
+          path: sarif-output/error-prone.sarif
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
 
-  # Detekt is slow (Kotlin analysis API), so it runs on its own and nothing waits for it.
+  # Detekt is slow (Kotlin analysis API), so it runs independently of compilation.
   # Findings are reported but don't fail the build.
   detekt:
     permissions:
@@ -132,6 +170,33 @@ jobs:
         with:
           sarif_file: sarif-output/detekt.sarif
           category: detekt
+      - name: retain merged detekt report
+        if: success() && (github.event_name == 'pull_request' || github.ref == 'refs/heads/dev')
+        uses: actions/upload-artifact@v7
+        with:
+          name: analysis-detekt-${{ github.sha }}
+          path: sarif-output/detekt.sarif
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
+
+  analysis-summary:
+    needs: [detekt, error-prone]
+    continue-on-error: true
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/dev'
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: summarize static analysis
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/analysis.py summary
 
   # Pushing a version tag publishes the build. A beta tag (0.7.2-beta.1) becomes a beta version on Modrinth,
   # a release tag (0.7.2) a featured release version on Modrinth and a GitHub release with the jars,
