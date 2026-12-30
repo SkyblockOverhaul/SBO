@@ -221,20 +221,22 @@ object ChainTracker {
         retire(step.chain)
     }
 
-    internal fun onFinish(total: Int?, pos: SboVec?) {
+    /** Returns the id of the finished chain, null if it is unclear which one it was. */
+    internal fun onFinish(total: Int?, pos: SboVec?): Int? {
         if (total != null && pos != null) ExpiredChains.onBurrowDug(total, total, pos)
         val now = System.nanoTime()
         DianaChainPersistence.pending?.record(PendingChains.Kind.FINISH, pos, now, total = total)
-        finish(total, pos, now)
+        return finish(total, pos, now)
     }
 
-    internal fun finish(total: Int?, pos: SboVec?, now: Long) {
+    internal fun finish(total: Int?, pos: SboVec?, now: Long): Int? {
         expire(now)
         val matches: (Step) -> Boolean = { it.isChainEnd && (total == null || total == it.max) }
         val owner = if (pos == null) steps.asSequence().filter(matches).map { it.chain }.distinct().singleOrNull()
             else ownerAt(pos, matches = matches)
         owner?.let(::retire)
         lastDigStep = 0
+        return owner
     }
 
     internal fun retire(chain: Int) {

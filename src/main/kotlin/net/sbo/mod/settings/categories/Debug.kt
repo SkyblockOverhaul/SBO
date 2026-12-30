@@ -56,7 +56,7 @@ object Debug : Category("Debug") {
 
     var sendBurrowSpots by boolean(true) {
         this.name = literal("Send Burrow Spots")
-        this.description = literal("While SBO collects them, sends the blocks you dug a burrow from to the SBO server, which counts them per block for a map of where burrows spawn. Only the block is sent, nothing about you is stored. Default enabled.")
+        this.description = literal("While SBO collects them, sends the blocks you dug a burrow from to the SBO server, which counts them per block for a map of where burrows spawn. Finished chains are sent with all their blocks in order. Only the blocks are sent, nothing about you is stored. Default enabled.")
     }
 
     var lootshareDisplayTest by boolean(false) {

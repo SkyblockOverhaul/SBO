@@ -306,6 +306,10 @@ Turn them on in the **Party Commands** settings. Use them in party chat.
 | `!carrot` | Ask for a carrot |
 | `!time` | Send your time |
 | `!tps` | Send the server TPS |
+| `!version` | Send your SBO and Minecraft version |
+| `!q` | Send whether the party is in the Party Finder queue (party leader only) |
+| `!role <role>` | Change your role in a Party Finder party (the leader needs SBO) |
+| `!help` | List the Diana party commands in your own chat |
 
 Diana party commands (need the Diana tracker):
 

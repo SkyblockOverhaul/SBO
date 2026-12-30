@@ -158,7 +158,7 @@ object BurrowDetector {
             SpadeGuessOptimizer.reset(chainFinished = true)
 
             refreshBurrows(expectedTimesDug = 2)
-            ChainTracker.onFinish(total, block)
+            ChainCollector.onFinish(ChainTracker.onFinish(total, block), block)
 
             val anyClose = WaypointManager.getAllGuessesAndBurrows().any { it.distanceToPlayer < Burrows.chainEndTitleDistance }
             if (Burrows.showTitleWhenChainEnds && !anyClose) requestSpade("chain")
@@ -230,6 +230,7 @@ object BurrowDetector {
         PreciseGuessBurrow.reset()
         startedChains.clear()
         ChainTracker.clear()
+        ChainCollector.clear()
         SpadeGuessOptimizer.reset()
     }
 
@@ -350,6 +351,7 @@ object BurrowDetector {
             ExpiredChains.onBurrowDug(event.currentBurrow, event.maxBurrow, block)
         }
         val previous = ChainTracker.onBurrowDug(event.currentBurrow, event.maxBurrow, block, now)
+        ChainCollector.onDig(previous, ChainTracker.latestGeneration(), event.currentBurrow, event.maxBurrow, block)
         // Until the chain is finished the spade points at its next burrow
         if (event.currentBurrow != event.maxBurrow) SpadeGuessOptimizer.onChainDig()
 

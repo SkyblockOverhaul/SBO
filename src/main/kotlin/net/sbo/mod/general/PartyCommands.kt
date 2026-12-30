@@ -331,7 +331,7 @@ object PartyCommands {
                 "!c", "!carrot" -> if (settings.carrotCommand) sendResponse(carrot.random())
                 "!time" -> if (settings.timeCommand) sendResponse(SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date()))
                 "!tps" -> if (settings.tpsCommand) sendResponse(ServerStats.getTpsString())
-                "!q" -> if (PartyFinderManager.isLeader) {
+                "!q" -> if (settings.queueCommand && PartyFinderManager.isLeader) {
                     sendResponse(if (PartyFinderManager.inQueue) "Party is in queue." else "Party is not in queue.")
                 }
                 "!stats", "!stat",
@@ -346,11 +346,11 @@ object PartyCommands {
                         "!sessionstats", "!sessionstat" -> send(DianaStats.playerStatsMessage(null))
                     }
                 }
-                "!version" -> {
+                "!version" -> if (settings.versionCommand) {
                     val suffix = if (UpdateChecker.isAheadOfLatestPublishedVersion) " (development version)" else ""
                     sendResponse("SBO version: ${SBO.version}$suffix | Minecraft version: ${SBO.mcVersion}")
                 }
-                "!help" -> if (settings.dianaPartyCommands) {
+                "!help" -> if (settings.helpCommand) {
                     help()
                 }
                 "!since" -> if (settings.dianaPartyCommands) sinceResponse(secondArg, dianaStatsData)?.let(::sendResponse)

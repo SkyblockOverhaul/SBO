@@ -1,4 +1,25 @@
 version: 2
+# Dependabot only reaches hosts it knows. Every other Maven repository of build.gradle has to be listed here, public ones too.
+registries:
+  sbo:
+    type: maven-repository
+    url: https://skyblockoverhaul.github.io/maven
+  terraformers:
+    type: maven-repository
+    url: https://maven.terraformersmc.com/releases
+  operationpotato:
+    type: maven-repository
+    url: https://maven.operationpotato.com/mirror
+  azureaaron:
+    type: maven-repository
+    url: https://maven.azureaaron.net/releases
+  modrinth:
+    type: maven-repository
+    url: https://api.modrinth.com/maven
+  polyfrost:
+    type: maven-repository
+    url: https://repo.polyfrost.org/releases
+
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -8,6 +29,7 @@ updates:
 
   - package-ecosystem: "gradle"
     directory: "/"
+    registries: "*"
     schedule:
       interval: "daily"
     target-branch: "dev"
