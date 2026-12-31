@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.io.StringReader
 import java.nio.charset.CharacterCodingException
+import java.nio.file.AccessDeniedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -49,7 +50,8 @@ internal class DataRecovery(private val backup: (Path) -> Unit = { preserveOrigi
 
     private fun block(file: Path, error: Exception) {
         blocked.add(file.toAbsolutePath().normalize())
-        logger.error("[sbo] Leaving $file untouched for this session", error)
+        if (error is AccessDeniedException) FileAccessWarnings.shared.report(file)
+        else logger.error("[sbo] Leaving $file untouched for this session", error)
     }
 
     /** The decoder signals damage even when it can salvage part of the file. */

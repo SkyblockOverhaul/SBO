@@ -11,6 +11,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
+import net.sbo.mod.utils.data.FileAccessWarnings
 import net.sbo.mod.utils.data.preserveOriginal
 import net.sbo.mod.utils.data.readObject
 import org.slf4j.LoggerFactory
@@ -18,6 +19,7 @@ import java.io.IOException
 import java.nio.charset.CharacterCodingException
 import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
+import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -254,6 +256,8 @@ open class Config(val file: String) : Category(file) {
             }
             writesBlocked = false
             save(autosave = false)
+        } catch (_: AccessDeniedException) {
+            FileAccessWarnings.shared.report(path)
         } catch (e: IOException) {
             logger.error("Leaving $path untouched for this session", e)
         }
@@ -261,7 +265,10 @@ open class Config(val file: String) : Category(file) {
 
     private fun read(file: Path): JsonObject? =
         if (!Files.exists(file)) null
-        else runCatching { parse(Files.readString(file)) }.onFailure { logger.error("Could not read {}", file, it) }.getOrNull()
+        else runCatching { parse(Files.readString(file)) }.onFailure {
+            if (it is AccessDeniedException) FileAccessWarnings.shared.report(file)
+            else logger.error("Could not read {}", file, it)
+        }.getOrNull()
 
     // Only a parse failure allows recovery. If the file is inaccessible, abort the write.
     private fun preserveIfBroken(file: Path): Boolean {
@@ -293,6 +300,8 @@ open class Config(val file: String) : Category(file) {
         if (writesBlocked) return
         try {
             saveSettings(autosave)
+        } catch (_: AccessDeniedException) {
+            FileAccessWarnings.shared.report(path)
         } catch (e: IOException) {
             logger.error("Could not save $path", e)
         }
@@ -320,7 +329,11 @@ open class Config(val file: String) : Category(file) {
         runCatching {
             val name = autosaveTo() ?: return
             val file = savedDir.resolve(savedFileName(name))
-            if (Files.exists(file)) writePreset(file)
+            try {
+                if (Files.exists(file)) writePreset(file)
+            } catch (_: AccessDeniedException) {
+                FileAccessWarnings.shared.report(file)
+            }
         }.onFailure { logger.error("Could not autosave the config", it) }
     }
 

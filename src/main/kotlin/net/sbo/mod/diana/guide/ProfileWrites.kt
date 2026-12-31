@@ -2,6 +2,7 @@ package net.sbo.mod.diana.guide
 
 import net.sbo.mod.utils.data.LocalStore
 import org.slf4j.LoggerFactory
+import java.nio.file.AccessDeniedException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
@@ -18,8 +19,12 @@ internal class ProfileWrites(
     private val pending = ConcurrentHashMap<Target, Snapshot>()
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "SBO profile saves").apply { isDaemon = true } }
 
-    fun read(store: LocalStore, key: String): String? =
+    fun read(store: LocalStore, key: String): String? = try {
         pending[Target(store, key)]?.text ?: store.readSnapshot()[key]
+    } catch (_: AccessDeniedException) {
+        store.reportAccessDenied()
+        null
+    }
 
     @Synchronized
     fun save(store: LocalStore, key: String, text: String) {
@@ -36,6 +41,8 @@ internal class ProfileWrites(
             persist(target.store, target.key, snapshot.text)
             // A newer save may have arrived during I/O, even with identical contents.
             pending.remove(target, snapshot)
+        } catch (_: AccessDeniedException) {
+            target.store.reportAccessDenied()
         } catch (e: Exception) {
             LoggerFactory.getLogger("sbo").error("Could not persist guide profile data", e)
         }

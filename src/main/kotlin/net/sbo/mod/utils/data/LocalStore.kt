@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.channels.FileChannel
 import java.nio.charset.CharacterCodingException
+import java.nio.file.AccessDeniedException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.NoSuchFileException
@@ -16,7 +17,11 @@ import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.FileTime
 
 // Stored in <game dir>/.sbo so shared configs don't include it
-class LocalStore internal constructor(private val file: Path) {
+class LocalStore internal constructor(
+    private val file: Path,
+    private val warnings: FileAccessWarnings = FileAccessWarnings.shared,
+    private val readText: (Path) -> String = Files::readString,
+) {
     constructor(fileName: String) : this(FabricLoader.getInstance().gameDir.resolve(".sbo").resolve(fileName))
     private val gson = Gson()
     private val logger = LoggerFactory.getLogger("sbo")
@@ -25,6 +30,8 @@ class LocalStore internal constructor(private val file: Path) {
 
     // Validate the previous payload under the lock, even if the caller never read it.
     internal var validatePayload: ((String) -> Any?)? = null
+
+    internal fun reportAccessDenied() = warnings.report(file)
 
     @Synchronized
     operator fun get(uuid: String): String? {
@@ -38,6 +45,9 @@ class LocalStore internal constructor(private val file: Path) {
         } catch (_: NoSuchFileException) {
             cachedAt = null
             return null
+        } catch (_: AccessDeniedException) {
+            reportAccessDenied()
+            return cache[uuid]
         } catch (e: IOException) {
             logger.error("Could not read $file", e)
             return cache[uuid]
@@ -51,6 +61,9 @@ class LocalStore internal constructor(private val file: Path) {
     internal fun update(key: String, value: String?): Boolean = try {
         write(key, value)
         true
+    } catch (_: AccessDeniedException) {
+        reportAccessDenied()
+        false
     } catch (e: Exception) {
         logger.error("Could not update $file", e)
         false
@@ -61,7 +74,7 @@ class LocalStore internal constructor(private val file: Path) {
 
     private fun readSnapshot(damaged: () -> Unit): Map<String, String> {
         val text = try {
-            Files.readString(file)
+            readText(file)
         } catch (e: NoSuchFileException) {
             if (!Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) throw e
             return emptyMap()
