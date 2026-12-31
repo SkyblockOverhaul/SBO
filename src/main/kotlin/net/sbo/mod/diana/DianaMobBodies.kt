@@ -29,18 +29,15 @@ object DianaMobBodies {
     private var matching = false
     private val enabled get() = RareMobs.filterDianaGhosts || RareMobs.hideDianaGhosts
 
-    private val otherNames = arrayOf("Minos Hunter", "Minos Champion", "Minotaur", "Harpy", "Cretan Bull",
-        "Stranded Nymph", "Gaia Construct", "Siamese Lynx", "Bagheera", "Azrael")
-
     private fun typeOf(name: String): String? =
-        RareMob.fromName(name)?.display ?: otherNames.firstOrNull { it in name }
+        RareMob.fromName(name)?.display ?: CommonMob.bodyName(name)
 
     private fun identify(mob: LivingEntity): Boolean {
         val name = mob.name.string.removeFormatting()
         val type = RareMob.fromName(name)
         if (type != null) rare[mob] = type
         if (!matching || mob !is RemotePlayer) return type != null
-        val label = type?.display ?: otherNames.firstOrNull { it in name } ?: return false
+        val label = type?.display ?: CommonMob.bodyName(name) ?: return false
         bodies[mob] = DianaBody(mob.id, label, mob.tickCount)
         return true
     }
@@ -113,9 +110,9 @@ object DianaMobBodies {
         }
     }
 
-    fun observe(stand: ArmorStand, name: String, kingHits: Boolean) {
+    fun observe(stand: ArmorStand, name: String, rareMob: RareMob?, kingHits: Boolean) {
         if (bodies.isEmpty()) return
-        val type = if (kingHits) RareMob.KING.display else typeOf(name) ?: return
+        val type = if (kingHits) RareMob.KING.display else rareMob?.display ?: CommonMob.bodyName(name) ?: return
         DianaBody.match(bodies.values, type, stand, stand.id, stand.x, stand.y, stand.z)
     }
 
@@ -151,7 +148,7 @@ object DianaMobBodies {
                 return@removeIf true
             }
             val nearby = bodies.any { (mob, body) ->
-                body.type == "Minotaur" && !body.hidden &&
+                body.type == CommonMob.MINOTAUR.display && !body.hidden &&
                     BleedCounter.near(mob.x - stand.x, mob.y - stand.y, mob.z - stand.z)
             }
             counter.update(stand.tickCount, nearby)
@@ -165,7 +162,7 @@ object DianaMobBodies {
     // Zero-health Harpies fail isValidEntityInHub. Wait for vanilla's death animation,
     // irrespective of how long the entity was alive. Hypixel pads the profile name.
     internal fun isFallenHarpy(deathTime: Int, health: Float, uuidVersion: Int, name: String): Boolean =
-        deathTime >= 20 && health <= 0f && uuidVersion == 2 && name.trim() == "Harpy"
+        deathTime >= 20 && health <= 0f && uuidVersion == 2 && name.trim() == CommonMob.HARPY.display
 
     @JvmStatic
     fun shouldHide(mob: RemotePlayer): Boolean {

@@ -1,5 +1,7 @@
 package net.sbo.mod.profileviewer
 
+import java.util.EnumSet
+import net.sbo.mod.utils.overlay.ToastKind
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -91,16 +93,21 @@ object ProfileViewerGui {
     // As many cells as fit next to the item tabs, arrows and the close button included
     private const val PAGER_CELLS = 8
     private const val PREVIEW_DELAY_MS = 100L
-    private val STORED_TABS = setOf("storage", "pets", "accessories")
+    private val STORED_TABS = EnumSet.of(ItemTab.STORAGE, ItemTab.PETS, ItemTab.ACCESSORIES)
     private const val LOADING_CELLS = 16 * 4
     // The last block grows for 350 ms, then the check shows 100 ms before the items
     private const val LOADING_DONE_MS = 450L
     // When each block fills, with a fixed seed so the scattered order is the same every time
     private val LOADING_ORDER = (0..<LOADING_CELLS).shuffled(Random(7))
-    private val ITEM_TABS = listOf(
-        "inventory" to "Inventory", "wardrobe" to "Wardrobe", "equipment" to "Equipment", "loadouts" to "Loadouts",
-        "storage" to "Storage", "pets" to "Pets", "accessories" to "Accessory Bag"
-    )
+    private enum class ItemTab(val id: String, val label: String) {
+        INVENTORY("inventory", "Inventory"),
+        WARDROBE("wardrobe", "Wardrobe"),
+        EQUIPMENT("equipment", "Equipment"),
+        LOADOUTS("loadouts", "Loadouts"),
+        STORAGE("storage", "Storage"),
+        PETS("pets", "Pets"),
+        ACCESSORIES("accessories", "Accessory Bag")
+    }
     private const val PROFILE_INFO = "All stats and items here come from this profile."
     /** Per game mode the hover text in the profile list and the sentence for the hover of the profile bar. */
     private val GAME_MODES = mapOf(
@@ -145,7 +152,7 @@ object ProfileViewerGui {
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open(name: String? = null, party: Boolean = false) {
         if (!World.isInSkyblock()) {
-            HudToast.show("Join Skyblock before opening Profile Viewer!", "error")
+            HudToast.show("Join Skyblock before opening Profile Viewer!", ToastKind.ERROR)
             return
         }
         startName = name
@@ -186,7 +193,7 @@ object ProfileViewerGui {
         var category by useState(startCategory(data))
         var tab by useState("stats")
         var upgradesShown by useState("missing")
-        var itemsShown by useState("inventory")
+        var itemsShown by useState(ItemTab.INVENTORY)
         var setPage by useState(0)
         // The ender chest page or backpack opened in the storage, like "ec:0" or "bp:3"
         var storageOpen by useState<String?>(null)
@@ -643,35 +650,35 @@ object ProfileViewerGui {
 
     private fun NodeBuilder.itemsBox(
         items: PlayerItems?,
-        shown: String,
+        shown: ItemTab,
         setPage: Int,
         open: String?,
         load: ItemsLoad?,
-        onShow: (String) -> Unit,
+        onShow: (ItemTab) -> Unit,
         onOpen: (String?) -> Unit,
         onPage: (Int) -> Unit
     ) {
         div(className = "pv-items-box") {
             if (items == null) return@div message("No items.")
             val [entries, perPage] = when (shown) {
-                "wardrobe" -> maxOf(items.wardrobe.size, items.wardrobeSlot ?: 0) to SETS_PAGE
-                "equipment" -> maxOf(items.equipmentSets.size, items.equipmentSlot ?: 0) to SETS_PAGE
-                "loadouts" -> items.loadouts.size to LOADOUTS_PAGE
-                "pets" -> items.pets.size to CONTAINER_PAGE
-                "accessories" -> items.accessories.size to CONTAINER_PAGE
-                else -> 0 to 1
+                ItemTab.WARDROBE -> maxOf(items.wardrobe.size, items.wardrobeSlot ?: 0) to SETS_PAGE
+                ItemTab.EQUIPMENT -> maxOf(items.equipmentSets.size, items.equipmentSlot ?: 0) to SETS_PAGE
+                ItemTab.LOADOUTS -> items.loadouts.size to LOADOUTS_PAGE
+                ItemTab.PETS -> items.pets.size to CONTAINER_PAGE
+                ItemTab.ACCESSORIES -> items.accessories.size to CONTAINER_PAGE
+                ItemTab.INVENTORY, ItemTab.STORAGE -> 0 to 1
             }
             val pages = (entries + perPage - 1) / perPage
             val page = setPage.coerceIn(0, (pages - 1).coerceAtLeast(0))
             div(className = "pv-item-tabs") {
                 div(className = "pv-item-switch") {
-                    ITEM_TABS.forEach { [id, label] ->
-                        div(className = classNames("pv-item-tab", "active" to (id == shown)), key = id, title = label, onClick = { onShow(id) }) {
-                            StatItems.stack("items:$id")?.let { item(it, className = "pv-item-tab-icon", decorations = false) }
+                    ItemTab.entries.forEach { tab ->
+                        div(className = classNames("pv-item-tab", "active" to (tab == shown)), key = tab.id, title = tab.label, onClick = { onShow(tab) }) {
+                            StatItems.stack("items:${tab.id}")?.let { item(it, className = "pv-item-tab-icon", decorations = false) }
                         }
                     }
                 }
-                if (shown == "storage" && open != null) {
+                if (shown == ItemTab.STORAGE && open != null) {
                     val group = storageGroup(items, open)
                     val labels = group.map { (it.substringAfter(":").toInt() + 1).toString() }
                     pager(labels, group.indexOf(open), onPage = { onOpen(group[it]) }, onClose = { onOpen(null) })
@@ -691,13 +698,13 @@ object ProfileViewerGui {
                 }
                 div(className = "pv-item-side") {
                     when (shown) {
-                        "wardrobe" -> setPage(page, items.wardrobeSlot, items::wardrobeSet)
-                        "equipment" -> setPage(page, items.equipmentSlot, items::equipmentSet)
-                        "loadouts" -> loadouts(items, page)
-                        "storage" -> storage(items, open, onOpen)
-                        "pets" -> if (items.pets.isEmpty()) p(className = "pf-hint") { +"No pets." } else grid(items.pets, page, if (items.pet != null) 0 else null)
-                        "accessories" -> if (items.accessories.isEmpty()) p(className = "pf-hint") { +"No accessory bag." } else grid(items.accessories, page)
-                        else -> inventory(items)
+                        ItemTab.WARDROBE -> setPage(page, items.wardrobeSlot, items::wardrobeSet)
+                        ItemTab.EQUIPMENT -> setPage(page, items.equipmentSlot, items::equipmentSet)
+                        ItemTab.LOADOUTS -> loadouts(items, page)
+                        ItemTab.STORAGE -> storage(items, open, onOpen)
+                        ItemTab.PETS -> if (items.pets.isEmpty()) p(className = "pf-hint") { +"No pets." } else grid(items.pets, page, if (items.pet != null) 0 else null)
+                        ItemTab.ACCESSORIES -> if (items.accessories.isEmpty()) p(className = "pf-hint") { +"No accessory bag." } else grid(items.accessories, page)
+                        ItemTab.INVENTORY -> inventory(items)
                     }
                 }
             }

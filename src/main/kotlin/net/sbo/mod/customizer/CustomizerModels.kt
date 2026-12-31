@@ -2,8 +2,12 @@ package net.sbo.mod.customizer
 
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
 import net.minecraft.network.chat.Style
 
 @Serializable
@@ -25,7 +29,7 @@ data class PlayerCustomizer(
     val look: CustomizerLook? = null,
 ) {
     /** Whether [part] shows at [place]; before the stat had places of its own it showed with the logo above the head. */
-    fun shows(part: String, place: String): Boolean = places?.let { place in it[part] } ?: when (part) {
+    fun shows(part: String, place: String): Boolean = places?.shows(part, place) ?: when (part) {
         CustomizerPart.LOGO -> true
         CustomizerPart.STAT -> place == TeamTagPlace.HEAD
         CustomizerPart.NAME -> plainName != true
@@ -158,17 +162,55 @@ object CustomizerMotion {
     val ALL = listOf(NONE, WAVY, BOUNCE, SHAKE, GLITCH)
 }
 
+// Only decoded lists are owned here. Lists supplied to the constructor or copy may still change.
+private val stringListSerializer = ListSerializer(String.serializer())
+
+private object PlaceListSerializer : KSerializer<List<String>> by stringListSerializer {
+    override fun deserialize(decoder: Decoder): List<String> {
+        val places = stringListSerializer.deserialize(decoder)
+        return if (places.isEmpty()) emptyList() else PlaceList(places)
+    }
+}
+
+private class PlaceList(private val places: List<String>) : AbstractList<String>(), RandomAccess {
+    private val mask = places.fold(0) { bits, place -> bits or bit(place) }
+
+    override val size: Int get() = places.size
+    override fun get(index: Int): String = places[index]
+
+    override fun contains(element: String): Boolean {
+        val bit = bit(element)
+        return if (bit == 0) element in places else mask and bit != 0
+    }
+
+    private fun bit(place: String): Int = when (place) {
+        TeamTagPlace.HEAD -> 1
+        TeamTagPlace.TAB -> 2
+        TeamTagPlace.CHAT -> 4
+        else -> 0
+    }
+}
+
 /** Always sent: a part left out keeps its saved places, so an empty list must reach the backend. */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class CustomizerPlaces(
+    @Serializable(with = PlaceListSerializer::class)
     @EncodeDefault val logo: List<String> = emptyList(),
+    @Serializable(with = PlaceListSerializer::class)
     @EncodeDefault val name: List<String> = emptyList(),
+    @Serializable(with = PlaceListSerializer::class)
     @EncodeDefault val level: List<String> = emptyList(),
+    @Serializable(with = PlaceListSerializer::class)
     @EncodeDefault val rank: List<String> = emptyList(),
     /** Only above the head; null on backends before it, then the stat shows with the logo above the head. */
+    @Serializable(with = PlaceListSerializer::class)
     val stat: List<String>? = null,
 ) {
+    internal fun shows(part: String, place: String): Boolean =
+        if (part == CustomizerPart.STAT && stat == null) place == TeamTagPlace.HEAD && place in logo
+        else place in this[part]
+
     operator fun get(part: String): List<String> = when (part) {
         CustomizerPart.LOGO -> logo
         CustomizerPart.STAT -> stat ?: listOfNotNull(TeamTagPlace.HEAD.takeIf { it in logo })

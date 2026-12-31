@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder.gui
 
+import net.sbo.mod.partyfinder.api.RequirementType
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -70,13 +71,13 @@ internal object StatView {
     fun need(def: ReqDef, need: JsonElement): String = needPieces(def, need).joinToString("") { it.text }
 
     /** [need] in pieces, colored by themes with Hypixel colors. */
-    fun needPieces(def: ReqDef, need: JsonElement): List<Piece> = when (def.type) {
-        "flag" -> listOf(Piece("needed"))
-        "rarity" -> {
+    fun needPieces(def: ReqDef, need: JsonElement): List<Piece> = when (def.requirementType) {
+        RequirementType.FLAG -> listOf(Piece("needed"))
+        RequirementType.RARITY -> {
             val rarity = (need as? JsonPrimitive)?.contentOrNull
             listOf(Piece(ProblemText.rarityNeed(rarity), rarityColor(rarity)))
         }
-        "anyOf" -> ReqMatcher.picks(need).flatMapIndexed { i, pick ->
+        RequirementType.ANY_OF -> ReqMatcher.picks(need).flatMapIndexed { i, pick ->
             val id = (pick as? JsonObject)?.get("id")?.text() ?: pick.text() ?: "?"
             val choice = def.choices.firstOrNull { it.id == id }
             val text = ProblemText.choicePick(choice?.label ?: ProblemText.title(id), pick, choice)
@@ -180,7 +181,7 @@ internal object StatView {
     /** True or false when [own] stats are known, null otherwise. */
     fun meets(def: ReqDef, need: JsonElement, own: MemberView?): Boolean? {
         own ?: return null
-        return ReqMatcher.meets(def.type, own.stats[def.stat] ?: JsonNull, need)
+        return ReqMatcher.meets(def.requirementType, own.stats[def.stat] ?: JsonNull, need)
     }
 
     fun accuracyText(stat: StatDef): String = when (stat.accuracy) {

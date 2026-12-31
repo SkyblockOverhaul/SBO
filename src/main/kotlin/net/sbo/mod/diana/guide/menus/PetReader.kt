@@ -115,7 +115,6 @@ internal object PetReader {
     private var page: String? = null
 
     /** Goes up on every change so an open guide scans the pets again. */
-    @Volatile
     var version = 0
         private set
 

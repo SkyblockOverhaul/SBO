@@ -1,5 +1,6 @@
 package net.sbo.mod.utils.data.cloud
 
+import net.sbo.mod.utils.overlay.ToastKind
 import com.google.gson.Gson
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
@@ -181,7 +182,7 @@ object CloudSync {
         private set
 
     // Set by the open window, toasts go there instead of to HudToast
-    @Volatile var toaster: ((kind: String, title: String, message: String) -> Unit)? = null
+    @Volatile var toaster: ((kind: ToastKind, title: String, message: String) -> Unit)? = null
 
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
@@ -258,7 +259,7 @@ object CloudSync {
         else -> error
     }
 
-    private fun notify(kind: String, message: String) {
+    private fun notify(kind: ToastKind, message: String) {
         toaster?.let { return it(kind, TITLE, message) }
         HudToast.show(message, kind, "SBO $TITLE")
     }
@@ -269,7 +270,7 @@ object CloudSync {
 
     private fun ask(text: String, actions: List<Action>) {
         question = Question(text, actions)
-        if (toaster == null) notify("warning", "$text $OPEN_HINT")
+        if (toaster == null) notify(ToastKind.WARNING, "$text $OPEN_HINT")
         changed()
     }
 
@@ -296,13 +297,13 @@ object CloudSync {
     fun saveSignKey(signKey: String) {
         val text = signKey.trim()
         if (text.isEmpty()) {
-            if (CloudSyncKeys.removeKey()) notify("info", "Sign key removed from this PC.")
-            else notify("error", "Could not remove the sign key from this PC.")
+            if (CloudSyncKeys.removeKey()) notify(ToastKind.INFO, "Sign key removed from this PC.")
+            else notify(ToastKind.ERROR, "Could not remove the sign key from this PC.")
             changed()
             return
         }
         if (text.length < CloudSyncKeys.MIN_SIGN_KEY_LENGTH) {
-            notify("error", "The sign key needs at least ${CloudSyncKeys.MIN_SIGN_KEY_LENGTH} characters.")
+            notify(ToastKind.ERROR, "The sign key needs at least ${CloudSyncKeys.MIN_SIGN_KEY_LENGTH} characters.")
             return
         }
         busy = "Saving sign key..."
@@ -310,7 +311,7 @@ object CloudSync {
         thread(name = "SBO Cloud Key", isDaemon = true) {
             try {
                 CloudSyncKeys.setSignKey(text)
-                notify("success", "Sign key saved. Use the same key on all your PCs.")
+                notify(ToastKind.SUCCESS, "Sign key saved. Use the same key on all your PCs.")
                 if (downloadWaitingForSignKey) {
                     downloadWaitingForSignKey = false
                     download()
@@ -319,7 +320,7 @@ object CloudSync {
                 }
             } catch (e: Exception) {
                 SBO.logger.error("Failed to save the sign key", e)
-                notify("error", "Could not save the sign key: ${e.message}")
+                notify(ToastKind.ERROR, "Could not save the sign key: ${e.message}")
             } finally {
                 busy = null
                 changed()
@@ -362,7 +363,7 @@ object CloudSync {
 
     /** Copies the cloud save into the backup folder of this PC, then deletes it (see DataReset). Nothing is deleted when the copy fails. */
     fun backupAndDelete() {
-        pausedReason()?.let { reason -> return notify("error", reason) }
+        pausedReason()?.let { reason -> return notify(ToastKind.ERROR, reason) }
         busy = "Saving a copy of your cloud save..."
         changed()
         // The save of older versions is copied too, it is deleted along with the other one
@@ -379,7 +380,7 @@ object CloudSync {
                     busy = null
                     if (!response.success || response.data.isEmpty()) {
                         changed()
-                        return@schedule notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${friendly(response.error)}")
+                        return@schedule notify(ToastKind.ERROR, "Your cloud save was not deleted, SBO could not save a copy first: ${friendly(response.error)}")
                     }
                     val copy = runCatching {
                         val file = File(DataManager.backupDir(), "CloudSave_${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss", Locale.ROOT))}.json")
@@ -388,7 +389,7 @@ object CloudSync {
                         file
                     }.getOrElse {
                         changed()
-                        return@schedule notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${it.message}")
+                        return@schedule notify(ToastKind.ERROR, "Your cloud save was not deleted, SBO could not save a copy first: ${it.message}")
                     }
                     SBO.logger.info("[CloudSync] copy of the cloud save in ${copy.path}")
                     delete()
@@ -398,7 +399,7 @@ object CloudSync {
                 SBO.mc.schedule {
                     busy = null
                     changed()
-                    notify("error", "Your cloud save was not deleted, SBO could not save a copy first: ${friendly(it.message)}")
+                    notify(ToastKind.ERROR, "Your cloud save was not deleted, SBO could not save a copy first: ${friendly(it.message)}")
                 }
             }
     }
@@ -433,7 +434,7 @@ object CloudSync {
                 val slot = pickSlot(response.slots) ?: return@toJson
                 remember(slot)
                 SBO.mc.schedule {
-                    notify("info", "You have a cloud save. Click Load in chat to use it on this PC.")
+                    notify(ToastKind.INFO, "You have a cloud save. Click Load in chat to use it on this PC.")
                     Chat.chat("§6[SBO] §eYou have a cloud save. Load your settings and data on this PC?")
                     Chat.clickableChat("§6[SBO] §b[Load cloud save]", "Loads your settings and data from the cloud. A backup is made first.") { download() }
                     Chat.clickableChat("§6[SBO] §7[Open Cloud Sync]", "Opens the Cloud Sync window") { SBO.mc.schedule { CloudSyncGui.open() } }
@@ -455,7 +456,7 @@ object CloudSync {
         SBO.logger.warn("[CloudSync] auto sync paused: $reason")
         if (autoPaused) return
         autoPaused = true
-        notify("error", "Auto Sync stopped for now: $reason. It starts again after an Upload or Download in /$COMMAND.")
+        notify(ToastKind.ERROR, "Auto Sync stopped for now: $reason. It starts again after an Upload or Download in /$COMMAND.")
         changed()
     }
 
@@ -832,7 +833,7 @@ object CloudSync {
     private fun upload(force: Boolean = false, auto: Boolean): CountDownLatch {
         val done = CountDownLatch(1)
         pausedReason()?.let { reason ->
-            if (!auto) notify("error", reason)
+            if (!auto) notify(ToastKind.ERROR, reason)
             done.countDown()
             return done
         }
@@ -851,7 +852,7 @@ object CloudSync {
             if (pausedReason() != null) return@execute finish()
             val files = runCatching { collectFiles() }.getOrElse {
                 SBO.logger.error("Failed to collect data for the cloud upload", it)
-                notify("error", "Could not read your SBO settings and data: ${it.message}")
+                notify(ToastKind.ERROR, "Could not read your SBO settings and data: ${it.message}")
                 return@execute finish()
             }
             val uuid = Player.accountUuid()
@@ -892,7 +893,7 @@ object CloudSync {
                                 nextAutoUploadAt = TimeUtil.currentTimeMillis() + TimeUnit.MINUTES.toMillis(AUTO_UPLOAD_MINUTES.toLong())
                                 if (!auto) {
                                     autoPaused = false
-                                    notify("success", "Uploaded. Your cloud save is up to date.")
+                                    notify(ToastKind.SUCCESS, "Uploaded. Your cloud save is up to date.")
                                 }
                             }
                             response.conflict -> {
@@ -906,7 +907,7 @@ object CloudSync {
                             }
                             auto && notSupporter(response.code, response.error) -> pauseQuietly()
                             auto -> pauseAuto("upload failed: ${friendly(response.error)}")
-                            else -> notify("error", "Upload failed: ${friendly(response.error)}")
+                            else -> notify(ToastKind.ERROR, "Upload failed: ${friendly(response.error)}")
                         }
                     } finally {
                         finish()
@@ -914,7 +915,7 @@ object CloudSync {
                 }
                 .error {
                     if (auto) pauseAuto("upload failed: ${friendly(it.message)}")
-                    else notify("error", "Upload failed: ${friendly(it.message)}")
+                    else notify(ToastKind.ERROR, "Upload failed: ${friendly(it.message)}")
                     finish()
                 }
         }
@@ -928,7 +929,7 @@ object CloudSync {
     private fun download(allowOlder: Boolean = false, allowUnsigned: Boolean = false, auto: Boolean) {
         // Loading it now would replace the alpha copies or the data of the other account
         pausedReason()?.let { reason ->
-            if (!auto) notify("error", reason)
+            if (!auto) notify(ToastKind.ERROR, reason)
             return
         }
         if (!auto) {
@@ -944,7 +945,7 @@ object CloudSync {
             .toJson<CloudSlotResponse>(ignoreUnknownKeys = true) { response ->
                 if (!response.success) {
                     if (auto) pauseAuto("download failed: ${friendly(response.error)}")
-                    else notify("error", "Download failed: ${friendly(response.error)}")
+                    else notify(ToastKind.ERROR, "Download failed: ${friendly(response.error)}")
                     return@toJson finish()
                 }
                 when (val check = verified(response.data, allowOlder, allowUnsigned, from)) {
@@ -963,7 +964,7 @@ object CloudSync {
             }
             .error {
                 if (auto) pauseAuto("download failed: ${friendly(it.message)}")
-                else notify("error", "Download failed: ${friendly(it.message)}")
+                else notify(ToastKind.ERROR, "Download failed: ${friendly(it.message)}")
                 finish()
             }
     }
@@ -1006,7 +1007,7 @@ object CloudSync {
     private fun applyFiles(files: Map<String, String>): Boolean {
         // On the client thread like the alpha switch, so a download or merge that started before it never lands in the alpha copies
         pausedReason()?.let { reason ->
-            notify("error", reason)
+            notify(ToastKind.ERROR, reason)
             return false
         }
         val config = configFile()
@@ -1015,7 +1016,7 @@ object CloudSync {
             DataManager.importAll(withLocalFields(files - CloudDiff.CONFIG - CloudDiff.THEMES))
         } catch (e: Exception) {
             SBO.logger.error("Failed to apply the cloud data", e)
-            notify("error", "Your cloud save could not be loaded, nothing on this PC was changed.")
+            notify(ToastKind.ERROR, "Your cloud save could not be loaded, nothing on this PC was changed.")
             return false
         }
         // Saves from older SBO versions have no themes.json, so the theme folder is left as it is
@@ -1027,7 +1028,7 @@ object CloudSync {
                 SboThemes.applySync(themes)
             } catch (e: Exception) {
                 SBO.logger.error("Failed to apply the cloud themes", e)
-                notify("warning", "Your own themes could not be loaded from the cloud, the ones on this PC were kept.")
+                notify(ToastKind.WARNING, "Your own themes could not be loaded from the cloud, the ones on this PC were kept.")
             }
         }
         try {
@@ -1040,7 +1041,7 @@ object CloudSync {
                 backup.copyTo(config, overwrite = true)
                 SBO.settings.reload()
             }
-            notify("error", "Your settings could not be loaded from the cloud, your old settings were kept. Everything else was loaded.")
+            notify(ToastKind.ERROR, "Your settings could not be loaded from the cloud, your old settings were kept. Everything else was loaded.")
         }
         OverlayManager.reloadPositions()
         return true
@@ -1066,13 +1067,13 @@ object CloudSync {
             loaded?.let { CloudChanges.reset(uuid, it, times) }
         }
         if (keptOwnTrackers) {
-            notify("info", "Your cloud save is from an older SBO version that shared its data between all Minecraft accounts on a PC. Your settings were loaded, your Diana trackers on this account stayed as they were.")
+            notify(ToastKind.INFO, "Your cloud save is from an older SBO version that shared its data between all Minecraft accounts on a PC. Your settings were loaded, your Diana trackers on this account stayed as they were.")
         }
         if (auto) {
-            notify("success", "Auto Sync loaded your newer settings and data from your other PC.")
+            notify(ToastKind.SUCCESS, "Auto Sync loaded your newer settings and data from your other PC.")
         } else {
             autoPaused = false
-            notify("success", "Cloud save loaded. Your old settings and data were backed up.")
+            notify(ToastKind.SUCCESS, "Cloud save loaded. Your old settings and data were backed up.")
         }
     }
 
@@ -1120,20 +1121,20 @@ object CloudSync {
         }
         compare(compared.comparison.autoDecided) { again ->
             when {
-                again is CompareResult.Failed -> notify("error", again.message)
+                again is CompareResult.Failed -> notify(ToastKind.ERROR, again.message)
                 again !is CompareResult.Ready -> {}
                 again.cloudVersion != compared.cloudVersion || openIds(again.comparison) != openIds(compared.comparison) ->
-                    notify("warning", "Your cloud save or data changed while comparing. Compare again.")
+                    notify(ToastKind.WARNING, "Your cloud save or data changed while comparing. Compare again.")
                 else -> merge(again, choices, byAutoMerge = false, auto = false)
             }
         }
     }
 
     private fun merge(compared: CompareResult.Ready, choices: Map<String, CloudSide>, byAutoMerge: Boolean, auto: Boolean) {
-        pausedReason()?.let { reason -> return notify("error", reason) }
+        pausedReason()?.let { reason -> return notify(ToastKind.ERROR, reason) }
         worker.execute {
             val pcNow = runCatching { collectFiles() }.getOrElse {
-                notify("error", "Could not read your SBO settings and data: ${it.message}")
+                notify(ToastKind.ERROR, "Could not read your SBO settings and data: ${it.message}")
                 return@execute
             }
             val uuid = Player.accountUuid()
@@ -1148,7 +1149,7 @@ object CloudSync {
                 )
                 // The picks only fit if the same things are still open
                 if (openIds(again) != openIds(compared.comparison)) {
-                    if (!byAutoMerge) return@execute notify("warning", "Your data changed while comparing. Compare again.")
+                    if (!byAutoMerge) return@execute notify(ToastKind.WARNING, "Your data changed while comparing. Compare again.")
                     if (auto) autoPaused = true
                     return@execute askWhichToKeep(BOTH_CHANGED_TEXT)
                 }
@@ -1174,7 +1175,7 @@ object CloudSync {
                 // Merged values count as changed when they were changed on either side, not now
                 val times = CloudChanges.latest(ready.times.pc, ready.times.cloud)
                 worker.execute { collectOrNull()?.let { CloudChanges.reset(uuid, it, times) } }
-                if (byAutoMerge) notify("success", "Auto Merge combined your local changes and your cloud save.")
+                if (byAutoMerge) notify(ToastKind.SUCCESS, "Auto Merge combined your local changes and your cloud save.")
                 upload(auto = auto)
             }
         }
@@ -1184,7 +1185,7 @@ object CloudSync {
         comparison.areas.flatMap { area -> area.fields.map { it.id } }.toSet()
 
     fun delete() {
-        pausedReason()?.let { reason -> return notify("error", reason) }
+        pausedReason()?.let { reason -> return notify(ToastKind.ERROR, reason) }
         // The save of older versions goes too, otherwise this version would load it again as long as there is no sbov2
         SboApi.cloudDelete(OLD_SLOT)
             .toJsonObject { response -> if (!response.getBoolean("Success")) SBO.logger.warn("[CloudSync] old save not deleted: ${response.getString("Error")}") }
@@ -1201,13 +1202,13 @@ object CloudSync {
                     CloudBase.clear(Player.accountUuid())
                     remember(null)
                     question = null
-                    if (autoSync) notify("success", "Cloud save deleted. Auto Sync is on and will upload your local data again soon.")
-                    else notify("success", "Cloud save deleted.")
+                    if (autoSync) notify(ToastKind.SUCCESS, "Cloud save deleted. Auto Sync is on and will upload your local data again soon.")
+                    else notify(ToastKind.SUCCESS, "Cloud save deleted.")
                 } else {
-                    notify("error", "Delete failed: ${friendly(response.getString("Error"))}")
+                    notify(ToastKind.ERROR, "Delete failed: ${friendly(response.getString("Error"))}")
                 }
                 changed()
             }
-            .error { notify("error", "Delete failed: ${friendly(it.message)}") }
+            .error { notify(ToastKind.ERROR, "Delete failed: ${friendly(it.message)}") }
     }
 }

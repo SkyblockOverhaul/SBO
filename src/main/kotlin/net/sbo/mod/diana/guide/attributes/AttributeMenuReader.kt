@@ -64,7 +64,6 @@ internal object AttributeMenuReader {
     private const val MORE_AFTER_SYPHON_MS = 3000L
 
     /** When the last syphon line came. "and 21 more..." only counts right after one. */
-    @Volatile
     private var lastSyphonLine = 0L
     private val SYPHONED = Regex("""^\+\d+ (.+?) Attribute \(Level (\d+)\)(?: - (\d+) more to upgrade!)?""")
     private val SYPHON = Regex("Syphon (\\d+) shards? to (level up|unlock)!")

@@ -12,6 +12,7 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.CommonMob
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.settings.categories.RareMobs
@@ -66,12 +67,13 @@ object ExtraHighlight : LevelRenderEvents.CollectSubmits {
         LevelRenderEvents.COLLECT_SUBMITS.register(this)
     }
 
-    internal fun onMobDug(mob: String, fromCocoon: Boolean) {
-        if (!RareMobs.extraHighlight || ExtraHighlightMob.of(mob) == ExtraHighlightMob.RARE) return
+    internal fun onMobDug(mob: CommonMob?, name: String, fromCocoon: Boolean) {
+        if (!RareMobs.extraHighlight || mob == null && ExtraHighlightMob.of(name) == ExtraHighlightMob.RARE) return
         val player = mc.player ?: return
         val now = System.nanoTime()
         val digPos = if (fromCocoon) null else DianaEvents.takeRareSpawnDigPosition(now)?.toVec3d()
-        digs += DugMob(mob, digPos ?: player.position(), now, fromCocoon)
+        val pos = digPos ?: player.position()
+        digs += if (mob != null) DugMob(mob, pos, now, fromCocoon) else DugMob.unknown(name, pos, now, fromCocoon)
     }
 
     @SboEvent

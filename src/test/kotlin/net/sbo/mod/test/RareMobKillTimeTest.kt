@@ -37,7 +37,7 @@ class RareMobKillTimeTest {
         assertEquals("Party > ", parsed?.prefix)
         assertEquals("Alice", parsed?.player)
         assertEquals("3.2s", parsed?.elapsed)
-        assertEquals("Minos Inquisitor", parsed?.mob)
+        assertEquals("Minos Inquisitor", parsed?.mob?.display)
     }
 
     @Test
@@ -71,7 +71,7 @@ class RareMobKillTimeTest {
         assertEquals("Party > ", parsed?.prefix)
         assertEquals("§7Alice", parsed?.player)
         assertEquals("1h 2m", parsed?.elapsed)
-        assertEquals("Manticore", parsed?.mob)
+        assertEquals("Manticore", parsed?.mob?.display)
     }
 
     @Test
@@ -87,7 +87,7 @@ class RareMobKillTimeTest {
             "Alice: [SBO] Took 3.2s to kill the King Minos! (cocoon hatch: 1.5s)"
         )
 
-        assertEquals("King Minos", parsed?.mob)
+        assertEquals("King Minos", parsed?.mob?.display)
         assertEquals("3.2s", parsed?.elapsed)
     }
 
@@ -100,6 +100,6 @@ class RareMobKillTimeTest {
         assertEquals("Party > ", parsed?.prefix)
         assertEquals("§9[MVP§c+§9] Alice", parsed?.player)
         assertEquals("3.2s", parsed?.elapsed)
-        assertEquals("King Minos", parsed?.mob)
+        assertEquals("King Minos", parsed?.mob?.display)
     }
 }

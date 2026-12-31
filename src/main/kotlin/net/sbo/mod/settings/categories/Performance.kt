@@ -54,7 +54,7 @@ object Performance : Category("Performance") {
         this.name = literal("Save to Disk")
         this.since = "0.8.1-beta.4"
         depends(::hubChunkCache)
-        this.description = literal("Saves the cached chunks to disk and loads them when you join that area again, so far chunks show right away. Uses disk space.")
+        this.description = literal("Saves the cached chunks to disk and loads them when you join that area again, so far chunks show without visiting them again. Uses disk space. Chunks will appear as they load from the disk in background with low priority, might not be instant when joining a world first time in that session.")
     }
 
     var chunkCacheBudgetMs by int(16) {
@@ -63,6 +63,6 @@ object Performance : Category("Performance") {
         this.name = literal("Chunk Install Budget (ms)")
         depends(::hubChunkCache)
         this.since = "0.9.0"
-        this.description = literal("Advanced. Replacements and background loading each get this much time per tick. Higher values can reduce pop-in but may cause stutters. Set to 0 for unlimited time.")
+        this.description = literal("Limits time per tick for background chunk loading and missing-light retries. Fresh replacements always run immediately. Higher values load terrain faster but may cause stutters. Set to 0 for unlimited time.")
     }
 }

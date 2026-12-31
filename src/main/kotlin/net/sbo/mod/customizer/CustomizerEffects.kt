@@ -90,17 +90,21 @@ object CustomizerEffects {
      * Colors that stand still run as one gradient over the chain too, instead of starting again on every part.
      */
     fun paints(segments: List<Segment>, touching: (Segment, Segment) -> Boolean): List<Paint> {
-        val starts = IntArray(segments.size)
-        for (k in segments.indices) {
-            val joins = k > 0 && segments[k].color.chain == true && touching(segments[k - 1], segments[k])
-            starts[k] = if (joins) starts[k - 1] else k
+        val result = ArrayList<Paint>(segments.size)
+        var start = 0
+        while (start < segments.size) {
+            var end = start
+            while (end < segments.lastIndex && segments[end + 1].color.chain == true && touching(segments[end], segments[end + 1])) {
+                end++
+            }
+            val range = if (start == end) segments[start].range else segments[start].range.first..segments[end].range.last
+            for (k in start..end) {
+                val own = segments[k]
+                result.add(Paint(own.color, own.part, own.color.motion, range))
+            }
+            start = end + 1
         }
-        return segments.indices.map { k ->
-            val chain = segments.indices.filter { starts[it] == starts[k] }
-            val own = segments[k]
-            val range = segments[chain.first()].range.first..segments[chain.last()].range.last
-            Paint(own.color, own.part, own.color.motion, range)
-        }
+        return result
     }
 
     /** Whether the part's colors or chars change over time. */

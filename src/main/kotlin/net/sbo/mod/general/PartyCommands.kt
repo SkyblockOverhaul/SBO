@@ -107,7 +107,7 @@ object PartyCommands {
         PartyCommand(listOf("!chim", "!chimera", "!chims", "!chimeras", "!book", "!books")) {
             fmt("Chimera", dianaTrackerMayorData.items.CHIMERA, dianaTrackerMayorData.mobs.MINOS_INQUISITOR) + " +${dianaTrackerMayorData.items.CHIMERA_LS} LS"
         },
-        PartyCommand(listOf("!inqsls", "!inquisitorls", "!inquisls", "!lsinq", "!lsinqs", "!lsinquisitor", "!lsinquis")) {
+        PartyCommand(listOf("!inqls", "!inqsls", "!inquisitorls", "!inquisls", "!lsinq", "!lsinqs", "!lsinquisitor", "!lsinquis")) {
             "Inquisitor LS: ${dianaTrackerMayorData.mobs.MINOS_INQUISITOR_LS}"
         },
         PartyCommand(listOf("!inq", "!inqs", "!inquisitor", "!inquis")) {
@@ -119,10 +119,10 @@ object PartyCommands {
         PartyCommand(listOf("!king", "!kings")) {
             fmt("King", dianaTrackerMayorData.mobs.KING_MINOS, dianaTrackerMayorData.mobs.TOTAL_MOBS)
         },
-        PartyCommand(listOf("!sphinxls", "!sphinxsls")) {
+        PartyCommand(listOf("!sphinxls", "!sphinxsls", "!sphinxesls")) {
             "Sphinx LS: ${dianaTrackerMayorData.mobs.SPHINX_LS}"
         },
-        PartyCommand(listOf("!sphinx", "!sphinxs")) {
+        PartyCommand(listOf("!sphinx", "!sphinxs", "!sphinxes")) {
             fmt("Sphinx", dianaTrackerMayorData.mobs.SPHINX, dianaTrackerMayorData.mobs.TOTAL_MOBS)
         },
         PartyCommand(listOf("!mantils", "!mantisls")) {
@@ -363,8 +363,7 @@ object PartyCommands {
         }
     }
 
-    private fun isTargetedPlayer(target: String, user: String? = Player.getName()): Boolean =
-        target.equals(user, ignoreCase = true)
+    private fun isTargetedPlayer(target: String, user: String? = Player.getName()): Boolean = target.equals(user, ignoreCase = true)
 
     internal fun sinceResponse(secondArg: String?, dianaStatsData: DianaStatsData): String? {
         return when (secondArg?.lowercase()) {
@@ -381,7 +380,7 @@ object PartyCommands {
             "woolls", "lswool" -> "Kings since lootshare wool: ${dianaStatsData.kingSinceLsWool}"
             "looting", "looting7", "loot7" -> "Sphinx since looting 7: ${dianaStatsData.sphinxSinceLooting}"
             "lootingls", "lslooting", "looting7ls" -> "Sphinx since lootshare looting 7: ${dianaStatsData.sphinxSinceLsLooting}"
-            "sphinx", "sphinxs" -> "Mobs since sphinx: ${dianaStatsData.mobsSinceSphinx}"
+            "sphinx", "sphinxs", "sphinxes" -> "Mobs since sphinx: ${dianaStatsData.mobsSinceSphinx}"
             "food", "brainfood", "brain" -> "Sphinx since brain food: ${dianaStatsData.sphinxSinceFood}"
             "foodls", "brainfoodls", "lsfood", "lsbrainfood", "lsbrain" -> "Sphinx since lootshare brain food: ${dianaStatsData.sphinxSinceLsFood}"
             "stinger", "stingers", "fatefulstinger" -> "Mantis since stinger: ${dianaStatsData.mantiSinceStinger}"

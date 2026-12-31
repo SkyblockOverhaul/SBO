@@ -4,6 +4,8 @@ import net.sbo.mod.diana.burrows.DianaChainPersistence.SavedWaypoint
 import net.sbo.mod.diana.burrows.DianaChainPersistence.Snapshot
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.waypoint.WaypointKind.KNOWN_BURROW
+import net.sbo.mod.utils.waypoint.WaypointKind.SPADE_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 
@@ -18,23 +20,38 @@ internal class PendingChains(private var baseline: Snapshot?, private val clock:
     data class Event(
         val kind: Kind, val at: Long, val block: SboVec?, val step: Int = 0, val total: Int? = null,
         val owner: Int? = null, val targets: List<SboVec> = emptyList(), val type: String? = null
-    )
+    ) {
+        val burrowType: BurrowType? get() = type?.let(BurrowType::fromSavedId)
+    }
 
     private val events = mutableListOf<Event>()
     private var cleared = false
 
     fun record(
         kind: Kind, block: SboVec?, now: Long = System.nanoTime(), step: Int = 0, total: Int? = null,
-        owner: Int? = null, targets: List<SboVec> = emptyList(), type: String? = null
+        owner: Int? = null, targets: List<SboVec> = emptyList(), type: BurrowType? = null
     ) {
         if (kind == Kind.SPADE && events.lastOrNull()?.kind == Kind.SPADE) events.removeAt(events.lastIndex)
-        events.add(Event(kind, clock.save(now), block, step, total, owner, targets.toList(), type))
+        events.add(Event(kind, clock.save(now), block, step, total, owner, targets.toList(), type?.savedId))
     }
 
     fun clear() {
         baseline = null
         events.clear()
         cleared = true
+    }
+
+    // Expiry and pruning can remove inherited markers between transfers. Keep the survivors
+    // only if no action was recorded and every remaining observation came from the baseline.
+    fun canRetain(live: Snapshot): Boolean {
+        val old = baseline ?: return false
+        if (cleared || events.isNotEmpty()) return false
+        if (old == live) return true
+        if (live.started.uncertainUntil != null && live.started.uncertainUntil != old.started.uncertainUntil) return false
+        if (live.started.possibilities.any { chains -> old.started.possibilities.none { it.containsAll(chains) } }) return false
+        return old.waypointChains.deadlines.entries.containsAll(live.waypointChains.deadlines.entries) &&
+            old.waypointChains.steps.containsAll(live.waypointChains.steps) &&
+            old.waypoints.containsAll(live.waypoints) && old.arrows.containsAll(live.arrows)
     }
 
     fun checkpoint(live: Snapshot): Recovery? {
@@ -48,7 +65,7 @@ internal class PendingChains(private var baseline: Snapshot?, private val clock:
             if (prior != null && owners.isEmpty() && prior.copy(owners = point.owners) == point) return@mapNotNull null
             // A former profile's arrow can advance or be pruned by the live solver during a warp.
             if (owners.isEmpty() && point.owners.isNotEmpty() && !point.confirmedByParticles &&
-                point.type != "burrow") return@mapNotNull null
+                point.type != KNOWN_BURROW.id) return@mapNotNull null
             point.copy(owners = owners)
         }
         val arrows = live.arrows.filter { arrow ->
@@ -109,21 +126,21 @@ internal class PendingChains(private var baseline: Snapshot?, private val clock:
                         removeDug(block)
                     }
                     Kind.FIRST_HIT -> if (block != null) {
-                        val marker = DianaChainPersistence.waypointTypes.firstNotNullOfOrNull {
+                        val marker = DianaChainPersistence.waypointKinds.firstNotNullOfOrNull {
                             WaypointManager.getWaypointAt(block, it)
                         }
-                        if (marker?.text == "Start") removeDug(block)
+                        if (marker?.burrowType == BurrowType.START) removeDug(block)
                         else if (marker != null && event.type != null) {
                             val owner = ChainTracker.ownerAt(block)
                             val deadline = clock.save(marker.observationDeadline())
                             val confirmed = BurrowDetector.isParticleConfirmed(block)
                             removeDug(block)
                             WaypointManager.removeWaypoint(marker)
-                            val hit = SavedWaypoint("burrow", event.type, block, 1,
+                            val hit = SavedWaypoint(KNOWN_BURROW.id, event.type, block, 1,
                                 confirmed, setOfNotNull(owner), deadline)
                             DianaChainPersistence.restoreObservations(listOf(hit), emptyList(), clock)
                         }
-                        if (event.type == "Mob") BurrowDetector.restorePendingMob(block, now)
+                        if (event.burrowType == BurrowType.MOB) BurrowDetector.restorePendingMob(block, now)
                     }
                     Kind.SPADE -> if (block != null) ChainTracker.replaySpade(block)
                     Kind.ARROW -> {
@@ -140,11 +157,11 @@ internal class PendingChains(private var baseline: Snapshot?, private val clock:
             DianaChainPersistence.restoreObservations(waypoints.mapNotNull { point ->
                 val mapped = point.owners.mapNotNullTo(mutableSetOf()) { owners[it] }
                 if (mapped.isEmpty() && point.owners.isNotEmpty()) return@mapNotNull null
-                if (point.type == "burrow" && point.text != "Start") {
+                if (point.type == KNOWN_BURROW.id && point.burrowType != BurrowType.START) {
                     if (mapped.isEmpty()) ChainTracker.ownerAt(point.pos)?.let(mapped::add)
                     ArrowGuessBurrow.removeArrowGuessFromSubGuess(point.pos)
                     ArrowGuessBurrow.removeFromInternalState(point.pos)
-                    WaypointManager.removeWaypointAt(point.pos, "guess")
+                    WaypointManager.removeWaypointAt(point.pos, SPADE_GUESS)
                 }
                 point.copy(owners = mapped)
             }, arrows.mapNotNull { arrow ->
@@ -158,11 +175,11 @@ internal class PendingChains(private var baseline: Snapshot?, private val clock:
         private fun removeDug(block: SboVec) {
             ArrowGuessBurrow.removeArrowGuessFromSubGuess(block)
             ArrowGuessBurrow.removeFromInternalState(block)
-            for (type in DianaChainPersistence.waypointTypes) {
-                val point = WaypointManager.getWaypointAt(block, type) ?: continue
+            for (kind in DianaChainPersistence.waypointKinds) {
+                val point = WaypointManager.getWaypointAt(block, kind) ?: continue
                 if (point.dianaChainIds.isEmpty()) WaypointManager.removeWaypoint(point)
             }
-            if (WaypointManager.getWaypointAt(block, "burrow") == null) BurrowDetector.removeFromInternalState(block)
+            if (WaypointManager.getWaypointAt(block, KNOWN_BURROW) == null) BurrowDetector.removeFromInternalState(block)
         }
     }
 }

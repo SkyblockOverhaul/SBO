@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder
 
+import net.sbo.mod.partyfinder.api.RequirementType
 import kotlinx.serialization.json.JsonPrimitive
 import net.sbo.mod.partyfinder.api.MemberView
 import net.sbo.mod.partyfinder.api.PartyOption
@@ -9,7 +10,7 @@ import net.sbo.mod.utils.data.configs.partyfinder.PartyListFilter
 
 /** The own party always stays on top. */
 object PartyListFilters {
-    private val REQ_TYPES = setOf("min", "rarity", "flag")
+    private val REQ_TYPES = java.util.EnumSet.of(RequirementType.MIN, RequirementType.RARITY, RequirementType.FLAG)
     private const val ANY = "any"
 
     fun apply(
@@ -55,12 +56,12 @@ object PartyListFilters {
         return partyPicks.any { it in picked }
     }
 
-    fun filterableReqs(target: PartyTarget): List<ReqDef> = target.reqs.filter { it.type in REQ_TYPES }
+    fun filterableReqs(target: PartyTarget): List<ReqDef> = target.reqs.filter { it.requirementType in REQ_TYPES }
 
     /** Parties that don't ask for the stat never match. */
     private fun asksAtLeast(party: PartyView, def: ReqDef, wanted: String): Boolean {
-        val need = if (def.type == "min") wanted.toDoubleOrNull()?.let(::JsonPrimitive) ?: return true else JsonPrimitive(wanted)
-        return ReqMatcher.meets(def.type, party.reqs[def.stat], need)
+        val need = if (def.requirementType == RequirementType.MIN) wanted.toDoubleOrNull()?.let(::JsonPrimitive) ?: return true else JsonPrimitive(wanted)
+        return ReqMatcher.meets(def.requirementType, party.reqs[def.stat], need)
     }
 
     private fun freeSlots(party: PartyView): Int = (party.partySize - party.memberCount).coerceAtLeast(0)

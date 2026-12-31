@@ -9,6 +9,7 @@ import net.sbo.mod.diana.burrows.ExpiredChains
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
+import net.sbo.mod.utils.events.impl.game.PlayerInteractAction
 import net.sbo.mod.utils.events.impl.game.PlayerInteractEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.events.impl.packets.ParticleReceiveEvent
@@ -19,6 +20,7 @@ import net.sbo.mod.utils.math.PolynomialFitter
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.math.SboVec.Companion.toSboVec
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.SPADE_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 import kotlin.math.*
@@ -101,7 +103,7 @@ object PreciseGuessBurrow {
 
     /** Removes the spade guesses that show no burrow particles after [NO_PARTICLE_TICKS] ticks in range of them. */
     private fun removeGuessesWithoutParticles() {
-        val guesses = WaypointManager.getWaypointsOfType("guess")
+        val guesses = WaypointManager.getWaypointsOfKind(SPADE_GUESS)
         // Where the server saw you while the particles showed, not where you are: after a teleport they didn't yet
         val shownFrom = if (guesses.isEmpty() || !Burrows.spadeGuess || !Burrows.closeBurrowDetection || !World.isInHub()) null
             else BurrowParticleClock.shownFrom()
@@ -178,7 +180,7 @@ object PreciseGuessBurrow {
     fun onUseSpade(event: PlayerInteractEvent) {
         if (!Burrows.spadeGuess || !World.isInHub()) return
         val action = event.action
-        if (action != "useItem" && action != "useBlock") return
+        if (action != PlayerInteractAction.USE_ITEM && action != PlayerInteractAction.USE_BLOCK) return
         val player = SBO.mc.player
         val item = player?.mainHandItem
         if (item?.isEmpty == true) return
@@ -211,7 +213,7 @@ object PreciseGuessBurrow {
      */
     private fun moveGuess(pos: SboVec) {
         if (pos == throwGuess) return
-        if (ownsThrowGuess) throwGuess?.let { WaypointManager.removeWaypointAt(it, "guess") }
+        if (ownsThrowGuess) throwGuess?.let { WaypointManager.removeWaypointAt(it, SPADE_GUESS) }
         throwGuess = pos
         if (throwGuessFits && !BurrowDetector.hasKnownBurrowAt(pos) && ExpiredChains.take(pos)) {
             ownsThrowGuess = false
@@ -220,9 +222,9 @@ object PreciseGuessBurrow {
             BurrowDetector.requestSpade("expired")
             return
         }
-        val existed = WaypointManager.waypointExists("guess", pos).first
+        val existed = WaypointManager.waypointExists(SPADE_GUESS, pos).first
         WaypointManager.addSpadeGuess(pos, ChainTracker.onSpadeGuess(pos))
-        ownsThrowGuess = !existed && WaypointManager.waypointExists("guess", pos).first
+        ownsThrowGuess = !existed && WaypointManager.waypointExists(SPADE_GUESS, pos).first
         throwEye?.let { SpadeGuessOptimizer.onSpadeGuess(it, pos) }
     }
 

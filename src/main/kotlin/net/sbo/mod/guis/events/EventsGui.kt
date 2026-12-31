@@ -36,7 +36,6 @@ import net.sbo.mod.guis.ScreenBack
 @SboModule
 object EventsGui {
     private val STYLES = listOf("sbo:ui/events/events.css", SboLook.STYLE)
-    private val SORTS = linkedMapOf("year" to "Year", "profit" to "Profit", "profitPerHour" to "Profit/h", "chimeras" to "Chimeras")
     private const val TOTAL = "total"
     private const val CURRENT = "current"
 
@@ -71,8 +70,8 @@ object EventsGui {
         var shown by useState<String?>(null)
         useEscapeBack(shown != null) { shown = null }
         var deleting by useState<DianaTrackerMayorData?>(null)
-        var sort by useState(DataManager.sboData.eventsSort.takeIf { it in SORTS } ?: "year")
-        var tab by useState("overview")
+        var sort by useState(EventSort.fromId(DataManager.sboData.eventsSort))
+        var tab by useState(EventTab.OVERVIEW)
         var uiScale by useState(UiScale.own(DataManager.sboData.eventsUiScale))
         useSboScale(uiScale)
         useSboTheme("events")
@@ -86,10 +85,10 @@ object EventsGui {
         val mayor = DataManager.dianaTrackerMayorData
         val current = if (hasData(mayor) && past.none { it.year == mayor.year }) Entry(CURRENT, mayor.year, mayor, current = true) else null
         val sorted = when (sort) {
-            "profit" -> pastEntries.sortedByDescending { it.profit }
-            "profitPerHour" -> pastEntries.sortedByDescending { it.profitPerHour ?: -1.0 }
-            "chimeras" -> pastEntries.sortedByDescending { it.chimeras }
-            else -> pastEntries.sortedByDescending { it.year }
+            EventSort.PROFIT -> pastEntries.sortedByDescending { it.profit }
+            EventSort.PROFIT_PER_HOUR -> pastEntries.sortedByDescending { it.profitPerHour ?: -1.0 }
+            EventSort.CHIMERAS -> pastEntries.sortedByDescending { it.chimeras }
+            EventSort.YEAR -> pastEntries.sortedByDescending { it.year }
         }
         val order = listOfNotNull(current) + sorted
         val averages = useMemo(past) { eventAverages(past) }
@@ -161,20 +160,20 @@ object EventsGui {
 
             if (detail != null) {
                 div(className = "ev-toolbar") {
-                    segmented(value = tab, onChange = { tab = it }) {
-                        TABS.forEach { (id, label) -> option(id, label) }
+                    segmented(value = tab.id, onChange = { tab = EventTab.fromId(it) }) {
+                        EventTab.entries.forEach { option(it.id, it.label) }
                     }
                 }
             }
             if (detail == null) {
                 div(className = "ev-toolbar") {
                     span(className = "ev-toolbar-label") { +"Sort" }
-                    segmented(value = sort, onChange = {
-                        sort = it
+                    segmented(value = sort.id, onChange = {
+                        sort = EventSort.fromId(it)
                         DataManager.sboData.eventsSort = it
                         DataManager.save(DataManager::sboData)
                     }) {
-                        SORTS.forEach { (id, label) -> option(id, label) }
+                        EventSort.entries.forEach { option(it.id, it.label) }
                     }
                 }
             }

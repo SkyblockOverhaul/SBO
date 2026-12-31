@@ -26,13 +26,14 @@ final class HubLevelLightEngineMixin implements FakeLightColumnsExt {
     @Override
     public final void sbo_enableFakeColumn(final long columnPos) {
         this.sbo$fakeColumns.add(columnPos);
-        this.sbo$hasFakeColumns = true;
+        if (!this.sbo$hasFakeColumns) this.sbo$hasFakeColumns = true;
     }
 
     @Override
     public final void sbo_disableFakeColumn(final long columnPos) {
-        this.sbo$fakeColumns.remove(columnPos);
-        this.sbo$hasFakeColumns = !this.sbo$fakeColumns.isEmpty();
+        if (this.sbo$fakeColumns.remove(columnPos) && this.sbo$fakeColumns.isEmpty()) {
+            this.sbo$hasFakeColumns = false;
+        }
     }
 
     @Inject(method = "lightOnInColumn", at = @At("HEAD"), cancellable = true)

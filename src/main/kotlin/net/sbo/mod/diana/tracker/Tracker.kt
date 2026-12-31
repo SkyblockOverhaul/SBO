@@ -1,7 +1,10 @@
 package net.sbo.mod.diana.tracker
 
+import net.sbo.mod.diana.CommonMob
+import net.sbo.mod.diana.DianaMob
+import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.burrows.BurrowType
 import net.sbo.mod.diana.highlight.ExtraHighlight
-import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.achievements.AchievementManager.unlockAchievement
 import net.sbo.mod.diana.guide.menus.KnownPet
@@ -34,7 +37,6 @@ import net.sbo.mod.utils.game.World.isInSkyblock
 import net.sbo.mod.utils.http.Http
 import java.util.regex.Pattern
 import net.sbo.mod.overlays.CrownOfAvarice
-import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.settings.categories.ChatSettings.BurrowLootMessage
@@ -48,24 +50,28 @@ object Tracker {
 
     private val otherDrops = listOf("ENCHANTED_ANCIENT_CLAW", "ANCIENT_CLAW", "ENCHANTED_GOLD")
     private val sackDrops = listOf("Enchanted Gold", Claws.CLAW_NAME, Claws.ENCHANTED_NAME)
-    private val isMobOnCooldown: MutableMap<String, Boolean> = mutableMapOf()
+    private val mobsOnCooldown = HashSet<DianaMob>()
     private val isItemOnCooldown: MutableMap<String, Boolean> = mutableMapOf()
 
     private var allowScavTracking: Boolean = true
 
-    var lastSpawnedMob: String? = null
+    var lastSpawnedMob: DianaMob? = null
+        private set
+    // Keep the original name for cocoon and lootshare comparisons even for unrecognized spawns.
+    private var unknownSpawnName: String? = null
+    internal val lastSpawnedMobName: String? get() = lastSpawnedMob?.display ?: unknownSpawnName
     var lastSpawnedMobTime: Long = 0L
 
     internal var lastBurrow: BurrowType = BurrowType.START
         private set
 
     private val shardIds = mapOf(
-        "King Minos" to "KING_MINOS_SHARD",
-        "Sphinx" to "SPHINX_SHARD",
-        "Minotaur" to "MINOTAUR_SHARD",
-        "Cretan Bull" to "CRETAN_BULL_SHARD",
-        "Harpy" to "HARPY_SHARD",
-        "Minos Hunter" to "MINOS_HUNTER_SHARD",
+        RareMob.KING.display to "KING_MINOS_SHARD",
+        RareMob.SPHINX.display to "SPHINX_SHARD",
+        CommonMob.MINOTAUR.display to "MINOTAUR_SHARD",
+        CommonMob.CRETAN_BULL.display to "CRETAN_BULL_SHARD",
+        CommonMob.HARPY.display to "HARPY_SHARD",
+        CommonMob.MINOS_HUNTER.display to "MINOS_HUNTER_SHARD",
     )
 
     internal fun isItemOnCooldown(itemId: String) = isItemOnCooldown.getOrDefault(itemId, false)
@@ -117,16 +123,12 @@ object Tracker {
 
         Register.onChatMessageCancelable(Pattern.compile("(.*?) §eYou dug (.*?)§2(.*?)§e!(.*?)$")) { _, matchResult ->
             lastBurrow = BurrowType.MOB
-            val mob = matchResult.group(3)
-            if (!isMobOnCooldown.getOrDefault(mob, false)) {
-                EventRecord.onMobBurrow()
-                trackMobOnSpawnAndSave(mob)
-            }
+            trackMobOnSpawnAndSave(matchResult.group(3), fromCocoon = false)
             !ChatSettings.hides(BurrowMessage.MOB_DUG)
         }
 
         Register.onChatMessageCancelable(Pattern.compile("^§6§lRARE DROP! §eYou dug out a (.*?)§e!$")) { _, matchResult ->
-            if (!(lastBurrow == BurrowType.MOB && lastSpawnedMob == "Sphinx")) lastBurrow = BurrowType.TREASURE
+            if (!(lastBurrow == BurrowType.MOB && lastSpawnedMob == RareMob.SPHINX)) lastBurrow = BurrowType.TREASURE
             when (val drop = matchResult.group(1).drop(2)) {
                 "Griffin Feather", "Mythos Fragment" -> {
                     trackItem(drop, 1)
@@ -253,72 +255,82 @@ object Tracker {
         shardIds[shard.removeFormatting()]?.let { trackItem(it, amount.toIntOrNull() ?: 0) }
     }
 
-    fun trackMobOnSpawnAndSave(mob: String, fromCocoon: Boolean = false) {
+    internal fun trackMobOnSpawnAndSave(name: String, fromCocoon: Boolean) {
+        val mob = DianaMob.fromDisplay(name)
+        if (!fromCocoon) {
+            if (mob != null && mob in mobsOnCooldown) return
+            EventRecord.onMobBurrow()
+        }
         lastSpawnedMob = mob
+        unknownSpawnName = if (mob == null) name else null
         lastSpawnedMobTime = System.nanoTime()
-        RareMobKillTime.onMobSpawn(mob, fromCocoon)
-        RareMobs.countSpawn(mob, fromCocoon)
+        if (mob != null) RareMobs.countSpawn(mob, fromCocoon)
+        else Chat.chat("§6[SBO] §cUnknown diana mob spawned: $name. Please report this.")
         DataManager.save(DataManager::sboData)
         DataManager.save(DataManager::dianaStatsData)
-        ExtraHighlight.onMobDug(mob, fromCocoon)
+        if (mob !is RareMob) ExtraHighlight.onMobDug(mob as? CommonMob, name, fromCocoon)
     }
 
-    internal fun trackMob(item: String, pet: KnownPet?) {
-        if (isMobOnCooldown.getOrDefault(item, false)) return
-        isMobOnCooldown[item] = true
+    internal fun trackMob(mob: DianaMob, pet: KnownPet?) {
+        if (!mobsOnCooldown.add(mob)) return
 
-        trackItem(item, 1)
+        trackItemId(mob.itemId, 1)
         trackItem("TOTAL_MOBS", 1)
         if (pet == null) RareMobs.countMob(dianaStatsData)
-        else RareMobs.countMob(dianaStatsData, pet, spawnedMob = item)
+        else RareMobs.countMob(dianaStatsData, pet, spawnedMob = mob)
         DataManager.save(DataManager::dianaStatsData)
 
         sleep(500) {
-            isMobOnCooldown[item] = false
+            mobsOnCooldown.remove(mob)
         }
     }
 
     fun trackItem(item: String, amount: Int, enforceCooldown: Boolean = true) {
-        val itemId = item.toItemId()
+        val id = item.toItemId()
+        // Generic callers can still supply a saved lootshare counter name.
+        val mob = if (id.endsWith("_LS")) RareMob.entries.firstOrNull { it.lootshareItemId == id } else null
+        trackItemId(id, amount, enforceCooldown, lootshare = mob)
+    }
 
+    internal fun trackLootshare(mob: RareMob) {
+        trackItemId(mob.lootshareItemId, 1, lootshare = mob)
+    }
+
+    private fun trackItemId(itemId: String, amount: Int, enforceCooldown: Boolean = true, lootshare: RareMob? = null) {
         if (isItemOnCooldown(itemId) && enforceCooldown) return
         isItemOnCooldown[itemId] = true
 
         MayorReset.check()
-        val itemName = TextUtil.toUpperSnakeCase(item)
-        when (itemName) {
-            "MINOS_INQUISITOR_LS" -> dianaStatsData.inqsSinceLsChim += 1
-            "KING_MINOS_LS" -> dianaStatsData.kingSinceLsWool += 1
-            "MANTICORE_LS" -> {
+        when (lootshare) {
+            null -> Unit
+            RareMob.INQ -> dianaStatsData.inqsSinceLsChim += 1
+            RareMob.KING -> dianaStatsData.kingSinceLsWool += 1
+            RareMob.MANTICORE -> {
                 dianaStatsData.mantiSinceLsCore += 1
                 dianaStatsData.mantiSinceLsStinger += 1
             }
-            "SPHINX_LS" -> {
+            RareMob.SPHINX -> {
                 dianaStatsData.sphinxSinceLsFood += 1
                 dianaStatsData.sphinxSinceLsLooting += 1
             }
         }
 
-        Counters.add(dianaTrackerMayorData, itemName, amount)
+        Counters.add(dianaTrackerMayorData, itemId, amount)
         dianaTrackerMayorData.lastTrackedAt = Http.serverTimeMillis()
-        Counters.add(dianaTrackerSessionData, itemName, amount)
-        Counters.add(dianaTrackerTotalData, itemName, amount)
+        Counters.add(dianaTrackerSessionData, itemId, amount)
+        Counters.add(dianaTrackerTotalData, itemId, amount)
         saveTrackerData()
         DianaStats.updateLines()
         MagicFind.updateLines()
         DianaMobs.updateLines()
         DianaLoot.updateLines()
         SboTimerManager.updateAllActivity()
-        EventRecord.onTracked(if (itemName == "TOTAL_BURROWS") amount else 0)
+        EventRecord.onTracked(if (itemId == "TOTAL_BURROWS") amount else 0)
         AchievementManager.trackAchievementsItem(dianaTrackerMayorData)
         AchievementManager.trackSince()
 
         sleep(500) {
             isItemOnCooldown[itemId] = false
         }
-    }
-
-    enum class BurrowType {
-        START, MOB, TREASURE
     }
 }

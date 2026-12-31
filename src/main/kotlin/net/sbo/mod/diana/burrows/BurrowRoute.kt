@@ -64,6 +64,8 @@ object BurrowRoute {
     /** The chain end being left for last. It stays so up to twice [END_LAST_EXTRA], so the line doesn't jump while you fly. */
     private var heldEnd: SboVec? = null
 
+    internal fun cacheExpired(now: Long = System.nanoTime()): Boolean = now - cacheTime > CACHE_NANOS
+
     internal fun clear() {
         seen.clear()
         cache.clear()
@@ -79,7 +81,7 @@ object BurrowRoute {
     fun first(from: SboVec, targets: List<Waypoint>, preview: Boolean): Waypoint? {
         if (targets.size <= 1) return targets.firstOrNull()
         val now = System.nanoTime()
-        if (now - cacheTime > CACHE_NANOS) {
+        if (cacheExpired(now)) {
             cache.clear()
             cacheTime = now
             updateSeen(targets, now)

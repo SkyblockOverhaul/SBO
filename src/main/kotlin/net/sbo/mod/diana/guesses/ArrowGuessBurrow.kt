@@ -35,6 +35,7 @@ import net.sbo.mod.utils.hubcache.HubIsland
 import net.sbo.mod.utils.math.RaycastUtils
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 import java.util.function.BooleanSupplier
@@ -206,14 +207,14 @@ object ArrowGuessBurrow {
             if (!isPendingRemoval(waypoint, pending)) {
                 iterator.remove()
             } else if (pending.condition.asBoolean) {
-                WaypointManager.removeArrowWaypoint(waypoint.pos, "arrow", pending.chain)
+                WaypointManager.removeArrowWaypoint(waypoint.pos, ARROW_GUESS, pending.chain)
                 iterator.remove()
             }
         }
     }
 
     private fun isPendingRemoval(waypoint: Waypoint, pending: PendingRemoval): Boolean =
-        WaypointManager.getWaypointAt(waypoint.pos, "arrow") === waypoint &&
+        WaypointManager.getWaypointAt(waypoint.pos, ARROW_GUESS) === waypoint &&
             (pending.chain == null || pending.chain in waypoint.dianaChainIds)
 
     fun removeSubGuessFromInternalState(pos: SboVec) {

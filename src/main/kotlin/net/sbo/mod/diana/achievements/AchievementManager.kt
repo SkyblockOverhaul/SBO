@@ -1,5 +1,7 @@
 package net.sbo.mod.diana.achievements
 
+import net.sbo.mod.diana.CommonMob
+import net.sbo.mod.diana.DianaMob
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.core.component.DataComponents
 import net.minecraft.nbt.CompoundTag
@@ -47,18 +49,6 @@ import net.sbo.mod.utils.events.annotations.SboModule
 object AchievementManager {
     private val kingSoulRegex = Regex("^§aYou added a §2Empyrean King Minos §7Lv1750 §asoul to your §9Summoning Ring§a!$")
 
-    val rarityColorDict = mapOf(
-        "Common" to "§f",
-        "Uncommon" to "§a",
-        "Rare" to "§9",
-        "Epic" to "§5",
-        "Legendary" to "§6",
-        "Mythic" to "§d",
-        "Divine" to "§b",
-        "Celestial" to "§1",
-        "Impossible" to "§4",
-    )
-
     internal val achievements = mutableMapOf<Int, Achievement>()
     var achievementsUnlockedTotal = 0
     var achievementsUnlockedEvent = 0
@@ -84,13 +74,12 @@ object AchievementManager {
         addAllAchievements()
 
         kingSoul()
-        Register.onTick(20) { trackCOA() }
 
-        // Die to a Minos King
-        // Register.onChatMessage()
+        // Every three seconds
+        Register.onTick(60) { trackCrownOfAvarice() }
     }
 
-    private fun addAchievement(id: Int, name: String, description: String, rarity: String, previousId: Int? = null, hidden: Boolean = false, repeatable: Boolean = true, chatOnly: Boolean = false) {
+    private fun addAchievement(id: Int, name: String, description: String, rarity: AchievementRarity, previousId: Int? = null, hidden: Boolean = false, repeatable: Boolean = true, chatOnly: Boolean = false) {
         require(!achievements.containsKey(id)) {
             "Duplicate achievement ID detected: $id. Achievement with this ID already exists: ${achievements[id]?.name}"
         }
@@ -155,8 +144,8 @@ object AchievementManager {
         if (!isRareMob) return
         val item = event.player.mainHandItem
         val lookup = ItemLookup(item)
-        if (lookup.displayName.contains("Shears", ignoreCase = true) && "King Minos" in event.entity.name.string) unlockAchievement(92)
-        if (lookup.displayName.contains("Core", ignoreCase = true) && "Manticore" in event.entity.name.string) unlockAchievement(93)
+        if (lookup.displayName.contains("Shears", ignoreCase = true) && RareMob.KING.display in event.entity.name.string) unlockAchievement(92)
+        if (lookup.displayName.contains("Core", ignoreCase = true) && RareMob.MANTICORE.display in event.entity.name.string) unlockAchievement(93)
     }
 
 
@@ -317,50 +306,34 @@ object AchievementManager {
             if (!event.screen.title.string.contains("Mythological Creatur", ignoreCase = true)) return@sleep
             val slots = screen.menu.slots
 
-            val bullKills = InventoryUtils.getKillsFromLore(slots[10].item)
-            val gaiaKills = InventoryUtils.getKillsFromLore(slots[11].item)
-            val harpyKills = InventoryUtils.getKillsFromLore(slots[12].item)
-            val kingKills = InventoryUtils.getKillsFromLore(slots[13].item)
-            val mantiKills = InventoryUtils.getKillsFromLore(slots[14].item)
-            val champKills = InventoryUtils.getKillsFromLore(slots[15].item)
-            val hunterKills = InventoryUtils.getKillsFromLore(slots[16].item)
-            val inqKills = InventoryUtils.getKillsFromLore(slots[19].item)
-            val minoKills = InventoryUtils.getKillsFromLore(slots[20].item)
-            val catKills = InventoryUtils.getKillsFromLore(slots[21].item)
-            val sphinxKills = InventoryUtils.getKillsFromLore(slots[22].item)
-            val nymphKills = InventoryUtils.getKillsFromLore(slots[23].item)
-
-            trackBestiaryKills(listOf(
-                gaiaKills to 50, inqKills to 45, minoKills to 46,
-                champKills to 47, hunterKills to 48, catKills to 49,
-                nymphKills to 101, bullKills to 102, harpyKills to 103,
-                sphinxKills to 104, mantiKills to 105, kingKills to 106
-            ))
+            trackBestiaryKills { InventoryUtils.getKillsFromLore(slots[it.slot].item) }
         }
     }
 
-    // Hypixel's mob ids in /achievements/stats, with the achievement for maxing that bestiary
-    private val bestiaryAchievements = listOf(
-        "gaia_construct" to 50, "minos_inquisitor" to 45, "minotaur" to 46,
-        "minos_champion" to 47, "minos_hunter" to 48, "siamese_lynx" to 49,
-        "stranded_nymph" to 101, "cretan_bull" to 102, "harpy" to 103,
-        "sphinx" to 104, "manticore" to 105, "king_minos" to 106
+    internal data class BestiaryAchievement(val mob: DianaMob, val id: Int, val requiredKills: Int, val slot: Int)
+
+    internal val bestiaryAchievements = listOf(
+        BestiaryAchievement(CommonMob.GAIA_CONSTRUCT, 50, 750, 11),
+        BestiaryAchievement(RareMob.INQ, 45, 500, 19),
+        BestiaryAchievement(CommonMob.MINOTAUR, 46, 500, 20),
+        BestiaryAchievement(CommonMob.MINOS_CHAMPION, 47, 500, 15),
+        BestiaryAchievement(CommonMob.MINOS_HUNTER, 48, 1000, 16),
+        BestiaryAchievement(CommonMob.SIAMESE_LYNXES, 49, 1000, 21),
+        BestiaryAchievement(CommonMob.STRANDED_NYMPH, 101, 1000, 23),
+        BestiaryAchievement(CommonMob.CRETAN_BULL, 102, 1000, 10),
+        BestiaryAchievement(CommonMob.HARPY, 103, 750, 12),
+        BestiaryAchievement(RareMob.SPHINX, 104, 500, 22),
+        BestiaryAchievement(RareMob.MANTICORE, 105, 50, 14),
+        BestiaryAchievement(RareMob.KING, 106, 50, 13)
     )
 
-    private fun trackBestiaryKills(killsById: List<Pair<Int, Int>>) {
-        // Every mob gets checked, even after one that isn't maxed yet
-        val maxed = killsById.map { (kills, id) ->
-            val isMaxed = when (id) {
-                105, 106 -> kills >= 50 // manti & kings
-                45, 46, 47, 104 -> kills >= 500 // inq, minotaur, champ, sphinx
-                50, 103 -> kills >= 750 // gaia, harpy
-                48, 49, 101, 102 -> kills >= 1000 // hunter, lynx, nymph, bull
-                else -> false
-            }
-            if (isMaxed) unlockAchievement(id)
-            isMaxed
+    private inline fun trackBestiaryKills(kills: (BestiaryAchievement) -> Int) {
+        var allMaxed = true
+        for (entry in bestiaryAchievements) {
+            if (kills(entry) >= entry.requiredKills) unlockAchievement(entry.id)
+            else allMaxed = false
         }
-        if (maxed.all { it }) unlockAchievement(51)
+        if (allMaxed) unlockAchievement(51)
     }
 
     @SboEvent
@@ -397,43 +370,30 @@ object AchievementManager {
         }
     }
 
-    private fun trackCOA() {
+    private fun trackCrownOfAvarice() {
         if (!World.isInHub() || !DianaState.hasSpade) return
-
         val helmet = mc.player?.inventory?.getItem(39) ?: return
-
         if (helmet.isEmpty) return
-
         val lookup = ItemLookup(helmet)
-
         if (!lookup.isCrownOfAvarice()) return
-
         unlockAchievement(121)
-
         val loreLines = lookup.cleanLoreList
-
-        // The CoA gives +1 Magic Find per digit of Coins Consumed so 10m is 8, 100m is 9 and 1b is 10
         val mf = loreLines.firstNotNullOfOrNull { GearScan.LORE_MAGIC_FIND.find(it.trim())?.groupValues?.get(1) }?.toDoubleOrNull()
-
         when {
-            mf == null -> {
-                Chat.chat("§6[SBO] §cFailed to determine how much Magic Find your CoA gives for the 1B CoA achievement. Logs will have more information.", true)
-
-                logger.warn("Failed to determine how much Magic Find users CoA gives for the 1B CoA achievement - CoA lore lines:")
-
-                loreLines.forEach {
-                    logger.warn(it)
-                }
-            }
-
+            mf == null -> notifyCrownOfAvariceUnexpectedLore(loreLines)
             mf >= 10 -> unlockAchievement(124)
-
             mf >= 9 -> unlockAchievement(123)
             mf >= 8 -> unlockAchievement(122)
         }
-
         val coaCoins = DataManager.dianaTrackerTotalData.items.COA_COINS
         if (coaCoins >= 3_000_000_000L) unlockAchievement(132)
+    }
+
+    private fun notifyCrownOfAvariceUnexpectedLore(loreLines: List<String>) {
+        // Clicking the message will make the error not show up again. The chat message helps to notice when Hypixel changes the lore, instead of silently going to logs only.
+        Chat.chat("§6[SBO] §cFailed to determine how much Magic Find your CoA gives for the 1B CoA achievement. Logs will have more information.", true)
+        logger.warn("Failed to determine how much Magic Find users CoA gives for the 1B CoA achievement - CoA lore lines:")
+        loreLines.forEach { logger.warn(it) }
     }
 
     fun trackWithCheckPlayer(playerInfo: AchievementStats) {
@@ -454,7 +414,7 @@ object AchievementManager {
         }
 
         val bestiary = playerInfo.mythosBestiary
-        trackBestiaryKills(bestiaryAchievements.map { (mob, id) -> (bestiary[mob] ?: 0) to id })
+        trackBestiaryKills { bestiary[it.mob.bestiaryId] ?: 0 }
 
         if (playerInfo.dianaCarnivalMaxed) unlockAchievement(120)
     }
@@ -492,7 +452,7 @@ object AchievementManager {
 
     private fun kingSoul() {
         Register.onChatMessage(kingSoulRegex) { _, matchResult ->
-            if ("King Minos" in matchResult.groupValues[0]) unlockAchievement(118)
+            if (RareMob.KING.display in matchResult.groupValues[0]) unlockAchievement(118)
         }
     }
 
@@ -500,173 +460,173 @@ object AchievementManager {
         // Last added achievement id: 133
 
         // inquisitor
-        addAchievement(1, "Back-to-Back Chimera", "Get 2 Chimera in a row", "Mythic")
-        addAchievement(2, "b2b2b Chimera", "Get 3 Chimera in a row", "Divine")
-        addAchievement(66, "Back-to-Back LS Chimera", "Get 2 Lootshare Chimera in a row", "Divine")
-        addAchievement(67, "b2b2b LS Chimera", "Get 3 Lootshare Chimera in a row", "Impossible", 66)
-        addAchievement(6, "Inquisitor Double Trouble", "Get 2 Inquisitors in a row", "Epic")
-        addAchievement(7, "b2b2b Inquisitor", "Get 3 Inquisitors in a row", "Divine")
-        addAchievement(75, "Back-to-Back Goat", "Get b2b chimera from b2b inquisitor", "Impossible", hidden = true)
+        addAchievement(1, "Back-to-Back Chimera", "Get 2 Chimera in a row", AchievementRarity.MYTHIC)
+        addAchievement(2, "b2b2b Chimera", "Get 3 Chimera in a row", AchievementRarity.DIVINE)
+        addAchievement(66, "Back-to-Back LS Chimera", "Get 2 Lootshare Chimera in a row", AchievementRarity.DIVINE)
+        addAchievement(67, "b2b2b LS Chimera", "Get 3 Lootshare Chimera in a row", AchievementRarity.IMPOSSIBLE, 66)
+        addAchievement(6, "Inquisitor Double Trouble", "Get 2 Inquisitors in a row", AchievementRarity.EPIC)
+        addAchievement(7, "b2b2b Inquisitor", "Get 3 Inquisitors in a row", AchievementRarity.DIVINE)
+        addAchievement(75, "Back-to-Back Goat", "Get b2b chimera from b2b inquisitor", AchievementRarity.IMPOSSIBLE, hidden = true)
 
-        addAchievement(12, "First Chimera", "Get your first Chimera", "Epic", repeatable = false)
-        addAchievement(9, "Chimera V", "Get 16 chimera in one event", "Mythic", 12)
-        addAchievement(11, "Chimera VI", "Get 32 Chimera in one event", "Divine", 9)
-        addAchievement(125, "Chimera VII", "Get 64 Chimera in one event", "Celestial", 11)
-        addAchievement(127, "Chimera VIII", "Get 128 Chimera in one event", "Impossible", 125)
-        addAchievement(13, "First lootshare Chimera", "Lootshare your first Chimera", "Legendary")
-        addAchievement(10, "Tf?", "Get 16 lootshare Chimera in one event", "Divine", 13)
-        addAchievement(126, "Wtf?", "Get 32 lootshare Chimera in one event", "Celestial", 10)
+        addAchievement(12, "First Chimera", "Get your first Chimera", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(9, "Chimera V", "Get 16 chimera in one event", AchievementRarity.MYTHIC, 12)
+        addAchievement(11, "Chimera VI", "Get 32 Chimera in one event", AchievementRarity.DIVINE, 9)
+        addAchievement(125, "Chimera VII", "Get 64 Chimera in one event", AchievementRarity.CELESTIAL, 11)
+        addAchievement(127, "Chimera VIII", "Get 128 Chimera in one event", AchievementRarity.IMPOSSIBLE, 125)
+        addAchievement(13, "First lootshare Chimera", "Lootshare your first Chimera", AchievementRarity.LEGENDARY)
+        addAchievement(10, "Tf?", "Get 16 lootshare Chimera in one event", AchievementRarity.DIVINE, 13)
+        addAchievement(126, "Wtf?", "Get 32 lootshare Chimera in one event", AchievementRarity.CELESTIAL, 10)
 
         // Minotaur
-        addAchievement(14, "First Stick", "Get your first Stick", "Uncommon", repeatable = false)
-        addAchievement(8, "Can i make a ladder now?", "Get 7 Sticks in one event", "Epic", 14)
-        addAchievement(3, "Back-to-Back Stick", "Get 2 Sticks in a row", "Divine")
-        addAchievement(15, "1/6250", "Lootshare a Stick (1/6250)", "Impossible", hidden = true)
+        addAchievement(14, "First Stick", "Get your first Stick", AchievementRarity.UNCOMMON, repeatable = false)
+        addAchievement(8, "Can i make a ladder now?", "Get 7 Sticks in one event", AchievementRarity.EPIC, 14)
+        addAchievement(3, "Back-to-Back Stick", "Get 2 Sticks in a row", AchievementRarity.DIVINE)
+        addAchievement(15, "1/6250", "Lootshare a Stick (1/6250)", AchievementRarity.IMPOSSIBLE, hidden = true)
 
         // Champion
-        addAchievement(16, "First Relic", "Get your first Relic", "Epic", repeatable = false)
-        addAchievement(17, "1/25000", "Lootshare a Relic (1/25000)", "Impossible", hidden = true)
-        addAchievement(5, "Back-to-Back Relic", "Get 2 Relics in a row", "Impossible")
+        addAchievement(16, "First Relic", "Get your first Relic", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(17, "1/25000", "Lootshare a Relic (1/25000)", AchievementRarity.IMPOSSIBLE, hidden = true)
+        addAchievement(5, "Back-to-Back Relic", "Get 2 Relics in a row", AchievementRarity.IMPOSSIBLE)
 
         // Sphinx
-        addAchievement(115, "What do i click?", "Get your first Sphinx", "Uncommon", repeatable = false)
-        addAchievement(107, "Back-to-Back Sphinx", "Get 2 Sphinx in a row", "Epic")
-        addAchievement(108, "b2b2b Sphinx", "Get 3 Sphinx in a row", "Mythic", 107)
-        addAchievement(97, "Back-to-Back Brain Food", "Get 2 Brain Food in a row", "Legendary")
-        addAchievement(98, "b2b2b Brain Food", "Get 3 Brain Food in a row", "Impossible")
-        addAchievement(99, "b2b ls Brain Food", "Lootshare 2 Brain Food in a row", "Mythic")
-        addAchievement(100, "b2b2b ls Brain Food", "Lootshare 3 Brain Food in a row", "Celestial")
-        addAchievement(85, "Might get some braincells back", "Get 5 brain food in one event", "Legendary")
+        addAchievement(115, "What do i click?", "Get your first Sphinx", AchievementRarity.UNCOMMON, repeatable = false)
+        addAchievement(107, "Back-to-Back Sphinx", "Get 2 Sphinx in a row", AchievementRarity.EPIC)
+        addAchievement(108, "b2b2b Sphinx", "Get 3 Sphinx in a row", AchievementRarity.MYTHIC, 107)
+        addAchievement(97, "Back-to-Back Brain Food", "Get 2 Brain Food in a row", AchievementRarity.LEGENDARY)
+        addAchievement(98, "b2b2b Brain Food", "Get 3 Brain Food in a row", AchievementRarity.IMPOSSIBLE)
+        addAchievement(99, "b2b ls Brain Food", "Lootshare 2 Brain Food in a row", AchievementRarity.MYTHIC)
+        addAchievement(100, "b2b2b ls Brain Food", "Lootshare 3 Brain Food in a row", AchievementRarity.CELESTIAL)
+        addAchievement(85, "Might get some braincells back", "Get 5 brain food in one event", AchievementRarity.LEGENDARY)
 
         // Manticore
-        addAchievement(112, "Here, Kitty Kitty… OH NO.", "Spawn your first Manticore", "Epic", repeatable = false)
-        addAchievement(109, "b2b Manticore", "Spawn 2 Manticores in a row", "Divine")
-        addAchievement(110, "b2b2b Manticore", "Spawn 3 Manticores in a row", "Celestial")
-        addAchievement(113, "First core", "Drop your first Manti-core", "Mythic")
-        addAchievement(94, "Back-to-Back core", "Drop 2 Manti-cores in a row", "Celestial")
-        addAchievement(129, "Oh baby a triple!", "Get 3 manti-cores in 1 event", "Celestial")
-        addAchievement(114, "First Lootshare core", "Lootshare your first Manti-core", "Legendary")
-        addAchievement(95, "Back-to-Back Lootshare core", "Lootshare 2 Manti-cores in a row", "Impossible")
-        addAchievement(130, "I can turn into a bee now", "Drop 1 Stinger", "Epic")
+        addAchievement(112, "Here, Kitty Kitty… OH NO.", "Spawn your first Manticore", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(109, "b2b Manticore", "Spawn 2 Manticores in a row", AchievementRarity.DIVINE)
+        addAchievement(110, "b2b2b Manticore", "Spawn 3 Manticores in a row", AchievementRarity.CELESTIAL)
+        addAchievement(113, "First core", "Drop your first Manti-core", AchievementRarity.MYTHIC)
+        addAchievement(94, "Back-to-Back core", "Drop 2 Manti-cores in a row", AchievementRarity.CELESTIAL)
+        addAchievement(129, "Oh baby a triple!", "Get 3 manti-cores in 1 event", AchievementRarity.CELESTIAL)
+        addAchievement(114, "First Lootshare core", "Lootshare your first Manti-core", AchievementRarity.LEGENDARY)
+        addAchievement(95, "Back-to-Back Lootshare core", "Lootshare 2 Manti-cores in a row", AchievementRarity.IMPOSSIBLE)
+        addAchievement(130, "I can turn into a bee now", "Drop 1 Stinger", AchievementRarity.EPIC)
 
         // King Minos
-        addAchievement(116, "Why do i hear boss music?", "get your first King Minos", "Legendary", repeatable = false)
-        addAchievement(87, "b2b King Minos", "Get 2 King Minos in a row", "Celestial")
-        addAchievement(117, "b2b2b King Minos", "Get 3 King Minos in a row", "Impossible")
-        addAchievement(83, "First Wool", "Get your first Wool", "Mythic")
-        addAchievement(81, "Back-to-Back Wool", "Get 2 Wools in a row", "Impossible")
-        addAchievement(111, "First Lootshare Wool", "Lootshare your first Wool", "Divine")
-        addAchievement(82, "Back-to-Back Lootshare Wool", "Lootshare 2 Wools in a row", "Impossible")
-        addAchievement(131, "Very greedy I see", "Get 10 Crown of Greeds in 1 event", "Legendary")
-//        addAchievement(88, "Let your party cope!", "Die to your Minos King", "Rare") // TODO
+        addAchievement(116, "Why do i hear boss music?", "get your first King Minos", AchievementRarity.LEGENDARY, repeatable = false)
+        addAchievement(87, "b2b King Minos", "Get 2 King Minos in a row", AchievementRarity.CELESTIAL)
+        addAchievement(117, "b2b2b King Minos", "Get 3 King Minos in a row", AchievementRarity.IMPOSSIBLE)
+        addAchievement(83, "First Wool", "Get your first Wool", AchievementRarity.MYTHIC)
+        addAchievement(81, "Back-to-Back Wool", "Get 2 Wools in a row", AchievementRarity.IMPOSSIBLE)
+        addAchievement(111, "First Lootshare Wool", "Lootshare your first Wool", AchievementRarity.DIVINE)
+        addAchievement(82, "Back-to-Back Lootshare Wool", "Lootshare 2 Wools in a row", AchievementRarity.IMPOSSIBLE)
+        addAchievement(131, "Very greedy I see", "Get 10 Crown of Greeds in 1 event", AchievementRarity.LEGENDARY)
+//        addAchievement(88, "Let your party cope!", "Die to your Minos King", AchievementRarity.RARE) // TODO
 
         // Burrows
-        addAchievement(18, "Where the grind begins", "Get 5k burrows in one event", "Common")
-        addAchievement(19, "Touch some grass", "Get 10k burrows in one event", "Uncommon", 18)
-        addAchievement(20, "Please go outside", "Get 15k burrows in one event", "Epic", 19)
-        addAchievement(21, "Digging your own grave", "Get 20k burrows in one event", "Legendary", 20)
-        addAchievement(22, "Are you mentally stable?", "Get 25k burrows in one event", "Mythic", 21)
+        addAchievement(18, "Where the grind begins", "Get 5k burrows in one event", AchievementRarity.COMMON)
+        addAchievement(19, "Touch some grass", "Get 10k burrows in one event", AchievementRarity.UNCOMMON, 18)
+        addAchievement(20, "Please go outside", "Get 15k burrows in one event", AchievementRarity.EPIC, 19)
+        addAchievement(21, "Digging your own grave", "Get 20k burrows in one event", AchievementRarity.LEGENDARY, 20)
+        addAchievement(22, "Are you mentally stable?", "Get 25k burrows in one event", AchievementRarity.MYTHIC, 21)
 
         // Playtime
-        addAchievement(23, "So this is Diana?", "1 hour of playtime in one event", "Common")
-        addAchievement(24, "Is this really fun?", "10 hours of playtime in one event", "Uncommon", 23)
-        addAchievement(25, "No shower for me", "1 day of playtime in one event", "Rare", 24)
-        addAchievement(26, "Are you okay?", "2 days of playtime in one event", "Epic", 25)
-        addAchievement(27, "Sleep is downtime!", "3 days of playtime in one event", "Legendary", 26)
+        addAchievement(23, "So this is Diana?", "1 hour of playtime in one event", AchievementRarity.COMMON)
+        addAchievement(24, "Is this really fun?", "10 hours of playtime in one event", AchievementRarity.UNCOMMON, 23)
+        addAchievement(25, "No shower for me", "1 day of playtime in one event", AchievementRarity.RARE, 24)
+        addAchievement(26, "Are you okay?", "2 days of playtime in one event", AchievementRarity.EPIC, 25)
+        addAchievement(27, "Sleep is downtime!", "3 days of playtime in one event", AchievementRarity.LEGENDARY, 26)
 
         // Since
-        addAchievement(29, "lf Stick", "200 Minotaur since Stick", "Common")
-        addAchievement(30, "lf Relic", "1000 Champions since Relic", "Uncommon")
-        addAchievement(65, "Where is my Relic?", "3000 champions since Relic", "Mythic", 30)
+        addAchievement(29, "lf Stick", "200 Minotaur since Stick", AchievementRarity.COMMON)
+        addAchievement(30, "lf Relic", "1000 Champions since Relic", AchievementRarity.UNCOMMON)
+        addAchievement(65, "Where is my Relic?", "3000 champions since Relic", AchievementRarity.MYTHIC, 30)
 
-        addAchievement(31, "lf Inquisitor", "250 mobs since Inquisitor", "Common")
-        addAchievement(32, "You have legi Griffin right?", "500 mobs since Inquisitor", "Rare", 31)
-        addAchievement(33, "Why do you still play?", "1000 mobs since Inquisitor", "Legendary", 32)
+        addAchievement(31, "lf Inquisitor", "250 mobs since Inquisitor", AchievementRarity.COMMON)
+        addAchievement(32, "You have legi Griffin right?", "500 mobs since Inquisitor", AchievementRarity.RARE, 31)
+        addAchievement(33, "Why do you still play?", "1000 mobs since Inquisitor", AchievementRarity.LEGENDARY, 32)
 
-        addAchievement(34, "lf Chimera", "15 Inquisitors since Chimera", "Common")
-        addAchievement(35, "So where is my Chimera?", "30 inquisitors since Chimera", "Epic", 34)
-        addAchievement(36, "I am done", "60 Inquisitors since Chimera", "Legendary", 35)
-        addAchievement(37, "No more Diana", "100 Inquisitors since Chimera", "Divine", 36)
+        addAchievement(34, "lf Chimera", "15 Inquisitors since Chimera", AchievementRarity.COMMON)
+        addAchievement(35, "So where is my Chimera?", "30 inquisitors since Chimera", AchievementRarity.EPIC, 34)
+        addAchievement(36, "I am done", "60 Inquisitors since Chimera", AchievementRarity.LEGENDARY, 35)
+        addAchievement(37, "No more Diana", "100 Inquisitors since Chimera", AchievementRarity.DIVINE, 36)
 
         // Download SBO
-        addAchievement(38, "Real Diana non", "Download SBO", "Divine", repeatable = false, chatOnly = true)
+        addAchievement(38, "A new chapter begins", "Install SBO to tier up your Skyblock and Diana Experience", AchievementRarity.DIVINE, repeatable = false, chatOnly = true)
 
         // Magic Find
-        addAchievement(39, "Fortune seeker", "Get a Diana drop with 150 Magic Find", "Uncommon")
-        addAchievement(40, "Blessed by fortune", "Get a Diana drop with 180 Magic Find", "Epic", 39)
-        addAchievement(41, "Greed knows no bounds", "Get a Diana drop with 210 Magic Find", "Mythic", 40)
-        addAchievement(42, "The principle of luck", "Get a Diana drop with 240 Magic Find", "Divine", 41)
-        addAchievement(133, "Divine Gift V", "Obtain Divine Gift V (open /stats to update)", "Legendary", repeatable = false)
+        addAchievement(39, "Fortune seeker", "Get a Diana drop with 150 Magic Find", AchievementRarity.UNCOMMON)
+        addAchievement(40, "Blessed by fortune", "Get a Diana drop with 180 Magic Find", AchievementRarity.EPIC, 39)
+        addAchievement(41, "Greed knows no bounds", "Get a Diana drop with 210 Magic Find", AchievementRarity.MYTHIC, 40)
+        addAchievement(42, "The principle of luck", "Get a Diana drop with 240 Magic Find", AchievementRarity.DIVINE, 41)
+        addAchievement(133, "Divine Gift V", "Obtain Divine Gift V (open /stats to update)", AchievementRarity.LEGENDARY, repeatable = false)
 
         // Bestiary
-        addAchievement(45, "Inquisitor Slayer", "Max the Inquisitor Bestiary", "Epic", repeatable = false)
-        addAchievement(46, "Minotaur Slayer", "Max the Minotaur Bestiary", "Legendary", repeatable = false)
-        addAchievement(47, "Champion Slayer", "Max the Champion Bestiary", "Epic", repeatable = false)
-        addAchievement(48, "Hunter Slayer", "Max the Hunter Bestiary", "Epic", repeatable = false)
-        addAchievement(49, "Lynx Slayer", "Max the Siamese Lynx Bestiary", "Epic", repeatable = false)
-        addAchievement(50, "Gaia Slayer", "Max the Gaia Bestiary", "Legendary", repeatable = false)
-        addAchievement(101, "Nymph Slayer", "Max the Nymph Bestiary", "Epic", repeatable = false)
-        addAchievement(102, "Cretan Bull Slayer", "Max the Cretan Bull Bestiary", "Epic", repeatable = false)
-        addAchievement(103, "Harpy Slayer", "Max the Harpy Bestiary", "Epic", repeatable = false)
-        addAchievement(104, "Sphinx Slayer", "Max the Sphinx Bestiary", "Legendary", repeatable = false)
-        addAchievement(105, "Manticore Slayer", "Max the Manticore Bestiary", "Mythic", repeatable = false)
-        addAchievement(106, "King Minos Slayer", "Max the King Minos Bestiary", "Mythic", repeatable = false)
-        addAchievement(51, "Time to get on the leaderboard", "Max all Diana Bestiaries", "Mythic", hidden = true, repeatable = false)
+        addAchievement(45, "Inquisitor Slayer", "Max the Inquisitor Bestiary", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(46, "Minotaur Slayer", "Max the Minotaur Bestiary", AchievementRarity.LEGENDARY, repeatable = false)
+        addAchievement(47, "Champion Slayer", "Max the Champion Bestiary", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(48, "Hunter Slayer", "Max the Hunter Bestiary", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(49, "Lynx Slayer", "Max the Siamese Lynx Bestiary", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(50, "Gaia Slayer", "Max the Gaia Bestiary", AchievementRarity.LEGENDARY, repeatable = false)
+        addAchievement(101, "Nymph Slayer", "Max the Nymph Bestiary", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(102, "Cretan Bull Slayer", "Max the Cretan Bull Bestiary", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(103, "Harpy Slayer", "Max the Harpy Bestiary", AchievementRarity.EPIC, repeatable = false)
+        addAchievement(104, "Sphinx Slayer", "Max the Sphinx Bestiary", AchievementRarity.LEGENDARY, repeatable = false)
+        addAchievement(105, "Manticore Slayer", "Max the Manticore Bestiary", AchievementRarity.MYTHIC, repeatable = false)
+        addAchievement(106, "King Minos Slayer", "Max the King Minos Bestiary", AchievementRarity.MYTHIC, repeatable = false)
+        addAchievement(51, "Time to get on the leaderboard", "Max all Diana Bestiaries", AchievementRarity.MYTHIC, hidden = true, repeatable = false)
 
         // Daedalus Blade
-        addAchievement(52, "Daedalus Mastery: Chimera V", "Chimera V on Daedalus Blade", "Legendary", repeatable = false)
-        addAchievement(53, "Daedalus Mastery: Looting VII", "Looting VII on Daedalus Blade", "Legendary", repeatable = false)
-        addAchievement(55, "Looking Clean", "Get both Chimera V and Looting VII on Daedalus Blade", "Mythic", hidden = true, repeatable = false)
-        addAchievement(56, "Now you can't complain", "Obtain Enderman Slayer 9", "Epic", hidden = true, repeatable = false)
+        addAchievement(52, "Daedalus Mastery: Chimera V", "Chimera V on Daedalus Blade", AchievementRarity.LEGENDARY, repeatable = false)
+        addAchievement(53, "Daedalus Mastery: Looting VII", "Looting VII on Daedalus Blade", AchievementRarity.LEGENDARY, repeatable = false)
+        addAchievement(55, "Looking Clean", "Get both Chimera V and Looting VII on Daedalus Blade", AchievementRarity.MYTHIC, hidden = true, repeatable = false)
+        addAchievement(56, "Now you can't complain", "Obtain Enderman Slayer 9", AchievementRarity.EPIC, hidden = true, repeatable = false)
 
         // Kills
-        addAchievement(57, "Oh look maxed Crest", "Kill 10k Diana Mobs", "Rare", repeatable = false)
-        addAchievement(58, "Keep the grind going", "Kill 25k Diana Mobs", "Epic", 57, repeatable = false)
-        addAchievement(59, "I am not addicted", "Kill 50k Diana Mobs", "Legendary", 58, repeatable = false)
-        addAchievement(60, "100k gang", "Kill 100k Diana Mobs", "Mythic", 59, repeatable = false)
-        addAchievement(61, "The grind never stops", "Kill 150k Diana Mobs", "Divine", 60, hidden = true, repeatable = false)
+        addAchievement(57, "Oh look maxed Crest", "Kill 10k Diana Mobs", AchievementRarity.RARE, repeatable = false)
+        addAchievement(58, "Keep the grind going", "Kill 25k Diana Mobs", AchievementRarity.EPIC, 57, repeatable = false)
+        addAchievement(59, "I am not addicted", "Kill 50k Diana Mobs", AchievementRarity.LEGENDARY, 58, repeatable = false)
+        addAchievement(60, "100k gang", "Kill 100k Diana Mobs", AchievementRarity.MYTHIC, 59, repeatable = false)
+        addAchievement(61, "The grind never stops", "Kill 150k Diana Mobs", AchievementRarity.DIVINE, 60, hidden = true, repeatable = false)
 
         // Leaderboard
-        addAchievement(62, "Mom look i am on the leaderboard", "Top 100 on the kills leaderboard", "Legendary", repeatable = false)
-        addAchievement(63, "So this is what addiction feels like", "Top 50 on the kills leaderboard", "Mythic", 62, repeatable = false)
-        addAchievement(64, "Diana is my life", "Top 10 on the kills leaderboard", "Divine", 63, repeatable = false)
+        addAchievement(62, "Mom look i am on the leaderboard", "Top 100 on the kills leaderboard", AchievementRarity.LEGENDARY, repeatable = false)
+        addAchievement(63, "So this is what addiction feels like", "Top 50 on the kills leaderboard", AchievementRarity.MYTHIC, 62, repeatable = false)
+        addAchievement(64, "Diana is my life", "Top 10 on the kills leaderboard", AchievementRarity.DIVINE, 63, repeatable = false)
 
         // Burrows per hour
-        addAchievement(68, "Dedicated Digger", "Get 500 burrows/hour (5h playtime)", "Uncommon")
-        addAchievement(69, "Burrow Enthusiast", "Get 650 burrows/hour (5h playtime)", "Epic", 68)
-        addAchievement(70, "Shovel Expert", "Get 800 burrows/hour (5h playtime)", "Legendary", 69)
-        addAchievement(71, "Burrow Maniac", "Get 900 burrows/hour (5h playtime)", "Divine", 70)
-        addAchievement(72, "Nice macro!", "Get 1000 burrows/hour (5h playtime)", "Impossible", 71, hidden = true)
+        addAchievement(68, "Dedicated Digger", "Get 500 burrows/hour (5h playtime)", AchievementRarity.UNCOMMON)
+        addAchievement(69, "Burrow Enthusiast", "Get 650 burrows/hour (5h playtime)", AchievementRarity.EPIC, 68)
+        addAchievement(70, "Shovel Expert", "Get 800 burrows/hour (5h playtime)", AchievementRarity.LEGENDARY, 69)
+        addAchievement(71, "Burrow Maniac", "Get 900 burrows/hour (5h playtime)", AchievementRarity.DIVINE, 70)
+        addAchievement(72, "Nice macro!", "Get 1000 burrows/hour (5h playtime)", AchievementRarity.IMPOSSIBLE, 71, hidden = true)
 
         // Other
-        addAchievement(73, "Can I craft a Chimera sword now?", "Get 1 stick & 2 chimeras in 1 event", "Epic")
-        addAchievement(74, "Can I craft a Relic sword now?", "Get 1 stick & 2 relics in 1 event", "Legendary")
-        addAchievement(78, "Can I craft a Core sword now?", "Get 1 stick & 2 manti-cores in 1 event", "Divine")
-        addAchievement(79, "Can I craft a Shimmering bed now?", "Get 3 shimmering wool in 1 event", "Celestial", 83)
+        addAchievement(73, "Can I craft a Chimera sword now?", "Get 1 stick & 2 chimeras in 1 event", AchievementRarity.EPIC)
+        addAchievement(74, "Can I craft a Relic sword now?", "Get 1 stick & 2 relics in 1 event", AchievementRarity.LEGENDARY)
+        addAchievement(78, "Can I craft a Core sword now?", "Get 1 stick & 2 manti-cores in 1 event", AchievementRarity.DIVINE)
+        addAchievement(79, "Can I craft a Shimmering bed now?", "Get 3 shimmering wool in 1 event", AchievementRarity.CELESTIAL, 83)
 
-        addAchievement(86, "It could look better", "Get a Mythological Dye", "Epic")
+        addAchievement(86, "It could look better", "Get a Mythological Dye", AchievementRarity.EPIC)
 
-        addAchievement(84, "Those coins gotta be heavy?", "Make 1b profit in 1 event", "Legendary")
+        addAchievement(84, "Those coins gotta be heavy?", "Make 1b profit in 1 event", AchievementRarity.LEGENDARY)
 
-//        addAchievement(89, "Ever heard of gr*ss?", "Get top 100 king bestiary", "Legendary", repeatable = false) // TODO
-//        addAchievement(90, "Get a j*b", "Get top 10 king bestiary", "Mythic", repeatable = false) // TODO
-//        addAchievement(91, "King of the Hill", "Get top 1 king bestiary", "Impossible", repeatable = false) // TODO
+//        addAchievement(89, "Ever heard of gr*ss?", "Get top 100 king bestiary", AchievementRarity.LEGENDARY, repeatable = false) // TODO
+//        addAchievement(90, "Get a j*b", "Get top 10 king bestiary", AchievementRarity.MYTHIC, repeatable = false) // TODO
+//        addAchievement(91, "King of the Hill", "Get top 1 king bestiary", AchievementRarity.IMPOSSIBLE, repeatable = false) // TODO
 
-        addAchievement(128, "Got 'Em All", "Get every diana drop in 1 event", "Celestial")
+        addAchievement(128, "Got 'Em All", "Get every diana drop in 1 event", AchievementRarity.CELESTIAL)
 
-        addAchievement(92, "Why am I not getting a wool???", "Hit a king with a shear", "Uncommon", hidden = true, repeatable = false)
-        addAchievement(93, "Why are you doing this?", "Hit a Manticore with 'core' in item name", "Uncommon", hidden = true, repeatable = false)
-        addAchievement(118, "No wool? Sell his soul to the devil!", "Get a King's soul", "Epic", hidden = true, repeatable = false)
+        addAchievement(92, "Why am I not getting a wool???", "Hit a king with a shear", AchievementRarity.UNCOMMON, hidden = true, repeatable = false)
+        addAchievement(93, "Why are you doing this?", "Hit a Manticore with 'core' in item name", AchievementRarity.UNCOMMON, hidden = true, repeatable = false)
+        addAchievement(118, "No wool? Sell his soul to the devil!", "Get a King's soul", AchievementRarity.EPIC, hidden = true, repeatable = false)
 
-        addAchievement(119, "Knowledge is Power", "Get Myth the Fish from answering Sphinx question correct", "Mythic", hidden = true)
-        addAchievement(120, "Max Diana Carnival", "Get all diana carnival perks maxed out", "Legendary", repeatable = false)
+        addAchievement(119, "Knowledge is Power", "Get Myth the Fish from answering Sphinx question correct", AchievementRarity.MYTHIC, hidden = true)
+        addAchievement(120, "Max Diana Carnival", "Get all diana carnival perks maxed out", AchievementRarity.LEGENDARY, repeatable = false)
 
-        addAchievement(77, "From the ashes", "Drop a Phoenix pet from a Diana mob", "Impossible", hidden = true)
+        addAchievement(77, "From the ashes", "Drop a Phoenix pet from a Diana mob", AchievementRarity.IMPOSSIBLE, hidden = true)
 
-        addAchievement(121, "Capitalism on top!", "Get a COA", "Rare", repeatable = false)
-        addAchievement(122, "Inflation speedrun any%", "Get a 10m coins COA", "Epic", 121, repeatable = false)
-        addAchievement(123, "Already? Damn that was fast!", "Get a 100m coins COA", "Legendary", 122, repeatable = false)
-        addAchievement(124, "All of that just for 1 mf...", "Get a 1b coins COA", "Mythic", 123, repeatable = false)
-        addAchievement(132, "Three billion reasons to touch grass", "Earn 3b coins on COAs", "Celestial", repeatable = false)
+        addAchievement(121, "Capitalism on top!", "Get a COA", AchievementRarity.RARE, repeatable = false)
+        addAchievement(122, "Inflation speedrun any%", "Get a 10m coins COA", AchievementRarity.EPIC, 121, repeatable = false)
+        addAchievement(123, "Already? Damn that was fast!", "Get a 100m coins COA", AchievementRarity.LEGENDARY, 122, repeatable = false)
+        addAchievement(124, "All of that just for 1 mf...", "Get a 1b coins COA", AchievementRarity.MYTHIC, 123, repeatable = false)
+        addAchievement(132, "Three billion reasons to touch grass", "Earn 3b coins on COAs", AchievementRarity.CELESTIAL, repeatable = false)
     }
 }

@@ -105,8 +105,6 @@ internal object CustomizerRecolor {
         return result
     }
 
-    private class StyledChar(val char: Char, val style: Style)
-
     private fun findPlayerNameRange(
         text: String,
         playerName: String,
@@ -190,8 +188,8 @@ internal object CustomizerRecolor {
         val tagText = tagInfo?.tag
         if (nameColor == null && levelColor == null && rankColor == null && tagText == null && afterName == null) return line
 
-        val read = ArrayList<StyledChar>()
-        val readPlainBuilder = StringBuilder()
+        val baseStyles = ArrayList<Style>()
+        val textBuffer = StringBuilder()
         line.forEachStyledPart { style, text ->
             var current = style
             var i = 0
@@ -202,17 +200,17 @@ internal object CustomizerRecolor {
                     i += 2
                     continue
                 }
-                read += StyledChar(text[i], current)
-                readPlainBuilder.append(text[i])
+                baseStyles.add(current)
+                textBuffer.append(text[i])
                 i++
             }
         }
 
-        val readPlain = readPlainBuilder.toString()
+        val readPlain = textBuffer.toString()
         var foundName = findPlayerNameRange(readPlain, playerName, from) ?: return line
 
         val foreign = foundName.any { i ->
-            read[i].style.color?.let { it.value !in CHAT_COLORS } == true
+            baseStyles[i].color?.let { it.value !in CHAT_COLORS } == true
         }
         if (foreign && tagText == null && afterName == null) return line
 
@@ -232,16 +230,16 @@ internal object CustomizerRecolor {
 
         var shift = 0
         fun withSymbols(range: IntRange, part: String): IntRange {
-            val at = range.first + shift..range.last + shift
+            val at = if (shift == 0) range else range.first + shift..range.last + shift
             val (before, after) = symbolsOf(customizer, part, keepWidth)
             if (before.isEmpty() && after.isEmpty()) return at
             if (after.isNotEmpty()) {
-                val last = read[at.last].style
-                read.addAll(at.last + 1, after.map { StyledChar(it, last) })
+                textBuffer.insert(at.last + 1, after)
+                baseStyles.addAll(at.last + 1, java.util.Collections.nCopies(after.length, baseStyles[at.last]))
             }
             if (before.isNotEmpty()) {
-                val first = read[at.first].style
-                read.addAll(at.first, before.map { StyledChar(it, first) })
+                textBuffer.insert(at.first, before)
+                baseStyles.addAll(at.first, java.util.Collections.nCopies(before.length, baseStyles[at.first]))
             }
             shift += before.length + after.length
             return at.first..at.last + before.length + after.length
@@ -253,24 +251,25 @@ internal object CustomizerRecolor {
         val insertAt = if (place == TeamTagPlace.HEAD) 0 else foundName.first
         val (tagBefore, tagAfter) = if (tagText != null) symbolsOf(customizer, CustomizerPart.TAG, keepWidth) else NO_SYMBOLS
         val tagChars = tagText?.let { "$tagBefore[$it]$tagAfter " }.orEmpty()
-        fun moved(range: IntRange) = if (range.first >= insertAt) range.first + tagChars.length..range.last + tagChars.length else range
+        fun moved(range: IntRange) = if (tagChars.isNotEmpty() && range.first >= insertAt) range.first + tagChars.length..range.last + tagChars.length else range
         val name = moved(foundName)
         levelRange = levelRange?.let(::moved)
         rankRange = rankRange?.let(::moved)
         val tagRange = tagText?.let { insertAt..<insertAt + tagChars.length - 1 }
         val tagColor = tag?.color ?: tagInfo?.let { PartColor(it.color, it.to) }
 
-        val segments = listOfNotNull(
-            levelColor?.let { color -> levelRange?.let { Segment(CustomizerPart.LEVEL, color.paintedAs(CustomizerPart.LEVEL), it) } },
-            rankColor?.let { color -> rankRange?.let { Segment(CustomizerPart.RANK, color.paintedAs(CustomizerPart.RANK), it) } },
-            nameColor?.takeUnless { foreign }?.let { Segment(CustomizerPart.NAME, it.paintedAs(CustomizerPart.NAME), name) },
-            tagColor?.let { color -> tagRange?.let { Segment(CustomizerPart.TAG, color, it) } },
-        ).sortedBy { it.range.first }
+        val segments = ArrayList<Segment>(4)
+        val tagSegment = if (tagColor != null && tagRange != null) Segment(CustomizerPart.TAG, tagColor, tagRange) else null
+        if (tagSegment != null && place == TeamTagPlace.HEAD) segments.add(tagSegment)
+        if (levelColor != null && levelRange != null) segments.add(Segment(CustomizerPart.LEVEL, levelColor.paintedAs(CustomizerPart.LEVEL), levelRange))
+        if (rankColor != null && rankRange != null) segments.add(Segment(CustomizerPart.RANK, rankColor.paintedAs(CustomizerPart.RANK), rankRange))
+        if (tagSegment != null && place != TeamTagPlace.HEAD) segments.add(tagSegment)
+        if (nameColor != null && !foreign) segments.add(Segment(CustomizerPart.NAME, nameColor.paintedAs(CustomizerPart.NAME), name))
         if (afterName == null && segments.isEmpty()) return line
         val paints = paints(segments) { before, next ->
             (before.range.last + 1..<next.range.first).all { i ->
                 if (i in insertAt..<insertAt + tagChars.length) tagChars[i - insertAt] == ' '
-                else read[if (i < insertAt) i else i - tagChars.length].char.let { it == ' ' || it == OBJECT }
+                else textBuffer[if (i < insertAt) i else i - tagChars.length].let { it == ' ' || it == OBJECT }
             }
         }
 
@@ -303,12 +302,12 @@ internal object CustomizerRecolor {
             run.setLength(0)
         }
         var segmentIndex = 0
-        val outputLength = read.size + tagChars.length
+        val outputLength = textBuffer.length + tagChars.length
         for (i in 0..<outputLength) {
             val inTag = i in insertAt..<insertAt + tagChars.length
             val sourceIndex = if (inTag) -1 else if (i < insertAt) i else i - tagChars.length
-            val char = if (inTag) tagChars[i - insertAt] else read[sourceIndex].char
-            val baseStyle = if (inTag) Style.EMPTY else read[sourceIndex].style
+            val char = if (inTag) tagChars[i - insertAt] else textBuffer[sourceIndex]
+            val baseStyle = if (inTag) Style.EMPTY else baseStyles[sourceIndex]
             while (segmentIndex < segments.size && i > segments[segmentIndex].range.last) segmentIndex++
             val k = segmentIndex.takeIf { it < segments.size && i in segments[it].range } ?: -1
             val painted = if (k < 0) baseStyle else baseStyle.withColor(colorOf(k, i, char, baseStyle))
@@ -329,21 +328,53 @@ internal object CustomizerRecolor {
         return out
     }
 
+    private val ASCII = Array(128) { it.toChar().toString() }
+
     /** [text] in the part's colors; [animate] moves the colors, [moveChars] the chars: the viewer can turn off one without the other. */
     fun colored(text: String, color: PartColor, part: String, animate: Boolean, styled: Boolean = false, moveChars: Boolean = animate): MutableComponent {
-        fun look(style: Style) = if (styled) color.styled(style) else style
-        if (color.to == null && color.effectOf(part) == CustomizerEffect.STATIC && (!moveChars || color.motion.isStill())) {
-            return Component.literal(text).withStyle { look(it.withColor(parseHex(color.color))) }
+        val effect = color.effectOf(part)
+        val moving = moveChars && !color.motion.isStill()
+        val base = if (styled) color.styled(Style.EMPTY) else Style.EMPTY
+        if (color.to == null && effect == CustomizerEffect.STATIC && !moving) {
+            return Component.literal(text).setStyle(base.withColor(parseHex(color.color)))
         }
         val now = animationTimeMillis()
         val out = Component.empty()
         if (text.isEmpty()) return out
         val paint = Paint(color, part, color.motion, text.indices)
-        text.forEachIndexed { i, char ->
-            out.append(Component.literal(char.toString()).withStyle {
-                moved(look(it.withColor(paint.at(i, animate, now))), color.motion, i, text.length, char, moveChars, now)
-            })
+        // A paused pulse shows the underlying gradient. Paused chroma still spans the text.
+        val uniform = when {
+            !animate -> color.to == null && effect != CustomizerEffect.CHROMA
+            effect == CustomizerEffect.PULSE -> true
+            effect == CustomizerEffect.STATIC || effect == CustomizerEffect.WAVE || effect == CustomizerEffect.FLASH -> color.to == null
+            else -> false
         }
+        val shared = if (uniform) base.withColor(paint.at(0, animate, now)) else null
+        fun appendRun(start: Int, end: Int, style: Style) {
+            val literal = if (end == start + 1) ASCII.getOrNull(text[start].code) ?: text[start].toString()
+            else text.substring(start, end)
+            out.append(Component.literal(literal).setStyle(style))
+        }
+
+        var start = 0
+        var runStyle: Style? = null
+        for (i in text.indices) {
+            val char = text[i]
+            val painted = shared ?: base.withColor(paint.at(i, animate, now))
+            val style = if (moving) moved(painted, color.motion, i, text.length, char, true, now) else painted
+            // Minecraft decodes legacy formatting and surrogate pairs within each literal.
+            val isolated = char == '§' || char.isSurrogate()
+            if (!isolated && style == runStyle) continue
+            runStyle?.let { appendRun(start, i, it) }
+            if (isolated) {
+                appendRun(i, i + 1, style)
+                runStyle = null
+            } else {
+                start = i
+                runStyle = style
+            }
+        }
+        runStyle?.let { appendRun(start, text.length, it) }
         return out
     }
 }

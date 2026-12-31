@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder
 
+import net.sbo.mod.partyfinder.api.RequirementType
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -17,16 +18,16 @@ object ReqMatcher {
     val RARITIES = listOf("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC")
     val KUUDRA_TIERS = listOf("BASIC", "HOT", "BURNING", "FIERY", "INFERNAL")
 
-    fun meets(type: String, have: JsonElement?, need: JsonElement): Boolean = when (type) {
-        "min" -> {
+    fun meets(type: RequirementType?, have: JsonElement?, need: JsonElement): Boolean = when (type) {
+        RequirementType.MIN -> {
             val value = have.number()
             val wanted = need.number()
             value != null && wanted != null && value >= wanted
         }
-        "flag" -> have.primitive()?.booleanOrNull == true
+        RequirementType.FLAG -> have.primitive()?.booleanOrNull == true
         // Exactly this rarity: a Legendary Griffin party wants Legendary only, a Mythic one doesn't fit
-        "rarity" -> rarityRank(have.text()).let { it >= 0 && it == rarityRank(need.text()) }
-        "anyOf" -> {
+        RequirementType.RARITY -> rarityRank(have.text()).let { it >= 0 && it == rarityRank(need.text()) }
+        RequirementType.ANY_OF -> {
             val owned = (have as? JsonArray).orEmpty()
             val hasPick = { pick: JsonElement ->
                 val id = pick.pickId()
@@ -41,7 +42,7 @@ object ReqMatcher {
             val picks = picks(need)
             if (matchesAll(need)) picks.isNotEmpty() && picks.all(hasPick) else picks.any(hasPick)
         }
-        else -> false
+        null -> false
     }
 
     /** Every requirement [stats] fails, plus the Ironman party setting. */
@@ -57,7 +58,7 @@ object ReqMatcher {
             val need = reqs[def.stat] ?: continue
             if (need === JsonNull) continue
             val have = stats[def.stat] ?: JsonNull
-            if (!meets(def.type, have, need)) problems += Problem(name, def.stat, have, need)
+            if (!meets(def.requirementType, have, need)) problems += Problem(name, def.stat, have, need)
         }
         val ironman = options["ironman"]
         if (ironman == "only" || ironman == "none") {

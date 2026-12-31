@@ -22,10 +22,8 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.zip.GZIPInputStream
-import kotlin.Pair
-import kotlin.text.MatchResult
-import kotlin.use
 
 object LogsCopier {
     internal const val MAX_LOG_BYTES = 10 * 1024 * 1024
@@ -35,7 +33,7 @@ object LogsCopier {
 
     private val filePattern = Regex("""(\d{4}-\d{2}-\d{2})-(\d+)\.log\.gz""")
     private val timePattern = Regex("""\[(\d{2}:\d{2}):\d{2}]""")
-    private val formatter = DateTimeFormatter.ofPattern("HH:mm")
+    private val formatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
 
     internal fun getLogFiles(logsDir: Path = FabricLoader.getInstance().gameDir.resolve("logs")): Map<String, Path> {
         return buildMap {

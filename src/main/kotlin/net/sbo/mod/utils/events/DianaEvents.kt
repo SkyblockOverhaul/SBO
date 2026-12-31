@@ -5,6 +5,7 @@ import net.sbo.mod.SBO
 import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.diana.BurrowDugEvent
+import net.sbo.mod.utils.events.impl.game.PlayerInteractAction
 import net.sbo.mod.utils.events.impl.game.PlayerInteractEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.ItemLookup
@@ -50,7 +51,7 @@ object DianaEvents {
     @SboEvent
     fun onPlayerInteract(event: PlayerInteractEvent) {
         val action = event.action
-        if (action != "useBlock") return
+        if (action != PlayerInteractAction.USE_BLOCK) return
         if (!World.isInHub()) return
         val item = event.player.mainHandItem
         if (item.isEmpty) return
@@ -99,7 +100,7 @@ object DianaEvents {
         this?.takeIf { now - it.timeNs in 0..SPADE_CLICK_WINDOW_NS }?.pos
 
     private fun processBlockInteraction(pos: SboVec) {
-        val waypoint = WaypointManager.getWaypointAt(pos, "burrow") ?: WaypointManager.getWaypointAt(pos, "arrow") ?: WaypointManager.getWaypointAt(pos, "guess") ?: WaypointManager.getWaypointAt(pos, "subGuess")
+        val waypoint = WaypointManager.digWaypointAt(pos)
         if (waypoint != null) {
             waypoint.userInteractedWith = true
             lastWaypointClicked = waypoint.pos

@@ -1,5 +1,6 @@
 package net.sbo.mod.settings.previews
 
+import net.sbo.mod.diana.RareMob
 import net.sbo.mod.config.StringsEntry
 import net.sbo.mod.config.configEntry
 import net.sbo.mod.diana.LootshareDisplay
@@ -25,7 +26,7 @@ internal enum class MessageKind {
 }
 
 /** [setting] is the text setting, [mob] the mob name for [MessageKind.LOOTSHARE]. */
-internal data class MessageProps(val kind: MessageKind, val setting: KProperty0<Array<String>>, val mob: String = "Minos Inquisitor")
+internal data class MessageProps(val kind: MessageKind, val setting: KProperty0<Array<String>>, val mob: RareMob = RareMob.INQ)
 
 private const val SAMPLE_MF = "412"
 private const val SAMPLE_AMOUNT = "3"
@@ -45,7 +46,7 @@ internal val MessagePreview: ComponentType<MessageProps> = component<MessageProp
         when (props.kind) {
             MessageKind.DROP -> drop(text, template)
             MessageKind.SPAWN -> spawn(text)
-            MessageKind.LOOTSHARE -> lootshare(text, props.mob)
+            MessageKind.LOOTSHARE -> lootshare(text, props.mob.display)
         }
     }
 }

@@ -19,33 +19,42 @@ import net.sbo.mod.guis.look.closeButton
 /** [points] oldest first; [metric] is the sort of the events list; [onSelect] opens the details of a year. */
 internal data class ChartProps(
     val points: List<ChartPoint>,
-    val metric: String,
+    val metric: EventSort,
     val onSelect: (Int) -> Unit,
 )
 
-private val VIEWS = linkedMapOf("value" to "Value", "split" to "Profit split", "lines" to "Lines", "luck" to "Luck")
+internal enum class ChartView(val id: String, val label: String) {
+    VALUE("value", "Value"),
+    SPLIT("split", "Profit split"),
+    LINES("lines", "Lines"),
+    LUCK("luck", "Luck");
+
+    companion object {
+        fun fromId(id: String) = entries.firstOrNull { it.id == id } ?: VALUE
+    }
+}
 
 /** Bar chart of the events above the list: the sorted value, where the profit came from, or chimera luck. */
 internal val EventsChart = component<ChartProps>("EventsChart") { (points, metric, onSelect) ->
-    var view by useState(DataManager.sboData.eventsChartView.takeIf { it in VIEWS } ?: "value")
+    var view by useState(ChartView.fromId(DataManager.sboData.eventsChartView))
     var expanded by useState(false)
 
     fun NodeBuilder.chart(big: Boolean) = div(className = classNames("ev-chart", "big" to big)) {
         div(className = "ev-chart-head") {
             span(className = "ev-chart-title") {
                 +when (view) {
-                    "split" -> "Where the profit came from"
-                    "lines" -> "Profit per event, total and by source"
-                    "luck" -> "Chimera luck (chimeras per inquisitor vs. your average)"
-                    else -> "${metricLabel(metric)} per event"
+                    ChartView.SPLIT -> "Where the profit came from"
+                    ChartView.LINES -> "Profit per event, total and by source"
+                    ChartView.LUCK -> "Chimera luck (chimeras per inquisitor vs. your average)"
+                    ChartView.VALUE -> "${metricLabel(metric)} per event"
                 }
             }
-            segmented(value = view, onChange = {
-                view = it
+            segmented(value = view.id, onChange = {
+                view = ChartView.fromId(it)
                 DataManager.sboData.eventsChartView = it
                 DataManager.save(DataManager::sboData)
             }, className = "ev-chart-views") {
-                VIEWS.forEach { (id, label) -> option(id, label) }
+                ChartView.entries.forEach { option(it.id, it.label) }
             }
             if (big) {
                 closeButton("ev-chart-expand", title = "Close the big view") { expanded = false }
@@ -58,10 +67,10 @@ internal val EventsChart = component<ChartProps>("EventsChart") { (points, metri
             return@div
         }
         when (view) {
-            "split" -> splitChart(points) { year -> expanded = false; onSelect(year) }
-            "lines" -> ProfitLines(LinesProps(points, { year -> expanded = false; onSelect(year) }, big))
-            "luck" -> luckChart(points) { year -> expanded = false; onSelect(year) }
-            else -> valueChart(points, metric) { year -> expanded = false; onSelect(year) }
+            ChartView.SPLIT -> splitChart(points) { year -> expanded = false; onSelect(year) }
+            ChartView.LINES -> ProfitLines(LinesProps(points, { year -> expanded = false; onSelect(year) }, big))
+            ChartView.LUCK -> luckChart(points) { year -> expanded = false; onSelect(year) }
+            ChartView.VALUE -> valueChart(points, metric) { year -> expanded = false; onSelect(year) }
         }
     }
 
@@ -77,16 +86,16 @@ private fun NodeBuilder.yearLabels(points: List<ChartPoint>) {
     }
 }
 
-private fun metricLabel(metric: String) = when (metric) {
-    "profitPerHour" -> "Profit/h"
-    "chimeras" -> "Chimeras"
-    else -> "Profit"
+private fun metricLabel(metric: EventSort) = when (metric) {
+    EventSort.PROFIT_PER_HOUR -> "Profit/h"
+    EventSort.CHIMERAS -> "Chimeras"
+    EventSort.PROFIT, EventSort.YEAR -> "Profit"
 }
 
-private fun format(value: Double, metric: String) = when (metric) {
-    "chimeras" -> NumberUtil.formatNumber(value.toInt())
-    "profitPerHour" -> "${NumberUtil.formatNumber(value)}/h"
-    else -> NumberUtil.formatNumber(value)
+private fun format(value: Double, metric: EventSort) = when (metric) {
+    EventSort.CHIMERAS -> NumberUtil.formatNumber(value.toInt())
+    EventSort.PROFIT_PER_HOUR -> "${NumberUtil.formatNumber(value)}/h"
+    EventSort.PROFIT, EventSort.YEAR -> NumberUtil.formatNumber(value)
 }
 
 /** Height in percent of the plot, at least a sliver so a small value still shows. */
@@ -94,7 +103,7 @@ private fun height(value: Double, max: Double) = if (max <= 0.0 || value <= 0.0)
 
 private fun pct(value: Double) = String.format(Locale.ROOT, "%.2f%%", value)
 
-private fun NodeBuilder.valueChart(points: List<ChartPoint>, metric: String, onSelect: (Int) -> Unit) {
+private fun NodeBuilder.valueChart(points: List<ChartPoint>, metric: EventSort, onSelect: (Int) -> Unit) {
     val values = points.map { it.metricValue(metric) }
     val max = values.maxOf { it ?: 0.0 }
     // The average and the best of the finished events, like the badges in the list

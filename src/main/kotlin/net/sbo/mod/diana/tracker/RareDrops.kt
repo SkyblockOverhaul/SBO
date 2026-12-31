@@ -16,6 +16,8 @@ import net.sbo.mod.settings.categories.Drops.MedalDrop
 import kotlin.reflect.KMutableProperty1
 import kotlin.reflect.KProperty1
 import net.sbo.mod.diana.DianaRates
+import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.burrows.BurrowType
 
 /** The drops from the RARE DROP messages and digging, with their since counters, b2b streaks and clips. */
 internal object RareDrops {
@@ -205,6 +207,6 @@ internal object RareDrops {
         DropAnnouncer.onRareDrop("Myth the Fish", showMessageOrTitle = true, magicFind = 0)
         DropAnnouncer.announceLootToParty("Myth the Fish", "Myth the Fish", amount = dianaTrackerMayorData.items.MYTH_THE_FISH)
 
-        if (Tracker.lastSpawnedMob == "Sphinx" && Tracker.lastBurrow == Tracker.BurrowType.MOB) unlockAchievement(119)
+        if (Tracker.lastSpawnedMob == RareMob.SPHINX && Tracker.lastBurrow == BurrowType.MOB) unlockAchievement(119)
     }
 }

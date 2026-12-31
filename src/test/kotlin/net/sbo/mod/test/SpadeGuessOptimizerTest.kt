@@ -3,11 +3,14 @@ package net.sbo.mod.test
 import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.burrows.DianaChainClock
+import net.sbo.mod.diana.burrows.BurrowType
 import net.sbo.mod.diana.guesses.GuessEntry
 import net.sbo.mod.diana.guesses.SpadeGuessOptimizer
+import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.AdditionalHubWarps
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.SPADE_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -32,6 +35,32 @@ class SpadeGuessOptimizerTest {
     }
 
     @Test
+    fun `lobby swap resumes nearest search below seven targets and respects the cap`() {
+        optimizer.onChainDig()
+        optimizer.checkTargetCount(7)
+        assertFalse(optimizer.startup)
+        optimizer.onLobbySwap()
+        optimizer.checkTargetCount(6)
+        assertTrue(optimizer.pointsAtNearest)
+        assertTrue(optimizer.startup)
+        optimizer.checkTargetCount(7)
+        optimizer.onLobbySwap()
+        optimizer.checkTargetCount(7)
+        assertFalse(optimizer.startup)
+    }
+
+    @Test
+    fun `lobby swap gives a stopped search four fresh repeats`() {
+        repeat(4) { optimizer.recordThrow(true, false) }
+        assertFalse(optimizer.startup)
+        optimizer.onLobbySwap()
+        repeat(3) { optimizer.recordThrow(true, false) }
+        assertTrue(optimizer.startup)
+        optimizer.recordThrow(true, false)
+        assertFalse(optimizer.startup)
+    }
+
+    @Test
     fun `only the last dig's expiry releases the spade even when all waypoints disappear first`() {
         val now = System.nanoTime()
         ChainTracker.onBurrowDug(1, 4, null, now)
@@ -50,10 +79,10 @@ class SpadeGuessOptimizerTest {
 
     @Test
     fun `a newly detected start does not mask expiry of the last old target`() {
-        val old = Waypoint("Start", 0.0, 70.0, 0.0, type = "burrow")
+        val old = Waypoint(BurrowType.START, 0.0, 70.0, 0.0)
         WaypointManager.addWaypoint(old, false)
         optimizer.checkTargetCount(7)
-        WaypointManager.addWaypoint(Waypoint("Start", 40.0, 70.0, 0.0, type = "burrow"), false)
+        WaypointManager.addWaypoint(Waypoint(BurrowType.START, 40.0, 70.0, 0.0), false)
         optimizer.onTargetsExpired()
         optimizer.restartIfNeeded()
         assertFalse(optimizer.startup)
@@ -91,7 +120,7 @@ class SpadeGuessOptimizerTest {
         repeat(4) { optimizer.recordThrow(true, false) }
         assertFalse(optimizer.startup)
         optimizer.onTargetsExpired()
-        WaypointManager.addWaypoint(Waypoint("Guess", 1.0, 70.0, 1.0, type = "guess"), false)
+        WaypointManager.addWaypoint(Waypoint("Guess", 1.0, 70.0, 1.0, kind = SPADE_GUESS), false)
         optimizer.restartIfNeeded()
         optimizer.checkTargetCount(1)
         repeat(3) { optimizer.recordThrow(true, false) }
@@ -123,5 +152,21 @@ class SpadeGuessOptimizerTest {
         val newGround = GuessEntry(mutableListOf(never, SboVec(0.0, 91.0, 0.0)))
         assertEquals(2, newGround.getLikely().size)
         assertNull(newGround.getChance())
+    }
+
+    @Test
+    fun `a spade guess is added at a burrow hidden by its setting`() {
+        val pos = SboVec(5.0, 70.0, 5.0)
+        WaypointManager.addWaypoint(Waypoint(BurrowType.MOB, 5.0, 70.0, 5.0), false)
+        WaypointManager.addSpadeGuess(pos)
+        assertNull(WaypointManager.getWaypointAt(pos, SPADE_GUESS))
+        val detection = Burrows.closeBurrowDetection
+        try {
+            Burrows.closeBurrowDetection = false
+            WaypointManager.addSpadeGuess(pos)
+            assertNotNull(WaypointManager.getWaypointAt(pos, SPADE_GUESS))
+        } finally {
+            Burrows.closeBurrowDetection = detection
+        }
     }
 }

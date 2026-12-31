@@ -1,17 +1,20 @@
 package net.sbo.mod.overlays
 
+import net.sbo.mod.diana.CommonMob
+import net.sbo.mod.diana.RareMob
 import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.*
 import net.minecraft.world.item.ItemStack
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.config.nextOption
+import net.sbo.mod.diana.tracker.Counters
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.guis.ConfirmGui
 import net.sbo.mod.overlays.OverlayUtils.LootItemData
 import net.sbo.mod.partyfinder.StatReporter
 import net.sbo.mod.settings.categories.Trackers
-import net.sbo.mod.diana.DianaRates.calcPercentOneReflectively
+import net.sbo.mod.diana.DianaRates.dropPercent
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.chat.Chat
@@ -25,6 +28,7 @@ import net.sbo.mod.utils.overlay.*
 import net.sbo.mod.utils.render.RenderUtils2D
 import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.events.impl.game.ItemDropEvent
+import net.sbo.mod.utils.events.impl.game.PlayerInteractAction
 import net.sbo.mod.utils.events.impl.game.PlayerInteractEvent
 import net.sbo.mod.utils.events.impl.game.StartAttackingEvent
 import net.sbo.mod.utils.game.ItemLookup
@@ -116,17 +120,17 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     private val LOOT_ITEMS = listOf(
         LootItemData("MYTHOLOGICAL_DYE", "Mythological Dye", RED, short = "Dye"),
         LootItemData("MYTH_THE_FISH", "Myth the Fish", RED),
-        LootItemData("SHIMMERING_WOOL", "Shimmering Wool", RED, combined = true, dropMobId = "KING_MINOS", dropMobLsId = "KING_MINOS_LS", short = "Wool"),
-        LootItemData("MANTI_CORE", "Manti-core", RED, combined = true, dropMobId = "MANTICORE", dropMobLsId = "MANTICORE_LS"),
+        LootItemData("SHIMMERING_WOOL", "Shimmering Wool", RED, combined = true, dropMob = RareMob.KING, short = "Wool"),
+        LootItemData("MANTI_CORE", "Manti-core", RED, combined = true, dropMob = RareMob.MANTICORE),
         LootItemData("KING_MINOS_SHARD", "King Minos Shard", RED, isRarerDrop = true),
-        LootItemData("FATEFUL_STINGER", "Fateful Stinger", LIGHT_PURPLE, combined = true, dropMobId = "MANTICORE", dropMobLsId = "MANTICORE_LS"),
-        LootItemData("CHIMERA", "Chimera", LIGHT_PURPLE, combined = true, dropMobId = "MINOS_INQUISITOR", dropMobLsId = "MINOS_INQUISITOR_LS", short = "Chim"),
-        LootItemData("BRAIN_FOOD", "Brain Food", DARK_PURPLE, combined = true, dropMobId = "SPHINX", dropMobLsId = "SPHINX_LS"),
-        LootItemData("LOOTING_7", "Looting 7", LIGHT_PURPLE, combined = true, dropMobId = "SPHINX", dropMobLsId = "SPHINX_LS", short = "Loot 7"),
-        LootItemData("MINOS_RELIC", "Minos Relic", DARK_PURPLE, isRarerDrop = true, dropMobId = "MINOS_CHAMPION", short = "Relic"),
+        LootItemData("FATEFUL_STINGER", "Fateful Stinger", LIGHT_PURPLE, combined = true, dropMob = RareMob.MANTICORE),
+        LootItemData("CHIMERA", "Chimera", LIGHT_PURPLE, combined = true, dropMob = RareMob.INQ, short = "Chim"),
+        LootItemData("BRAIN_FOOD", "Brain Food", DARK_PURPLE, combined = true, dropMob = RareMob.SPHINX),
+        LootItemData("LOOTING_7", "Looting 7", LIGHT_PURPLE, combined = true, dropMob = RareMob.SPHINX, short = "Loot 7"),
+        LootItemData("MINOS_RELIC", "Minos Relic", DARK_PURPLE, isRarerDrop = true, dropMob = CommonMob.MINOS_CHAMPION, short = "Relic"),
         LootItemData("SPHINX_SHARD", "Sphinx Shard", DARK_PURPLE, isRarerDrop = true),
         LootItemData("BRAIDED_GRIFFIN_FEATHER", "Braided Griffin Feather", DARK_PURPLE, isRarerDrop = true, short = "Braided"),
-        LootItemData("DAEDALUS_STICK", "Daedalus Stick", GOLD, isRarerDrop = true, dropMobId = "MINOTAUR"),
+        LootItemData("DAEDALUS_STICK", "Daedalus Stick", GOLD, isRarerDrop = true, dropMob = CommonMob.MINOTAUR),
         LootItemData("MINOTAUR_SHARD", "Minotaur Shard", GOLD, isRarerDrop = true),
         LootItemData("CROWN_OF_GREED", "Crown of Greed", GOLD, isRarerDrop = true),
         LootItemData(COA_ID, "CoA Coins", GOLD),
@@ -207,7 +211,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     @SboEvent
     fun shurikenUse(event: PlayerInteractEvent) {
         // useItemOn falls through to useItem when the block does nothing, so only watch useItem
-        if (event.action != "useItem") return
+        if (event.action != PlayerInteractAction.USE_ITEM) return
         if (isDiana() && event.player.mainHandItem.isShuriken()) onShurikenClick()
     }
 
@@ -245,8 +249,8 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val color = if (Trackers.npcOnlyPrices && data.id == "WASHED_UP_SOUVENIR") DARK_GREEN else data.color
         val formattedName = "$color${data.name}: $AQUA${NumberUtil.formatNumber(amount, withCommas = true)}"
         val price = lossPrefix(data, amount) + ItemPrices.getItemPriceFormatted(itemName.replace("_LS", ""), amount)
-        val percent = data.dropMobId?.let { dropId ->
-            calcPercentOneReflectively(tracker.items, tracker.mobs, itemName, dropId)
+        val percent = data.dropMob?.let { mob ->
+            dropPercent(tracker.items, tracker.mobs, itemName, mob)
         }
         val percentText = percent?.let { " $GRAY($AQUA$it%$GRAY)" }.orEmpty()
         val hidePrice = Trackers.npcOnlyPrices && ItemPrices.getItemPrice(itemName.replace("_LS", ""), amount) == 0L
@@ -297,12 +301,12 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val hidePrices = Trackers.npcOnlyPrices && ItemPrices.getItemPrice(itemNameBase, totalAmount) == 0L
         val priceLs = if (hidePrices) "$DARK_GRAY  -  " else "$GOLD${ItemPrices.getItemPriceFormatted(itemNameLs.replace("_LS", ""), amountLs)}"
         val priceCombined = if (hidePrices) "$DARK_GRAY  -  " else "$GOLD${ItemPrices.getItemPriceFormatted(itemNameBase, totalAmount)}"
-        val percent = data.dropMobId?.let { dropId ->
-            calcPercentOneReflectively(tracker.items, tracker.mobs, itemNameBase, dropId)
+        val percent = data.dropMob?.let { mob ->
+            dropPercent(tracker.items, tracker.mobs, itemNameBase, mob)
         }
         val percentText = percent?.let { " $GRAY($AQUA$it%$GRAY)" }.orEmpty()
-        val percentLs = data.dropMobLsId?.let { dropLsId ->
-            calcPercentOneReflectively(tracker.items, tracker.mobs, itemNameLs, dropLsId)
+        val percentLs = (data.dropMob as? RareMob)?.let { mob ->
+            dropPercent(tracker.items, tracker.mobs, itemNameLs, mob)
         }
         val percentLsText = percentLs?.let { " $GRAY($AQUA$it%$GRAY)" }.orEmpty()
         val color = if (Trackers.npcOnlyPrices && data.id == "WASHED_UP_SOUVENIR") DARK_GREEN else data.color
@@ -445,8 +449,8 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val amount = tracker.getAmountOf(id)
         val lsAmount = if (combined) tracker.getAmountOf("${data.id}_LS") else 0
         if (amount + lsAmount <= 0 && Trackers.hideUnobtainedItems) return null
-        val dropMob = if (ls) data.dropMobLsId else data.dropMobId
-        val percent = dropMob?.let { "${calcPercentOneReflectively(tracker.items, tracker.mobs, id, it)}%" }
+        val dropMob = data.dropMob
+        val percent = dropMob?.let { "${dropPercent(tracker.items, tracker.mobs, id, it)}%" }
         val lsText = if (combined) "LS ${NumberUtil.formatNumber(lsAmount, withCommas = true)}" else null
         val hidePrice = Trackers.npcOnlyPrices && ItemPrices.getItemPrice(data.id, amount + lsAmount) == 0L
         return Row(
@@ -483,7 +487,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         )
         val rows = mutableListOf(
             Row("burrows", "Burrows", null, NumberUtil.formatNumber(tracker.items.TOTAL_BURROWS, withCommas = true), if (burrowsPerHr.isNaN()) null else "$burrowsPerHr/h"),
-            Row("coins", "Raw Coins", null, NumberUtil.formatNumber(tracker.items.COINS), null, valueClass = "coins"),
+            Row("coins", "Coins", null, NumberUtil.formatNumber(tracker.items.COINS), null, valueClass = "coins"),
             Row("profit", "Profit", null, NumberUtil.formatNumber(totalProfit), if (profitPerHr > 0.0) "${NumberUtil.formatNumber(profitPerHr)}/h" else null, valueClass = "profit"),
             Row(null, "Playtime", null, formatPlaytime(tracker.items.TIME), if (timer.isRunning()) null else "Paused")
         )
@@ -655,7 +659,7 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         val amountLs = tracker.getAmountOf(itemNameLs)
         val hidePrices = Trackers.npcOnlyPrices && ItemPrices.getItemPrice(data.id, tracker.getAmountOf(data.id) + amountLs) == 0L
         val priceLs = if (hidePrices) "$DARK_GRAY  -  " else "$GOLD${ItemPrices.getItemPriceFormatted(data.id, amountLs)}"
-        val percentLs = data.dropMobLsId?.let { " $GRAY($AQUA${calcPercentOneReflectively(tracker.items, tracker.mobs, itemNameLs, it)}%$GRAY)" }.orEmpty()
+        val percentLs = (data.dropMob as? RareMob)?.let { " $GRAY($AQUA${dropPercent(tracker.items, tracker.mobs, itemNameLs, it)}%$GRAY)" }.orEmpty()
         val color = if (Trackers.npcOnlyPrices && data.id == "WASHED_UP_SOUVENIR") DARK_GREEN else data.color
         return "$YELLOW${TextUtil.toTitleCase(data.id.replace("_", " ").lowercase())} LS Details:\n" +
             "$priceLs $GRAY| $color${data.name} $GRAY[${AQUA}LS$GRAY]: $AQUA${NumberUtil.formatNumber(amountLs, withCommas = true)}$percentLs"
@@ -710,7 +714,6 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
                 line.combined -> createCombinedLootLine(line.data, tracker)
                 line.ls -> createLootLine(line.data.copy(
                     id = line.id,
-                    dropMobId = line.data.dropMobLsId,
                     name = "${line.data.name} $GRAY[${AQUA}LS$GRAY]",
                     combined = false,
                     isRarerDrop = true
@@ -799,8 +802,12 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
         .asSequence()
         .filterNot { it.name in excludedProfitFields }
         .map { field ->
-            field.isAccessible = true
-            field to field.name.replace("_LS", "")
+            val getter: (DianaItemsData) -> Int = Counters.items[field.name] ?: run {
+                field.isAccessible = true
+                { items: DianaItemsData -> field.getInt(items) }
+            }
+            val sign = if (field.name in lossFields) -1 else 1
+            Triple(field.name.replace("_LS", ""), getter, sign)
         }
         .toList()
 
@@ -808,14 +815,13 @@ object DianaLoot : DianaOverlay<DianaLoot.View>("Diana Loot", Trackers.TrackerLo
     fun profitByItem(tracker: DianaTracker): Map<String, Long> {
         val profit = HashMap<String, Long>()
 
-        for ((field, itemName) in profitFields) {
-            val itemValue = field.getInt(tracker.items)
+        for ((itemName, getter, sign) in profitFields) {
+            val itemValue = getter(tracker.items)
             if (itemValue <= 0) continue
 
             val itemPrice = ItemPrices.getItemPrice(itemName)
             if (itemPrice <= 0) continue
 
-            val sign = if (field.name in lossFields) -1 else 1
             profit[itemName] = (profit[itemName] ?: 0L) + sign * itemPrice * itemValue
         }
 

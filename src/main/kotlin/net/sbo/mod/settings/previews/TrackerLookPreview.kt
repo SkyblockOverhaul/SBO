@@ -1,5 +1,7 @@
 package net.sbo.mod.settings.previews
 
+import net.sbo.mod.diana.CommonMob
+import net.sbo.mod.diana.RareMob
 import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.AQUA
 import net.minecraft.ChatFormatting.DARK_PURPLE
@@ -52,23 +54,23 @@ private fun row(id: String, name: String, color: ChatFormatting?, value: String,
 private val MOBS = Sample(
     tab = "Mobs", title = "Diana Mobs", accent = "mobs", look = TrackerLook.MOBS, compact = CompactTracker.MOBS,
     rows = listOf(
-        row("KING", "King Minos", RED, "12", "2.1%"),
-        row("MANTI", "Manticore", RED, "9", "1.6%"),
-        row("INQ", "Inquisitor", LIGHT_PURPLE, "41", "7.2%"),
-        row("SPHINX", "Sphinx", LIGHT_PURPLE, "18", "3.2%"),
-        row("CHAMP", "Champion", DARK_PURPLE, "37", "6.5%"),
-        row("MINO", "Minotaur", GOLD, "0", "0.0%"),
+        row("KING", RareMob.KING.trackerLabel, RED, "12", "2.1%"),
+        row("MANTI", RareMob.MANTICORE.trackerLabel, RED, "9", "1.6%"),
+        row("INQ", RareMob.INQ.trackerLabel, LIGHT_PURPLE, "41", "7.2%"),
+        row("SPHINX", RareMob.SPHINX.trackerLabel, LIGHT_PURPLE, "18", "3.2%"),
+        row("CHAMP", CommonMob.MINOS_CHAMPION.trackerLabel, DARK_PURPLE, "37", "6.5%"),
+        row("MINO", CommonMob.MINOTAUR.trackerLabel, GOLD, "0", "0.0%"),
     ),
     totals = listOf(row("TOTAL", "Total Mobs", null, "568", "142.0/h")),
     compactHead = CompactLine("Mobs", listOf(Entry(null, null, "568"), Entry(null, null, "142.0/h"))),
     compactEntries = listOf(
-        Entry("King", RED, "12"), Entry("Manti", RED, "9"), Entry("Inq", LIGHT_PURPLE, "41"),
-        Entry("Sphinx", LIGHT_PURPLE, "18"), Entry("Champ", DARK_PURPLE, "37"), Entry("Mino", GOLD, "0"),
+        Entry(RareMob.KING.shortLabel, RED, "12"), Entry(RareMob.MANTICORE.shortLabel, RED, "9"), Entry(RareMob.INQ.shortLabel, LIGHT_PURPLE, "41"),
+        Entry(RareMob.SPHINX.shortLabel, LIGHT_PURPLE, "18"), Entry(CommonMob.MINOS_CHAMPION.shortLabel, DARK_PURPLE, "37"), Entry(CommonMob.MINOTAUR.shortLabel, GOLD, "0"),
         Entry("Other", GREEN, "451"),
     ),
     compactTail = emptyList(),
     ls = mapOf("KING" to "3", "MANTI" to "2", "INQ" to "12", "SPHINX" to "5"),
-    compactLs = mapOf("King" to "3", "Manti" to "2", "Inq" to "12", "Sphinx" to "5"),
+    compactLs = mapOf(RareMob.KING.shortLabel to "3", RareMob.MANTICORE.shortLabel to "2", RareMob.INQ.shortLabel to "12", RareMob.SPHINX.shortLabel to "5"),
 )
 
 private val LOOT = Sample(

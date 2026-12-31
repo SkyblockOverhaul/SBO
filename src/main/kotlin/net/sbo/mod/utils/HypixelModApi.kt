@@ -64,7 +64,7 @@ object HypixelModApi {
 
     @SboEvent
     fun onDisconnect(event: DisconnectEvent) {
-        event.mc.execute { SkyBlockProfile.location(null) }
+        event.mc.execute { SkyBlockProfile.disconnect() }
         isOnHypixel = false
         if (isAlpha) {
             isAlpha = false

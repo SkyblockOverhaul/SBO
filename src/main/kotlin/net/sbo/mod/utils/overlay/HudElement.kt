@@ -45,6 +45,11 @@ abstract class HudElement(
     var scale: Float,
     val allowedScreens: List<(screen: Screen?) -> Boolean>
 ) {
+    // Gameplay and editor previews bypass screen filtering. Only custom filters can match either.
+    internal val hasCustomScreenFilters = allowedScreens.any { it !== CHAT_SCREEN_FILTER && it !== CRAFTING_PLAYER_INVENTORY_FILTER }
+
+    internal fun allowsUnfilteredHover(screen: Screen?): Boolean = hasCustomScreenFilters && allowedScreens.any { it(screen) }
+
     var selected: Boolean = false
         set(value) {
             field = value
@@ -100,17 +105,18 @@ abstract class HudElement(
     }
 
     /** Collapsed with its eye: in the inventory only a tiny bar with [shortLabel] is drawn, so it doesn't cover the items. */
-    fun isCollapsed(): Boolean = isCraftingScreenOpen() && name in DataManager.sboData.collapsedOverlays
+    fun isCollapsed(): Boolean = isCraftingScreenOpen() && collapsedInInventory
+
+    private val collapsedInInventory: Boolean get() = name in DataManager.sboData.collapsedOverlays
 
     internal var eyeOnLeft = false
 
     private fun collapsedWidth(): Float = EYE_SIZE + 5f + shortLabel.width(mc.font)
 
-    /** Draws it in the inventory: collapsed as the bar, else as usual with the eye next to it. */
+    /** Draws an overlay that passed [checkCondition] as a collapsed bar or with the eye beside it. */
     fun renderInInventory(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
-        if (!checkCondition()) return
-        if (!isCollapsed()) {
-            render(drawContext, mouseX, mouseY)
+        if (!collapsedInInventory) {
+            render(drawContext, mouseX, mouseY, editing = false, allowHover = true)
             if (isEmpty()) return
             // Right of its top right corner, left of the top left one when that is off the screen
             val right = renderX + contentWidth() * scale + 1f
@@ -173,7 +179,8 @@ abstract class HudElement(
     /** Height in GUI px at scale 1. */
     protected abstract fun contentHeight(): Int
 
-    abstract fun render(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double)
+    /** The caller must check [checkCondition] before rendering. */
+    abstract fun render(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double, editing: Boolean, allowHover: Boolean)
 
     open fun overlayClicked(mouseX: Double, mouseY: Double) {}
 
@@ -273,10 +280,11 @@ abstract class HudElement(
 
     protected fun inEditingScreen(): Boolean = mc.gui.screen() is OverlayEditScreen
 
-    fun isOverOverlay(mouseX: Double, mouseY: Double): Boolean = isOverOverlay(mouseX, mouseY, contentWidth(), contentHeight())
+    fun isOverOverlay(mouseX: Double, mouseY: Double): Boolean = containsPoint(mouseX, mouseY) && checkCondition()
 
-    protected fun isOverOverlay(mouseX: Double, mouseY: Double, width: Int, height: Int): Boolean {
-        if (width <= 0 || height <= 0 || !checkCondition()) return false
+    /** Bounds only. Use after filtering overlays by visibility. */
+    internal fun containsPoint(mouseX: Double, mouseY: Double, width: Int = contentWidth(), height: Int = contentHeight()): Boolean {
+        if (width <= 0 || height <= 0) return false
         val totalWidth = width * scale
         val totalHeight = height * scale
 
