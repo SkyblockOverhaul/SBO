@@ -28,6 +28,14 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import net.sbo.mod.utils.events.annotations.SboModule
 
+enum class JoinStatus(val id: String?) {
+    SENT("sent"), INVITED("invited"), DECLINED("declined"), FAILED("failed"), LEADER_OFFLINE("leader_offline"), UNKNOWN(null);
+
+    companion object {
+        fun fromId(id: String): JoinStatus = entries.firstOrNull { it.id == id } ?: UNKNOWN
+    }
+}
+
 /** Join requests over `/pf/ws` instead of `/msg`, only connected while the own party is listed or an answer is due. */
 @SboModule
 object PartyFinderSocket {
@@ -42,7 +50,7 @@ object PartyFinderSocket {
     private const val REPLACED = 4000
     private const val MAX_MESSAGE_CHARS = 1 shl 20
 
-    private class Pending(val onResult: (String, JsonObject) -> Unit, val sentAtNanos: Long) {
+    private class Pending(val onResult: (JoinStatus, JsonObject) -> Unit, val sentAtNanos: Long) {
         @Volatile var sent = false
     }
 
@@ -74,7 +82,7 @@ object PartyFinderSocket {
         val now = System.nanoTime()
         pending.entries.removeIf { (_, request) ->
             val late = !request.sent && now - request.sentAtNanos > SENT_WAIT_NANOS
-            if (late) request.onResult("leader_offline", JsonObject(emptyMap()))
+            if (late) request.onResult(JoinStatus.LEADER_OFFLINE, JsonObject(emptyMap()))
             late || now - request.sentAtNanos > KEEP_OPEN_NANOS
         }
         val ws = socket
@@ -94,10 +102,10 @@ object PartyFinderSocket {
     }
 
     /** Statuses: sent, invited, declined, failed, leader_offline. */
-    fun requestJoin(partyId: String, role: String?, onResult: (String, JsonObject) -> Unit) {
+    fun requestJoin(partyId: String, role: String?, onResult: (JoinStatus, JsonObject) -> Unit) {
         keepOpenUntilNanos = System.nanoTime() + KEEP_OPEN_NANOS
         withSocket { ws ->
-            if (ws == null) return@withSocket SBO.mc.execute { onResult("leader_offline", JsonObject(emptyMap())) }
+            if (ws == null) return@withSocket SBO.mc.execute { onResult(JoinStatus.LEADER_OFFLINE, JsonObject(emptyMap())) }
             val requestId = UUID.randomUUID().toString()
             pending[requestId] = Pending(onResult, System.nanoTime())
             send(buildJsonObject {
@@ -113,7 +121,7 @@ object PartyFinderSocket {
         send(buildJsonObject {
             put("type", "answer")
             put("requestId", requestId)
-            put("status", if (invited) "invited" else "declined")
+            put("status", if (invited) JoinStatus.INVITED.id else JoinStatus.DECLINED.id)
         })
     }
 
@@ -206,8 +214,8 @@ object PartyFinderSocket {
             }
             "join_result" -> {
                 val request = pending[requestId] ?: return
-                val status = message["status"]?.jsonPrimitive?.contentOrNull ?: return
-                if (status == "sent") request.sent = true else pending.remove(requestId)
+                val status = JoinStatus.fromId(message["status"]?.jsonPrimitive?.contentOrNull ?: return)
+                if (status == JoinStatus.SENT) request.sent = true else pending.remove(requestId)
                 val deadline = System.nanoTime() + KEEP_OPEN_NANOS
                 val previous = keepOpenUntilNanos
                 if (previous == null || deadline - previous > 0) keepOpenUntilNanos = deadline

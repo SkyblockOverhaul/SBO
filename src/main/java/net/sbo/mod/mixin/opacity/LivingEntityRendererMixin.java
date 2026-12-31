@@ -5,6 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.sbo.mod.diana.PlayerOpacity;
@@ -19,8 +20,8 @@ final class LivingEntityRendererMixin {
             require = 0
     )
     private final void sbo$fadePlayer(@NonNull final LivingEntityRenderState state, @NonNull final PoseStack poseStack, @NonNull final SubmitNodeCollector collector, @NonNull final CameraRenderState camera, @NonNull final Operation<Void> original) {
-        final float opacity = state.getDataOrDefault(PlayerOpacity.OPACITY, 1.0F);
-        if (opacity >= 1.0F) {
+        final Float opacity = state instanceof AvatarRenderState ? state.getData(PlayerOpacity.OPACITY) : null;
+        if (opacity == null) {
             original.call(state, poseStack, collector, camera);
             return;
         }

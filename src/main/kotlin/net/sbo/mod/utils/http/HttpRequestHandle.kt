@@ -65,16 +65,14 @@ class HttpRequestHandle {
     @PublishedApi
     internal var onResult: ((HttpResponse) -> Unit)? = null
         set(value) {
-            field = value
-            deliver()
+            deliver { field = value }
         }
 
     // FIX: Changed from 'private' to '@PublishedApi internal' for consistency and access by 'fail'.
     @PublishedApi
     internal var onError: ((Exception) -> Unit)? = null
         set(value) {
-            field = value
-            deliver()
+            deliver { field = value }
         }
 
     // A result that arrived before its callback was attached
@@ -158,22 +156,21 @@ class HttpRequestHandle {
     }
 
     internal fun complete(response: HttpResponse) {
-        synchronized(this) { pendingResponse = response }
-        deliver()
+        deliver { pendingResponse = response }
     }
 
     @PublishedApi
     internal fun fail(exception: Exception) {
-        synchronized(this) { pendingError = exception }
-        deliver()
+        deliver { pendingError = exception }
     }
 
-    private fun deliver() {
+    private inline fun deliver(update: () -> Unit) {
         var response: HttpResponse? = null
         var error: Exception? = null
         val result: ((HttpResponse) -> Unit)?
         val failure: ((Exception) -> Unit)?
         synchronized(this) {
+            update()
             result = onResult
             failure = onError
             if (result != null) response = pendingResponse.also { pendingResponse = null }

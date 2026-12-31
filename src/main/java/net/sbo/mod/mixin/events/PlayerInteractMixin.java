@@ -7,6 +7,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.BlockHitResult;
 import net.sbo.mod.utils.events.SBOEvent;
+import net.sbo.mod.utils.events.impl.game.PlayerInteractAction;
 import net.sbo.mod.utils.events.impl.game.PlayerInteractEvent;
 import org.jspecify.annotations.NonNull;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,7 +20,7 @@ final class PlayerInteractMixin {
     @Inject(method = "useItem", at = @At("HEAD"), cancellable = true)
     private final void sbo$onInteractItem(@NonNull final Player player, @NonNull final InteractionHand hand, @NonNull final CallbackInfoReturnable<InteractionResult> cir) {
         if (hand == InteractionHand.MAIN_HAND && player instanceof LocalPlayer localPlayer) {
-            final var event = new PlayerInteractEvent("useItem", null, localPlayer, localPlayer.level(), false);
+            final var event = new PlayerInteractEvent(PlayerInteractAction.USE_ITEM, null, localPlayer, localPlayer.level(), false);
             SBOEvent.INSTANCE.emit(event);
 
             if (event.isCanceled()) {
@@ -32,7 +33,7 @@ final class PlayerInteractMixin {
     @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
     private final void sbo$onInteractBlock(@NonNull final LocalPlayer player, @NonNull final InteractionHand hand, @NonNull final BlockHitResult hitResult, @NonNull final CallbackInfoReturnable<InteractionResult> cir) {
         if (hand == InteractionHand.MAIN_HAND) {
-            final var event = new PlayerInteractEvent("useBlock", hitResult.getBlockPos(), player, player.level(), false);
+            final var event = new PlayerInteractEvent(PlayerInteractAction.USE_BLOCK, hitResult.getBlockPos(), player, player.level(), false);
             SBOEvent.INSTANCE.emit(event);
 
             if (event.isCanceled()) {

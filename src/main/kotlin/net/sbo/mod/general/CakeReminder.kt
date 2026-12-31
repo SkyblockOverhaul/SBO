@@ -1,5 +1,6 @@
 package net.sbo.mod.general
 
+import net.sbo.mod.utils.overlay.ToastKind
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.guide.CenturyCakes
 import net.sbo.mod.partyfinder.OwnStats
@@ -130,7 +131,7 @@ object CakeReminder {
         val many = stats.size > 1
         val s = if (many) "s" else ""
         val toast = if (ranOut.isNotEmpty()) "Your $names cake$s ran out!" else "$names cake$s: eaten date unknown"
-        HudToast.show(toast, if (ranOut.isNotEmpty()) "warning" else "error", "SBO Century Cake", TOAST_MS)
+        HudToast.show(toast, if (ranOut.isNotEmpty()) ToastKind.WARNING else ToastKind.ERROR, "SBO Century Cake", TOAST_MS)
         Chat.chat(
             if (ranOut.isNotEmpty()) "§6[SBO] §eYour §b$names §eCentury Cake$s ran out. Eat ${if (many) "new ones" else "a new one"}!"
             else "§6[SBO] §cSBO does not know when you last ate your $names Century Cake$s. Eat ${if (many) "them" else "it"} once and SBO keeps track of ${if (many) "them" else "it"}."

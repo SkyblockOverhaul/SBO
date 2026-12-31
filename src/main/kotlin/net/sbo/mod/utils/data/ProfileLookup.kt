@@ -14,6 +14,8 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
         val nameLine = Regex("""(?:You are playing on profile|Your profile was changed to): (\w+)(?: \(.+\))?""")
         val delay = TimeUnit.SECONDS.toNanos(5)
         val tabDelay = TimeUnit.SECONDS.toNanos(1)
+        /** A reply missing for this long is lost and no longer counts as outstanding. */
+        val replyLifetime = TimeUnit.SECONDS.toNanos(30)
         const val BUTTON = "CLICK THIS TO SUGGEST IT IN CHAT"
     }
 
@@ -31,8 +33,14 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
     private var tabReady = 0L
     private var replyUntil: Long? = null
     private var expected = 0
-    private var awaitingId = false
-    private var staleUntil: Long? = null
+    // The send times of the outstanding requests, oldest first.
+    // The retry delay allows another send but cannot prove a missing reply was dropped, only replyLifetime does.
+    // Keep each line separate so a late button cannot be claimed by a new request.
+    private val pending = Array(3) { ArrayDeque<Long>() }
+    private val external = BooleanArray(3)
+    private var staleIds = 0
+    private var candidate: String? = null
+    private var confirmations = 0
     private var pendingHide: Component? = null
 
     fun location(next: String?, now: Long) {
@@ -42,11 +50,9 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
     }
 
     private fun reset(profileName: String?, now: Long) {
-        // A response to an old request can arrive after the location packet. Leave it visible
-        // and wait for fresh evidence instead of switching the data files to the old profile.
-        if (awaitingId) staleUntil = replyUntil
-        if (server == null) staleUntil = null
-        awaitingId = false
+        expireReplies(now)
+        // A transfer invalidates the ID, not ownership of the remaining chat lines.
+        invalidateReplies()
         pendingHide = null
         revision++
         id = null
@@ -55,9 +61,33 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
         lookupAt = now + delay
         tabReady = now + tabDelay
         attempts = 0
-        replyUntil = null
-        expected = 0
         onReset(server, profileName)
+    }
+
+    private fun invalidateReplies() {
+        staleIds = pending[0].size
+        candidate = null
+        confirmations = 0
+    }
+
+    /** Drops requests whose reply never came, so a lost one cannot affect every later lobby. */
+    private fun expireReplies(now: Long) {
+        for (i in pending.indices) {
+            val times = pending[i]
+            while (times.isNotEmpty() && now - times.first() >= replyLifetime) {
+                times.removeFirst()
+                if (i == 0 && staleIds > 0) staleIds--
+                if (times.isEmpty()) external[i] = false
+            }
+        }
+    }
+
+    fun disconnect(now: Long) {
+        pending.forEach { it.clear() }
+        external.fill(false)
+        expected = 0
+        replyUntil = null
+        location(null, now)
     }
 
     /** Ignore the old lobby's cached tab line. A name alone never selects a stored profile. */
@@ -70,7 +100,8 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
     }
 
     fun shouldRequest(now: Long): Boolean {
-        if (server == null || id != null || attempts >= 2 || now - lookupAt < 0) return false
+        expireReplies(now)
+        if (server == null || id != null || attempts >= maxOf(2, staleIds + 1) || now - lookupAt < 0) return false
         attempts++
         lookupAt = now + delay
         return true
@@ -78,9 +109,11 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
 
     // There is no request ID on a chat reply. Never suppress overlapping requests.
     fun outgoing(ours: Boolean, now: Long) {
-        if (server == null) return
+        expireReplies(now)
+        if (!ours) external.fill(true)
         expected = if (ours && replyUntil?.let { now - it < 0 } != true) 1 else 0
-        awaitingId = true
+        for (times in pending) times.addLast(now)
+        pendingHide = null
         replyUntil = now + delay
         lookupAt = now + delay
     }
@@ -97,17 +130,47 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
         return true
     }
 
+    private fun consumeLine(line: Int, now: Long): Boolean {
+        val index = line - 1
+        // Even the last outstanding copy could be external. Only later requests can hide it.
+        val ambiguous = external[index]
+        if (pending[index].removeFirstOrNull() != null && pending[index].isEmpty()) external[index] = false
+        val ordered = expected == line && replyUntil?.let { now - it < 0 } == true
+        if (pending.all { it.isEmpty() }) replyUntil = null
+        if (ambiguous && line != expected) return false
+        expected = if (ordered && line < 3) line + 1 else 0
+        return ordered && !ambiguous
+    }
+
+    // Replies carry no request token. If an old request was lost, repeated evidence
+    // can still establish the current ID once it exceeds the number of possible old IDs.
+    private fun acceptId(key: String): Boolean {
+        if (staleIds == 0) return true
+        if (candidate != key) {
+            candidate = key
+            confirmations = 0
+        }
+        val confirmed = ++confirmations > staleIds
+        if (pending[0].size < staleIds) {
+            staleIds = pending[0].size
+            confirmations = 0
+        }
+        return confirmed
+    }
+
     /** Returns true only for a line belonging to SBO's own ordered three-line reply. */
     fun message(raw: String, now: Long, component: Component? = null): Boolean {
-        if (server == null) return false
+        expireReplies(now)
+        if (server == null && pending.all { it.isEmpty() }) return false
         val text = raw.removeFormatting().trim()
         if (!text.startsWith("Profile ID:", true) && !text.startsWith("You") && !text.startsWith(BUTTON)) return false
-        val line = when (text) {
-            "$BUTTON [DASHES]" -> 2
-            "$BUTTON [NO DASHES]" -> 3
+        return when (text) {
+            "$BUTTON [DASHES]" -> consumeLine(2, now)
+            "$BUTTON [NO DASHES]" -> consumeLine(3, now)
             else -> {
                 val received = idLine.matchEntire(text)?.groupValues?.get(1)
                 if (received == null) {
+                    if (server == null) return false
                     val announced = nameLine.matchEntire(text)?.groupValues?.get(1) ?: return false
                     val previousName = name
                     if (text.startsWith("Your profile was changed") || previousName != null && announced != previousName) {
@@ -119,26 +182,20 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
                 // Hypixel announces the profile in gray. A command's yellow reply may still
                 // be in flight, including one from the previous lobby. Keep both guards intact.
                 val announcement = grayLabel.containsMatchIn(component?.formattedString() ?: raw)
-                if (!announcement) {
-                    if (staleUntil?.let { now - it < 0 } == true) return false
-                    awaitingId = false
-                }
                 val key = received.replace("-", "").lowercase()
+                val hide = !announcement && consumeLine(1, now)
+                if (!announcement && !acceptId(key) || server == null) return hide
                 val previousId = id
                 if (previousId != null && previousId != key) {
+                    invalidateReplies()
                     revision++
                     name = null
                     tabReady = now + tabDelay
                 }
                 wireId = received
                 id = key
-                if (announcement) return false
-                1
+                hide
             }
         }
-        val hide = expected == line && replyUntil?.let { now - it < 0 } == true
-        expected = if (hide && line < 3) line + 1 else 0
-        if (line == 3) replyUntil = null
-        return hide
     }
 }

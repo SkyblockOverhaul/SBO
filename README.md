@@ -131,6 +131,17 @@ All trackers move with `/sboguis`.
 | **AFK Pause** | The trackers pause after 15 seconds without a tracked burrow, mob or drop |
 | **Assume All LS** | Assumes loot share on all Kings, Inquisitors and Manticores |
 
+### Diana party profit
+
+Open `/sbopartyprofit` with a Mythic Griffin setup in mind. Select a row to inspect the hourly profit, rare drops, Crown progress and break-even estimates for that party size.
+
+- Enter **solo** burrows per hour for yourself and the average teammate. The mayor tracker can include time in parties. Blank team fields follow your stats. Use effective Tracking and Magic Find, including gear and temporary bonuses, before shurikens.
+- **Time per visit** is the digging time lost to a teammate’s call, including travel and waiting. Solo BPH already includes your own kills, so only the change in your kill time counts toward party overhead.
+- Turn off a mob to skip its calls yourself. Teammates still respond to all types. Attendance controls how often players visit eligible calls. LS success controls how many of your visits earn loot. Each attempt takes time even if it fails.
+- Choose your spade and Erudite bonus. Fish and treasure coins count automatically. Enter any extra coins per own mob before the Crown multiplier. Leveling assumes you replace each full Crown. With leveling off, coins count at face value.
+
+Estimates use tracker prices before taxes. They assume teammates use the same chain length and timing, and visits do not overlap. Missing prices disable the recommendation.
+
 ### Loot Announcers
 
 | Feature | Description |
@@ -155,7 +166,9 @@ All trackers move with `/sboguis`.
 | **Scan World for Rare-Mob** | Creates waypoints for rare mobs in loaded chunks |
 | **Highlight Rare Mobs** | Glow on King, Manticore, Sphinx and Inquisitor, with a color per mob |
 | **Extra Highlight** | Big solid box and a line for your Harpies, Siamese Lynxes, rare mobs or every mob you dug out. With a preview for color, box, line widths and tracers |
+| **Hide Siamese Lynx Particles** | Hides the angry particles on the Siamese Lynx you can hit |
 | **Fade Players Near Rare Mobs** | Makes other players see-through or hides them close to a rare mob |
+| **Hide Damage Near Rare Mobs** | Hides damage numbers right next to a rare mob |
 | **Lootshare Display** | Shows above rare mobs whether you hit them enough to lootshare |
 | **Lootshare Message** | Party message once you dealt enough damage to lootshare |
 | **Lootshare Party Overlay** | Lists who in your party sent the lootshare message |
@@ -260,7 +273,9 @@ Colors, font, window size and background blur for all SBO windows.
 | `/sboclearburrows` | `/sbocb` | Clear all burrow waypoints |
 | `/sborecoverchains` | | Review Diana progress saved before profile confirmation. Only recover entries you recognize on the current profile. Original expiry times still apply. |
 | `/sbodc <mf> <griffinrarity>` | `/sbodropchances` | Diana drop chances |
-| `/sbosc [tracking]` | `/sbospawnchances` | Diana spawn chances |
+| `/sboshuriken [mf] [griffinrarity] [cost]` | | Rare Diana mob profit and break-even per shuriken. Defaults to 250 MF, Mythic and tracker prices. Use Legendary or Mythic and an optional whole-coin cost. |
+| `/sbosc <tracking>` | `/sbospawnchances` | Weighted Mythic spawn chances per mob, including decimal Tracking |
+| `/sbopartyprofit` | | Compare solo and parties of 2–6 with editable stats, timing, gear and lootshare filters. |
 | `/sbopartycommands` | `/sbopcom` | List the Diana party commands |
 | `/sboresetsession` | - | Reset the Diana session tracker |
 | `/sboresetmayortracker` | - | Reset the mayor tracker |
@@ -293,6 +308,10 @@ Turn them on in the **Party Commands** settings. Use them in party chat.
 | `!carrot` | Ask for a carrot |
 | `!time` | Send your time |
 | `!tps` | Send the server TPS |
+| `!version` | Send your SBO and Minecraft version |
+| `!q` | Send whether the party is in the Party Finder queue (party leader only) |
+| `!role <role>` | Change your role in a Party Finder party (the leader needs SBO) |
+| `!help` | List the Diana party commands in your own chat |
 
 Diana party commands (need the Diana tracker):
 

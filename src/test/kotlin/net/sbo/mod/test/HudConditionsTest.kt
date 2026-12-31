@@ -1,18 +1,80 @@
 package net.sbo.mod.test
 
+import net.sbo.mod.utils.overlay.CHAT_SCREEN_FILTER
+import net.sbo.mod.utils.overlay.CRAFTING_PLAYER_INVENTORY_FILTER
+import net.sbo.mod.utils.overlay.ScreenOverlayCache
 import net.sbo.mod.utils.overlay.WeaveUIOverlay
 import net.sbo.mod.utils.overlay.HUD_HAS_SPADE
 import net.sbo.mod.utils.overlay.HUD_IN_HUB
+import net.sbo.mod.utils.overlay.HudElement
+import net.sbo.mod.utils.overlay.refreshOverlayConditions
 import net.sbo.mod.utils.overlay.Overlay
 import net.sbo.mod.utils.overlay.OverlayTextLine
 import net.sbo.mod.utils.overlay.mustHaveSpade
 import net.sbo.mod.utils.overlay.onlyInHub
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class HudConditionsTest {
+    @Test
+    fun screenCacheKeepsDynamicCandidatesAndDropsDisabledOverlaysOnRefresh() {
+        val cache = ScreenOverlayCache()
+        val standard = Overlay("Chat", 0f, 0f)
+        val inventory = Overlay("Inventory", 0f, 0f, allowedScreens = listOf(CRAFTING_PLAYER_INVENTORY_FILTER))
+        val custom = Overlay("Custom", 0f, 0f, allowedScreens = listOf { false })
+        val gameplay = listOf(custom, inventory, standard)
+        assertEquals(listOf(custom, standard), cache.candidatesFor(CHAT_SCREEN_FILTER, gameplay))
+        assertTrue(cache.hasCustomFilters)
+        assertEquals(listOf(custom, inventory), cache.candidatesFor(CRAFTING_PLAYER_INVENTORY_FILTER, gameplay))
+        assertEquals(listOf(custom, standard), cache.candidatesFor(CHAT_SCREEN_FILTER, gameplay))
+        assertEquals(listOf(custom), cache.candidatesFor(null, gameplay))
+        cache.invalidate()
+        assertTrue(cache.candidatesFor(null, listOf(inventory)).isEmpty())
+        assertFalse(cache.hasCustomFilters)
+
+        val builtIns = listOf(standard, inventory)
+        val shown = cache.candidatesFor(CHAT_SCREEN_FILTER, builtIns)
+        assertFalse(cache.hasCustomFilters)
+        assertSame(shown, cache.candidatesFor(CHAT_SCREEN_FILTER, builtIns))
+        assertEquals(listOf(standard), shown)
+    }
+
+    @Test
+    fun gameplayListKeepsRegistrationOrderAndExcludesEditorOnlyPreviews() {
+        var legacyLook = true
+        val legacy = Overlay("Legacy", 0f, 0f).setCondition { legacyLook }
+        val hub = Overlay("Hub", 0f, 0f).onlyInHub()
+        val modern = WeaveUIOverlay("Modern", 0f, 0f).setCondition { !legacyLook }
+        val overlays = listOf(legacy, hub, modern)
+        val gameplay = arrayListOf<HudElement>()
+
+        refreshOverlayConditions(overlays, gameplay, 0, editing = false)
+        assertEquals(listOf(legacy, hub), gameplay)
+
+        legacyLook = false
+        refreshOverlayConditions(overlays, gameplay, HUD_IN_HUB, editing = true)
+        assertTrue(hub.checkCondition(editing = true))
+        assertEquals(listOf(modern), gameplay)
+
+        refreshOverlayConditions(overlays, gameplay, 0, editing = false)
+        assertEquals(listOf(hub, modern), gameplay)
+    }
+
+    @Test
+    fun gameplayHoverRespectsDynamicScreenFilters() {
+        val standard = Overlay("Standard", 0f, 0f)
+        assertFalse(standard.allowsUnfilteredHover(null))
+
+        var enabled = false
+        val custom = Overlay("Custom", 0f, 0f, allowedScreens = listOf { it == null && enabled })
+        assertFalse(custom.allowsUnfilteredHover(null))
+        enabled = true
+        assertTrue(custom.allowsUnfilteredHover(null))
+    }
+
     @Test
     fun editorBypassesRuntimeRequirementsButRespectsConfigAndTrackerLook() {
         var enabled = true

@@ -4,6 +4,7 @@ package net.sbo.mod.overlays
 * I will do it in the future, but for now it works and I don't want to break it.
 * If you want to refactor it, feel free to do so, but please keep the functionality intact.
 */
+import net.sbo.mod.diana.RareMob
 import net.minecraft.ChatFormatting
 import net.minecraft.ChatFormatting.*
 import net.sbo.weaveui.core.dsl.NodeBuilder
@@ -13,6 +14,8 @@ import net.sbo.mod.diana.DianaRates.calcPercentOne
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.diana.DianaMobsData
+import net.sbo.mod.utils.data.configs.diana.kills
+import net.sbo.mod.utils.data.configs.diana.lootshareKills
 import net.sbo.mod.utils.data.configs.diana.DianaTracker
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
@@ -26,6 +29,8 @@ import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.math.NumberUtil
 import net.sbo.mod.utils.events.annotations.SboModule
 
+import net.sbo.mod.diana.DianaMob
+import net.sbo.mod.diana.CommonMob
 @SboModule
 object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLook.MOBS, { Trackers.mobTracker != Trackers.TrackerMode.OFF }) {
     private val changeView: OverlayTextLine = OverlayTextLine("${YELLOW}Change View")
@@ -104,30 +109,27 @@ object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLo
         } else 0.0
     }
 
-    // The mobs of the new look: hide key, name, color, kills and lootshare kills (null for mobs without lootshare),
-    // the name in the compact look (null: counted in "Other")
-    private class Mob(
-        val key: String,
-        val name: String,
-        val color: ChatFormatting,
-        val kills: (DianaMobsData) -> Int,
-        val lsKills: ((DianaMobsData) -> Int)? = null,
-        val short: String? = null
-    )
+    private class Mob(val type: DianaMob, val color: ChatFormatting) {
+        val key = type.trackerKey
+        val name = type.trackerLabel
+        val short = type.shortLabel
+        fun kills(data: DianaMobsData) = data.kills(type)
+        fun lsKills(data: DianaMobsData) = (type as? RareMob)?.let { data.lootshareKills(it) }
+    }
 
     private val MOBS = listOf(
-        Mob("KING_MINOS", "King Minos", RED, { it.KING_MINOS }, { it.KING_MINOS_LS }, "King"),
-        Mob("MANTICORE", "Manticore", RED, { it.MANTICORE }, { it.MANTICORE_LS }, "Manti"),
-        Mob("INQUISITOR", "Inquisitor", LIGHT_PURPLE, { it.MINOS_INQUISITOR }, { it.MINOS_INQUISITOR_LS }, "Inq"),
-        Mob("SPHINX", "Sphinx", LIGHT_PURPLE, { it.SPHINX }, { it.SPHINX_LS }, "Sphinx"),
-        Mob("CHAMPION", "Champion", DARK_PURPLE, { it.MINOS_CHAMPION }, short = "Champ"),
-        Mob("MINOTAUR", "Minotaur", GOLD, { it.MINOTAUR }, short = "Mino"),
-        Mob("GAIA_CONSTRUCT", "Gaia Construct", GREEN, { it.GAIA_CONSTRUCT }),
-        Mob("HARPY", "Harpy", GREEN, { it.HARPY }),
-        Mob("CRETAN_BULL", "Cretan Bull", GREEN, { it.CRETAN_BULL }),
-        Mob("STRANDED_NYMPH", "Stranded Nymph", GREEN, { it.STRANDED_NYMPH }),
-        Mob("SIAMESE_LYNXES", "Siamese Lynxes", GREEN, { it.SIAMESE_LYNXES }),
-        Mob("MINOS_HUNTER", "Minos Hunter", GREEN, { it.MINOS_HUNTER })
+        Mob(RareMob.KING, RED),
+        Mob(RareMob.MANTICORE, RED),
+        Mob(RareMob.INQ, LIGHT_PURPLE),
+        Mob(RareMob.SPHINX, LIGHT_PURPLE),
+        Mob(CommonMob.MINOS_CHAMPION, DARK_PURPLE),
+        Mob(CommonMob.MINOTAUR, GOLD),
+        Mob(CommonMob.GAIA_CONSTRUCT, GREEN),
+        Mob(CommonMob.HARPY, GREEN),
+        Mob(CommonMob.CRETAN_BULL, GREEN),
+        Mob(CommonMob.STRANDED_NYMPH, GREEN),
+        Mob(CommonMob.SIAMESE_LYNXES, GREEN),
+        Mob(CommonMob.MINOS_HUNTER, GREEN)
     )
 
     private const val ORDER = "mobs"
@@ -135,7 +137,7 @@ object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLo
 
     /** The mobs in the order picked in "Mob Sort". */
     private fun sortedMobs(mobs: DianaMobsData): List<Mob> =
-        sortLines(MOBS, Trackers.mobSort, ORDER, { it.key }) { it.kills(mobs) + (it.lsKills?.invoke(mobs) ?: 0) }
+        sortLines(MOBS, Trackers.mobSort, ORDER, { it.key }) { it.kills(mobs) + (it.lsKills(mobs) ?: 0) }
 
     data class View(
         val mode: String,
@@ -158,7 +160,7 @@ object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLo
         val hidden = DataManager.sboData.hideTrackerLines
         val rows = sortedMobs(mobs).mapNotNull { mob ->
             val kills = mob.kills(mobs)
-            val lsKills = mob.lsKills?.invoke(mobs)
+            val lsKills = mob.lsKills(mobs)
             if (kills + (lsKills ?: 0) <= 0 && Trackers.hideUnobtainedItems) return@mapNotNull null
             // Hidden lines only show (crossed out) in the inventory, to unhide them
             val isHidden = mob.key in hidden
@@ -207,7 +209,7 @@ object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLo
         val entries = shown.mapNotNull { mob ->
             val short = mob.short ?: return@mapNotNull null
             val kills = mob.kills(mobs)
-            val lsKills = mob.lsKills?.invoke(mobs)
+            val lsKills = mob.lsKills(mobs)
             if (kills + (lsKills ?: 0) <= 0 && Trackers.hideUnobtainedItems) return@mapNotNull null
             val ls = lsKills?.takeIf { it > 0 && !Trackers.hideLsStats }?.let { "+${NumberUtil.formatNumber(it, withCommas = true)}" }.orEmpty()
             Entry(short, mob.color, NumberUtil.formatNumber(kills, withCommas = true) + ls)
@@ -266,24 +268,24 @@ object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLo
         // In the order of MOBS
         val mobLines = listOf(
             createLine(
-                "KING_MINOS",
-                "$GRAY - ${RED}King Minos: $AQUA${NumberUtil.formatNumber(tracker.mobs.KING_MINOS, withCommas = true)} $GRAY($AQUA$kingPercent%$GRAY)" +
+                RareMob.KING.trackerKey,
+                "$GRAY - ${RED}${RareMob.KING.label}: $AQUA${NumberUtil.formatNumber(tracker.mobs.KING_MINOS, withCommas = true)} $GRAY($AQUA$kingPercent%$GRAY)" +
                     if (hideLs) "" else " [${AQUA}LS$GRAY:$AQUA${NumberUtil.formatNumber(tracker.mobs.KING_MINOS_LS,
                         withCommas = true
                     )}$GRAY]",
                 tracker.mobs.KING_MINOS + tracker.mobs.KING_MINOS_LS
             ),
             createLine(
-                "MANTICORE",
-                "$GRAY - ${RED}Manticore: $AQUA${NumberUtil.formatNumber(tracker.mobs.MANTICORE, withCommas = true)} $GRAY($AQUA$manticorePercent%$GRAY)" +
+                RareMob.MANTICORE.trackerKey,
+                "$GRAY - ${RED}${RareMob.MANTICORE.label}: $AQUA${NumberUtil.formatNumber(tracker.mobs.MANTICORE, withCommas = true)} $GRAY($AQUA$manticorePercent%$GRAY)" +
                     if (hideLs) "" else " [${AQUA}LS$GRAY:$AQUA${NumberUtil.formatNumber(tracker.mobs.MANTICORE_LS,
                         withCommas = true
                     )}$GRAY]",
                 tracker.mobs.MANTICORE + tracker.mobs.MANTICORE_LS
             ),
             createLine(
-                "INQUISITOR",
-                "$GRAY - ${LIGHT_PURPLE}Inquisitor: $AQUA${NumberUtil.formatNumber(tracker.mobs.MINOS_INQUISITOR,
+                RareMob.INQ.trackerKey,
+                "$GRAY - ${LIGHT_PURPLE}${RareMob.INQ.label}: $AQUA${NumberUtil.formatNumber(tracker.mobs.MINOS_INQUISITOR,
                     withCommas = true
                 )} $GRAY($AQUA$inqPercent%$GRAY)" +
                     if (hideLs) "" else " [${AQUA}LS$GRAY:$AQUA${NumberUtil.formatNumber(tracker.mobs.MINOS_INQUISITOR_LS,
@@ -292,35 +294,35 @@ object DianaMobs : DianaOverlay<DianaMobs.View>("Diana Mobs", Trackers.TrackerLo
                 tracker.mobs.MINOS_INQUISITOR + tracker.mobs.MINOS_INQUISITOR_LS
             ),
             createLine(
-                "SPHINX",
-                "$GRAY - ${LIGHT_PURPLE}Sphinx: $AQUA${NumberUtil.formatNumber(tracker.mobs.SPHINX, withCommas = true)} $GRAY($AQUA$sphinxPercent%$GRAY)" +
+                RareMob.SPHINX.trackerKey,
+                "$GRAY - ${LIGHT_PURPLE}${RareMob.SPHINX.label}: $AQUA${NumberUtil.formatNumber(tracker.mobs.SPHINX, withCommas = true)} $GRAY($AQUA$sphinxPercent%$GRAY)" +
                     if (hideLs) "" else " [${AQUA}LS$GRAY:$AQUA${NumberUtil.formatNumber(tracker.mobs.SPHINX_LS,
                         withCommas = true
                     )}$GRAY]",
                 tracker.mobs.SPHINX + tracker.mobs.SPHINX_LS
             ),
-            createLine("CHAMPION", "$GRAY - ${DARK_PURPLE}Champion: $AQUA${NumberUtil.formatNumber(tracker.mobs.MINOS_CHAMPION,
+            createLine(CommonMob.MINOS_CHAMPION.trackerKey, "$GRAY - ${DARK_PURPLE}${CommonMob.MINOS_CHAMPION.trackerLabel}: $AQUA${NumberUtil.formatNumber(tracker.mobs.MINOS_CHAMPION,
                 withCommas = true
             )} $GRAY($AQUA$champPercent%$GRAY)", tracker.mobs.MINOS_CHAMPION),
-            createLine("MINOTAUR", "$GRAY - ${GOLD}Minotaur: $AQUA${NumberUtil.formatNumber(tracker.mobs.MINOTAUR,
+            createLine(CommonMob.MINOTAUR.trackerKey, "$GRAY - ${GOLD}${CommonMob.MINOTAUR.trackerLabel}: $AQUA${NumberUtil.formatNumber(tracker.mobs.MINOTAUR,
                 withCommas = true
             )} $GRAY($AQUA$minotaurPercent%$GRAY)", tracker.mobs.MINOTAUR),
-            createLine("GAIA_CONSTRUCT", "$GRAY - ${GREEN}Gaia Construct: $AQUA${NumberUtil.formatNumber(tracker.mobs.GAIA_CONSTRUCT,
+            createLine(CommonMob.GAIA_CONSTRUCT.trackerKey, "$GRAY - ${GREEN}${CommonMob.GAIA_CONSTRUCT.trackerLabel}: $AQUA${NumberUtil.formatNumber(tracker.mobs.GAIA_CONSTRUCT,
                 withCommas = true
             )} $GRAY($AQUA$gaiaPercent%$GRAY)", tracker.mobs.GAIA_CONSTRUCT),
-            createLine("HARPY", "$GRAY - ${GREEN}Harpy: $AQUA${NumberUtil.formatNumber(tracker.mobs.HARPY,
+            createLine(CommonMob.HARPY.trackerKey, "$GRAY - ${GREEN}${CommonMob.HARPY.trackerLabel}: $AQUA${NumberUtil.formatNumber(tracker.mobs.HARPY,
                 withCommas = true
             )} $GRAY($AQUA$harpyPercent%$GRAY)", tracker.mobs.HARPY),
-            createLine("CRETAN_BULL", "$GRAY - ${GREEN}Cretan Bull: $AQUA${NumberUtil.formatNumber(tracker.mobs.CRETAN_BULL,
+            createLine(CommonMob.CRETAN_BULL.trackerKey, "$GRAY - ${GREEN}${CommonMob.CRETAN_BULL.trackerLabel}: $AQUA${NumberUtil.formatNumber(tracker.mobs.CRETAN_BULL,
                 withCommas = true
             )} $GRAY($AQUA$cretanPercent%$GRAY)", tracker.mobs.CRETAN_BULL),
-            createLine("STRANDED_NYMPH", "$GRAY - ${GREEN}Stranded Nymph: $AQUA${NumberUtil.formatNumber(tracker.mobs.STRANDED_NYMPH,
+            createLine(CommonMob.STRANDED_NYMPH.trackerKey, "$GRAY - ${GREEN}${CommonMob.STRANDED_NYMPH.trackerLabel}: $AQUA${NumberUtil.formatNumber(tracker.mobs.STRANDED_NYMPH,
                 withCommas = true
             )} $GRAY($AQUA$nymphPercent%$GRAY)", tracker.mobs.STRANDED_NYMPH),
-            createLine("SIAMESE_LYNXES", "$GRAY - ${GREEN}Siamese Lynxes: $AQUA${NumberUtil.formatNumber(tracker.mobs.SIAMESE_LYNXES,
+            createLine(CommonMob.SIAMESE_LYNXES.trackerKey, "$GRAY - ${GREEN}${CommonMob.SIAMESE_LYNXES.trackerLabel}: $AQUA${NumberUtil.formatNumber(tracker.mobs.SIAMESE_LYNXES,
                 withCommas = true
             )} $GRAY($AQUA$lynxPercent%$GRAY)", tracker.mobs.SIAMESE_LYNXES),
-            createLine("MINOS_HUNTER", "$GRAY - ${GREEN}Minos Hunter: $AQUA${NumberUtil.formatNumber(tracker.mobs.MINOS_HUNTER,
+            createLine(CommonMob.MINOS_HUNTER.trackerKey, "$GRAY - ${GREEN}${CommonMob.MINOS_HUNTER.trackerLabel}: $AQUA${NumberUtil.formatNumber(tracker.mobs.MINOS_HUNTER,
                 withCommas = true
             )} $GRAY($AQUA$hunterPercent%$GRAY)", tracker.mobs.MINOS_HUNTER)
         )

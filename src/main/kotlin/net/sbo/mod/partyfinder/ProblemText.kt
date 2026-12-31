@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder
 
+import net.sbo.mod.partyfinder.api.RequirementType
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -59,10 +60,10 @@ object ProblemText {
         else -> {
             val label = label(problem)
             val def = target?.req(problem.stat)
-            when (def?.type) {
-                "flag" -> "$label: missing"
-                "rarity" -> "$label: needs ${rarityNeed(problem.need.text())}, has ${value(problem.stat, problem.have)}"
-                "anyOf" -> if (ReqMatcher.matchesAll(problem.need)) {
+            when (def?.requirementType) {
+                RequirementType.FLAG -> "$label: missing"
+                RequirementType.RARITY -> "$label: needs ${rarityNeed(problem.need.text())}, has ${value(problem.stat, problem.have)}"
+                RequirementType.ANY_OF -> if (ReqMatcher.matchesAll(problem.need)) {
                     "$label: needs all of ${picks(problem.need, def.choices)}"
                 } else {
                     "$label: needs one of ${picks(problem.need, def.choices)}"
@@ -97,9 +98,9 @@ object ProblemText {
         }
         val label = label(problem)
         if (problem.have is JsonNull) return "$label: ${problem.playtimeLeftMs?.let(::playtimeLeft) ?: "no data"}"
-        return when (target?.req(problem.stat)?.type) {
-            "flag", "anyOf" -> "$label: missing"
-            "rarity" -> "$label ${value(problem.stat, problem.have)}/${title(problem.need.text().orEmpty())}"
+        return when (target?.req(problem.stat)?.requirementType) {
+            RequirementType.FLAG, RequirementType.ANY_OF -> "$label: missing"
+            RequirementType.RARITY -> "$label ${value(problem.stat, problem.have)}/${title(problem.need.text().orEmpty())}"
             else -> "$label ${value(problem.stat, problem.have)}/${value(problem.stat, problem.need)}"
         }
     }
@@ -124,10 +125,10 @@ object ProblemText {
     fun requirement(stat: String, need: JsonElement, target: PartyTarget?): String {
         val label = PartyCategories.stat(stat)?.label ?: stat
         val def = target?.req(stat)
-        return when (def?.type) {
-            "flag" -> label
-            "rarity" -> "$label: ${rarityNeed(need.text())}"
-            "anyOf" -> "$label: ${if (ReqMatcher.matchesAll(need)) "all of" else "one of"} ${picks(need, def.choices)}"
+        return when (def?.requirementType) {
+            RequirementType.FLAG -> label
+            RequirementType.RARITY -> "$label: ${rarityNeed(need.text())}"
+            RequirementType.ANY_OF -> "$label: ${if (ReqMatcher.matchesAll(need)) "all of" else "one of"} ${picks(need, def.choices)}"
             else -> "$label: ${value(stat, need)}"
         }
     }

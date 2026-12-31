@@ -97,11 +97,11 @@ private object PartyEventRules {
     fun anyInterest(player: PartyHintPlayer): Boolean =
         player.fishing || EVENT_AREAS.values.any { it.equals(player.area, ignoreCase = true) }
 
-    fun isRod(loreLines: List<String>): Boolean = loreLines.any { "FISHING ROD" in it }
+    fun isRod(line: String): Boolean = "FISHING ROD" in line
 
     /** Armor with fishing stats. */
-    fun isFishingGear(loreLines: List<String>): Boolean =
-        loreLines.any { it.startsWith("Fishing Speed:") || it.startsWith("Sea Creature Chance:") }
+    fun isFishingGear(line: String): Boolean =
+        line.startsWith("Fishing Speed:") || line.startsWith("Sea Creature Chance:")
 
     fun announcement(hint: PartyEventHint, parties: Int?): String {
         val state = hint.startsInMs?.let { ms ->
@@ -303,14 +303,15 @@ object PartyEventHints {
     // Many players keep a rod only to swap pets with it, so the armor has to fish too
     private fun fishing(): Boolean {
         val rod = TimeUtil.currentTimeMillis() - lastFishedAt < FISHED_RECENTLY_MS || (0 until 9).any { slot -> mc.player?.inventory?.getItem(slot)?.let(::isRod) == true }
-        return rod && ARMOR.any { slot -> mc.player?.getItemBySlot(slot)?.let { PartyEventRules.isFishingGear(loreOf(it)) } == true }
+        return rod && ARMOR.any { slot -> mc.player?.getItemBySlot(slot)?.anyLoreLine(PartyEventRules::isFishingGear) == true }
     }
 
     private val ARMOR = listOf(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)
 
     private fun holdsRod(): Boolean = mc.player?.mainHandItem?.let(::isRod) == true
 
-    private fun isRod(stack: ItemStack): Boolean = PartyEventRules.isRod(loreOf(stack))
+    private fun isRod(stack: ItemStack): Boolean = stack.anyLoreLine(PartyEventRules::isRod)
 
-    private fun loreOf(stack: ItemStack): List<String> = stack.get(DataComponents.LORE)?.lines.orEmpty().map { it.removeFormatting() }
+    private inline fun ItemStack.anyLoreLine(matches: (String) -> Boolean): Boolean =
+        get(DataComponents.LORE)?.lines?.any { matches(it.removeFormatting()) } == true
 }

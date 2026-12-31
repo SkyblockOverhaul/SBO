@@ -8,11 +8,13 @@ import net.minecraft.nbt.ListTag
 import net.minecraft.nbt.NbtOps
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.LightLayer
+import net.minecraft.world.level.block.entity.BlockEntity
 import net.minecraft.world.level.chunk.DataLayer
 import net.minecraft.world.level.chunk.LevelChunk
 import net.minecraft.world.level.chunk.LevelChunkSection
 import net.minecraft.world.level.chunk.PalettedContainerFactory
 import net.minecraft.world.level.levelgen.Heightmap
+import java.util.Arrays
 
 /**
  * In-memory copy of a real chunk: blocks, light, heightmaps and block entities. Not bound to a level, so a
@@ -29,6 +31,7 @@ class ChunkSnapshot private constructor(
     val skyLight: Array<DataLayer>,
     private val heightmaps: Map<Heightmap.Types, LongArray>,
     private val blockEntities: List<CompoundTag>,
+    private val uniquePositions: Boolean,
 ) {
     fun createChunk(level: ClientLevel, chunkX: Int, chunkZ: Int): FakeChunk? {
         if (level.sectionsCount != sections.size || level.minSectionY != minSectionY) return null
@@ -36,10 +39,16 @@ class ChunkSnapshot private constructor(
         // LevelChunk fills the null (air) sections in place, so it gets its own array.
         val chunk = FakeChunk(level, ChunkPos(chunkX, chunkZ), sections.copyOf())
         for ((type, data) in heightmaps) chunk.setHeightmap(type, data)
-        for (tag in blockEntities) chunk.setBlockEntityNbt(tag)
-        // Block entities are created lazily and not thread safe, so create them now before a render
-        // thread can touch them.
-        for (pos in chunk.blockEntitiesPos) chunk.getBlockEntity(pos)
+        // Finish promotion on the client thread before rendering can access the chunk.
+        if (uniquePositions) {
+            for (tag in blockEntities) {
+                chunk.promotePendingBlockEntity(BlockEntity.getPosFromTag(chunk.pos, tag), tag)
+            }
+        } else {
+            // Disk data can contain duplicate positions. Let vanilla resolve them before promotion.
+            for (tag in blockEntities) chunk.setBlockEntityNbt(tag)
+            for (pos in chunk.blockEntitiesPos) chunk.getBlockEntity(pos)
+        }
         return chunk
     }
 
@@ -128,10 +137,20 @@ class ChunkSnapshot private constructor(
             for ((type, heightmap) in chunk.heightmaps) heightmaps[type] = heightmap.rawData.copyOf()
 
             val registries = level.registryAccess()
-            val blockEntities = chunk.blockEntitiesPos.mapNotNull { chunk.getBlockEntityNbtForSaving(it, registries) }
+            val entities = chunk.blockEntities.values
+            // Vanilla promotes pending tags and removes stale entries during lookup.
+            val direct = chunk.pendingBlockEntities.isEmpty() && entities.none { it.isRemoved }
+            val blockEntities = if (direct) {
+                entities.map { entity ->
+                    entity.saveWithFullMetadata(registries).apply { putBoolean("keepPacked", false) }
+                }
+            } else {
+                chunk.blockEntitiesPos.mapNotNull { chunk.getBlockEntityNbtForSaving(it, registries) }
+            }
 
             return ChunkSnapshot(
-                chunk.minSectionY, sections, minLightSection, blockLight, fillSkyLight(skyLight), heightmaps, blockEntities
+                chunk.minSectionY, sections, minLightSection, blockLight, fillSkyLight(skyLight), heightmaps, blockEntities,
+                uniquePositions = direct
             )
         }
 
@@ -171,7 +190,7 @@ class ChunkSnapshot private constructor(
 
             val blockEntities = tag.getListOrEmpty(BLOCK_ENTITIES).mapNotNull { it as? CompoundTag }
 
-            return ChunkSnapshot(minSectionY, sections, minLightSection, blockLight, skyLight, heightmaps, blockEntities)
+            return ChunkSnapshot(minSectionY, sections, minLightSection, blockLight, skyLight, heightmaps, blockEntities, uniquePositions = false)
         }
 
         /** More than any dimension can have, guards against broken files. */
@@ -225,7 +244,8 @@ class ChunkSnapshot private constructor(
             val first = data[0]
             val value = first.toInt() and 15
             if (value != first.toInt() shr 4 and 15) return null
-            for (i in 1..<length) if (data[i] != first) return null
+            // Equal adjacent ranges mean every byte matches the first.
+            if (!Arrays.equals(data, 0, length - 1, data, 1, length)) return null
             return when (value) {
                 0 -> DARK
                 15 -> LIT

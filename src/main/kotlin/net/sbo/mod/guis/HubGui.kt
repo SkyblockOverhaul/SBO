@@ -163,12 +163,12 @@ object HubGui {
 
     private val CREDITS = listOf(
         Link("WeaveUI", "UI library for these screens (SkyblockOverhaul)", "https://skyblockoverhaul.github.io/maven/weaveui/"),
-        Link("hm-api", "Hypixel Mod API wrapper (AzureAaron)", "https://github.com/AzureAaron/hm-api"),
-        Link("RenderChest", "Glow API (AzureAaron)", "https://github.com/AzureAaron/RenderChest"),
-        Link("SkyHanni", "The original Arrow Guess (SidOfThe7Cs)", "https://github.com/SkyHanniStudios/SkyHanni"),
         Link("Fabric API", "Modding API (FabricMC)", "https://github.com/FabricMC/fabric-api"),
         Link("Stat Icons", "From the Hypixel SkyBlock Resource Pack by Hypixel Inc., via the Hypixel SkyBlock Wiki", "https://github.com/skyblock-wiki/wiki-assets"),
+        Link("hm-api", "Hypixel Mod API wrapper (AzureAaron)", "https://github.com/AzureAaron/hm-api"),
+        Link("RenderChest", "Glow API (AzureAaron)", "https://github.com/AzureAaron/RenderChest"),
         Link("NEU Repo", "Pet heads, pet lore and level tables (NotEnoughUpdates, MIT)", "https://github.com/NotEnoughUpdates/NotEnoughUpdates-REPO"),
+        Link("SkyHanni", "The original Arrow Guess (SidOfThe7Cs)", "https://github.com/SkyHanniStudios/SkyHanni"),
     )
 
     private var openCommandsOnNextOpen = false
@@ -264,17 +264,17 @@ object HubGui {
                     closeButton { showCredits = false }
                 }
                 scroll(className = "hub-commands-list weaveui-autohide") {
+                    div(className = "hub-made-by") { +"Made by D4rkSwift, RolexDE and contributors" }
+                    div(className = "hub-thanks") {
+                        +"Special thanks to all our supporters and contributors, the people who helped testing and gave feedback, "
+                        +"and all open source Skyblock mods and libraries we used."
+                    }
                     CREDITS.forEach { credit ->
                         button(className = "hub-credit", key = credit.title, title = "Open ${credit.url}", onClick = { SBO.openInBrowser(credit.url) }) {
                             div(className = "hub-command-name") { +credit.title }
                             div(className = "hub-command-description") { +credit.description }
                         }
                     }
-                    div(className = "hub-thanks") {
-                        +"Special thanks to all our supporters and contributors, the people who helped testing and gave feedback, "
-                        +"and all open source Skyblock mods and libraries we used."
-                    }
-                    div(className = "hub-made-by") { +"Made by D4rkSwift, RolexDE and contributors" }
                 }
             }
 

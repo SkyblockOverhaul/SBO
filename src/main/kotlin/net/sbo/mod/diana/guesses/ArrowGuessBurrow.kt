@@ -35,6 +35,7 @@ import net.sbo.mod.utils.hubcache.HubIsland
 import net.sbo.mod.utils.math.RaycastUtils
 import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.Waypoint
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
 import java.util.concurrent.TimeUnit
 import java.util.function.BooleanSupplier
@@ -206,14 +207,14 @@ object ArrowGuessBurrow {
             if (!isPendingRemoval(waypoint, pending)) {
                 iterator.remove()
             } else if (pending.condition.asBoolean) {
-                WaypointManager.removeArrowWaypoint(waypoint.pos, "arrow", pending.chain)
+                WaypointManager.removeArrowWaypoint(waypoint.pos, ARROW_GUESS, pending.chain)
                 iterator.remove()
             }
         }
     }
 
     private fun isPendingRemoval(waypoint: Waypoint, pending: PendingRemoval): Boolean =
-        WaypointManager.getWaypointAt(waypoint.pos, "arrow") === waypoint &&
+        WaypointManager.getWaypointAt(waypoint.pos, ARROW_GUESS) === waypoint &&
             (pending.chain == null || pending.chain in waypoint.dianaChainIds)
 
     fun removeSubGuessFromInternalState(pos: SboVec) {
@@ -334,14 +335,17 @@ object ArrowGuessBurrow {
     }
 
     /**
-     * Whether the blocks the arrow can point at are too far apart to tell by the burrow's particles. The ones in range of
-     * them at the dug burrow are told right there.
+     * Whether the blocks the arrow likely points at (see [GuessEntry.getLikely]) are too far apart to tell by the burrow's
+     * particles. The ones in range of them at the dug burrow are told right there.
      * @param origin Where the arrow starts.
      */
     private fun isTie(guess: GuessEntry, origin: SboVec): Boolean {
-        val far = guess.getVisibleChain().filter { it.distanceTo(origin) > BurrowParticleClock.SHOWN_RANGE }
+        val far = guess.getLikely().filter { it.distanceTo(origin) > BurrowParticleClock.SHOWN_RANGE }
         return far.any { it.distanceTo(far[0]) > BurrowParticleClock.SHOWN_RANGE }
     }
+
+    /** The chance in percent of the guess at [pos] (see [GuessEntry.getChance]), null if two arrows point there. */
+    internal fun chanceAt(pos: SboVec): Int? = allGuesses.singleOrNull { it.getCurrent() == pos }?.getChance()
 
     private fun endTie() {
         if (tie == null) return
@@ -556,7 +560,8 @@ object ArrowGuessBurrow {
         val best = candidates.filterValues { abs(it - bestScore) <= 1e-6 }.keys.toList()
         // Blocks that aren't loaded yet have to be spots burrows can be on, unless none of them is
         val likely = best.filter { it.isInLoadedChunk() || SpadeGuessOptimizer.isSpot(it) }.ifEmpty { best }
-        addGuess(ray.origin, likely, particlesWereLate)
+        // The block burrows spawn on most often is the best guess, not the nearest one
+        addGuess(ray.origin, likely.sortedByDescending { SpadeGuessOptimizer.frequencyAt(it) }, particlesWereLate)
         return SearchResult.SOLVED
     }
 

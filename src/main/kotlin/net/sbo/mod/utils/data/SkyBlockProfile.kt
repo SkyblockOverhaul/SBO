@@ -54,6 +54,10 @@ object SkyBlockProfile {
         lookup.location(server, System.nanoTime())
     }
 
+    internal fun disconnect() {
+        lookup.disconnect(System.nanoTime())
+    }
+
     fun outgoing(connection: Connection, packet: Packet<*>) {
         mc.execute {
             if (mc.connection?.connection !== connection) return@execute
@@ -65,7 +69,7 @@ object SkyBlockProfile {
     fun consumeHiddenReply(message: Component) = lookup.consumeHiddenReply(message)
 
     fun onMessage(message: Component) {
-        if (!HypixelModApi.isOnHypixel || !HypixelModApi.isOnSkyblock) return
+        if (!HypixelModApi.isOnHypixel) return
         val previous = lookup.id
         val oldName = lookup.name
         lookup.observePacket(message, System.nanoTime())

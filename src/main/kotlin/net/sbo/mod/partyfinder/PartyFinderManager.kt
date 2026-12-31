@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder
 
+import net.sbo.mod.utils.overlay.ToastKind
 import net.sbo.mod.utils.chat.toFormattedString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -19,6 +20,7 @@ import net.sbo.mod.partyfinder.api.PfError
 import net.sbo.mod.partyfinder.api.Problem
 import net.sbo.mod.partyfinder.api.RolesBody
 import net.sbo.mod.settings.Settings
+import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.save
 import net.sbo.mod.utils.events.TickScheduler.sleep
@@ -696,7 +698,7 @@ object PartyFinderManager {
 
     // "!role <role>" in party chat; only the mod of the leader of a listed party answers
     private fun onRoleCommand(playerName: String, wanted: String) {
-        if (!inQueue || !isLeader || !TextUtil.isPlayerName(playerName)) return
+        if (!ChatSettings.roleCommand || !inQueue || !isLeader || !TextUtil.isPlayerName(playerName)) return
         val target = currentTarget() ?: return
         if (target.roles.isEmpty()) return
         val member = queuedParty?.members?.firstOrNull { it.name.equals(playerName, ignoreCase = true) } ?: return
@@ -1068,11 +1070,11 @@ object PartyFinderManager {
             // Over the socket first, by /msg when the leader is not connected or the socket fails
             PartyFinderSocket.requestJoin(party.id, role) { status, answer ->
                 when (status) {
-                    "sent" -> tell("§6[SBO] §eJoin request sent.", true)
-                    "invited" -> tell("§6[SBO] §aYou were invited.", true)
-                    "declined" -> tell("§6[SBO] §cThe leader declined.", false)
-                    "failed" -> joinFailed(answer, target, leaderName)
-                    else -> {
+                    JoinStatus.SENT -> tell("§6[SBO] §eJoin request sent.", true)
+                    JoinStatus.INVITED -> tell("§6[SBO] §aYou were invited.", true)
+                    JoinStatus.DECLINED -> tell("§6[SBO] §cThe leader declined.", false)
+                    JoinStatus.FAILED -> joinFailed(answer, target, leaderName)
+                    JoinStatus.LEADER_OFFLINE, JoinStatus.UNKNOWN -> {
                         tell("§6[SBO] §eSending join request to $leaderName...", true)
                         Chat.command("msg $leaderName ${JoinRequest.message(role)}")
                     }
@@ -1262,7 +1264,7 @@ object PartyFinderManager {
         val queuedAt = quietSinceNanos ?: return
         if (!inQueue || System.nanoTime() - queuedAt < QUIET_QUEUE_HINT_NANOS) return
         quietSinceNanos = null
-        HudToast.show("Nobody joined in 10 minutes. Try lowering your requirements.", "warning", "SBO Party Finder")
+        HudToast.show("Nobody joined in 10 minutes. Try lowering your requirements.", ToastKind.WARNING, "SBO Party Finder")
         Chat.chat(
             Chat.textComponent("§6[SBO] §eNobody joined your party in the last 10 minutes. Try lowering or adjusting your requirements.\n"),
             Chat.textComponent("§7[§aOpen Party Finder§7]", "Open the Party Finder", "/sbopf")

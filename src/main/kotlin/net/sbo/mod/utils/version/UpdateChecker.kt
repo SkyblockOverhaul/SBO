@@ -1,5 +1,6 @@
 package net.sbo.mod.utils.version
 
+import net.sbo.mod.utils.overlay.ToastKind
 import net.sbo.mod.SBO
 import net.sbo.mod.config.ModVersion
 import net.sbo.mod.utils.chat.Chat
@@ -87,7 +88,7 @@ object UpdateChecker {
 
         val versionUrl = "https://modrinth.com/mod/skyblock-overhaul/version/${update.id}"
 
-        HudToast.show("Outdated version, please update!", "warning")
+        HudToast.show("Outdated version, please update!", ToastKind.WARNING)
 
         Chat.chat(breakLine)
         Chat.clickableChat(

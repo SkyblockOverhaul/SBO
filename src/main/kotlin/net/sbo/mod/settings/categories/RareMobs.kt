@@ -121,6 +121,12 @@ object RareMobs : Category("Rare Mobs") {
         this.description = literal("Hide stationary Diana player models missing their nametag for 5 seconds, lingering Harpy corpses and orphaned Bleeds counters. May hide real mobs. Turn off to show them immediately.")
     }
 
+    var hideRareMobDamage by boolean(false) {
+        this.name = literal("Hide Damage Near Rare Mobs")
+        this.since = "0.9.1-beta.1"
+        this.description = literal("Hides damage numbers within 5 blocks of a rare mob. (King Minos, Manticore, Sphinx, Inquisitor)")
+    }
+
     var simpleMobHighlight by boolean(false) {
         this.name = literal("Simple Highlight")
         this.preview = { RareMobGlowPreview() }
@@ -180,6 +186,13 @@ object RareMobs : Category("Rare Mobs") {
         depends(::highlightLynx)
         this.description = literal("Glow color for the Siamese Lynx you can hit.")
         this.allowAlpha = false
+    }
+
+    var hideLynxParticles by boolean(false) {
+        this.name = literal("Hide Siamese Lynx Particles")
+        this.since = "0.9.1-beta.1"
+        depends(::highlightLynx)
+        this.description = literal("Hides the angry particles on the Siamese Lynx. The glow still shows which cat you can hit.")
     }
 
     var extraHighlight by boolean(false) {
@@ -421,25 +434,25 @@ object RareMobs : Category("Rare Mobs") {
     var announceInqText: Array<String> by strings("") {
         this.name = literal("Inquisitor")
         this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceInqText)) }
-        this.description = literal("Sends a text on Inq spawn.")
+        this.description = literal("Sends a party message when you spawn an Inquisitor, even if coordinate sharing is off or this mob is deselected.")
     }
 
     var announceMantiText: Array<String> by strings("") {
         this.name = literal("Manticore")
         this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceMantiText)) }
-        this.description = literal("Sends a text on Manti spawn.")
+        this.description = literal("Sends a party message when you spawn a Manticore, even if coordinate sharing is off or this mob is deselected.")
     }
 
     var announceKingText: Array<String> by strings("") {
         this.name = literal("King Minos")
         this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceKingText)) }
-        this.description = literal("Sends a text on King spawn.")
+        this.description = literal("Sends a party message when you spawn King Minos, even if coordinate sharing is off or this mob is deselected.")
     }
 
     var announceSphinxText: Array<String> by strings("") {
         this.name = literal("Sphinx")
         this.preview = { MessagePreview(MessageProps(MessageKind.SPAWN, ::announceSphinxText)) }
-        this.description = literal("Sends a text on Sphinx spawn.")
+        this.description = literal("Sends a party message when you spawn a Sphinx, even if coordinate sharing is off or this mob is deselected.")
     }
 
     init {
@@ -448,10 +461,10 @@ object RareMobs : Category("Rare Mobs") {
             text = "Send Test"
             description = "Sends all test messages for the Rare Mob spawn message."
             onClick {
-                Chat.chat("Inq Message: " + DropMessages.getSpawnMessage(announceInqText[0], "inq"))
-                Chat.chat("Sphinx Message: " + DropMessages.getSpawnMessage(announceSphinxText[0], "sphinx"))
-                Chat.chat("Manti Message: " + DropMessages.getSpawnMessage(announceMantiText[0], "manti"))
-                Chat.chat("King Message: " + DropMessages.getSpawnMessage(announceKingText[0], "king"))
+                Chat.chat("Inq Message: " + DropMessages.getSpawnMessage(announceInqText[0], RareMob.INQ))
+                Chat.chat("Sphinx Message: " + DropMessages.getSpawnMessage(announceSphinxText[0], RareMob.SPHINX))
+                Chat.chat("Manti Message: " + DropMessages.getSpawnMessage(announceMantiText[0], RareMob.MANTICORE))
+                Chat.chat("King Message: " + DropMessages.getSpawnMessage(announceKingText[0], RareMob.KING))
             }
         }
     }

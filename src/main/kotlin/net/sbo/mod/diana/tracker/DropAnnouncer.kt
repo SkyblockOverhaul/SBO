@@ -78,10 +78,6 @@ internal object DropAnnouncer {
         }
     }
 
-    /**
-     * Tracks the drop first and then announces it. The messages read the counters, so they only include this drop in that order.
-     * @return the custom drop message for the party announce, null when the drop is on cooldown and was not counted
-     */
     fun onRareDrop(
         type: MedalDrop,
         magicFind: Int,
@@ -90,9 +86,8 @@ internal object DropAnnouncer {
     ): Pair<Boolean, String>? {
         val item = type.label
         val itemId = type.name
-        val drop = RareDrops.rareDrops.firstOrNull { it.type == type }
         val ls = isLootShare && itemId !in lootShareBlocklist
-        val trackedId = if (drop != null && ls) itemId + "_LS" else itemId
+        val trackedId = if (ls && RareDrops.rareDrops.any { it.itemId == itemId }) itemId + "_LS" else itemId
 
         // A player can lootshare their own inquisitor and receive a second Chimera.
         val enforceCooldown = type != MedalDrop.CHIMERA
@@ -116,7 +111,7 @@ internal object DropAnnouncer {
             trackMagicFind(magicFind)
         }
         Tracker.trackItem(trackedId, amount, enforceCooldown)
-        val customMsg = drop?.let { DropMessages.checkCustomDropMessage(it, magicFind, ls) } ?: false to ""
+        val customMsg = DropMessages.checkCustomDropMessage(itemId, magicFind, ls)
 
         val mfPrefix = mfText(magicFind)
         if (crownOrHilt) Clips.onDrop(type)

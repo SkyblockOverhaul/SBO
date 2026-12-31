@@ -1,13 +1,11 @@
 package net.sbo.mod.utils
 
-import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.data.configs.diana.DianaTracker
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import java.util.concurrent.TimeUnit
-import kotlin.reflect.KMutableProperty1
 import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
@@ -27,9 +25,9 @@ object SboTimerManager {
     internal val timerTotal = SBOTimer({ DataManager.dianaTrackerTotalData })
     internal val timerSession = SBOTimer({ DataManager.dianaTrackerSessionData })
     // The CoA tracker's own playtime, so its rates start over when only the CoA tracker is reset
-    internal val timerCoaMayor = SBOTimer({ DataManager.dianaTrackerMayorData }, DianaItemsData::coaTime)
-    internal val timerCoaTotal = SBOTimer({ DataManager.dianaTrackerTotalData }, DianaItemsData::coaTime)
-    internal val timerCoaSession = SBOTimer({ DataManager.dianaTrackerSessionData }, DianaItemsData::coaTime)
+    internal val timerCoaMayor = SBOTimer({ DataManager.dianaTrackerMayorData }, isCoa = true)
+    internal val timerCoaTotal = SBOTimer({ DataManager.dianaTrackerTotalData }, isCoa = true)
+    internal val timerCoaSession = SBOTimer({ DataManager.dianaTrackerSessionData }, isCoa = true)
 
     internal fun init() {
         Register.onTick {
@@ -83,14 +81,16 @@ object SboTimerManager {
 
     class SBOTimer(
         private val trackerOf: () -> DianaTracker,
-        // The playtime field this timer counts
-        private val time: KMutableProperty1<DianaItemsData, Long> = DianaItemsData::TIME
+        private val isCoa: Boolean = false
     ) {
         private val tracker: DianaTracker get() = trackerOf()
 
         private var storedTimeMs: Long
-            get() = time.get(tracker.items)
-            set(value) = time.set(tracker.items, value)
+            get() = if (isCoa) tracker.items.coaTime else tracker.items.TIME
+            set(value) {
+                if (isCoa) tracker.items.coaTime = value
+                else tracker.items.TIME = value
+            }
 
         companion object {
             internal val timerList = mutableListOf<SBOTimer>()

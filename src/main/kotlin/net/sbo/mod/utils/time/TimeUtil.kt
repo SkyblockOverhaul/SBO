@@ -35,12 +35,13 @@ object TimeUtil {
     @Volatile
     private var ntpSynchronizationFailed = false
 
-    @Volatile
-    private var baseNanoTime = System.nanoTime()
+    private class ClockBase(val nanos: Long, val millis: Long) {
+        fun at(nanoTime: Long): Long = millis + (nanoTime - nanos) / 1_000_000L
+    }
 
     @Suppress("NoWallClockTime") // Initial reference for the monotonic, NTP-corrected clock.
     @Volatile
-    private var baseTimeMillis = System.currentTimeMillis()
+    private var base = ClockBase(System.nanoTime(), System.currentTimeMillis())
 
     /**
      * Estimated network uncertainty of the successful NTP synchronization
@@ -93,10 +94,7 @@ object TimeUtil {
      * advance the corrected time, so subsequent system clock changes cannot
      * affect the result.
      */
-    fun currentTimeMillis(): Long {
-        return baseTimeMillis +
-            (System.nanoTime() - baseNanoTime) / 1_000_000L
-    }
+    fun currentTimeMillis(): Long = base.at(System.nanoTime())
 
     private fun synchronize() {
         try {
@@ -107,7 +105,7 @@ object TimeUtil {
                     (result.localReceiveNanoTime - result.localSendNanoTime) / 2L
 
             val localMidpointMillis =
-                localTimeAtNano(localMidpointNanos)
+                base.at(localMidpointNanos)
 
             val correctedMillis =
                 localMidpointMillis + result.offsetMillis
@@ -116,8 +114,7 @@ object TimeUtil {
              * Establish the NTP-corrected wall-clock reference at the
              * corresponding monotonic-clock point.
              */
-            baseNanoTime = localMidpointNanos
-            baseTimeMillis = correctedMillis
+            base = ClockBase(localMidpointNanos, correctedMillis)
 
             synchronizationUncertaintyMillis =
                 result.roundTripMillis / 2L
@@ -176,10 +173,10 @@ object TimeUtil {
                 readNtpTimestamp(buffer, 40)
 
             val localSendMillis =
-                localTimeAtNano(localSendNanoTime)
+                base.at(localSendNanoTime)
 
             val localReceiveMillis =
-                localTimeAtNano(localReceiveNanoTime)
+                base.at(localReceiveNanoTime)
 
             /*
              * Standard NTP clock-offset calculation:
@@ -217,11 +214,6 @@ object TimeUtil {
             fraction * 1_000L / 0x1_0000_0000L
 
         return unixSeconds * 1_000L + millis
-    }
-
-    private fun localTimeAtNano(nanoTime: Long): Long {
-        return baseTimeMillis +
-            (nanoTime - baseNanoTime) / 1_000_000L
     }
 
     private data class NtpResult(

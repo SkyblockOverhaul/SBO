@@ -172,6 +172,34 @@ object ChatSettings : Category("Chat") {
         this.description = "Enables the !block [Player] and !unblock [Player] command."
     }
 
+    var helpCommand by boolean(true) {
+        depends(::partyCommands, ::dianaPartyCommands)
+        this.name = literal("!help")
+        this.description = literal("Lists the Diana commands in your own chat when someone writes !help in party or co-op chat. Nothing is sent to the others.")
+        this.since = "0.9.1-beta.1"
+    }
+
+    var versionCommand by boolean(true) {
+        depends(::partyCommands)
+        this.name = literal("!version")
+        this.description = literal("Sends your SBO and Minecraft version in party or co-op chat. (!version)")
+        this.since = "0.9.1-beta.1"
+    }
+
+    var queueCommand by boolean(true) {
+        depends(::partyCommands)
+        this.name = literal("!q")
+        this.description = literal("Sends whether your party is in the Party Finder queue. Only answers while you are the party leader. (!q)")
+        this.since = "0.9.1-beta.1"
+    }
+
+    var roleCommand by boolean(true) {
+        depends(::partyCommands)
+        this.name = literal("!role")
+        this.description = literal("Lets members of your Party Finder party change their role with !role [Role]. Only works while you are the party leader. Members also need it to change their role in the Party Finder window.")
+        this.since = "0.9.1-beta.1"
+    }
+
     init {
         sub {
             this.title = "Chat Waypoints"

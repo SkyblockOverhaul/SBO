@@ -32,7 +32,7 @@ internal object Counters {
         return took
     }
 
-    private val items: Map<String, KMutableProperty1<DianaItemsData, Int>> = listOf(
+    val items: Map<String, KMutableProperty1<DianaItemsData, Int>> = listOf(
         DianaItemsData::GRIFFIN_FEATHER, DianaItemsData::MYTHOS_FRAGMENT, DianaItemsData::CROWN_OF_GREED,
         DianaItemsData::WASHED_UP_SOUVENIR, DianaItemsData::SHIMMERING_WOOL, DianaItemsData::SHIMMERING_WOOL_LS,
         DianaItemsData::MANTI_CORE, DianaItemsData::MANTI_CORE_LS, DianaItemsData::CHIMERA, DianaItemsData::CHIMERA_LS,
@@ -47,7 +47,7 @@ internal object Counters {
     ).associateBy { it.name }
     private val coins: Map<String, KMutableProperty1<DianaItemsData, Long>> =
         listOf(DianaItemsData::COINS, DianaItemsData::SCAVENGER_COINS, DianaItemsData::FISH_COINS).associateBy { it.name }
-    private val mobs: Map<String, KMutableProperty1<DianaMobsData, Int>> = listOf(
+    val mobs: Map<String, KMutableProperty1<DianaMobsData, Int>> = listOf(
         DianaMobsData::KING_MINOS, DianaMobsData::MANTICORE, DianaMobsData::MINOS_INQUISITOR, DianaMobsData::SPHINX,
         DianaMobsData::MINOS_CHAMPION, DianaMobsData::MINOTAUR, DianaMobsData::GAIA_CONSTRUCT, DianaMobsData::HARPY,
         DianaMobsData::CRETAN_BULL, DianaMobsData::STRANDED_NYMPH, DianaMobsData::SIAMESE_LYNXES, DianaMobsData::MINOS_HUNTER,

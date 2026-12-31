@@ -67,8 +67,16 @@ object DianaMobDetect {
         val loadTimeNs: Long,
         val loadPos: Vec3,
         val confirmedAtNs: Long,
-        var name: String,
+        name: String,
     ) {
+        var rareMob = RareMob.fromName(name)
+            private set
+        var name = name
+            set(value) {
+                if (field != value) rareMob = RareMob.fromName(value)
+                field = value
+            }
+
         var suppressSpawnAlert = false
         var hpLine: OverlayTextLine? = null
         var lootshareLine: OverlayTextLine? = null
@@ -137,7 +145,6 @@ object DianaMobDetect {
 
     private val kingHitsRegex = """(?:§[0-9a-fk-or])*.*?(\d+)\s+Hits.*""".toRegex()
 
-    internal val rareMobNames: Set<String> = RareMob.entries.mapTo(mutableSetOf()) { it.display }
     private val prefixes = setOf("Empyrean", "Exalted", "Runic", "Venerable", "Stalwart", "Blessed")
 
     private fun fallbackRemovePrefix(mobName: String): String {
@@ -226,7 +233,7 @@ object DianaMobDetect {
 
     private fun parseStarFromName(name: String): Boolean = name.contains("") || name.contains("✯") // mf rework update changed the shuriken icon to depend on resourcepack. still check for legacy to keep compatibility with RitualPractice
 
-    private fun shouldAlertForMob(name: String) = RareMob.fromName(name) != null && RareMobs.lowHpAlert && (RareMobs.hpAlert > 0.0 || RareMobs.soundHpAlert > 0.0)
+    private fun shouldAlertForMob() = RareMobs.lowHpAlert && (RareMobs.hpAlert > 0.0 || RareMobs.soundHpAlert > 0.0)
 
     fun Entity.toDebugString(): String {
         val livingEntity = this as? LivingEntity
@@ -283,14 +290,14 @@ object DianaMobDetect {
             val cleanName = matchResult.group("name").removeFormatting()
             val rare = RareMob.fromName(cleanName)
             val displayName = rare?.display ?: fallbackRemovePrefix(cleanName)
-            val own = Tracker.lastSpawnedMob == displayName
+            val own = Tracker.lastSpawnedMobName == displayName
             var wasShared = false
             if (rare != null) {
                 val now = System.nanoTime()
                 cocoons.caught(rare, now)
                 if (own) {
                     wasShared = finishCaughtSpawn(rare)
-                    RareMobKillTime.onCocoonCaught(displayName)
+                    RareMobKillTime.onCocoonCaught(rare)
                 } else {
                     otherCocoons.add(OwnSpawn(rare, SboPlayer.getLastPosition(), now, fromCocoon = true))
                 }
@@ -394,10 +401,10 @@ object DianaMobDetect {
                 }
 
                 mob.name = name
-                if (id !in defeated) DianaMobBodies.observe(armorStand, name, kingHitsMatch != null)
+                if (id !in defeated) DianaMobBodies.observe(armorStand, name, mob.rareMob, kingHitsMatch != null)
                 val health = HealthCache(name)
 
-                checkDianaMob(armorStand, name, id, hasMythoType, kingHitsMatch, health)?.let { text ->
+                checkDianaMob(armorStand, name, mob.rareMob, id, hasMythoType, kingHitsMatch, health)?.let { text ->
                     val line = mob.hpLine ?: OverlayTextLine(text, centered = true).also { mob.hpLine = it }
                     line.text = text
                     nextMobLines.add(line)
@@ -412,6 +419,7 @@ object DianaMobDetect {
                 val result = checkStarlessMob(
                     armorStand,
                     name,
+                    mob.rareMob,
                     id,
                     player,
                     closestStarlessMob,
@@ -484,7 +492,7 @@ object DianaMobDetect {
             for (mob in tracked.values) {
                 val stand = mob.entity
                 if (stand.uuid in ownStandUuids || stand.id in defeated || !stand.isValidEntityInHub() ||
-                    !spawn.matches(mob, RareMob.fromName(mob.name), now)
+                    !spawn.matches(mob, mob.rareMob, now)
                 ) continue
 
                 if (own) mob.suppressSpawnAlert = true
@@ -536,7 +544,7 @@ object DianaMobDetect {
             ) return@removeIf true
             val candidates = tracked.values.filter { mob ->
                 mob.entity.isValidEntityInHub() && mob.entity.id !in defeated &&
-                    share.matches(RareMob.fromName(mob.name), mob.loadTimeNs, mob.loadPos)
+                    share.matches(mob.rareMob, mob.loadTimeNs, mob.loadPos)
             }
             // Consume ambiguous shares too. Losing one candidate later cannot identify the original mob.
             candidates.singleOrNull()?.let { sharesFor(it.entity.uuid, share.session).received = share }
@@ -669,6 +677,7 @@ object DianaMobDetect {
     private fun checkDianaMob(
         entity: ArmorStand,
         name: String,
+        rareMob: RareMob?,
         id: Int,
         hasMythoType: Boolean,
         kingHitsMatch: MatchResult?,
@@ -685,7 +694,7 @@ object DianaMobDetect {
         val parsedHealth = health.get()
 
         if (parsedHealth != null) {
-            maybeTriggerHealthAlert(name, id, parsedHealth)
+            if (rareMob != null) maybeTriggerHealthAlert(rareMob, id, parsedHealth)
 
             if (parsedHealth <= 0.0) emitDeath(entity, name)
         }
@@ -696,6 +705,7 @@ object DianaMobDetect {
     private fun checkStarlessMob(
         entity: ArmorStand,
         name: String,
+        rareMob: RareMob?,
         id: Int,
         player: Player,
         currentClosest: ArmorStand?,
@@ -703,7 +713,7 @@ object DianaMobDetect {
         health: HealthCache
     ): Pair<ArmorStand?, Double> {
         if (id in defeated) return currentClosest to currentDistanceSq
-        val mobType = RareMob.fromName(name) ?: return currentClosest to currentDistanceSq
+        val mobType = rareMob ?: return currentClosest to currentDistanceSq
 
         val shouldCheck = mobType in RareMobs.NoShurikenMobs
 
@@ -736,19 +746,18 @@ object DianaMobDetect {
         playCustomSound(DataManager.soundSettingsData.cocoonSound, volume = DataManager.soundSettingsData.cocoonVolume)
     }
 
-    private fun maybeTriggerHealthAlert(name: String, id: Int, health: Double) {
+    private fun maybeTriggerHealthAlert(mob: RareMob, id: Int, health: Double) {
         if (id in defeated || id in warned) return
-        if (!shouldAlertForMob(name)) return
+        if (!shouldAlertForMob()) return
         val hpThreshold = if (RareMobs.hpAlert > 0.0) RareMobs.hpAlert * 1_000_000 else 0.0
         val soundHpThreshold = if (RareMobs.soundHpAlert > 0.0) RareMobs.soundHpAlert * 1_000_000 else 0.0
 
         if (health <= soundHpThreshold && soundHpThreshold > 0.0) {
-            when (RareMob.fromName(name)) {
+            when (mob) {
                 RareMob.INQ -> playCustomSound(DataManager.soundSettingsData.lowInqHpSound, DataManager.soundSettingsData.lowInqHpVolume)
                 RareMob.KING ->  playCustomSound(DataManager.soundSettingsData.lowKingHpSound, DataManager.soundSettingsData.lowKingHpVolume)
                 RareMob.SPHINX -> playCustomSound(DataManager.soundSettingsData.lowSphinxHpSound, DataManager.soundSettingsData.lowSphinxHpVolume)
                 RareMob.MANTICORE -> playCustomSound(DataManager.soundSettingsData.lowMantiHpSound, DataManager.soundSettingsData.lowMantiHpVolume)
-                else -> {}
             }
 
             warned.add(id)
@@ -760,9 +769,7 @@ object DianaMobDetect {
         }
     }
 
-    fun onRareSpawn(mob: String, fromCocoon: Boolean) {
-        val mobType = RareMob.entries.firstOrNull { it.display == mob } ?: return
-
+    fun onRareSpawn(mobType: RareMob, fromCocoon: Boolean) {
         val mobDisplayName = WaypointManager.notifyRareMob("", mobType, true, true)
 
         val playerPos = SboPlayer.getLastPosition()
@@ -788,14 +795,12 @@ object DianaMobDetect {
             waypoint.preventStaleRareMobRemoval = true
         }
 
-        if (RareMobs.shareRareMob) {
-            if (mobType !in RareMobs.ShareMobs) return
-
+        if (RareMobs.shareRareMob && mobType in RareMobs.ShareMobs) {
             val x = groundedPos.x.roundToInt()
             val y = groundedPos.y.roundToInt()
             val z = groundedPos.z.roundToInt()
             val sentPos = SboVec(x.toDouble(), y.toDouble(), z.toDouble())
-            val message = "[SBO] x: $x, y: $y, z: $z | $mob"
+            val message = "[SBO] x: $x, y: $y, z: $z | ${mobType.display}"
             val level = mc.level
             val sendIf = { latestRareSpawn === spawn && mc.level === level }
             val retry = RetryTag.retries(message)
@@ -811,16 +816,17 @@ object DianaMobDetect {
             }
         }
 
-        when (mob) {
-            RareMob.INQ.display -> announceSpawn(RareMobs.announceInqText, "inq")
-            RareMob.SPHINX.display -> announceSpawn(RareMobs.announceSphinxText, "sphinx")
-            RareMob.MANTICORE.display -> announceSpawn(RareMobs.announceMantiText, "manti")
-            RareMob.KING.display -> announceSpawn(RareMobs.announceKingText, "king")
+        val lines = when (mobType) {
+            RareMob.INQ -> RareMobs.announceInqText
+            RareMob.SPHINX -> RareMobs.announceSphinxText
+            RareMob.MANTICORE -> RareMobs.announceMantiText
+            RareMob.KING -> RareMobs.announceKingText
         }
+        announceSpawn(lines, mobType)
     }
 
     // All lines go out as one message, empty means off
-    private fun announceSpawn(lines: Array<String>, mob: String) {
+    private fun announceSpawn(lines: Array<String>, mob: RareMob) {
         val text = TextUtil.joinLines(lines)
         if (text.isEmpty()) return
         val message = DropMessages.getSpawnMessage(text, mob)
@@ -832,7 +838,7 @@ object DianaMobDetect {
      */
     internal fun getTrackedRareMobs(): List<Pair<ArmorStand, RareMob>> =
         tracked.values.mapNotNull { trackedMob ->
-            val mob = RareMob.fromName(trackedMob.name) ?: return@mapNotNull null
+            val mob = trackedMob.rareMob ?: return@mapNotNull null
             trackedMob.entity to mob
         }
 
@@ -842,7 +848,7 @@ object DianaMobDetect {
     internal fun getLiveMobs(): List<LiveMob> =
         tracked.values.mapNotNull { mob ->
             if (mob.entity.id in defeated) return@mapNotNull null
-            val rareMob = RareMob.fromName(mob.name) ?: if (isKingHitPhase(mob.name)) RareMob.KING else null
+            val rareMob = mob.rareMob ?: if (isKingHitPhase(mob.name)) RareMob.KING else null
             LiveMob(mob.entity, mob.name, rareMob, mob.loadTimeNs, mob.loadPos)
         }
 

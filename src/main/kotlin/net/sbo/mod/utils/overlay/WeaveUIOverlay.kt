@@ -120,8 +120,7 @@ class WeaveUIOverlay(
         if (mouseX >= x && mouseX <= x + rect.width * scale && mouseY >= y && mouseY <= y + rect.height * scale) action()
     }
 
-    override fun render(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
-        if (!checkCondition()) return
+    override fun render(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double, editing: Boolean, allowHover: Boolean) {
         prepareLayout()
         val hud = hud ?: return
         updateRenderPosition(contentWidth(), contentHeight())
@@ -130,20 +129,20 @@ class WeaveUIOverlay(
         measuredWidth = ceil(hud.width).toInt()
         measuredHeight = ceil(hud.height).toInt()
 
-        if (!inEditingScreen()) {
-            drawTooltip(drawContext, mouseX, mouseY)
+        if (!editing) {
+            if (allowHover) drawTooltip(drawContext, mouseX, mouseY)
             return
         }
         val width = (contentWidth() * scale).toInt()
         val height = (contentHeight() * scale).toInt()
         val left = renderX.toInt()
         val top = renderY.toInt()
-        if (isOverOverlay(mouseX, mouseY)) drawContext.fill(left, top, left + width, top + height, Color(0, 0, 0, 100).rgb)
+        if (containsPoint(mouseX, mouseY)) drawContext.fill(left, top, left + width, top + height, Color(0, 0, 0, 100).rgb)
     }
 
     private fun drawTooltip(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
         val tooltip = tooltip ?: return
-        if (!allowedScreens.any { it(mc.gui.screen()) } || !isOverOverlay(mouseX, mouseY)) return
+        if (!containsPoint(mouseX, mouseY)) return
         val text = idAt(mouseX, mouseY)?.let(tooltip) ?: return
         RenderUtils2D.drawHoveringString(drawContext, text, mouseX, mouseY, mc.font)
     }

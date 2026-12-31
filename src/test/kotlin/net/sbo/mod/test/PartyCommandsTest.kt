@@ -1,5 +1,6 @@
 package net.sbo.mod.test
 
+import net.sbo.mod.diana.RareMob
 import com.google.gson.Gson
 import net.sbo.mod.diana.DianaStats
 import net.sbo.mod.diana.RareMobKillTime
@@ -19,7 +20,7 @@ class PartyCommandsTest {
     private fun record(data: SboData, mob: String, ms: Long, showHundredths: Boolean = false): String {
         val ns = ms * 1_000_000L
         val elapsed = RareMobKillTime.formatKillTime(ns, showHundredths)
-        return RareMobKillTime.recordKillTime(data, mob, ns, elapsed, showHundredths)
+        return RareMobKillTime.recordKillTime(data, requireNotNull(RareMob.fromDisplay(mob)), ns, elapsed, showHundredths)
     }
 
     @Test
@@ -113,6 +114,7 @@ class PartyCommandsTest {
         val command = requireNotNull(parse("§bCo-op > §7♲ §b[MVP§d+§b] SleepingDino2§f: !since chim"))
         val stats = DianaStatsData(inqsSinceChim = 42, inqsSinceLsChim = 7)
         assertEquals("Inqs since chim: 42", PartyCommands.sinceResponse(command.secondArg, stats))
+        assertEquals("Mobs since sphinx: 0", PartyCommands.sinceResponse("sphinxes", stats))
     }
 
     @Test

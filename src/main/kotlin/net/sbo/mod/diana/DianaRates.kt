@@ -6,11 +6,13 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.reflect.full.memberProperties
+import net.sbo.mod.diana.tracker.Counters
 import net.sbo.mod.utils.SboTimerManager
 import net.sbo.mod.utils.TextUtil.removeFormatting
 import net.sbo.mod.utils.data.configs.diana.DianaItemsData
 import net.sbo.mod.utils.data.configs.diana.DianaMobsData
-import net.sbo.mod.utils.data.configs.diana.ITEM_COUNT_GETTERS
+import net.sbo.mod.utils.data.configs.diana.kills
+import net.sbo.mod.utils.data.configs.diana.lootshareKills
 import net.sbo.mod.utils.data.configs.diana.ITEM_PROPERTIES
 import net.sbo.mod.utils.data.configs.diana.DianaTracker as DianaTrackerDataClass
 
@@ -35,29 +37,23 @@ object DianaRates {
         }
     }
 
+    internal fun dropPercent(items: DianaItemsData, mobs: DianaMobsData, itemId: String, mob: DianaMob): String {
+        // Expanded lootshare rows also carry the suffixed item ID.
+        val kills = if (mob is RareMob && itemId.endsWith("_LS")) mobs.lootshareKills(mob) else mobs.kills(mob)
+        return calcPercentOne(getItemCount(items, itemId), kills)
+    }
+
     private fun getItemCount(items: DianaItemsData, propertyName: String): Int =
-        ITEM_COUNT_GETTERS[propertyName]?.invoke(items)
+        Counters.items[propertyName]?.get(items)
             ?: ITEM_PROPERTIES[propertyName]?.get(items) as? Int
             ?: 0
 
     private fun getMobCount(mobs: DianaMobsData, propertyName: String): Int =
-        MOB_COUNT_GETTERS[propertyName]?.invoke(mobs)
-            ?: MOB_PROPERTIES[propertyName]?.call(mobs) as? Int
+        Counters.mobs[propertyName]?.get(mobs)
+            ?: MOB_PROPERTIES[propertyName]?.get(mobs) as? Int
             ?: 0
 
     private val MOB_PROPERTIES by lazy { DianaMobsData::class.memberProperties.associateBy { it.name } }
-
-    private val MOB_COUNT_GETTERS: Map<String, (DianaMobsData) -> Int> = mapOf(
-        "KING_MINOS" to { it.KING_MINOS }, "MANTICORE" to { it.MANTICORE },
-        "MINOS_INQUISITOR" to { it.MINOS_INQUISITOR }, "SPHINX" to { it.SPHINX },
-        "MINOS_CHAMPION" to { it.MINOS_CHAMPION }, "MINOTAUR" to { it.MINOTAUR },
-        "GAIA_CONSTRUCT" to { it.GAIA_CONSTRUCT }, "HARPY" to { it.HARPY },
-        "CRETAN_BULL" to { it.CRETAN_BULL }, "STRANDED_NYMPH" to { it.STRANDED_NYMPH },
-        "SIAMESE_LYNXES" to { it.SIAMESE_LYNXES }, "MINOS_HUNTER" to { it.MINOS_HUNTER },
-        "TOTAL_MOBS" to { it.TOTAL_MOBS },
-        "MINOS_INQUISITOR_LS" to { it.MINOS_INQUISITOR_LS }, "KING_MINOS_LS" to { it.KING_MINOS_LS },
-        "MANTICORE_LS" to { it.MANTICORE_LS }, "SPHINX_LS" to { it.SPHINX_LS }
-    )
 
     fun calcPercentOne(itemCount: Int, mobCount: Int): String {
         val result = if (mobCount <= 0) {

@@ -2,7 +2,10 @@ package net.sbo.mod.diana.guesses
 
 import net.sbo.mod.diana.burrows.DianaChainClock
 import net.sbo.mod.utils.math.SboVec
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
+import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_SUB_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
+import kotlin.math.roundToInt
 
 class GuessEntry internal constructor(
     private val guesses: MutableList<SboVec>,
@@ -22,6 +25,26 @@ class GuessEntry internal constructor(
     fun getVisibleChain(): List<SboVec> =
         guesses.subList(currentIndex, guesses.size)
 
+    /**
+     * The blocks left that burrows really spawn on, see [SpadeGuessOptimizer.frequencyAt]. All of them if there is none,
+     * like on ground a Hub update added. The others are only guessed once these are ruled out.
+     */
+    fun getLikely(): List<SboVec> {
+        val left = getVisibleChain()
+        return left.filter { SpadeGuessOptimizer.frequencyAt(it) > 0 }.ifEmpty { left }
+    }
+
+    /**
+     * The chance in percent that the current guess is the burrow, by how often burrows spawn on each likely block. Null if
+     * only one is left or none has a frequency.
+     */
+    fun getChance(): Int? {
+        val likely = getLikely()
+        val total = likely.sumOf { SpadeGuessOptimizer.frequencyAt(it) }
+        if (likely.size < 2 || total == 0) return null
+        return (100.0 * SpadeGuessOptimizer.frequencyAt(getCurrent()) / total).roundToInt()
+    }
+
     fun isEquivalentTo(other: GuessEntry): Boolean = guesses.subList(currentIndex, guesses.size) == other.guesses.subList(other.currentIndex, other.guesses.size)
 
     fun removeSubGuess(pos: SboVec) {
@@ -34,7 +57,7 @@ class GuessEntry internal constructor(
         }
 
         guesses.removeAt(index)
-        WaypointManager.removeArrowWaypoint(pos, "subGuess", chainId)
+        WaypointManager.removeArrowWaypoint(pos, ARROW_SUB_GUESS, chainId)
     }
 
     fun pruneSubGuesses(isValid: (SboVec) -> Boolean) {
@@ -43,7 +66,7 @@ class GuessEntry internal constructor(
             val pos = remaining.next()
             if (!isValid(pos)) {
                 remaining.remove()
-                WaypointManager.removeArrowWaypoint(pos, "subGuess", chainId)
+                WaypointManager.removeArrowWaypoint(pos, ARROW_SUB_GUESS, chainId)
             }
         }
     }
@@ -61,16 +84,16 @@ class GuessEntry internal constructor(
     }
 
     fun removeAllWaypoints() {
-        WaypointManager.removeArrowWaypoint(getCurrent(), "arrow", chainId)
+        WaypointManager.removeArrowWaypoint(getCurrent(), ARROW_GUESS, chainId)
 
         getRemaining().forEach {
-            WaypointManager.removeArrowWaypoint(it, "subGuess", chainId)
+            WaypointManager.removeArrowWaypoint(it, ARROW_SUB_GUESS, chainId)
         }
     }
 
     fun moveToNext(): Boolean {
         val current = getCurrent()
-        val currentWaypoint = WaypointManager.getWaypointAt(current, "arrow")
+        val currentWaypoint = WaypointManager.getWaypointAt(current, ARROW_GUESS)
 
         if (currentWaypoint != null) {
             if (currentWaypoint.userInteractedWith && currentWaypoint.dianaChainIds.size <= 1) {
@@ -78,7 +101,7 @@ class GuessEntry internal constructor(
                 ArrowGuessBurrow.queueRemoval(currentWaypoint, chainId) { currentWaypoint.timesDug != 1 }
             } else {
                 // Otherwise, we directly remove it (most likely a waypoint that was in a wrong position, so moveToNext was called before player can do any interaction, since this is checked every tick)
-                WaypointManager.removeArrowWaypoint(current, "arrow", chainId)
+                WaypointManager.removeArrowWaypoint(current, ARROW_GUESS, chainId)
             }
         }
 
@@ -88,7 +111,7 @@ class GuessEntry internal constructor(
             val next = guesses[nextIndex]
             currentIndex = nextIndex
 
-            WaypointManager.removeArrowWaypoint(next, "subGuess", chainId)
+            WaypointManager.removeArrowWaypoint(next, ARROW_SUB_GUESS, chainId)
             WaypointManager.addArrowGuess(next, chainId, observationDeadline)
 
             return true

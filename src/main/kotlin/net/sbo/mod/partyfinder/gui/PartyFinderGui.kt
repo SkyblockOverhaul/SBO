@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder.gui
 
+import net.sbo.mod.utils.overlay.ToastKind
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.aside
@@ -55,7 +56,7 @@ object PartyFinderGui {
     /** Only opens in Skyblock. Must run on the client thread. */
     fun open() {
         if (!World.isInSkyblock()) {
-            HudToast.show("Join Skyblock before opening Party Finder!", "error")
+            HudToast.show("Join Skyblock before opening Party Finder!", ToastKind.ERROR)
             return
         }
         ScreenBack.open { WeaveUI.open(App, STYLES, title = "SBO Party Finder") }

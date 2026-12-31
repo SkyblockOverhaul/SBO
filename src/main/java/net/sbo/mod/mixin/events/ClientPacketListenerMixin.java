@@ -26,7 +26,7 @@ import net.sbo.mod.utils.events.impl.packets.ParticleReceiveEvent;
 import net.sbo.mod.utils.events.impl.packets.SetTimeReceiveEvent;
 import net.sbo.mod.utils.game.TabList;
 import net.sbo.mod.utils.game.ScoreBoard;
-import net.sbo.mod.utils.hubcache.HubChunkCache;
+import net.sbo.mod.utils.hubcache.HubIslandRendering;
 import org.jspecify.annotations.NonNull;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -64,14 +64,15 @@ final class ClientPacketListenerMixin {
         final var actions = packet.actions();
         if (actions.contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER) || actions.contains(ClientboundPlayerInfoUpdatePacket.Action.UPDATE_DISPLAY_NAME)) {
             TabList.INSTANCE.markDirty();
-            HubChunkCache.INSTANCE.confirmHubRenderArea(packet);
+            final var level = ((ClientPacketListener) (Object) this).getLevel();
+            HubIslandRendering.INSTANCE.confirmArea(level, packet);
         }
     }
 
     @Inject(method = "handleRespawn", at = @At("TAIL"))
     private final void sbo$onRespawn(@NonNull final ClientboundRespawnPacket packet, @NonNull final CallbackInfo ci) {
         // A same-dimension respawn can keep the old client level and tab list.
-        HubChunkCache.INSTANCE.resetHubRenderArea();
+        HubIslandRendering.INSTANCE.resetArea();
     }
 
     @Inject(method = "handlePlayerInfoRemove", at = @At("TAIL"))

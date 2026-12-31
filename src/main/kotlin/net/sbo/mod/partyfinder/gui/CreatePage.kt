@@ -1,5 +1,6 @@
 package net.sbo.mod.partyfinder.gui
 
+import net.sbo.mod.partyfinder.api.RequirementType
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -281,11 +282,11 @@ private fun NodeBuilder.reqField(def: ReqDef, draft: PartyDraft, own: MemberView
     val saved = draft.reqs[stat]?.let { runCatching { json.parseToJsonElement(it) }.getOrNull() }
     fun save(value: String?) = change { if (value == null) { reqs.remove(stat) } else { reqs[stat] = value } }
 
-    div(className = classNames("pf-field", "wide" to (def.type == "anyOf")), key = stat) {
+    div(className = classNames("pf-field", "wide" to (def.requirementType == RequirementType.ANY_OF)), key = stat) {
         statLabel(stat, own, className = "pf-field-label")
         div(className = "pf-field-input") {
-            when (def.type) {
-                "min" -> {
+            when (def.requirementType) {
+                RequirementType.MIN -> {
                     val number = (saved as? JsonPrimitive)?.doubleOrNull
                     val labels = PartyCategories.stat(stat)?.valueLabels.orEmpty()
                     val max = PartyCategories.stat(stat)?.max ?: Int.MAX_VALUE
@@ -308,12 +309,12 @@ private fun NodeBuilder.reqField(def: ReqDef, draft: PartyDraft, own: MemberView
                         )
                     }
                 }
-                "flag" -> checkbox(
+                RequirementType.FLAG -> checkbox(
                     checked = saved?.isTrue() == true,
                     onChange = { e -> save(if (e.checked) "true" else null) },
                     label = "Required"
                 )
-                "rarity" -> {
+                RequirementType.RARITY -> {
                     // The lowest rarity asks for nothing, e.g. everyone playing Diana has at least a Common Griffin
                     val lowest = ReqMatcher.RARITIES.first()
                     val rarity = (saved as? JsonPrimitive)?.contentOrNull?.takeUnless { it.equals(lowest, ignoreCase = true) }.orEmpty()
@@ -324,7 +325,8 @@ private fun NodeBuilder.reqField(def: ReqDef, draft: PartyDraft, own: MemberView
                         }
                     }
                 }
-                "anyOf" -> anyOfInput(def, saved, ::save)
+                RequirementType.ANY_OF -> anyOfInput(def, saved, ::save)
+                null -> Unit
             }
         }
         if (own != null) {

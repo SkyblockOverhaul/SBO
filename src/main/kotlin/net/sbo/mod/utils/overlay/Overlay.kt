@@ -85,8 +85,8 @@ class Overlay(
         lines.clear()
     }
 
-    private fun getLines(): List<OverlayTextLine> {
-        if (inEditingScreen() && lines.isEmpty() && exampleView.isNotEmpty()) {
+    private fun getLines(editing: Boolean): List<OverlayTextLine> {
+        if (editing && lines.isEmpty() && exampleView.isNotEmpty()) {
             return exampleView
         }
         return lines
@@ -97,16 +97,16 @@ class Overlay(
         if (!allowedScreens.any { it(mc.gui.screen()) }) return
         if (!isOverOverlay(mouseX, mouseY)) return
 
-        forEachVisibleLine(contentWidth()) { line, x, y ->
+        forEachVisibleLine(contentWidth(), inEditingScreen()) { line, x, y ->
             line.lineClicked(mouseX, mouseY, renderX + x * scale, renderY + y * scale, scale)
         }
     }
 
     // Use the same local coordinates for drawing, hovering and clicking, including centered lines.
-    private inline fun forEachVisibleLine(width: Int, action: (OverlayTextLine, Int, Int) -> Unit) {
+    private inline fun forEachVisibleLine(width: Int, editing: Boolean, action: (OverlayTextLine, Int, Int) -> Unit) {
         var x = 0
         var y = 0
-        getLines().fastForEach { line ->
+        getLines(editing).fastForEach { line ->
             if (!line.checkCondition()) return@fastForEach
             val left = if (line.centered) x + (width - line.width) / 2 else x
             action(line, left, y)
@@ -119,27 +119,28 @@ class Overlay(
         }
     }
 
-    private var measuringFrame = false
+    // Null outside the screen layout pass, where input handlers need the live screen.
+    private var frameEditing: Boolean? = null
     private var measured = false
     private var measuredWidth = 0
     private var measuredHeight = 0
 
-    internal fun beginFrameMeasurement() {
-        measuringFrame = true
+    internal fun beginFrameMeasurement(editing: Boolean) {
+        frameEditing = editing
         measured = false
     }
 
     internal fun endFrameMeasurement() {
-        measuringFrame = false
+        frameEditing = null
     }
 
-    private fun measureContent() {
-        if (measuringFrame && measured) return
+    private fun measureContent(editing: Boolean = frameEditing ?: inEditingScreen()) {
+        if (frameEditing != null && measured) return
 
         var maxWidth = 0
         var rowWidth = 0
         var height = 0
-        getLines().fastForEach { line ->
+        getLines(editing).fastForEach { line ->
             if (!line.checkCondition()) return@fastForEach
             rowWidth += line.width
             if (line.linebreak) {
@@ -179,20 +180,15 @@ class Overlay(
 
     private var hoverLines: HoverLines? = null
 
-    override fun render(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double) {
-        if (!checkCondition()) {
-            return
-        }
-
+    override fun render(drawContext: GuiGraphicsExtractor, mouseX: Double, mouseY: Double, editing: Boolean, allowHover: Boolean) {
         val textRenderer = mc.font
 
-        measureContent()
+        measureContent(editing)
         val totalWidth = measuredWidth
         val totalHeight = measuredHeight
         updateRenderPosition(totalWidth, totalHeight)
 
-        val screen = mc.gui.screen()
-        val hover = if (allowedScreens.any { it(screen) }) {
+        val hover = if (allowHover) {
             (hoverLines ?: HoverLines()).also { hoverLines = null }
         } else {
             null
@@ -204,12 +200,12 @@ class Overlay(
             pose.pushMatrix()
             try {
                 pose.translate(snapToPixel(renderX, guiScale), snapToPixel(renderY, guiScale))
-                pose.scale(scale, scale)
-                if (inEditingScreen() && isOverOverlay(mouseX, mouseY, totalWidth, totalHeight)) {
+                if (scale != 1.0f) pose.scale(scale, scale)
+                if (editing && containsPoint(mouseX, mouseY, totalWidth, totalHeight)) {
                     drawContext.fill(0, 0, totalWidth, totalHeight, Color(0, 0, 0, 100).rgb)
                 }
                 val textBatch = OverlayTextBatch(drawContext, textRenderer)
-                forEachVisibleLine(totalWidth) { line, x, y ->
+                forEachVisibleLine(totalWidth, editing) { line, x, y ->
                     if (hover != null && line.hasMouseInteraction()) hover.add(line, x, y)
                     line.draw(drawContext, x, y, textRenderer, textBatch)
                 }

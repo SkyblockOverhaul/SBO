@@ -1,8 +1,6 @@
 package net.sbo.mod.mixin.hubcache;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
-import org.slf4j.Logger;
 
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -42,9 +40,13 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
     @Unique
     private final ChunkSquare sbo$storage = new ChunkSquare();
 
-    // The client thread changes the manager, and render workers look up fake chunks.
+    // Packet and lifecycle hooks need the manager even before the first fake chunk is installed.
     @Unique
     private volatile @Nullable FakeChunkManager sbo$fakeChunkManager;
+
+    // Render workers only need a nonempty manager. One volatile read covers both checks.
+    @Unique
+    private volatile @Nullable FakeChunkManager sbo$fakeChunkLookup;
 
     @Override
     public final @NonNull ChunkSquare sbo_getStorageSquare() {
@@ -61,6 +63,11 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
         this.sbo$fakeChunkManager = manager;
     }
 
+    @Override
+    public final void sbo_setFakeChunkLookup(@Nullable final FakeChunkManager manager) {
+        this.sbo$fakeChunkLookup = manager;
+    }
+
     @Inject(method = "<init>", at = @At("RETURN"))
     private final void sbo$initStorage(@NonNull final ClientLevel level, final int loadDistance, @NonNull final CallbackInfo ci) {
         this.sbo$storage.update(0, 0, calculateStorageRange(loadDistance), null);
@@ -71,7 +78,7 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
     private final @Nullable LevelChunk sbo$getFakeChunk(@Nullable final LevelChunk original, final int x, final int z, @NonNull final ChunkStatus status, final boolean orEmpty) {
         if (original != (orEmpty ? this.emptyChunk : null)) return original;
 
-        final var manager = this.sbo$fakeChunkManager;
+        final var manager = this.sbo$fakeChunkLookup;
         if (manager == null) return original;
         final var fake = manager.getChunk(x, z);
         return fake == null ? original : fake;
@@ -86,12 +93,6 @@ final class HubClientChunkCacheMixin implements ChunkStorageExt {
         final var manager = this.sbo$fakeChunkManager;
         // Also when nothing is loaded here: it must not come back over the real chunk later.
         if (manager != null) manager.unload(x, z, true);
-    }
-
-    // "Render Hub Island Only" rejects the chunks around the island on purpose, vanilla would warn for each one.
-    @WrapWithCondition(method = {"replaceWithPacketData", "replaceBiomes"}, at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V", remap = false))
-    private final boolean sbo$shouldWarnForChunk(@NonNull final Logger logger, @NonNull final String message, @NonNull final Object x, @NonNull final Object z) {
-        return !HubChunkCache.hidesChunk((Integer) x, (Integer) z);
     }
 
     @Inject(method = "drop", at = @At("HEAD"))
