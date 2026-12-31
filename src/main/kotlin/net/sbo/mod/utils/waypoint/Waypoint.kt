@@ -5,8 +5,10 @@ import net.minecraft.locale.Language
 import net.sbo.mod.utils.render.WaypointLabel
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.burrows.BurrowDetector
 import net.sbo.mod.diana.burrows.ChainTracker
 import net.sbo.mod.diana.burrows.BurrowType
+import net.sbo.mod.diana.guesses.ArrowGuessBurrow
 import net.sbo.mod.settings.categories.Burrows
 import net.sbo.mod.settings.categories.Warps
 import net.sbo.mod.utils.Player
@@ -93,7 +95,11 @@ class Waypoint(
         }
     // Keep temporary hiding (invalid arrow blocks) independent of live settings, including after restore.
     var hidden: Boolean = false
-        get() = field || when (kind) {
+        get() = field || hiddenBySetting
+
+    /** Another waypoint must not merge into one that a setting hides, or nothing is shown at that burrow. */
+    internal val hiddenBySetting: Boolean
+        get() = when (kind) {
             ARROW_GUESS, ARROW_SUB_GUESS -> !Burrows.arrowGuess
             SPADE_GUESS, SPADE_SPOT -> !Burrows.spadeGuess
             KNOWN_BURROW -> !Burrows.closeBurrowDetection
@@ -231,7 +237,8 @@ class Waypoint(
         val step: Int?,
         val maxStep: Int,
         val digs: Int,
-        val needed: Int
+        val needed: Int,
+        val chance: Int?
     ) {
         fun distanceText(): String = when {
             meters < 0 -> ""
@@ -241,11 +248,12 @@ class Waypoint(
 
         fun label(distanceText: String): String {
             val distance = if (lookAlike) "" else distanceText
-            if (command == null && step == null && needed == 0) return if (distance.isEmpty()) text else text + distance
+            val name = if (chance == null) text else "$text $chance%"
+            if (command == null && step == null && needed == 0) return if (distance.isEmpty()) name else name + distance
             val warp = if (command == null) "" else "§7 (warp $command)"
             val chain = if (step == null) "" else " §7$step/$maxStep"
             val counter = if (needed == 0) "" else " §7[§${if (digs >= 1) "6" else "e"}$digs§7/§a$needed§7]"
-            return "$text$warp$distance$chain$counter"
+            return "$name$warp$distance$chain$counter"
         }
     }
 
@@ -260,7 +268,8 @@ class Waypoint(
             step = step?.step,
             maxStep = step?.max ?: 0,
             digs = if (needed == 0) 0 else timesDug,
-            needed = needed
+            needed = needed,
+            chance = if (kind == ARROW_GUESS) ArrowGuessBurrow.chanceAt(pos) else null
         )
         if (state == labelState) return
         labelState = state
@@ -303,7 +312,8 @@ class Waypoint(
                 val currentSubtitle = mc.gui.hud.subtitle?.string.orEmpty()
                 val isEmpty = currentTitle.isEmpty() && currentSubtitle.isEmpty()
                 val isOurs = currentTitle == lastWarpTitle && currentSubtitle == lastWarpSubtitle
-                val titleBusy = mc.gui.hud.title != null && mc.gui.hud.titleTime > 0 && !isEmpty && !isOurs
+                val titleBusy = mc.gui.hud.title != null && mc.gui.hud.titleTime > 0 && !isEmpty && !isOurs &&
+                    currentTitle != BurrowDetector.yieldingSpadeTitle
 
                 if (!titleBusy) {
                     Chat.showTitle(title, subtitle, 0, 1, 0) // 1 tick because next tick this will be called again

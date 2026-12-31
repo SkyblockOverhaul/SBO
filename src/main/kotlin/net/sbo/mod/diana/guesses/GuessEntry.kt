@@ -5,6 +5,7 @@ import net.sbo.mod.utils.math.SboVec
 import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_GUESS
 import net.sbo.mod.utils.waypoint.WaypointKind.ARROW_SUB_GUESS
 import net.sbo.mod.utils.waypoint.WaypointManager
+import kotlin.math.roundToInt
 
 class GuessEntry internal constructor(
     private val guesses: MutableList<SboVec>,
@@ -23,6 +24,26 @@ class GuessEntry internal constructor(
 
     fun getVisibleChain(): List<SboVec> =
         guesses.subList(currentIndex, guesses.size)
+
+    /**
+     * The blocks left that burrows really spawn on, see [SpadeGuessOptimizer.frequencyAt]. All of them if there is none,
+     * like on ground a Hub update added. The others are only guessed once these are ruled out.
+     */
+    fun getLikely(): List<SboVec> {
+        val left = getVisibleChain()
+        return left.filter { SpadeGuessOptimizer.frequencyAt(it) > 0 }.ifEmpty { left }
+    }
+
+    /**
+     * The chance in percent that the current guess is the burrow, by how often burrows spawn on each likely block. Null if
+     * only one is left or none has a frequency.
+     */
+    fun getChance(): Int? {
+        val likely = getLikely()
+        val total = likely.sumOf { SpadeGuessOptimizer.frequencyAt(it) }
+        if (likely.size < 2 || total == 0) return null
+        return (100.0 * SpadeGuessOptimizer.frequencyAt(getCurrent()) / total).roundToInt()
+    }
 
     fun isEquivalentTo(other: GuessEntry): Boolean = guesses.subList(currentIndex, guesses.size) == other.guesses.subList(other.currentIndex, other.guesses.size)
 

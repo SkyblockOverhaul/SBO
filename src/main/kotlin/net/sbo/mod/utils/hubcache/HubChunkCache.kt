@@ -2,8 +2,6 @@ package net.sbo.mod.utils.hubcache
 
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.multiplayer.ClientLevel
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket
-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket
 import net.minecraft.world.level.ChunkPos
 import net.minecraft.world.level.chunk.PalettedContainerFactory
 import net.sbo.mod.SBO
@@ -90,18 +88,6 @@ object HubChunkCache {
     @JvmStatic
     fun isActive(): Boolean = manager != null
 
-    @JvmStatic
-    fun hidesChunk(chunkX: Int, chunkZ: Int): Boolean = hidesOutsideIsland() && !HubIsland.contains(chunkX, chunkZ)
-
-    @JvmStatic
-    fun hidesOutsideIsland(): Boolean = hubIslandFilter.active
-
-    fun resetHubRenderArea() = hubIslandFilter.reset()
-
-    fun updateHubRenderArea(packet: ClientboundPlayerInfoUpdatePacket) = hubIslandFilter.update(packet.entries())
-
-    fun removeHubRenderArea(packet: ClientboundPlayerInfoRemovePacket) = hubIslandFilter.remove(packet.profileIds())
-
     /** Debug line for F3, appended to the client chunk cache stats. */
     @JvmStatic
     fun debugString(current: FakeChunkManager): String = "SBO: F ${current.fakeChunkCount} S ${current.storedChunkCount}"
@@ -122,7 +108,6 @@ object HubChunkCache {
             SBO.logger.debug("[HubChunkCache] Left ${it.world}, ${it.storedChunkCount} chunks stored")
         }
         clearManager()
-        resetHubRenderArea()
         skippedLevel = null
         levelChangedAt = System.nanoTime()
     }
@@ -133,7 +118,6 @@ object HubChunkCache {
         mc.execute {
             manager?.close(unloadFakes = false)
             clearManager()
-            resetHubRenderArea()
             skippedLevel = null
             saveDirty()
             // Biomes in the snapshots belong to this connection's registries.

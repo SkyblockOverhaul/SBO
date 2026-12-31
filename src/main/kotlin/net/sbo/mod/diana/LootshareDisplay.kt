@@ -648,6 +648,9 @@ object LootshareDisplay : LevelRenderEvents.CollectSubmits {
         return parseNumber(match.groupValues[1])
     }
 
+    /** Any damage splash, critical or not. */
+    internal fun isDamageSplash(name: String): Boolean = damageSplashRegex.matches(normalizeSplash(name))
+
     private fun matchDamageSplash(stand: ArmorStand, loadNanos: Long): Boolean {
         val name = stand.customName?.string?.removeFormatting() ?: return false
         val damage = criticalSplashDamage(name) ?: return false

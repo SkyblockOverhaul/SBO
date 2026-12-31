@@ -45,7 +45,7 @@ object DianaMobBodies {
     fun load(entity: Entity) {
         if (entity !is RemotePlayer && entity !is Mannequin) return
         if (entity is RemotePlayer && entity.uuid.version() == 4) return
-        if (!entity.isValidEntityInHub() || !matching && !RareMobs.HighlightRareMobs && !RareMobs.fadePlayersNearRareMobs) return
+        if (!entity.isValidEntityInHub() || !matching && !RareMobs.HighlightRareMobs && !RareMobs.fadePlayersNearRareMobs && !RareMobs.hideRareMobDamage) return
         if (!identify(entity)) pending[entity] = entity.tickCount
     }
 
@@ -75,7 +75,7 @@ object DianaMobBodies {
     /** Seed once on Hub entry or live enable. A body may have loaded before the tab list identified the Hub. */
     fun begin(world: ClientLevel) {
         val match = enabled
-        if (!match && !RareMobs.HighlightRareMobs && !RareMobs.fadePlayersNearRareMobs) {
+        if (!match && !RareMobs.HighlightRareMobs && !RareMobs.fadePlayersNearRareMobs && !RareMobs.hideRareMobDamage) {
             clear()
             return
         }
