@@ -14,17 +14,17 @@ import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.DataManager.dianaTrackerMayorData
 import net.sbo.mod.utils.data.configs.diana.DianaStatsData
+import net.sbo.mod.utils.data.configs.sound.SoundSetting
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import net.sbo.mod.utils.clips.Clips
 import net.sbo.mod.settings.categories.Drops.MedalDrop
-import kotlin.reflect.KProperty1
 import net.sbo.mod.diana.DropMessages
 import net.sbo.mod.utils.TextUtil
 import net.sbo.mod.utils.game.ItemPrices
 
 /** Announces a drop in chat, as title and to the party, and tracks it. */
 internal object DropAnnouncer {
-    private val lootShareBlocklist = setOf("MYTH_THE_FISH", "BRAIDED_GRIFFIN_FEATHER")
+    private val lootShareBlocklist = setOf(MedalDrop.MYTH_THE_FISH.name, MedalDrop.BRAIDED_GRIFFIN_FEATHER.name)
 
     private val dropColors = mapOf(
         "MANTI_CORE" to "§c", "SHIMMERING_WOOL" to "§c", "MYTHOLOGICAL_DYE" to "§c", "MYTH_THE_FISH" to "§c",
@@ -55,13 +55,9 @@ internal object DropAnnouncer {
 
     private fun mfText(magicFind: Int) = if (magicFind > 0) " (+$magicFind ✯ Magic Find)" else ""
 
-    fun playSound(sound: KProperty1<SoundSettingsData, String>, volume: KProperty1<SoundSettingsData, Float>, amount: Int = 1) {
+    fun playDropSounds(amount: Int, sound: SoundSetting? = null) {
         val settings = DataManager.soundSettingsData
-        playDropSounds(amount, CustomSound(sound.get(settings), volume.get(settings)))
-    }
-
-    fun playDropSounds(amount: Int, item: CustomSound? = null) {
-        dropSounds(amount, item, DataManager.soundSettingsData, General.archfiendDoubleSoundOrder)?.let(SoundHandler::playSounds)
+        dropSounds(amount, sound?.read(settings), settings, General.archfiendDoubleSoundOrder)?.let(SoundHandler::playSounds)
     }
 
     /** [amount] is the helmet multiplier, independent of the stack size in the JACKPOT message. */
@@ -69,11 +65,11 @@ internal object DropAnnouncer {
         fun CustomSound.audible() = name.isNotEmpty() && volume > 0f
         val normal = item?.takeIf { it.audible() }
         if (amount == 0) {
-            val deleted = CustomSound(settings.archfiendDeleteSound, settings.archfiendDeleteVolume)
+            val deleted = SoundSetting.deleted.read(settings)
             return if (deleted.audible()) SoundSequence(deleted) else null
         }
-        val doubled = CustomSound(settings.archfiendDoubleSound, settings.archfiendDoubleVolume)
-        if (amount != 2 || !doubled.audible()) return normal?.let { SoundSequence(it) }
+        val doubled = if (amount == 2) SoundSetting.doubled.read(settings).takeIf { it.audible() } else null
+        if (doubled == null) return normal?.let { SoundSequence(it) }
         if (normal == null) return SoundSequence(doubled)
         return when (order) {
             DoubleSoundOrder.BEFORE -> SoundSequence(doubled, normal)
@@ -87,23 +83,33 @@ internal object DropAnnouncer {
      * @return the custom drop message for the party announce, null when the drop is on cooldown and was not counted
      */
     fun onRareDrop(
-        item: String,
-        showMessageOrTitle: Boolean,
+        type: MedalDrop,
         magicFind: Int,
         amount: Int = 1,
-        actuallyRare: Boolean = true,
-        enforceCooldown: Boolean = true,
         isLootShare: Boolean = gotLootShareRecently()
     ): Pair<Boolean, String>? {
-        val itemId = item.toItemId()
-        val drop = RareDrops.rareDrops.firstOrNull { it.itemId == itemId }
+        val item = type.label
+        val itemId = type.name
+        val drop = RareDrops.rareDrops.firstOrNull { it.type == type }
         val ls = isLootShare && itemId !in lootShareBlocklist
         val trackedId = if (drop != null && ls) itemId + "_LS" else itemId
 
-        if (Tracker.isItemOnCooldown(trackedId) && enforceCooldown) {
-            if (amount == 2 && (itemId == "CROWN_OF_GREED" || itemId == "HILT_OF_REVELATIONS")) playDropSounds(amount)
+        // A player can lootshare their own inquisitor and receive a second Chimera.
+        val enforceCooldown = type != MedalDrop.CHIMERA
+        val onCooldown = enforceCooldown && Tracker.isItemOnCooldown(trackedId)
+        val isCoG = type == MedalDrop.CROWN_OF_GREED
+        val crownOrHilt = isCoG || type == MedalDrop.HILT_OF_REVELATIONS
+
+        // Most clips use the count before tracking. Crown and hilt only clip counted drops.
+        if (!crownOrHilt) Clips.onDrop(type)
+        if (onCooldown && (crownOrHilt || type == MedalDrop.BRAIDED_GRIFFIN_FEATHER)) {
+            if (amount == 2) playDropSounds(amount)
             return null
         }
+        if (type != MedalDrop.MYTHOLOGICAL_DYE && type != MedalDrop.MYTH_THE_FISH) {
+            playDropSounds(amount, SoundSetting.drops[type] ?: SoundSetting.misc)
+        }
+        if (onCooldown) return null
 
         if (!ls) {
             highestMagicFind[itemId]?.let { if (magicFind > it.value) it.value = magicFind }
@@ -113,18 +119,9 @@ internal object DropAnnouncer {
         val customMsg = drop?.let { DropMessages.checkCustomDropMessage(it, magicFind, ls) } ?: false to ""
 
         val mfPrefix = mfText(magicFind)
-        val isCoG = itemId == "CROWN_OF_GREED"
-
-        if (isCoG || itemId == "HILT_OF_REVELATIONS") {
-            playSound(SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume, amount)
-
-            if (isCoG) {
-                Clips.onDrop(MedalDrop.CROWN_OF_GREED)
-                // CoG is no longer a treasure and instead dropped by Minos King; worth announcing
-                announceLootToParty("Crown of Greed", "Crown of Greed${amountText(amount)}$mfPrefix", amount = dianaTrackerMayorData.items.CROWN_OF_GREED, dropped = amount)
-            } else {
-                Clips.onDrop(MedalDrop.HILT_OF_REVELATIONS)
-            }
+        if (crownOrHilt) Clips.onDrop(type)
+        if (isCoG) {
+            announceLootToParty(item, "$item${amountText(amount)}$mfPrefix", amount = dianaTrackerMayorData.items.CROWN_OF_GREED, dropped = amount)
         }
 
         val color = dropColors[itemId]
@@ -144,8 +141,9 @@ internal object DropAnnouncer {
             else -> " #$realCount"
         }
         val announced = isAnnounced(itemId)
+        val showMessage = announced && RareDrops.showsMessage(type)
 
-        if (Drops.lootAnnouncerChat && showMessageOrTitle && announced) {
+        if (Drops.lootAnnouncerChat && showMessage) {
             if (customMsg.first) {
                 Chat.chat(customMsg.second)
             } else {
@@ -153,7 +151,7 @@ internal object DropAnnouncer {
             }
         }
 
-        if (Drops.lootAnnouncerScreen && showMessageOrTitle && announced && actuallyRare && (!isCoG || Drops.announceCrownOfGreed)) {
+        if (Drops.lootAnnouncerScreen && showMessage && type != MedalDrop.HILT_OF_REVELATIONS && (!isCoG || Drops.announceCrownOfGreed)) {
             Chat.showTitle("${color ?: "§f"}§l$item${amountText(amount)}$lsText!", if (hidePrice) null else price, 0, 25, 35)
         }
 

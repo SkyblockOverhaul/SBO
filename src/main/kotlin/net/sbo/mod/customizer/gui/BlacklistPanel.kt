@@ -28,8 +28,9 @@ internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") {
         else -> null
     }
 
+    val canAdd = name.isNotEmpty() && error == null
     fun add() {
-        if (name.isEmpty() || error != null) return
+        if (!canAdd) return
         save(entries + (name to scope))
         draft = ""
     }
@@ -39,7 +40,7 @@ internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") {
         input(value = draft, placeholder = "Username", className = "cz-blacklist-input",
             onInput = { draft = it.value }, onKeyDown = { if (it.key == "Enter") add() })
         scopePicker(scope) { scope = it }
-        button(className = "cz-primary cz-bl-action", disabled = name.isEmpty() || error != null, onClick = { add() }) { +"Add" }
+        button(className = "cz-primary cz-bl-action", disabled = !canAdd, onClick = { add() }) { +"Add" }
     }
     if (error != null) div(className = "cz-hint cz-note") { +error }
     for ((player, rule) in entries) {

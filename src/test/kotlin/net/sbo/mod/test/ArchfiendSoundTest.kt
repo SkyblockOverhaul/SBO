@@ -2,9 +2,12 @@ package net.sbo.mod.test
 
 import com.google.gson.Gson
 import net.sbo.mod.diana.tracker.DropAnnouncer
+import net.sbo.mod.diana.tracker.RareDrops
+import net.sbo.mod.settings.categories.Drops.MedalDrop
 import net.sbo.mod.settings.categories.General
 import net.sbo.mod.settings.categories.General.DoubleSoundOrder
 import net.sbo.mod.utils.CustomSound
+import net.sbo.mod.utils.data.configs.sound.SoundSetting
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -18,6 +21,20 @@ class ArchfiendSoundTest {
         archfiendDoubleSound = doubled.name, archfiendDoubleVolume = doubled.volume,
         archfiendDeleteSound = deleted.name, archfiendDeleteVolume = deleted.volume,
     )
+
+    @Test
+    fun dropPlaybackUsesTheSoundAndVolumeSelectedInTheGui() {
+        val data = SoundSettingsData()
+        val drops = RareDrops.rareDrops.map { it.type } + listOf(
+            MedalDrop.DAEDALUS_STICK, MedalDrop.MINOS_RELIC, MedalDrop.BRAIDED_GRIFFIN_FEATHER,
+        )
+        assertEquals(drops.toSet(), SoundSetting.drops.keys)
+        val chimera = SoundSetting.drops.getValue(MedalDrop.CHIMERA)
+        chimera.sound.set(data, item.name)
+        chimera.volume.set(data, item.volume)
+        assertEquals(item, CustomSound(data.chimSound, data.chimVolume))
+        assertEquals(item, chimera.read(data))
+    }
 
     @Test
     fun oldSettingsKeepTheOriginalDropSound() {

@@ -1,7 +1,6 @@
 package net.sbo.mod.customizer.gui
 
 import net.minecraft.network.chat.Component
-import net.sbo.mod.customizer.CustomizerBlacklist
 import net.sbo.mod.customizer.CustomizerChat
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.customizer.TeamTagPlace
@@ -44,47 +43,44 @@ internal class SupporterPreview(player: String?) {
         return example?.menu(line) ?: CustomizerChat.previewMenu(line, name)
     }
 
-    private fun chat(text: String): Component {
+    private fun chat(text: String, mentionFrom: Int? = null): Component {
         val line = legacyText(text)
-        return example?.chat(line) ?: CustomizerChat.previewChat(line)
+        return example?.chat(line, mentionFrom) ?: CustomizerChat.previewChat(line)
     }
 
     fun sender() = chat(if (scope == null) "$leveled§f: Hello!" else "$ranked§f: Hi!")
     fun party() = chat("§9Party §8> $ranked§f: Ready!")
     fun guild() = chat("§2Guild > $ranked §a[Officer]§f: Hi!")
-    fun mention() = chat("§7${if (name.equals("Steve", ignoreCase = true)) "Alex" else "Steve"}§f: gg $name!")
-    fun lobby() = chat("$ranked §eslid into the lobby!")
+    fun lobby() = chat("$ranked §eslid into the lobby!", mentionFrom = 0)
+    fun mention(): Component {
+        val sender = if (name.equals("Steve", ignoreCase = true)) "Alex" else "Steve"
+        return chat("§7$sender§f: gg $name!", mentionFrom = "$sender: gg ".length)
+    }
 }
 
 /** A sample is another supporter, so neither the viewer's own nor team exceptions apply. */
-internal class SampleVisibility(data: SboData, name: String, scope: CustomizerScope?, hidden: Boolean) {
-    val rules = CustomizerBlacklist(if (scope == null) emptyMap() else mapOf(name to scope))
-    val chat = !hidden && data.customizerInChat
-    val names = chat && data.customizerNamesInChat == SboCustomizer.NAMES_ALL
-    val outside = !hidden && !rules.hidesOutsideChat(name)
+internal class SampleVisibility(data: SboData, scope: CustomizerScope?, hidden: Boolean) {
+    private val names = !hidden && data.customizerInChat && data.customizerNamesInChat == SboCustomizer.NAMES_ALL
+    val sender = !hidden && data.customizerInChat && scope != CustomizerScope.EVERYWHERE
+    val mentions = names && scope?.hidesMentions != true
+    val outside = !hidden && scope?.hidesOutsideChat != true
     val tab = outside && data.customizerInTab
     val menu = outside && names && data.customizerReplaceEverywhere
 }
 
 private class SampleStyle(private val name: String, scope: CustomizerScope?) {
     private val data = DataManager.sboData
-    private val show = SampleVisibility(data, name, scope, scope != null && SboCustomizer.hiddenHere())
+    private val show = SampleVisibility(data, scope, scope != null && SboCustomizer.hiddenHere())
     private val colors = data.customizerAnimationsOfOthers
+    private val motion = data.customizerAnimationsInChat == SboCustomizer.NAMES_ALL
     private val player = SAMPLE_CUSTOMIZER.copy(name = name).let { if (data.customizerMotionOfOthers) it else SboCustomizer.withoutMotion(it) }
     private val headPlayer = if (data.customizerPlainHeads) SboCustomizer.withPlainHead(player) else player
     val nameScale = if (show.outside) SboCustomizer.nameSize() else 1f
 
-    fun chat(base: Component): Component {
-        if (!show.chat) return base
-        val motion = data.customizerAnimationsInChat == SboCustomizer.NAMES_ALL
-        var line = base
-        CustomizerChat.forEachChatName(base.string, show.rules, { show.names && it == name }) { word, start, mention ->
-            if (word == name) {
-                line = if (mention) SboCustomizer.previewMention(player, line, name, start, colors && motion, motion)
-                else SboCustomizer.previewLine(player, line, TeamTagPlace.CHAT, null, colors && motion, motion)
-            }
-        }
-        return line
+    fun chat(base: Component, mentionFrom: Int?): Component = when {
+        mentionFrom != null && show.mentions -> SboCustomizer.previewMention(player, base, name, mentionFrom, colors && motion, motion)
+        mentionFrom == null && show.sender -> SboCustomizer.previewLine(player, base, TeamTagPlace.CHAT, null, colors && motion, motion)
+        else -> base
     }
 
     fun menu(base: Component): Component =

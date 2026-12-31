@@ -87,7 +87,6 @@ internal val SupportersStage = component<SupportersStageProps>("CustomizerSuppor
                     if (data.customizerReplaceEverywhere) div(className = "cz-line") { game(preview.menu()) }
                 }
             }
-            div(className = "cz-hint cz-status") { +preview.status }
         } else {
             div(className = "cz-lines cz-supporter-lines") {
                 previewLine("Tab list", preview.tab(), "cz-line-tab")
@@ -98,8 +97,8 @@ internal val SupportersStage = component<SupportersStageProps>("CustomizerSuppor
                 previewLine("Lobby announcement", preview.lobby())
                 previewLine("Menus and scoreboard", preview.menu(), "cz-line-tab")
             }
-            div(className = "cz-hint cz-status", title = preview.status) { +preview.status }
         }
+        div(className = "cz-hint cz-status", title = preview.status) { +preview.status }
     }
 }
 

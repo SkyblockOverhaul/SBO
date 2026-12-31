@@ -6,11 +6,10 @@ import java.util.concurrent.TimeUnit
 
 /** Match chat to the death of a confirmed hatch. Chat and the 0 HP name can arrive in either order. */
 internal class CocoonAchievements(private val unlock: (Int) -> Unit) {
+    private class MobEvent(val uuid: UUID, val time: Long)
     private class Encounter {
-        var hatch: UUID? = null
-        var hatchedAt = 0L
-        var death: UUID? = null
-        var diedAt = 0L
+        var hatch: MobEvent? = null
+        var death: MobEvent? = null
         var caughtAt: Long? = null
         var dropAt: Long? = null
     }
@@ -25,42 +24,34 @@ internal class CocoonAchievements(private val unlock: (Int) -> Unit) {
 
     fun caught(type: RareMob, now: Long) {
         unlock(139)
-        val encounter = encounters.getOrPut(type) { Encounter() }
-        encounter.caughtAt = now
-        checkRewards(encounter)
+        encounters.getOrPut(type, ::Encounter).update { caughtAt = now }
     }
 
     fun hatched(type: RareMob, uuid: UUID, loadedAt: Long) {
-        val encounter = encounters[type] ?: return
-        encounter.hatch = uuid
-        encounter.hatchedAt = loadedAt
-        checkRewards(encounter)
+        encounters[type]?.update { hatch = MobEvent(uuid, loadedAt) }
     }
 
     fun died(type: RareMob, uuid: UUID, now: Long) {
-        val encounter = encounters[type] ?: return
-        encounter.death = uuid
-        encounter.diedAt = now
-        checkRewards(encounter)
+        encounters[type]?.update { death = MobEvent(uuid, now) }
     }
 
     fun dropped(type: RareMob, now: Long) {
-        val encounter = encounters[type] ?: return
-        encounter.dropAt = now
-        checkRewards(encounter)
+        encounters[type]?.update { dropAt = now }
     }
 
-    private fun checkRewards(encounter: Encounter) {
-        if (encounter.hatch == null || encounter.death != encounter.hatch) return
+    private fun Encounter.update(change: Encounter.() -> Unit) {
+        change()
+        val spawn = hatch ?: return
+        val kill = death ?: return
+        if (spawn.uuid != kill.uuid) return
         // Use the time the stand loaded, even if ownership was confirmed after the kill.
-        fun matches(time: Long?) = time != null && time >= encounter.hatchedAt &&
-            time - encounter.diedAt in -EARLY_CHAT_NS..LATE_CHAT_NS
-        if (matches(encounter.caughtAt)) {
-            encounter.caughtAt = null
+        fun matches(time: Long?) = time != null && time >= spawn.time && time - kill.time in -EARLY_CHAT_NS..LATE_CHAT_NS
+        if (matches(caughtAt)) {
+            caughtAt = null
             unlock(140)
         }
-        if (matches(encounter.dropAt)) {
-            encounter.dropAt = null
+        if (matches(dropAt)) {
+            dropAt = null
             unlock(141)
         }
     }

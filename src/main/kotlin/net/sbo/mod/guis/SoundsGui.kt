@@ -22,10 +22,10 @@ import net.sbo.mod.settings.categories.General
 import net.sbo.mod.settings.categories.General.DoubleSoundOrder
 import net.sbo.mod.utils.SoundHandler
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.configs.sound.SoundSetting
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import net.sbo.mod.utils.events.Register
 import kotlin.math.roundToInt
-import kotlin.reflect.KMutableProperty1
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.guis.look.closeButton
 
@@ -43,12 +43,6 @@ object SoundsGui {
         Register.command("sbosounds") { mc.schedule { open() } }
     }
 
-    private data class SoundSetting(
-        val label: String,
-        val sound: KMutableProperty1<SoundSettingsData, String>,
-        val volume: KMutableProperty1<SoundSettingsData, Float>
-    )
-
     private const val HELMET = "Archfiend Helmet"
     private val GROUPS = listOf(
         "Spawns" to listOf(
@@ -65,22 +59,8 @@ object SoundsGui {
             SoundSetting("King Minos Low HP", SoundSettingsData::lowKingHpSound, SoundSettingsData::lowKingHpVolume),
             SoundSetting("Manticore Low HP", SoundSettingsData::lowMantiHpSound, SoundSettingsData::lowMantiHpVolume),
         ),
-        "Drops" to listOf(
-            SoundSetting("Chimera Drop", SoundSettingsData::chimSound, SoundSettingsData::chimVolume),
-            SoundSetting("Brain Food Drop", SoundSettingsData::bfSound, SoundSettingsData::bfVolume),
-            SoundSetting("Looting 7 Drop", SoundSettingsData::lootingSound, SoundSettingsData::lootingVolume),
-            SoundSetting("Manti-Core Drop", SoundSettingsData::coreSound, SoundSettingsData::coreVolume),
-            SoundSetting("Fateful Stinger Drop", SoundSettingsData::stingerSound, SoundSettingsData::stingerVolume),
-            SoundSetting("Shimmering Wool Drop", SoundSettingsData::woolSound, SoundSettingsData::woolVolume),
-            SoundSetting("Minos Relic Drop", SoundSettingsData::relicSound, SoundSettingsData::relicVolume),
-            SoundSetting("Daedalus Stick Drop", SoundSettingsData::stickSound, SoundSettingsData::stickVolume),
-            SoundSetting("Braided Feather", SoundSettingsData::braidedFeatherSound, SoundSettingsData::braidedFeatherVolume),
-            SoundSetting("Misc Drop", SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume),
-        ),
-        HELMET to listOf(
-            SoundSetting("Doubled Drop", SoundSettingsData::archfiendDoubleSound, SoundSettingsData::archfiendDoubleVolume),
-            SoundSetting("Deleted Drop", SoundSettingsData::archfiendDeleteSound, SoundSettingsData::archfiendDeleteVolume),
-        ),
+        "Drops" to (SoundSetting.drops.values + SoundSetting.misc),
+        HELMET to listOf(SoundSetting.doubled, SoundSetting.deleted),
     )
 
     private val App = component("Sounds") {

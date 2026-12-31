@@ -99,7 +99,10 @@ enum class CustomizerScope(val label: String, val description: String) {
     OUTSIDE_CHAT("Hide outside chat", "Hide their custom name and rank in menus, the scoreboard, the tab list and above their head. Leave chat unchanged."),
     MENTIONS("Hide mentions", "Hide their custom name in what people say, including their own messages. Leave the sender and other places unchanged."),
     SENDER_ONLY("Sender only", "Only allow their custom name and rank when they send a chat message. Hide mentions and all styling outside chat."),
-    EVERYWHERE("Hide everywhere", "Hide their custom name and rank everywhere, including when they send a message.")
+    EVERYWHERE("Hide everywhere", "Hide their custom name and rank everywhere, including when they send a message.");
+
+    val hidesMentions get() = this != OUTSIDE_CHAT
+    val hidesOutsideChat get() = this != MENTIONS
 }
 
 data class KillTimeTotals(val totalNs: Long = 0, val count: Long = 0) {

@@ -81,18 +81,17 @@ class CustomizerChatTest {
     @Test
     fun hoveringAPlayerAppliesOnlyTheirScopeAndLeavingRestoresTheSample() {
         val data = SboData(customizerNamesInChat = "all", customizerReplaceEverywhere = true)
-        val player = "PersonA"
-        fun preview(scope: CustomizerScope?) = SampleVisibility(data, player, scope, hidden = false)
+        fun preview(scope: CustomizerScope?) = SampleVisibility(data, scope, hidden = false)
 
         val senderOnly = preview(CustomizerScope.SENDER_ONLY)
-        assertFalse(senderOnly.rules.hidesSender(player))
-        assertTrue(senderOnly.rules.hidesMention(player))
+        assertTrue(senderOnly.sender)
+        assertFalse(senderOnly.mentions)
         assertFalse(senderOnly.tab)
         assertFalse(senderOnly.menu)
         assertFalse(senderOnly.outside)
 
         val sample = preview(null)
-        assertFalse(sample.rules.hidesMention(player))
+        assertTrue(sample.mentions)
         assertTrue(sample.tab)
         assertTrue(sample.menu)
         assertTrue(sample.outside)
@@ -101,23 +100,26 @@ class CustomizerChatTest {
     @Test
     fun previewRespectsViewerPreferencesBeforeApplyingTheBlacklist() {
         val data = SboData(customizerNamesInChat = "all", customizerReplaceEverywhere = true)
-        fun preview(scope: CustomizerScope, hidden: Boolean = false) = SampleVisibility(data, "Alex", scope, hidden)
+        fun preview(scope: CustomizerScope, hidden: Boolean = false) = SampleVisibility(data, scope, hidden)
+        assertFalse(preview(CustomizerScope.EVERYWHERE).sender)
+        assertFalse(preview(CustomizerScope.MENTIONS).mentions)
+        assertTrue(preview(CustomizerScope.OUTSIDE_CHAT).mentions)
         assertTrue(preview(CustomizerScope.MENTIONS).menu)
         assertFalse(preview(CustomizerScope.SENDER_ONLY).menu)
         assertFalse(preview(CustomizerScope.SENDER_ONLY).outside)
-        assertTrue(preview(CustomizerScope.SENDER_ONLY).chat)
+        assertTrue(preview(CustomizerScope.SENDER_ONLY).sender)
         assertFalse(preview(CustomizerScope.MENTIONS, hidden = true).tab)
         data.customizerInTab = false
         assertFalse(preview(CustomizerScope.MENTIONS).tab)
         data.customizerNamesInChat = "own"
-        assertFalse(preview(CustomizerScope.OUTSIDE_CHAT).names)
+        assertFalse(preview(CustomizerScope.OUTSIDE_CHAT).mentions)
         assertFalse(preview(CustomizerScope.MENTIONS).menu)
         data.customizerNamesInChat = "all"
         data.customizerReplaceEverywhere = false
         assertFalse(preview(CustomizerScope.MENTIONS).menu)
         data.customizerInChat = false
-        assertFalse(preview(CustomizerScope.SENDER_ONLY).chat)
-        assertFalse(preview(CustomizerScope.OUTSIDE_CHAT).names)
+        assertFalse(preview(CustomizerScope.SENDER_ONLY).sender)
+        assertFalse(preview(CustomizerScope.OUTSIDE_CHAT).mentions)
     }
 
     @Test

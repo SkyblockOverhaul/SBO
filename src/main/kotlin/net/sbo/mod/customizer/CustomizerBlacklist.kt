@@ -8,13 +8,6 @@ internal class CustomizerBlacklist(entries: Map<String, CustomizerScope>) {
 
     fun hidesSender(name: String) = scopes[name.lowercase()] == CustomizerScope.EVERYWHERE
 
-    fun hidesMention(name: String): Boolean = when (scopes[name.lowercase()]) {
-        CustomizerScope.MENTIONS, CustomizerScope.SENDER_ONLY, CustomizerScope.EVERYWHERE -> true
-        else -> false
-    }
-
-    fun hidesOutsideChat(name: String): Boolean = when (scopes[name.lowercase()]) {
-        CustomizerScope.OUTSIDE_CHAT, CustomizerScope.SENDER_ONLY, CustomizerScope.EVERYWHERE -> true
-        else -> false
-    }
+    fun hidesMention(name: String) = scopes[name.lowercase()]?.hidesMentions == true
+    fun hidesOutsideChat(name: String) = scopes[name.lowercase()]?.hidesOutsideChat == true
 }
