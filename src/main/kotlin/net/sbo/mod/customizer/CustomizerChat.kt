@@ -309,7 +309,7 @@ internal object CustomizerChat {
         val tag = plain.indexOf(NPC_TAG)
         if (tag < 0) return 0
         val colon = plain.indexOf(": ")
-        return if (colon in (tag + NPC_TAG.length)..MAX_SENDER_LENGTH) colon + 2 else 0
+        return if (colon in tag + NPC_TAG.length..MAX_SENDER_LENGTH) colon + 2 else 0
     }
 
     @Volatile private var nameIndex: NameIndex? = null

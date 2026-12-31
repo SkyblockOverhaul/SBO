@@ -71,7 +71,7 @@ object General : Category("General") {
 
     var archfiendDoubleSoundOrder by option(DoubleSoundOrder.BEFORE) {
         this.name = literal("Archfiend Helmet Double Sound")
-        this.since = "0.9.0"
+        this.since = "0.9.1-beta.1"
         this.description = literal("When the helmet doubles a drop, play its sound before, instead of, or after the item's sound. Pick both sounds in /sbosounds.")
     }
 

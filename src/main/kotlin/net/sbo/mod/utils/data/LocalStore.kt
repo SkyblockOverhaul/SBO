@@ -41,15 +41,15 @@ class LocalStore internal constructor(
                 cache = readSnapshot()
                 cachedAt = modified
             }
-            return cache[uuid]
         } catch (_: NoSuchFileException) {
             cachedAt = null
             return null
+        } catch (_: AccessDeniedException) {
+            reportAccessDenied()
         } catch (e: IOException) {
-            if (e is AccessDeniedException) reportAccessDenied()
-            else logger.error("Could not read $file", e)
-            return cache[uuid]
+            logger.error("Could not read $file", e)
         }
+        return cache[uuid]
     }
 
     operator fun set(uuid: String, value: String?) {
@@ -59,9 +59,11 @@ class LocalStore internal constructor(
     internal fun update(key: String, value: String?): Boolean = try {
         write(key, value)
         true
+    } catch (_: AccessDeniedException) {
+        reportAccessDenied()
+        false
     } catch (e: Exception) {
-        if (e is AccessDeniedException) reportAccessDenied()
-        else logger.error("Could not update $file", e)
+        logger.error("Could not update $file", e)
         false
     }
 

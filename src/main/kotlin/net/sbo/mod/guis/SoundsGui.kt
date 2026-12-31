@@ -59,7 +59,7 @@ object SoundsGui {
             SoundSetting("King Minos Low HP", SoundSettingsData::lowKingHpSound, SoundSettingsData::lowKingHpVolume),
             SoundSetting("Manticore Low HP", SoundSettingsData::lowMantiHpSound, SoundSettingsData::lowMantiHpVolume),
         ),
-        "Drops" to (SoundSetting.drops.values + SoundSetting.misc),
+        "Drops" to SoundSetting.drops.values + SoundSetting.misc,
         HELMET to listOf(SoundSetting.doubled, SoundSetting.deleted),
     )
 

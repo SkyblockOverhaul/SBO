@@ -158,7 +158,7 @@ object DataManager {
         Register.onTick(60) { saveDirtyData() }
         val gameDir = FabricLoader.getInstance().gameDir
         Register.onTick(20) {
-            if (SBO.mc.player != null) FileAccessWarnings.shared.nextMessage(gameDir)?.let { Chat.chat(it) }
+            if (SBO.mc.player != null) FileAccessWarnings.shared.nextMessage(gameDir)?.let { Chat.chat(it, dontShowAgain = true) }
         }
     }
 
@@ -1072,17 +1072,17 @@ object DataManager {
                     )
                 }
                 return true
-            } catch (e: IOException) {
-                // AccessDeniedException, FileSystemException etc. land here (Windows AV/indexing lock)
-                if (attempt == maxAttempts && e is AccessDeniedException) FileAccessWarnings.shared.report(file.toPath())
-                if (attempt < maxAttempts) {
-                    try {
-                        Thread.sleep(50L * attempt)
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        break
-                    }
-                }
+            } catch (_: AccessDeniedException) {
+                if (attempt == maxAttempts) FileAccessWarnings.shared.report(file.toPath())
+            } catch (_: IOException) {
+                // Retry transient file locks from Windows antivirus or indexing.
+            }
+            if (attempt == maxAttempts) break
+            try {
+                Thread.sleep(50L * attempt)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
             }
         }
 

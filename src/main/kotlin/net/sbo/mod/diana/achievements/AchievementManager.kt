@@ -77,7 +77,7 @@ object AchievementManager {
         addAllAchievements()
 
         kingSoul()
-        Register.onTick(20) {
+        Register.onTick(60) {
             // Existing totals and new drops can qualify once the price lists finish loading.
             if (ArchfiendHelmet.isWorn) trackArchfiend()
         }

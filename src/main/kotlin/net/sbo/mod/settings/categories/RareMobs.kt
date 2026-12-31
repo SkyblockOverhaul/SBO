@@ -478,7 +478,7 @@ object RareMobs : Category("Rare Mobs") {
     var showKillTimeHundredths by boolean(false) {
         this.name = literal("Show Kill Time Hundredths")
         this.description = literal("Show two decimal places for kill times and !pb results under 10 seconds.")
-        this.since = "0.9.0"
+        this.since = "0.9.1-beta.1"
     }
 
     var sendKillTimeMessage by boolean(true) {

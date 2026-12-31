@@ -45,7 +45,7 @@ object Tools : Category("Tools") {
 
     var fastAotvDisableWhileSneaking by boolean(true) {
         this.name = literal("Disable While Sneaking")
-        this.since = "0.9.0"
+        this.since = "0.9.1-beta.1"
         depends(::fastAotv)
         this.description = literal("Use Minecraft's normal right-click delay while sneaking with an Aspect of the Void.")
     }

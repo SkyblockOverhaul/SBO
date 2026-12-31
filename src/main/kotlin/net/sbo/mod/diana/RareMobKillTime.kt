@@ -78,13 +78,13 @@ object RareMobKillTime {
     fun init() {
         Register.command("sboresetpb") {
             Chat.clickableChat(
-                "§6[SBO] §cReset all rare mob kill time personal bests? This cannot be undone. §7Averages will be kept. §e§nClick here to reset.",
-                "Click to clear all kill time personal bests"
+                "§6[SBO] §cReset all rare mob kill time personal bests and averages? This cannot be undone. §e§nClick here to reset.",
+                "Click to clear all kill time personal bests and averages"
             ) {
                 val data = DataManager.sboData
                 resetPersonalBests(data)
                 data.save()
-                Chat.chat("§6[SBO] §aRare mob kill time personal bests have been reset.")
+                Chat.chat("§6[SBO] §aRare mob kill time personal bests and averages have been reset.")
             }
         }
 
@@ -198,6 +198,7 @@ object RareMobKillTime {
 
     internal fun resetPersonalBests(data: SboData) {
         data.rareMobKillTimeBestsNs = emptyMap()
+        data.rareMobKillTimeTotals = emptyMap()
     }
 
     internal fun recordKillTime(data: SboData, type: RareMob, elapsedNs: Long, elapsed: String, showHundredths: Boolean): String {
