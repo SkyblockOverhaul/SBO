@@ -551,6 +551,7 @@ object BurrowDetector {
         if (waypoint?.burrowType == BurrowType.MOB && waypoint.dianaChainIds.isEmpty()) {
             removeFromInternalState(dig.block)
             WaypointManager.removeWaypoint(waypoint)
+            WaypointManager.removeWaypointAt(dig.block, SPADE_GUESS)
         }
         if (waypoint == null || waypoint.dianaChainIds.isEmpty()) markRecentlyRemoved(dig.block)
         SpadeGuessOptimizer.reset(chainFinished = true)
@@ -597,6 +598,7 @@ object BurrowDetector {
                 ArrowGuessBurrow.removeFromInternalState(dugWaypoint.pos)
 
                 WaypointManager.removeWaypoint(dugWaypoint)
+                WaypointManager.removeWaypointAt(dugWaypoint.pos, SPADE_GUESS)
             }
         }
 

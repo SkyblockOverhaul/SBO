@@ -333,6 +333,7 @@ object WaypointManager {
                     // Prefer an exact match, otherwise use the first waypoint within the spade error radius.
                     var mergeTarget: Waypoint? = null
                     for (staticBurrow in allStaticBurrowWaypoints) {
+                        if (staticBurrow.hiddenBySetting) continue
                         val waypointBlock = staticBurrow.pos.roundLocationToBlock()
                         if (waypointBlock == shovelGuessBlock) {
                             mergeTarget = staticBurrow
@@ -382,7 +383,7 @@ object WaypointManager {
                 val arrowGuessBlock = arrowGuess.pos.roundLocationToBlock()
 
                 knownBurrows.firstOrNull { knownBurrow ->
-                    knownBurrow.pos.roundLocationToBlock() == arrowGuessBlock
+                    !knownBurrow.hiddenBySetting && knownBurrow.pos.roundLocationToBlock() == arrowGuessBlock
                 }?.let { knownBurrow ->
                     knownBurrow.carryOverState(arrowGuess)
                     duplicateArrowIterator.remove()
@@ -987,7 +988,7 @@ object WaypointManager {
      * @param pos The position for the spade guess waypoint.
      */
     fun addSpadeGuess(pos: SboVec, chain: Int? = null) {
-        val existing = getWaypointAt(pos, KNOWN_BURROW) ?: getWaypointAt(pos, SPADE_GUESS)
+        val existing = getWaypointAt(pos, KNOWN_BURROW)?.takeUnless { it.hiddenBySetting } ?: getWaypointAt(pos, SPADE_GUESS)
         if (existing != null) {
             if (chain != null && existing.burrowType != BurrowType.START) existing.dianaChainIds += chain
         } else if (!BurrowDetector.wasRecentlyRemoved(pos)) {

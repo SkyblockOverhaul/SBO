@@ -326,4 +326,25 @@ class ProfileLookupTest {
         assertFalse(lookup.shouldRequest(30 * second))
     }
 
+    @Test
+    fun `a lost reply stops counting after its lifetime`() {
+        lookup.outgoing(false, 0)
+        lookup.location("hub2", 31 * second)
+        lookup.outgoing(true, 36 * second)
+        assertTrue(lookup.message(response, 37 * second))
+        assertEquals(key, lookup.id)
+        buttons.forEach { assertTrue(lookup.message(it, 37 * second)) }
+    }
+
+    @Test
+    fun `an expired reply does not drop a newer outstanding one`() {
+        lookup.outgoing(true, 0)
+        lookup.outgoing(true, 20 * second)
+        lookup.location("hub2", 31 * second)
+        lookup.outgoing(true, 36 * second)
+        lookup.message(response, 37 * second)
+        assertNull(lookup.id)
+        lookup.message(response, 38 * second)
+        assertEquals(key, lookup.id)
+    }
 }

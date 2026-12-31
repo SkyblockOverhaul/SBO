@@ -14,6 +14,8 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
         val nameLine = Regex("""(?:You are playing on profile|Your profile was changed to): (\w+)(?: \(.+\))?""")
         val delay = TimeUnit.SECONDS.toNanos(5)
         val tabDelay = TimeUnit.SECONDS.toNanos(1)
+        /** A reply missing for this long is lost and no longer counts as outstanding. */
+        val replyLifetime = TimeUnit.SECONDS.toNanos(30)
         const val BUTTON = "CLICK THIS TO SUGGEST IT IN CHAT"
     }
 
@@ -31,9 +33,10 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
     private var tabReady = 0L
     private var replyUntil: Long? = null
     private var expected = 0
-    // Timeouts allow another send but cannot prove a missing reply was dropped.
+    // The send times of the outstanding requests, oldest first.
+    // The retry delay allows another send but cannot prove a missing reply was dropped, only replyLifetime does.
     // Keep each line separate so a late button cannot be claimed by a new request.
-    private val pending = IntArray(3)
+    private val pending = Array(3) { ArrayDeque<Long>() }
     private val external = BooleanArray(3)
     private var staleIds = 0
     private var candidate: String? = null
@@ -47,6 +50,7 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
     }
 
     private fun reset(profileName: String?, now: Long) {
+        expireReplies(now)
         // A transfer invalidates the ID, not ownership of the remaining chat lines.
         invalidateReplies()
         pendingHide = null
@@ -61,13 +65,25 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
     }
 
     private fun invalidateReplies() {
-        staleIds = pending[0]
+        staleIds = pending[0].size
         candidate = null
         confirmations = 0
     }
 
+    /** Drops requests whose reply never came, so a lost one cannot affect every later lobby. */
+    private fun expireReplies(now: Long) {
+        for (i in pending.indices) {
+            val times = pending[i]
+            while (times.isNotEmpty() && now - times.first() >= replyLifetime) {
+                times.removeFirst()
+                if (i == 0 && staleIds > 0) staleIds--
+                if (times.isEmpty()) external[i] = false
+            }
+        }
+    }
+
     fun disconnect(now: Long) {
-        pending.fill(0)
+        pending.forEach { it.clear() }
         external.fill(false)
         expected = 0
         replyUntil = null
@@ -84,6 +100,7 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
     }
 
     fun shouldRequest(now: Long): Boolean {
+        expireReplies(now)
         if (server == null || id != null || attempts >= maxOf(2, staleIds + 1) || now - lookupAt < 0) return false
         attempts++
         lookupAt = now + delay
@@ -92,9 +109,10 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
 
     // There is no request ID on a chat reply. Never suppress overlapping requests.
     fun outgoing(ours: Boolean, now: Long) {
+        expireReplies(now)
         if (!ours) external.fill(true)
         expected = if (ours && replyUntil?.let { now - it < 0 } != true) 1 else 0
-        for (i in pending.indices) pending[i]++
+        for (times in pending) times.addLast(now)
         pendingHide = null
         replyUntil = now + delay
         lookupAt = now + delay
@@ -116,9 +134,9 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
         val index = line - 1
         // Even the last outstanding copy could be external. Only later requests can hide it.
         val ambiguous = external[index]
-        if (pending[index] > 0 && --pending[index] == 0) external[index] = false
+        if (pending[index].removeFirstOrNull() != null && pending[index].isEmpty()) external[index] = false
         val ordered = expected == line && replyUntil?.let { now - it < 0 } == true
-        if (pending.all { it == 0 }) replyUntil = null
+        if (pending.all { it.isEmpty() }) replyUntil = null
         if (ambiguous && line != expected) return false
         expected = if (ordered && line < 3) line + 1 else 0
         return ordered && !ambiguous
@@ -133,8 +151,8 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
             confirmations = 0
         }
         val confirmed = ++confirmations > staleIds
-        if (pending[0] < staleIds) {
-            staleIds = pending[0]
+        if (pending[0].size < staleIds) {
+            staleIds = pending[0].size
             confirmations = 0
         }
         return confirmed
@@ -142,7 +160,8 @@ internal class ProfileLookup(private val onReset: (server: String?, profileName:
 
     /** Returns true only for a line belonging to SBO's own ordered three-line reply. */
     fun message(raw: String, now: Long, component: Component? = null): Boolean {
-        if (server == null && pending.none { it > 0 }) return false
+        expireReplies(now)
+        if (server == null && pending.all { it.isEmpty() }) return false
         val text = raw.removeFormatting().trim()
         if (!text.startsWith("Profile ID:", true) && !text.startsWith("You") && !text.startsWith(BUTTON)) return false
         return when (text) {
