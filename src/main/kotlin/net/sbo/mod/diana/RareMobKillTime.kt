@@ -22,6 +22,7 @@ object RareMobKillTime {
     // The overlay shows active mobs in spawn order.
     private val mobTimers = linkedMapOf<RareMob, MutableList<MobTimer>>()
     private val pendingCocoons = mutableListOf<PendingCocoon>()
+    internal val waitingForHatch: Boolean get() = pendingCocoons.isNotEmpty()
 
     private data class MobTimer(val startNs: Long, val hatchMs: Long? = null, val cocoon: Boolean = false)
     internal data class KillTimeMessage(

@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.level.block.state.BlockState
 import net.sbo.mod.diana.RareMob
 import net.sbo.mod.diana.RareMobHighlight
+import net.sbo.mod.diana.RareMobKillTime
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.DianaMobDetect
 import net.sbo.mod.diana.DianaMobDetect.RareMobScanStatus
@@ -1274,6 +1275,10 @@ object WaypointManager {
 
     private fun executeWarpCommand(warp: WarpPoint) {
         if (!World.isInHub() || !DianaState.hasSpade) return
+        if (Warps.dontWarpWhileCocooned && RareMobKillTime.waitingForHatch) {
+            Chat.chat("§6[SBO] §cNot warping, your rare mob cocoon has not hatched yet.")
+            return
+        }
         if (!tryWarp) {
             tryWarp = true
             Chat.chat("§6[SBO] §eWarping to §b${warp.label}", true)
