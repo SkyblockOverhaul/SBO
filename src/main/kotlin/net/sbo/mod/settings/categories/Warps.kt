@@ -46,6 +46,12 @@ object Warps : Category("Warps") {
         this.description = literal("The warp key does nothing while you are within 60 blocks of the burrow, guess or rare mob it would warp to.")
     }
 
+    var dontWarpWhileCocooned by boolean(true) {
+        this.name = literal("Don't Warp While Cocooned")
+        this.since = "0.9.1-beta.1"
+        this.description = literal("The warp keys do nothing until the rare mob you cocooned hatches, for 20 seconds at most. Only for rare mobs you spawned.")
+    }
+
     var warpDiff by int(22) {
         this.range = 0..60
         this.slider = true
