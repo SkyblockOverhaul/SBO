@@ -113,8 +113,7 @@ object ArchfiendHelmet {
         return !own.isNullOrEmpty() && dyePlayer.find(player.removeFormatting().trim())?.groupValues?.get(1).equals(own, ignoreCase = true)
     }
 
-    /** The lifetime achievements also need prices when the overlay is hidden. */
-    fun needsPrices(): Boolean = isWorn && (Trackers.archfiendTracker != Trackers.HelmetTrackerMode.OFF || AchievementManager.needsArchfiendPrices())
+    fun needsPrices(): Boolean = isWorn && Trackers.archfiendTracker != Trackers.HelmetTrackerMode.OFF
 
     /**
      * Calls [onResult] with how many of a drop the player got: 2 when the helmet doubled it, 0 when it deleted it.

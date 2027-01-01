@@ -30,12 +30,15 @@ class LocalCache<T>(
     @Synchronized
     fun save(value: T) {
         runCatching {
-            Files.createDirectories(file.parent)
-            val tmp = file.resolveSibling("${file.fileName}.tmp")
-            Files.writeString(tmp, json.encodeToString(serializer, value))
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            val text = json.encodeToString(serializer, value)
+            retryFileAccess {
+                Files.createDirectories(file.parent)
+                val tmp = file.resolveSibling("${file.fileName}.tmp")
+                Files.writeString(tmp, text)
+                Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            }
         }.onFailure {
-            if (it is AccessDeniedException) FileAccessWarnings.shared.report(file)
+            if (it is AccessDeniedException) FileAccessWarnings.shared.report(file, it)
             else SBO.logger.warn("Could not save $file", it)
         }
     }
@@ -43,9 +46,13 @@ class LocalCache<T>(
     /** The saved value. Null when there is none, it is too old or the file can not be read. */
     @Synchronized
     fun read(): T? = runCatching {
-        if (!Files.exists(file) || isTooOld()) null else json.decodeFromString(serializer, Files.readString(file))
+        val text = retryFileAccess {
+            if (Files.notExists(file) || isTooOld()) return null
+            Files.readString(file)
+        }
+        json.decodeFromString(serializer, text)
     }.getOrElse {
-        if (it is AccessDeniedException) FileAccessWarnings.shared.report(file)
+        if (it is AccessDeniedException) FileAccessWarnings.shared.report(file, it)
         else SBO.logger.warn("Could not read $file", it)
         null
     }

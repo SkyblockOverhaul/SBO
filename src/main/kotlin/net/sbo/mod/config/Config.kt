@@ -14,6 +14,7 @@ import com.google.gson.JsonPrimitive
 import net.sbo.mod.utils.data.FileAccessWarnings
 import net.sbo.mod.utils.data.preserveOriginal
 import net.sbo.mod.utils.data.readObject
+import net.sbo.mod.utils.data.retryFileAccess
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.charset.CharacterCodingException
@@ -231,19 +232,19 @@ open class Config(val file: String) : Category(file) {
         try {
             if (existed) {
                 val text = try {
-                    Files.readString(path)
+                    retryFileAccess { Files.readString(path) }
                 } catch (_: CharacterCodingException) {
                     ""
                 }
                 try {
                     load(parse(text))
                     if (invalidEntries) {
-                        preserveOriginal(path)
+                        retryFileAccess { preserveOriginal(path) }
                         skipBackup = true
                     }
                 } catch (e: RuntimeException) {
                     logger.warn("Cannot load $path, checking the last good settings", e)
-                    preserveOriginal(path)
+                    retryFileAccess { preserveOriginal(path) }
                     resetAll()
                     val saved = read(backup) ?: readObject(text, comments = true) {}
                     runCatching { load(saved) }.onFailure {
@@ -256,17 +257,17 @@ open class Config(val file: String) : Category(file) {
             }
             writesBlocked = false
             save(autosave = false)
-        } catch (_: AccessDeniedException) {
-            FileAccessWarnings.shared.report(path)
+        } catch (e: AccessDeniedException) {
+            FileAccessWarnings.shared.report(path, e)
         } catch (e: IOException) {
             logger.error("Leaving $path untouched for this session", e)
         }
     }
 
     private fun read(file: Path): JsonObject? =
-        if (!Files.exists(file)) null
-        else runCatching { parse(Files.readString(file)) }.onFailure {
-            if (it is AccessDeniedException) FileAccessWarnings.shared.report(file)
+        if (Files.notExists(file)) null
+        else runCatching { parse(retryFileAccess { Files.readString(file) }) }.onFailure {
+            if (it is AccessDeniedException) FileAccessWarnings.shared.report(file, it)
             else logger.error("Could not read {}", file, it)
         }.getOrNull()
 
@@ -299,9 +300,9 @@ open class Config(val file: String) : Category(file) {
     fun save(autosave: Boolean = true) {
         if (writesBlocked) return
         try {
-            saveSettings(autosave)
-        } catch (_: AccessDeniedException) {
-            FileAccessWarnings.shared.report(path)
+            retryFileAccess { saveSettings(autosave) }
+        } catch (e: AccessDeniedException) {
+            FileAccessWarnings.shared.report(path, e)
         } catch (e: IOException) {
             logger.error("Could not save $path", e)
         }
@@ -330,9 +331,9 @@ open class Config(val file: String) : Category(file) {
             val name = autosaveTo() ?: return
             val file = savedDir.resolve(savedFileName(name))
             try {
-                if (Files.exists(file)) writePreset(file)
-            } catch (_: AccessDeniedException) {
-                FileAccessWarnings.shared.report(file)
+                retryFileAccess { if (!Files.notExists(file)) writePreset(file) }
+            } catch (e: AccessDeniedException) {
+                FileAccessWarnings.shared.report(file, e)
             }
         }.onFailure { logger.error("Could not autosave the config", it) }
     }
@@ -341,8 +342,10 @@ open class Config(val file: String) : Category(file) {
 
     /** Writes the settings like config.jsonc to configs/<name>.jsonc next to it, the file of that name is replaced. */
     fun saveAs(name: String) {
-        Files.createDirectories(savedDir)
-        writePreset(savedDir.resolve(savedFileName(name)))
+        retryFileAccess {
+            Files.createDirectories(savedDir)
+            writePreset(savedDir.resolve(savedFileName(name)))
+        }
     }
 
     private fun writePreset(file: Path) {

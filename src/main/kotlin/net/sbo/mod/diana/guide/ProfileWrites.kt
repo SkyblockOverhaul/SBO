@@ -1,6 +1,7 @@
 package net.sbo.mod.diana.guide
 
 import net.sbo.mod.utils.data.LocalStore
+import net.sbo.mod.utils.data.retryFileAccess
 import org.slf4j.LoggerFactory
 import java.nio.file.AccessDeniedException
 import java.util.concurrent.ConcurrentHashMap
@@ -21,8 +22,8 @@ internal class ProfileWrites(
 
     fun read(store: LocalStore, key: String): String? = try {
         pending[Target(store, key)]?.text ?: store.readSnapshot()[key]
-    } catch (_: AccessDeniedException) {
-        store.reportAccessDenied()
+    } catch (e: AccessDeniedException) {
+        store.reportAccessDenied(e)
         null
     }
 
@@ -36,13 +37,15 @@ internal class ProfileWrites(
     }
 
     private fun write(target: Target, snapshot: Snapshot) {
-        if (pending[target] !== snapshot) return
         try {
-            persist(target.store, target.key, snapshot.text)
+            retryFileAccess {
+                if (pending[target] !== snapshot) return
+                persist(target.store, target.key, snapshot.text)
+            }
             // A newer save may have arrived during I/O, even with identical contents.
             pending.remove(target, snapshot)
-        } catch (_: AccessDeniedException) {
-            target.store.reportAccessDenied()
+        } catch (e: AccessDeniedException) {
+            target.store.reportAccessDenied(e)
         } catch (e: Exception) {
             LoggerFactory.getLogger("sbo").error("Could not persist guide profile data", e)
         }

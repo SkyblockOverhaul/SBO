@@ -50,14 +50,14 @@ internal class DataRecovery(private val backup: (Path) -> Unit = { preserveOrigi
 
     private fun block(file: Path, error: Exception) {
         blocked.add(file.toAbsolutePath().normalize())
-        if (error is AccessDeniedException) FileAccessWarnings.shared.report(file)
+        if (error is AccessDeniedException) FileAccessWarnings.shared.report(file, error)
         else logger.error("[sbo] Leaving $file untouched for this session", error)
     }
 
     /** The decoder signals damage even when it can salvage part of the file. */
     fun <T : Any> read(file: Path, allowPartial: Boolean = true, decode: (JsonObject, () -> Unit) -> T): T? {
         val text = try {
-            Files.readString(file)
+            retryFileAccess { Files.readString(file) }
         } catch (e: NoSuchFileException) {
             if (!Files.notExists(file, LinkOption.NOFOLLOW_LINKS)) block(file, e)
             return null
@@ -82,7 +82,7 @@ internal class DataRecovery(private val backup: (Path) -> Unit = { preserveOrigi
         }
         if (damaged && writable(file)) {
             try {
-                backup(file)
+                retryFileAccess { backup(file) }
             } catch (e: IOException) {
                 block(file, e)
             }

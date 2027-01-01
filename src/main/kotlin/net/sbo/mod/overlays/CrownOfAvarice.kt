@@ -360,7 +360,7 @@ object CrownOfAvarice {
         val stack = mc.player?.inventory?.getItem(39) ?: return null
         val coins = getCurrentCoins(stack)
         if (coins < 0 || alphaBlocked) return null
-        return stats(coins, tracker ?: DataManager.dianaTrackerMayorData)
+        return stats(coins, DataManager.dianaTrackerMayorData)
     }
 
     private fun currentView(): View {

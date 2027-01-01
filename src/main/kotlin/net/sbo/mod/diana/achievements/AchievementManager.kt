@@ -79,7 +79,7 @@ object AchievementManager {
         kingSoul()
         Register.onTick(60) {
             // Existing totals and new drops can qualify once the price lists finish loading.
-            if (ArchfiendHelmet.isWorn) trackArchfiend()
+            trackArchfiend()
         }
 
         // Every three seconds
@@ -381,7 +381,7 @@ object AchievementManager {
         }
     }
 
-    internal fun needsArchfiendPrices(): Boolean {
+    private fun needsArchfiendCheck(): Boolean {
         val total = DataManager.archfiendHelmetData.total
         if (total.doubled.isEmpty() && total.deleted.isEmpty()) return false
         val unlocked = achievementsData.totalAchievements
@@ -395,7 +395,7 @@ object AchievementManager {
     }
 
     internal fun trackArchfiend() {
-        if (!isOnHypixel || !needsArchfiendPrices() || !ItemPrices.archfiendPricesReady()) return
+        if (!isOnHypixel || !ArchfiendHelmet.needsPrices() || !needsArchfiendCheck() || !ItemPrices.archfiendPricesReady()) return
         archfiendAchievement(ArchfiendTracker.totalProfit())?.let(::unlockAchievement)
     }
 

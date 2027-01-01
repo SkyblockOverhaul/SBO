@@ -27,29 +27,37 @@ class LocalStore internal constructor(
     private val logger = LoggerFactory.getLogger("sbo")
     private var cache: Map<String, String> = emptyMap()
     private var cachedAt: FileTime? = null
+    private var readDenied = false
 
     // Validate the previous payload under the lock, even if the caller never read it.
     internal var validatePayload: ((String) -> Any?)? = null
 
-    internal fun reportAccessDenied() = warnings.report(file)
+    internal fun reportAccessDenied(error: AccessDeniedException) = warnings.report(file, error)
 
     @Synchronized
     operator fun get(uuid: String): String? {
         try {
-            val modified = Files.getLastModifiedTime(file)
-            if (modified != cachedAt) {
-                cache = readSnapshot()
-                cachedAt = modified
-            }
+            // API requests read the key on the render thread. After a denial, probe once until access returns.
+            if (readDenied) refreshCache() else retryFileAccess { refreshCache() }
+            readDenied = false
         } catch (_: NoSuchFileException) {
+            readDenied = false
             cachedAt = null
             return null
-        } catch (_: AccessDeniedException) {
-            reportAccessDenied()
+        } catch (e: AccessDeniedException) {
+            readDenied = true
+            reportAccessDenied(e)
         } catch (e: IOException) {
             logger.error("Could not read $file", e)
         }
         return cache[uuid]
+    }
+
+    private fun refreshCache() {
+        val modified = Files.getLastModifiedTime(file)
+        if (modified == cachedAt) return
+        cache = readSnapshot {}
+        cachedAt = modified
     }
 
     operator fun set(uuid: String, value: String?) {
@@ -57,10 +65,10 @@ class LocalStore internal constructor(
     }
 
     internal fun update(key: String, value: String?): Boolean = try {
-        write(key, value)
+        retryFileAccess { write(key, value) }
         true
-    } catch (_: AccessDeniedException) {
-        reportAccessDenied()
+    } catch (e: AccessDeniedException) {
+        reportAccessDenied(e)
         false
     } catch (e: Exception) {
         logger.error("Could not update $file", e)
@@ -68,7 +76,7 @@ class LocalStore internal constructor(
     }
 
     // Snapshot readers never modify the file or wait for the writer.
-    internal fun readSnapshot(): Map<String, String> = readSnapshot {}
+    internal fun readSnapshot(): Map<String, String> = retryFileAccess { readSnapshot {} }
 
     private fun readSnapshot(damaged: () -> Unit): Map<String, String> {
         val text = try {

@@ -1027,8 +1027,8 @@ object DataManager {
         if (!canSave(file.toPath())) return false
         return try {
             replaceJson(file, data)
-        } catch (_: AccessDeniedException) {
-            FileAccessWarnings.shared.report(file.toPath())
+        } catch (e: AccessDeniedException) {
+            FileAccessWarnings.shared.report(file.toPath(), e)
             false
         } catch (e: Exception) {
             SBO.logger.error("[sbo] Could not save $file", e)
@@ -1051,10 +1051,8 @@ object DataManager {
             gson.toJson(data, writer)
         }
 
-        val maxAttempts = 5
-
-        for (attempt in 1..maxAttempts) {
-            try {
+        try {
+            retryFileAccess(IOException::class.java) {
                 try {
                     Files.move(
                         tempFile,
@@ -1071,22 +1069,14 @@ object DataManager {
                         StandardCopyOption.REPLACE_EXISTING
                     )
                 }
-                return true
-            } catch (_: AccessDeniedException) {
-                if (attempt == maxAttempts) FileAccessWarnings.shared.report(file.toPath())
-            } catch (_: IOException) {
-                // Retry transient file locks from Windows antivirus or indexing.
             }
-            if (attempt == maxAttempts) break
-            try {
-                Thread.sleep(50L * attempt)
-            } catch (_: InterruptedException) {
-                Thread.currentThread().interrupt()
-                break
-            }
+            return true
+        } catch (e: AccessDeniedException) {
+            FileAccessWarnings.shared.report(file.toPath(), e)
+        } catch (_: IOException) {
+            SBO.logger.warn("[sbo] Could not replace ${file.name}, leaving the previous snapshot in place")
         }
 
-        SBO.logger.warn("[sbo] Could not replace ${file.name}, leaving the previous snapshot in place")
         Files.deleteIfExists(tempFile)
         return false
     }
