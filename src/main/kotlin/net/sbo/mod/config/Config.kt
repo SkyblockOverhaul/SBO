@@ -223,11 +223,17 @@ open class Config(val file: String) : Category(file) {
         private set
     private var skipBackup = false
 
+    /** Saves run on the render thread. After a denial they try once without waiting until access returns. */
+    private var saveDenied = false
+    private var autosaveDenied = false
+
     fun load(configDir: Path) {
         this.configDir = configDir
         linkRequirements()
         writesBlocked = true
         skipBackup = false
+        saveDenied = false
+        autosaveDenied = false
         existed = !Files.notExists(path)
         try {
             if (existed) {
@@ -300,8 +306,10 @@ open class Config(val file: String) : Category(file) {
     fun save(autosave: Boolean = true) {
         if (writesBlocked) return
         try {
-            retryFileAccess { saveSettings(autosave) }
+            if (saveDenied) saveSettings(autosave) else retryFileAccess { saveSettings(autosave) }
+            saveDenied = false
         } catch (e: AccessDeniedException) {
+            saveDenied = true
             FileAccessWarnings.shared.report(path, e)
         } catch (e: IOException) {
             logger.error("Could not save $path", e)
@@ -331,11 +339,17 @@ open class Config(val file: String) : Category(file) {
             val name = autosaveTo() ?: return
             val file = savedDir.resolve(savedFileName(name))
             try {
-                retryFileAccess { if (!Files.notExists(file)) writePreset(file) }
+                if (autosaveDenied) writeAutosave(file) else retryFileAccess { writeAutosave(file) }
+                autosaveDenied = false
             } catch (e: AccessDeniedException) {
+                autosaveDenied = true
                 FileAccessWarnings.shared.report(file, e)
             }
         }.onFailure { logger.error("Could not autosave the config", it) }
+    }
+
+    private fun writeAutosave(file: Path) {
+        if (!Files.notExists(file)) writePreset(file)
     }
 
     private val savedDir: Path get() = path.resolveSibling("configs")
