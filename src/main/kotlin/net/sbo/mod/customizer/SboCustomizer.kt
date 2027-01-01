@@ -85,6 +85,9 @@ object SboCustomizer {
     @Volatile internal var team: Map<UUID, TeamMember> = emptyMap()
         private set
     @Volatile private var teamNames: Set<String> = emptySet()
+    @Volatile internal var blacklist = CustomizerBlacklist(emptyMap())
+        private set
+    @Volatile private var hiddenNames: Set<UUID> = emptySet()
     @Volatile internal var ranks: Map<String, CustomizerRank> = emptyMap()
         private set
     /** Team tags above heads by uuid; [tabTags] and [chatTags] go by lowercase name since those lines only carry the name. */
@@ -124,7 +127,7 @@ object SboCustomizer {
      * Checked on the Hypixel location update after each world load. The world change itself comes before the new location.
      * The check is queued so [HypixelModApi] has taken the new mode first.
      */
-    private fun hiddenHere(): Boolean = DataManager.sboData.customizerHideInRuns && HypixelModApi.inInstance
+    internal fun hiddenHere(): Boolean = DataManager.sboData.customizerHideInRuns && HypixelModApi.inInstance
 
     /** What [hiddenHere] was when the current list was built. The list is built again once it changes. */
     @Volatile private var hiddenInList = false
@@ -177,6 +180,12 @@ object SboCustomizer {
                 if (uuidOf(customizer.uuid)?.let(::movesChars) != false) shown else shown.still()
             }
         val holders = customizers.mapNotNull { customizer -> uuidOf(customizer.uuid)?.let { it to customizer } }.toMap()
+        blacklist = CustomizerBlacklist(DataManager.sboData.customizerBlacklist)
+        // Keep the full list for chat, account access and model sizes.
+        hiddenNames = buildSet {
+            for ((uuid, player) in holders) if (blacklist.hidesOutsideChat(player.name)) add(uuid)
+            for ((uuid, member) in members) if (blacklist.hidesOutsideChat(member.name)) add(uuid)
+        }
         ranks = response.ranks
         team = members
         teamNames = members.values.mapTo(HashSet()) { it.name.lowercase() }
@@ -321,7 +330,7 @@ object SboCustomizer {
     fun nameSize(): Float = textSize(DataManager.sboData.customizerNameSize)
 
     /** Name size for a player: only SBO customizer holders and the team (the customizer's players) get it, everyone else stays 1. */
-    fun nameSizeOf(uuid: UUID): Float = if (uuid in byUuid || uuid in team) nameSize() else 1f
+    fun nameSizeOf(uuid: UUID): Float = if (uuid !in hiddenNames && (uuid in byUuid || uuid in team)) nameSize() else 1f
 
     private fun textSize(size: Float): Float =
         if (size.isFinite()) size.coerceIn(MIN_TEXT_SIZE, MAX_TEXT_SIZE) else 1f
@@ -337,6 +346,7 @@ object SboCustomizer {
     fun nameTagLine(uuid: UUID): Component? = safe(null) { nameTagLineOf(uuid) }
 
     private fun nameTagLineOf(uuid: UUID): Component? {
+        if (uuid in hiddenNames) return null
         val customizer = byUuid[uuid]?.takeIf(::hasHeadLine) ?: return null
         return fixedLines[uuid] ?: line(customizer, animate = animates(uuid), moveChars = true)
     }
@@ -345,6 +355,7 @@ object SboCustomizer {
 
     /** A name tag without the player's name (another mod changed it) still gets the tag in front. */
     private fun colorNameTagOf(uuid: UUID, nameTag: Component): Component {
+        if (uuid in hiddenNames) return nameTag
         if (uuid in plainHeads) return nameTag.copy().withStyle { it.withInsertion(PLAIN_MARK) }
         val customizer = byUuid[uuid]
         val tag = tags[uuid]
@@ -356,19 +367,21 @@ object SboCustomizer {
     }
 
     /** Tag color of a player (uuid without dashes) for the party finder, null while their customizer is off. */
-    fun customizerColor(uuid: String): String? = uuidOf(uuid)?.let { byUuid[it]?.colorOf(CustomizerPart.TAG)?.color }
+    fun customizerColor(uuid: String): String? = visibleUuid(uuid)?.let { byUuid[it]?.colorOf(CustomizerPart.TAG)?.color }
+
+    private fun visibleUuid(uuid: String) = uuidOf(uuid)?.takeUnless { it in hiddenNames }
 
     /** Team rank of a player (uuid without dashes), for the party finder. */
-    fun teamRank(uuid: String): CustomizerRank? = uuidOf(uuid)?.let { team[it] }?.let { ranks[it.rank] }?.takeIf { it.tag != null }
+    fun teamRank(uuid: String): CustomizerRank? = visibleUuid(uuid)?.let { team[it] }?.let { ranks[it.rank] }?.takeIf { it.tag != null }
 
     /** Whether a player (uuid without dashes) supports SBO and has their customizer on, for the party finder. */
-    fun isSupporter(uuid: String): Boolean = uuidOf(uuid)?.let { byUuid[it] }?.rank == "supporter"
+    fun isSupporter(uuid: String): Boolean = visibleUuid(uuid)?.let { byUuid[it] }?.rank == "supporter"
 
     /** Your own name tag shows in third person when you have a customizer or a team tag. */
     fun showOwnNameTag(): Boolean {
         if (!DataManager.sboData.customizerOwnInF5) return false
         val uuid = ownUuid()
-        return uuid in byUuid || uuid in tags
+        return uuid !in hiddenNames && (uuid in byUuid || uuid in tags)
     }
 
     /**
@@ -402,7 +415,7 @@ object SboCustomizer {
         safe(base) {
             recolor(
                 base, name, customizer, TeamTagPlace.CHAT,
-                from = from, nameOnly = !everywhere, forceRank = everywhere, keepWidth = everywhere,
+                from = from, mention = !everywhere, forceRank = everywhere, keepWidth = everywhere,
                 animate = animate, moveChars = moveChars && !everywhere,
             )
         }

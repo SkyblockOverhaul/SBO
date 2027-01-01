@@ -21,6 +21,17 @@ internal var <T> KMutableProperty1<DianaStatsData, T>.value: T
  * since the trackers get replaced on load.
  */
 internal object Counters {
+    // The treasure and burrow messages can arrive in either order for the same dig.
+    fun countBurrow(stats: DianaStatsData, amount: Int, braidedAlreadyTracked: Boolean) {
+        if (!braidedAlreadyTracked) stats.burrowsSinceBraided += amount
+    }
+
+    fun countBraided(stats: DianaStatsData, burrowAlreadyTracked: Boolean): Int {
+        val took = stats.burrowsSinceBraided + if (burrowAlreadyTracked) 0 else 1
+        stats.burrowsSinceBraided = 0
+        return took
+    }
+
     val items: Map<String, KMutableProperty1<DianaItemsData, Int>> = listOf(
         DianaItemsData::GRIFFIN_FEATHER, DianaItemsData::MYTHOS_FRAGMENT, DianaItemsData::CROWN_OF_GREED,
         DianaItemsData::WASHED_UP_SOUVENIR, DianaItemsData::SHIMMERING_WOOL, DianaItemsData::SHIMMERING_WOOL_LS,

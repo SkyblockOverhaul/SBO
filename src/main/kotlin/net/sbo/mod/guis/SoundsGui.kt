@@ -17,12 +17,15 @@ import net.sbo.weaveui.core.dsl.span
 import net.sbo.weaveui.core.dsl.useToast
 import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.settings.Settings
+import net.sbo.mod.settings.categories.General
+import net.sbo.mod.settings.categories.General.DoubleSoundOrder
 import net.sbo.mod.utils.SoundHandler
 import net.sbo.mod.utils.data.DataManager
+import net.sbo.mod.utils.data.configs.sound.SoundSetting
 import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import net.sbo.mod.utils.events.Register
 import kotlin.math.roundToInt
-import kotlin.reflect.KMutableProperty1
 import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.guis.look.closeButton
 
@@ -40,12 +43,7 @@ object SoundsGui {
         Register.command("sbosounds") { mc.schedule { open() } }
     }
 
-    private data class SoundSetting(
-        val label: String,
-        val sound: KMutableProperty1<SoundSettingsData, String>,
-        val volume: KMutableProperty1<SoundSettingsData, Float>
-    )
-
+    private const val HELMET = "Archfiend Helmet"
     private val GROUPS = listOf(
         "Spawns" to listOf(
             SoundSetting("Inquisitor Spawn", SoundSettingsData::inqSound, SoundSettingsData::inqVolume),
@@ -61,17 +59,8 @@ object SoundsGui {
             SoundSetting("King Minos Low HP", SoundSettingsData::lowKingHpSound, SoundSettingsData::lowKingHpVolume),
             SoundSetting("Manticore Low HP", SoundSettingsData::lowMantiHpSound, SoundSettingsData::lowMantiHpVolume),
         ),
-        "Drops" to listOf(
-            SoundSetting("Chimera Drop", SoundSettingsData::chimSound, SoundSettingsData::chimVolume),
-            SoundSetting("Brain Food Drop", SoundSettingsData::bfSound, SoundSettingsData::bfVolume),
-            SoundSetting("Looting 7 Drop", SoundSettingsData::lootingSound, SoundSettingsData::lootingVolume),
-            SoundSetting("Manti-Core Drop", SoundSettingsData::coreSound, SoundSettingsData::coreVolume),
-            SoundSetting("Fateful Stinger Drop", SoundSettingsData::stingerSound, SoundSettingsData::stingerVolume),
-            SoundSetting("Shimmering Wool Drop", SoundSettingsData::woolSound, SoundSettingsData::woolVolume),
-            SoundSetting("Minos Relic Drop", SoundSettingsData::relicSound, SoundSettingsData::relicVolume),
-            SoundSetting("Daedalus Stick Drop", SoundSettingsData::stickSound, SoundSettingsData::stickVolume),
-            SoundSetting("Misc Drop", SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume),
-        ),
+        "Drops" to SoundSetting.drops.values + SoundSetting.misc,
+        HELMET to listOf(SoundSetting.doubled, SoundSetting.deleted),
     )
 
     private val App = component("Sounds") {
@@ -93,6 +82,7 @@ object SoundsGui {
             else toast.success("${changes.joinToString(", ")}, ${after.size} sounds in the folder.", title = "Sounds reloaded")
         }
         var master by useState(percent(settings.masterVolume))
+        var doubleOrder by useState(General.archfiendDoubleSoundOrder)
         var uiScale by useState(UiScale.own(settings.uiScale))
         useSboScale(uiScale)
         useSboTheme("sounds")
@@ -141,6 +131,15 @@ object SoundsGui {
                 GROUPS.forEach { (title, group) ->
                     h2(className = "snd-section", key = "title:$title") { +title }
                     group.forEach { setting -> SoundRow(SoundRowProps(setting, sounds.value), key = setting.label) }
+                    if (title == HELMET) settingRow("Double Sound Order", doubleOrder.description) {
+                        select(value = doubleOrder.name, className = "snd-scale-select", onChange = {
+                            doubleOrder = DoubleSoundOrder.valueOf(it.value)
+                            General.archfiendDoubleSoundOrder = doubleOrder
+                            Settings.save()
+                        }) {
+                            DoubleSoundOrder.entries.forEach { option(it.name, it.label, title = it.description) }
+                        }
+                    }
                 }
             }
         }

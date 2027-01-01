@@ -12,6 +12,8 @@ class AchievementClipRuleTest {
     fun `kinds by id, anything unknown is everything else`() {
         assertEquals(AchievementKind.BACK_TO_BACK, AchievementKind.of(6)) // Inquisitor Double Trouble
         assertEquals(AchievementKind.BACK_TO_BACK, AchievementKind.of(75)) // Back-to-Back Goat
+        assertEquals(AchievementKind.BACK_TO_BACK, AchievementKind.of(140))
+        assertEquals(AchievementKind.RARE_DROPS, AchievementKind.of(141))
         assertEquals(AchievementKind.FIRSTS, AchievementKind.of(116)) // first King Minos
         assertEquals(AchievementKind.RARE_DROPS, AchievementKind.of(17)) // 1/25000
         assertEquals(AchievementKind.BIG_HAULS, AchievementKind.of(127)) // Chimera VIII

@@ -34,6 +34,7 @@ import net.sbo.mod.utils.data.configs.sound.SoundSettingsData
 import java.io.*
 import java.lang.reflect.Field
 import java.nio.file.*
+import java.nio.file.AccessDeniedException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -155,6 +156,10 @@ object DataManager {
         saveAllDataThreaded()
         savePeriodically(5)
         Register.onTick(60) { saveDirtyData() }
+        val gameDir = FabricLoader.getInstance().gameDir
+        Register.onTick(20) {
+            if (SBO.mc.player != null) FileAccessWarnings.shared.nextMessage(gameDir)?.let { Chat.chat(it, dontShowAgain = true) }
+        }
     }
 
     // Last of all close listeners: what the others still change, like the Cloud Sync version after the close upload, is saved too
@@ -1022,6 +1027,9 @@ object DataManager {
         if (!canSave(file.toPath())) return false
         return try {
             replaceJson(file, data)
+        } catch (e: AccessDeniedException) {
+            FileAccessWarnings.shared.report(file.toPath(), e)
+            false
         } catch (e: Exception) {
             SBO.logger.error("[sbo] Could not save $file", e)
             false
@@ -1043,10 +1051,8 @@ object DataManager {
             gson.toJson(data, writer)
         }
 
-        val maxAttempts = 5
-
-        for (attempt in 1..maxAttempts) {
-            try {
+        try {
+            retryFileAccess(IOException::class.java) {
                 try {
                     Files.move(
                         tempFile,
@@ -1063,21 +1069,14 @@ object DataManager {
                         StandardCopyOption.REPLACE_EXISTING
                     )
                 }
-                return true
-            } catch (_: IOException) {
-                // AccessDeniedException, FileSystemException etc. land here (Windows AV/indexing lock)
-                if (attempt < maxAttempts) {
-                    try {
-                        Thread.sleep(50L * attempt)
-                    } catch (_: InterruptedException) {
-                        Thread.currentThread().interrupt()
-                        break
-                    }
-                }
             }
+            return true
+        } catch (e: AccessDeniedException) {
+            FileAccessWarnings.shared.report(file.toPath(), e)
+        } catch (_: IOException) {
+            SBO.logger.warn("[sbo] Could not replace ${file.name}, leaving the previous snapshot in place")
         }
 
-        SBO.logger.warn("[sbo] Could not replace ${file.name}, leaving the previous snapshot in place")
         Files.deleteIfExists(tempFile)
         return false
     }

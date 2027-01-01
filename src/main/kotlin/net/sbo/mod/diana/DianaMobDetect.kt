@@ -9,6 +9,9 @@ import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.diana.achievements.AchievementManager
+import net.sbo.mod.diana.achievements.CocoonAchievements
+import net.sbo.mod.diana.achievements.RunicGaiaDeath
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.settings.categories.RareMobs
@@ -91,7 +94,7 @@ object DianaMobDetect {
             confirmed && (partySession == null || partySession == currentPartySession)
     }
 
-    internal class OwnSpawn(val type: RareMob, val pos: SboVec, val timeNs: Long, private val fromCocoon: Boolean = false) {
+    internal class OwnSpawn(val type: RareMob, val pos: SboVec, val timeNs: Long, val fromCocoon: Boolean = false) {
         val matchWindowNs = when {
             type == RareMob.SPHINX -> SPHINX_SPAWN_WINDOW_NS
             fromCocoon -> COCOON_HATCH_WINDOW_NS
@@ -114,13 +117,19 @@ object DianaMobDetect {
         fun observeCandidate(uuid: UUID, distance: Double, loadTimeNs: Long, now: Long) =
             candidates.observe(uuid, distance, loadTimeNs, now)
 
-        fun findMatch(now: Long, owned: Set<UUID>): UUID? =
-            candidates.findMatches(now, owned, lastChance = now - timeNs > matchWindowNs).firstOrNull()
+        fun findMatch(now: Long, owned: Set<UUID>, lastChance: Boolean = false): UUID? =
+            candidates.findMatches(now, owned, lastChance = lastChance || now - timeNs > matchWindowNs).firstOrNull()
+
+        fun hatchTimeNs(uuid: UUID): Long = candidates.loadTimeNs(uuid)
     }
 
     private val unconfirmed = Int2ObjectOpenHashMap<UnconfirmedMob>()
     private val tracked = Int2ObjectOpenHashMap<TrackedMob>()
     private val pendingOwnSpawns = mutableListOf<OwnSpawn>()
+    // A personal CAUGHT! can also come from a mob someone else dug up. Keep its ownership separate.
+    private val otherCocoons = mutableListOf<OwnSpawn>()
+    internal val cocoons = CocoonAchievements(AchievementManager::unlockAchievement)
+    private val gaiaDeath = RunicGaiaDeath()
     private val ownStandUuids = mutableSetOf<UUID>()
     private val pendingPartyShares = mutableListOf<ReceivedPartyShare>()
     private val partySharesByStand = mutableMapOf<UUID, PartyShares>()
@@ -228,11 +237,11 @@ object DianaMobDetect {
 
     private fun shouldAlertForMob() = RareMobs.lowHpAlert && (RareMobs.hpAlert > 0.0 || RareMobs.soundHpAlert > 0.0)
 
-    fun Entity.toDebugString(): String {
+    fun Entity.toDebugString(runic: Boolean?): String {
         val livingEntity = this as? LivingEntity
 
         val health = livingEntity?.let {
-            " with health ${it.health}/${it.maxHealth}"
+            ", isRunic=${runic ?: "unknown"} with health ${it.health}/${it.maxHealth}"
         }.orEmpty()
 
         val dead = livingEntity?.dead
@@ -274,37 +283,38 @@ object DianaMobDetect {
         Register.command("sbodebugentities") {
             val level = mc.level ?: return@command
 
-            level.entitiesForRendering().forEach { entity ->
-                Chat.chat("§6[SBO] §e${entity.toDebugString()}")
+            val entities = level.entitiesForRendering()
+            val runic = RunicMobs.detect(entities)
+            entities.forEach { entity ->
+                Chat.chat("§6[SBO] §e${entity.toDebugString(runic[entity.id])}")
             }
         }
 
-        Register.onChatMessageCancelable(
-            cocoonedMobRegex
-        ) { _, matchResult ->
-            val name = matchResult.group("name")
-            val cleanName = name.removeFormatting()
+        Register.onChatMessage(gaiaDeath.deathMessage, noFormatting = true) { _, match ->
+            if (World.isInHub() && gaiaDeath.wasRunic(match, SboPlayer.accountName(), System.nanoTime())) {
+                AchievementManager.unlockAchievement(142)
+            }
+        }
 
+        Register.onChatMessageCancelable(cocoonedMobRegex) { _, matchResult ->
+            val cleanName = matchResult.group("name").removeFormatting()
             val rare = RareMob.fromName(cleanName)
-            val isRare = rare != null
-            val displayName =
-                rare?.display ?: fallbackRemovePrefix(cleanName) // rare.display returns already without prefix; otherwise the fallback would remove the prefix
-
+            val displayName = rare?.display ?: fallbackRemovePrefix(cleanName)
+            val own = Tracker.lastSpawnedMobName == displayName
             var wasShared = false
-            // Check if cocooned mob is a diana mob by checking if it's either a rare mob or has the diana mob prefix like empyrean, then check if it is same as the last spawned mob of the player. The check is needed because otherwise we could track a rare mob someone else spawned and the player cocooned.
-            if ((isRare || prefixes.any { cleanName.startsWith("$it ") }) && Tracker.lastSpawnedMobName == displayName) {
-                if (rare != null) {
-                    latestRareSpawn?.takeIf { it.type == rare }?.let { spawn ->
-                        wasShared = spawn.share?.wasSharedWith(PartyFinderManager.partyChatSession) == true
-                        latestRareSpawn = null
-                        if (pendingOwnSpawns.remove(spawn)) rememberUnresolvedCandidates(spawn)
-                    }
-                    // Rare mob kill time hook
+            if (rare != null) {
+                val now = System.nanoTime()
+                cocoons.caught(rare, now)
+                if (own) {
+                    wasShared = finishCaughtSpawn(rare)
                     RareMobKillTime.onCocoonCaught(rare)
+                } else {
+                    otherCocoons.add(OwnSpawn(rare, SboPlayer.getLastPosition(), now, fromCocoon = true))
                 }
+            }
 
-                // Count as a new spawned mob, exactly as if it was received as spawned by a regular burrow, so that achievements and mob tracking work.
-                // This will give an error in chat if we pass a string that matches no mob name in the tracker handler code.
+            // Only my own Diana mobs count as new spawns in the tracker.
+            if (own && (rare != null || prefixes.any { cleanName.startsWith("$it ") })) {
                 Tracker.trackMobOnSpawnAndSave(displayName, fromCocoon = true)
             }
 
@@ -322,15 +332,9 @@ object DianaMobDetect {
             val inHub = World.isInHub()
 
             if (player == null || world == null || !inHub) {
-                DianaMobBodies.clear()
+                clearSpawns()
                 unconfirmed.clear()
                 tracked.clear()
-                pendingOwnSpawns.clear()
-                ownStandUuids.clear()
-                partySharesByStand.clear()
-                pendingPartyShares.clear()
-                unresolvedOwnStandUuids.clear()
-                latestRareSpawn = null
                 defeated.clear()
                 warned.clear()
                 mobHpOverlay.clearLines()
@@ -366,7 +370,8 @@ object DianaMobDetect {
                 }
             }
 
-            matchOwnSpawns(now)
+            matchSpawns(pendingOwnSpawns, now, own = true)
+            if (otherCocoons.isNotEmpty()) matchSpawns(otherCocoons, now, own = false)
             if (pendingPartyShares.isNotEmpty()) matchPartyShares(now)
 
             var closestStarlessMob: ArmorStand? = null
@@ -421,6 +426,10 @@ object DianaMobDetect {
                     }
                 }
 
+                if (mob.rareMob == null && id !in defeated) {
+                    gaiaDeath.observe(name, player.distanceToSqr(armorStand), now)
+                }
+
                 val result = checkStarlessMob(
                     armorStand,
                     name,
@@ -449,9 +458,14 @@ object DianaMobDetect {
     }
 
     @SboEvent
-    fun onWorldChange(event: WorldChangeEvent) {
+    fun onWorldChange(event: WorldChangeEvent) = clearSpawns()
+
+    private fun clearSpawns() {
         DianaMobBodies.clear()
         pendingOwnSpawns.clear()
+        otherCocoons.clear()
+        cocoons.clear()
+        gaiaDeath.clear()
         ownStandUuids.clear()
         partySharesByStand.clear()
         pendingPartyShares.clear()
@@ -469,8 +483,25 @@ object DianaMobDetect {
         this.type == type && canMatch(mob.loadTimeNs, mob.confirmedAtNs, now) &&
             distanceTo(mob.loadPos) <= OWN_SPAWN_DISTANCE
 
-    private fun matchOwnSpawns(now: Long) {
-        val iterator = pendingOwnSpawns.iterator()
+    private fun finishCaughtSpawn(type: RareMob): Boolean {
+        val spawn = latestRareSpawn?.takeIf { it.type == type } ?: return false
+        latestRareSpawn = null
+        if (pendingOwnSpawns.remove(spawn)) {
+            // A fast kill can beat the half-second wait for ownership confirmation.
+            if (spawn.fromCocoon) spawn.matchStand(System.nanoTime(), lastChance = true)
+            rememberUnresolvedCandidates(spawn)
+        }
+        return spawn.share?.wasSharedWith(PartyFinderManager.partyChatSession) == true
+    }
+
+    private fun OwnSpawn.matchStand(now: Long, lastChance: Boolean = false): UUID? {
+        val uuid = findMatch(now, ownStandUuids, lastChance) ?: return null
+        if (fromCocoon) cocoons.hatched(type, uuid, hatchTimeNs(uuid))
+        return uuid
+    }
+
+    private fun matchSpawns(spawns: MutableList<OwnSpawn>, now: Long, own: Boolean) {
+        val iterator = spawns.iterator()
         while (iterator.hasNext()) {
             val spawn = iterator.next()
             for (mob in tracked.values) {
@@ -479,19 +510,20 @@ object DianaMobDetect {
                     !spawn.matches(mob, mob.rareMob, now)
                 ) continue
 
-                mob.suppressSpawnAlert = true
+                if (own) mob.suppressSpawnAlert = true
                 spawn.observeCandidate(stand.uuid, spawn.distanceTo(mob.loadPos), mob.loadTimeNs, now)
             }
-            val standUuid = spawn.findMatch(now, ownStandUuids)
+            val standUuid = spawn.matchStand(now)
             if (standUuid != null) {
+                iterator.remove()
+                if (!own) continue
                 spawn.standUuid = standUuid
                 ownStandUuids.add(standUuid)
                 spawn.share?.let { rememberPartyShare(standUuid, it) }
                 unresolvedOwnStandUuids.remove(standUuid)
-                iterator.remove()
                 WaypointManager.onRareMobOwnershipConfirmed(spawn.type, standUuid)
             } else if (now - spawn.timeNs > spawn.matchWindowNs) {
-                rememberUnresolvedCandidates(spawn)
+                if (own) rememberUnresolvedCandidates(spawn)
                 iterator.remove()
             }
         }
@@ -649,6 +681,7 @@ object DianaMobDetect {
 
     private fun emitDeath(stand: ArmorStand, name: String) {
         if (!defeated.add(stand.id)) return
+        RareMob.fromName(name)?.let { cocoons.died(it, stand.uuid, System.nanoTime()) }
         if (latestRareSpawn?.standUuid == stand.uuid) latestRareSpawn = null
         warned.remove(stand.id)
         SBOEvent.emit(DianaMobDeathEvent(name, stand))
@@ -757,6 +790,7 @@ object DianaMobDetect {
         val playerPos = SboPlayer.getLastPosition()
         val now = System.nanoTime()
         val digPos = if (fromCocoon) null else DianaEvents.takeRareSpawnDigPosition(now)
+        if (!fromCocoon) cocoons.dug(mobType)
         val spawn = OwnSpawn(mobType, digPos ?: playerPos, now, fromCocoon)
         latestRareSpawn = spawn
         pendingOwnSpawns.add(spawn)

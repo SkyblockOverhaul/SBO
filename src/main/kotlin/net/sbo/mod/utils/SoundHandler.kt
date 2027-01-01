@@ -25,6 +25,16 @@ import javax.sound.sampled.*
 import kotlin.math.log10
 import net.sbo.mod.utils.events.annotations.SboModule
 
+internal data class CustomSound(val name: String, val volume: Float)
+
+internal data class SoundSequence(val first: CustomSound, val next: CustomSound? = null, val fallbackOnly: Boolean = false) {
+    fun play(start: (CustomSound, (Boolean) -> Unit) -> Unit) {
+        start(first) { played ->
+            if (next != null && (!played || !fallbackOnly)) start(next) {}
+        }
+    }
+}
+
 @SboModule
 object SoundHandler {
     val SUPPORTED_EXTENSIONS = setOf(".ogg", ".mp3", ".wav", ".au", ".aif", ".aiff")
@@ -100,12 +110,6 @@ object SoundHandler {
         }
     }
 
-    private fun releasePlaybackPermit(released: AtomicBoolean) {
-        if (released.compareAndSet(false, true)) {
-            ACTIVE_PLAYBACKS.release()
-        }
-    }
-
     fun openSoundFolder() {
         val directory = File(SOUND_DIR_PATH).apply { mkdirs() }
         runCatching { openPath(directory.toPath()) }.onFailure { logger.error("[$MOD_ID] Failed to open the sound folder", it) }
@@ -125,34 +129,36 @@ object SoundHandler {
      * @param volume Volume level (0-1), combined with master volume
      */
     fun playCustomSound(sound: String, volume: Float) {
-        if (sound.isEmpty() || !World.isInSkyblock()) return
-
-        // Combine per-sound volume (0-1) with global master volume
-        val volumePercent = (volume * DataManager.soundSettingsData.masterVolume).coerceIn(0f, 1f)
-
-        if (volumePercent == 0f) return
-
-        // Assume .ogg if no extension provided
-        val soundFile = if (SUPPORTED_EXTENSIONS.none { sound.endsWith(it, ignoreCase = true) }) "$sound.ogg" else sound
-
-        val file = File(SOUND_DIR_PATH, soundFile)
-        submitAudioTask(file, volumePercent, soundFile.endsWith(".mp3", ignoreCase = true))
+        if (sound.isNotEmpty()) playSounds(SoundSequence(CustomSound(sound, volume)))
     }
 
-    private fun submitAudioTask(file: File, volumePercent: Float, isMp3: Boolean) {
+    /** Capture game state on the client thread. Only the audio work runs on the playback threads. */
+    internal fun playSounds(sounds: SoundSequence) {
+        if (!World.isInSkyblock()) return
+        val master = DataManager.soundSettingsData.masterVolume
+        if (master <= 0f) return
+        sounds.play { sound, finished -> submitAudioTask(sound, master, finished) }
+    }
+
+    private fun submitAudioTask(sound: CustomSound, master: Float, finished: (Boolean) -> Unit) {
+        val volume = (sound.volume * master).coerceIn(0f, 1f)
+        if (sound.name.isEmpty() || volume == 0f) return finished(false)
+        val name = if (SUPPORTED_EXTENSIONS.any { sound.name.endsWith(it, ignoreCase = true) }) sound.name else "${sound.name}.ogg"
+        val file = File(SOUND_DIR_PATH, name)
         try {
-            // Dispatch to appropriate player using thread pool
             AUDIO_EXECUTOR.execute {
-                if (!file.exists()) {
+                if (!file.isFile) {
                     logger.warn("[$MOD_ID] Sound file not found: ${file.absolutePath}")
-                } else if (isMp3) {
-                    playMp3WithVolume(file, volumePercent)
+                    finished(false)
+                } else if (name.endsWith(".mp3", ignoreCase = true)) {
+                    finished(playMp3WithVolume(file, volume))
                 } else {
-                    playStandardAudio(file, volumePercent)
+                    playStandardAudio(file, volume, finished)
                 }
             }
         } catch (e: RejectedExecutionException) {
             logger.error("[$MOD_ID] Audio queue is full; dropping sound: ${file.name}", e)
+            finished(false)
         }
     }
 
@@ -202,15 +208,21 @@ object SoundHandler {
     }
 
     /** Plays standard audio formats (.ogg, .wav, .au, .aif, .aiff) */
-    private fun playStandardAudio(file: File, volumePercent: Float) {
-        if (!acquirePlaybackPermit()) return
+    private fun playStandardAudio(file: File, volumePercent: Float, finished: (Boolean) -> Unit) {
+        if (!acquirePlaybackPermit()) return finished(false)
 
         val permitReleased = AtomicBoolean()
+        fun finish(played: Boolean) {
+            if (permitReleased.compareAndSet(false, true)) {
+                ACTIVE_PLAYBACKS.release()
+                finished(played)
+            }
+        }
 
         val clip = try {
             AudioSystem.getClip()
         } catch (e: Exception) {
-            releasePlaybackPermit(permitReleased)
+            finish(false)
             logger.error("[$MOD_ID] Failed to initialize audio playback: ${file.name}", e)
             return
         }
@@ -225,7 +237,7 @@ object SoundHandler {
                     } catch (e: Exception) {
                         logger.error("[$MOD_ID] Failed to close audio clip: ${file.name}", e)
                     } finally {
-                        releasePlaybackPermit(permitReleased)
+                        finish(true)
                     }
                 }
             }
@@ -267,16 +279,16 @@ object SoundHandler {
         } catch (e: Exception) {
             clip.removeLineListener(listener)
             runCatching { clip.close() }.onFailure(e::addSuppressed)
-            releasePlaybackPermit(permitReleased)
+            finish(false)
             logger.error("[$MOD_ID] Failed to play audio file: ${file.name}", e)
         }
     }
 
     /** Plays MP3 with volume control via custom audio device */
-    private fun playMp3WithVolume(file: File, volumePercent: Float) {
-        if (!acquirePlaybackPermit()) return
+    private fun playMp3WithVolume(file: File, volumePercent: Float): Boolean {
+        if (!acquirePlaybackPermit()) return false
 
-        try {
+        return try {
             FileInputStream(file).use { fileStream ->
                 val player = Player(fileStream, createVolumeAdjustedAudioDevice(volumePercent))
 
@@ -284,8 +296,10 @@ object SoundHandler {
                     player.play()
                 }
             }
+            true
         } catch (e: Exception) {
             logger.error("[$MOD_ID] Failed to play MP3 sound: ${file.name}", e)
+            false
         } finally {
             ACTIVE_PLAYBACKS.release()
         }

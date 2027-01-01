@@ -41,6 +41,7 @@ import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.settings.categories.ChatSettings
 import net.sbo.mod.settings.categories.ChatSettings.BurrowLootMessage
 import net.sbo.mod.settings.categories.ChatSettings.BurrowMessage
+import net.sbo.mod.settings.categories.Drops
 
 /** The Diana tracker: reads the chat, pickup log and sacks and counts into the mayor, session and total tracker. */
 @SboModule
@@ -141,14 +142,22 @@ object Tracker {
 
         Register.onChatMessageCancelable(rareDropMessage) { _, matchResult ->
             val drop = matchResult.group(1)
-            if ("You dug out" in drop) RareDrops.onChatDrop(drop) else ArchfiendHelmet.resolve(drop) { amount -> RareDrops.onChatDrop(drop, amount) }
+            if ("You dug out" in drop) {
+                RareDrops.onChatDrop(drop)
+            } else {
+                val receivedAt = System.nanoTime()
+                ArchfiendHelmet.resolve(drop) { amount -> RareDrops.onChatDrop(drop, amount, receivedAt) }
+            }
             true
         }
 
         Register.onChatMessageCancelable(ArchfiendHelmet.dyeDrop, noFormatting = true) { _, matchResult ->
             val dye = matchResult.group(2)
             if (ArchfiendHelmet.isDyeOf(matchResult.group(1), Player.getName())) {
-                ArchfiendHelmet.resolve(dye) { amount -> if (dye == ArchfiendHelmet.DYE) RareDrops.onMythologicalDye(amount) }
+                ArchfiendHelmet.resolve(dye) { amount ->
+                    if (amount != 1) DropAnnouncer.playDropSounds(amount)
+                    if (dye == ArchfiendHelmet.DYE) RareDrops.onMythologicalDye(amount)
+                }
             }
             true
         }
@@ -301,6 +310,17 @@ object Tracker {
         isItemOnCooldown[itemId] = true
 
         MayorReset.check()
+        when (itemId) {
+            "TOTAL_BURROWS" -> {
+                Counters.countBurrow(dianaStatsData, amount, isItemOnCooldown("BRAIDED_GRIFFIN_FEATHER"))
+                DataManager.save(DataManager::dianaStatsData)
+            }
+            "BRAIDED_GRIFFIN_FEATHER" -> {
+                val took = Counters.countBraided(dianaStatsData, isItemOnCooldown("TOTAL_BURROWS"))
+                DataManager.save(DataManager::dianaStatsData)
+                if (Drops.sendSinceMessage) Chat.chat("§6[SBO] §eTook §c$took §eBurrows to get a Braided Griffin Feather!")
+            }
+        }
         when (lootshare) {
             null -> Unit
             RareMob.INQ -> dianaStatsData.inqsSinceLsChim += 1

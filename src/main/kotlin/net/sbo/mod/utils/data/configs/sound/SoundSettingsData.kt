@@ -1,7 +1,10 @@
 package net.sbo.mod.utils.data.configs.sound
 
 import com.google.gson.annotations.SerializedName
+import net.sbo.mod.settings.categories.Drops.MedalDrop
+import net.sbo.mod.utils.CustomSound
 import net.sbo.mod.utils.data.DataManager
+import kotlin.reflect.KMutableProperty1
 
 // TODO: remove the voume typo compatibility from @SerializedName alternate once most people have upgraded to 0.7.2-beta.3 or higher, as the typo in source code still flags typo detection tools
 data class SoundSettingsData(
@@ -45,12 +48,43 @@ data class SoundSettingsData(
     var relicVolume: Float = 1.0f,
     var stickSound: String = "",
     var stickVolume: Float = 1.0f,
+    var braidedFeatherSound: String = "",
+    var braidedFeatherVolume: Float = 1.0f,
     var miscDropSound: String = "",
     var miscDropVolume: Float = 1.0f,
+    var archfiendDoubleSound: String = "",
+    var archfiendDoubleVolume: Float = 1.0f,
+    var archfiendDeleteSound: String = "",
+    var archfiendDeleteVolume: Float = 1.0f,
     var masterVolume: Float = 1.0f,
     // Master volume used to be in the config (Customization), SoundHandler copies it over once
     var masterVolumeMigrated: Boolean = false,
     var uiScale: Float? = null
 ) {
     fun save() = DataManager.save(DataManager::soundSettingsData)
+}
+
+internal class SoundSetting(
+    val label: String,
+    val sound: KMutableProperty1<SoundSettingsData, String>,
+    val volume: KMutableProperty1<SoundSettingsData, Float>
+) {
+    fun read(settings: SoundSettingsData) = CustomSound(sound.get(settings), volume.get(settings))
+
+    companion object {
+        val drops = mapOf(
+            MedalDrop.CHIMERA to SoundSetting("Chimera Drop", SoundSettingsData::chimSound, SoundSettingsData::chimVolume),
+            MedalDrop.BRAIN_FOOD to SoundSetting("Brain Food Drop", SoundSettingsData::bfSound, SoundSettingsData::bfVolume),
+            MedalDrop.LOOTING_7 to SoundSetting("Looting 7 Drop", SoundSettingsData::lootingSound, SoundSettingsData::lootingVolume),
+            MedalDrop.MANTI_CORE to SoundSetting("Manti-Core Drop", SoundSettingsData::coreSound, SoundSettingsData::coreVolume),
+            MedalDrop.FATEFUL_STINGER to SoundSetting("Fateful Stinger Drop", SoundSettingsData::stingerSound, SoundSettingsData::stingerVolume),
+            MedalDrop.SHIMMERING_WOOL to SoundSetting("Shimmering Wool Drop", SoundSettingsData::woolSound, SoundSettingsData::woolVolume),
+            MedalDrop.MINOS_RELIC to SoundSetting("Minos Relic Drop", SoundSettingsData::relicSound, SoundSettingsData::relicVolume),
+            MedalDrop.DAEDALUS_STICK to SoundSetting("Daedalus Stick Drop", SoundSettingsData::stickSound, SoundSettingsData::stickVolume),
+            MedalDrop.BRAIDED_GRIFFIN_FEATHER to SoundSetting("Braided Feather", SoundSettingsData::braidedFeatherSound, SoundSettingsData::braidedFeatherVolume),
+        )
+        val misc = SoundSetting("Misc Drop", SoundSettingsData::miscDropSound, SoundSettingsData::miscDropVolume)
+        val doubled = SoundSetting("Doubled Drop", SoundSettingsData::archfiendDoubleSound, SoundSettingsData::archfiendDoubleVolume)
+        val deleted = SoundSetting("Deleted Drop", SoundSettingsData::archfiendDeleteSound, SoundSettingsData::archfiendDeleteVolume)
+    }
 }

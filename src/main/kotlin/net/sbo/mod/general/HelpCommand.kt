@@ -37,6 +37,7 @@ object HelpCommand {
         mapOf("cmd" to "sbopv [name]", "desc" to "Shows the stats of a player, or of your party with /sbopv party"),
         mapOf("cmd" to "sbopartycommands", "desc" to "Displays all diana partycommands"), // todo: add sbopartycommands command
         mapOf("cmd" to "sboresetmftracker", "desc" to "Resets the Magic Find tracker (asks first)"),
+        mapOf("cmd" to "sboresetpb", "desc" to "Resets all rare mob kill time personal bests and averages (asks first)"),
         mapOf("cmd" to "sboresetstatstracker", "desc" to "Resets the stats tracker"),
         mapOf("cmd" to "sbolegacylook <yes|no>", "desc" to "Switch all trackers to the legacy look (yes) or keep the new one (no)"),
         mapOf("cmd" to "sboKey", "desc" to "Set your sbokey"),

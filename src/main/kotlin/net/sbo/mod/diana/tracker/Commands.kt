@@ -51,6 +51,7 @@ internal object Commands {
                 dianaStatsData.mobsSinceInq = 0
                 dianaStatsData.inqsSinceChim = 0
                 dianaStatsData.minotaursSinceStick = 0
+                dianaStatsData.burrowsSinceBraided = 0
                 dianaStatsData.champsSinceRelic = 0
                 dianaStatsData.inqsSinceLsChim = 0
                 DataManager.save(DataManager::dianaStatsData)

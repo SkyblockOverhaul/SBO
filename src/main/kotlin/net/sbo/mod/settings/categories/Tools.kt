@@ -43,6 +43,13 @@ object Tools : Category("Tools") {
         this.description = literal("Now and then a use takes a tick more or less, so the pace is not perfectly even. Never faster than 2 ticks, does nothing at 4.")
     }
 
+    var fastAotvDisableWhileSneaking by boolean(true) {
+        this.name = literal("Disable While Sneaking")
+        this.since = "0.9.1-beta.1"
+        depends(::fastAotv)
+        this.description = literal("Use Minecraft's normal right-click delay while sneaking with an Aspect of the Void.")
+    }
+
     var fastAotvEverywhere by boolean(false) {
         this.name = literal("Outside the Hub")
         this.since = "0.8.1-beta.5"

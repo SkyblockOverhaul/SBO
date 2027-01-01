@@ -45,6 +45,8 @@ data class SboData(
     @SerializedName("customizerOwnInF5", alternate = ["badgeOwnInF5"]) var customizerOwnInF5: Boolean = true,
     /** Whose names inside chat messages look like the sender's: "off", "own" or "all", see [SboCustomizer.NAMES_OFF]. */
     @SerializedName("customizerNamesInChat", alternate = ["badgeNamesInChat"]) var customizerNamesInChat: String = "off",
+    /** Apply the player's chat rank style to ranks before names in messages and server notices. */
+    var customizerNamesRank: Boolean = false,
     /** Names inside chat messages get the team tag too, not only their color. */
     @SerializedName("customizerNamesTag", alternate = ["badgeNamesTag"]) var customizerNamesTag: Boolean = true,
     /** The names [customizerNamesInChat] picks are colored in all drawn text: menus, titles, scoreboard, signs. */
@@ -61,6 +63,8 @@ data class SboData(
     @SerializedName("customizerSizesOfOthers", alternate = ["badgeSizesOfOthers"]) var customizerSizesOfOthers: Boolean = true,
     /** Hides other supporters in Dungeons and Kuudra. The team and your own customizer still show. */
     var customizerHideInRuns: Boolean = false,
+    /** Local display preferences, keyed by the username as entered. */
+    var customizerBlacklist: Map<String, CustomizerScope> = emptyMap(),
     /** Other supporters above heads: names keep the colors Hypixel gives them and the stat line shows plain. Tab list and chat stay. */
     var customizerPlainHeads: Boolean = false,
     /** Text size of the customizer line above heads, only on your screen. */
@@ -89,6 +93,16 @@ data class SboData(
     var travelWarpSeconds: MutableMap<String, Double> = mutableMapOf(),
 ) {
     fun save() = DataManager.save(DataManager::sboData)
+}
+
+enum class CustomizerScope(val label: String, val description: String) {
+    OUTSIDE_CHAT("Hide outside chat", "Hide their custom name and rank in menus, the scoreboard, the tab list and above their head. Leave chat unchanged."),
+    MENTIONS("Hide mentions", "Hide their custom name in what people say, including their own messages. Leave the sender and other places unchanged."),
+    SENDER_ONLY("Sender only", "Only allow their custom name and rank when they send a chat message. Hide mentions and all styling outside chat."),
+    EVERYWHERE("Hide everywhere", "Hide their custom name and rank everywhere, including when they send a message.");
+
+    val hidesMentions get() = this != OUTSIDE_CHAT
+    val hidesOutsideChat get() = this != MENTIONS
 }
 
 data class KillTimeTotals(val totalNs: Long = 0, val count: Long = 0) {

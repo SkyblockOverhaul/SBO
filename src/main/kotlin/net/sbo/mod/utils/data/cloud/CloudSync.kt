@@ -86,7 +86,10 @@ object CloudSync {
      * names, the answers about the Diana data from before the profiles (DataManager.askAboutOldData) and where the
      * chains went on (ExpiredChains)
      */
-    private val LOCAL_ONLY = listOf("sboKey", "cloudSync", "lastProfileId", "oldDataQuestionProfile", "notOldDataProfiles", "profileNames", "chainTargets")
+    private val LOCAL_ONLY = listOf(
+        "sboKey", "cloudSync", "lastProfileId", "oldDataQuestionProfile", "notOldDataProfiles", "profileNames", "chainTargets",
+        "customizerBlacklist"
+    )
 
     private const val PAST_EVENTS_FILE = "pastDianaEvents.json"
     private const val MAX_PAST_EVENTS = 100

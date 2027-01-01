@@ -14,6 +14,7 @@ data class DianaStatsData(
     var mobsSinceInq: Int = 0,
     var inqsSinceChim: Int = 0,
     var minotaursSinceStick: Int = 0,
+    var burrowsSinceBraided: Int = 0,
     var champsSinceRelic: Int = 0,
     var inqsSinceLsChim: Int = 0,
     var highestChimMagicFind: Int = 0,

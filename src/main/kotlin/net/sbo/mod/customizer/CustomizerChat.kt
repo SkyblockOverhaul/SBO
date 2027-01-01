@@ -19,6 +19,7 @@ import net.sbo.mod.customizer.SboCustomizer.NAMES_ALL
 import net.sbo.mod.customizer.SboCustomizer.NAMES_OFF
 import net.sbo.mod.customizer.SboCustomizer.NAMES_OWN
 import net.sbo.mod.customizer.SboCustomizer.animates
+import net.sbo.mod.customizer.SboCustomizer.blacklist
 import net.sbo.mod.customizer.SboCustomizer.byName
 import net.sbo.mod.customizer.SboCustomizer.chatTags
 import net.sbo.mod.customizer.SboCustomizer.logo
@@ -38,6 +39,7 @@ import java.util.WeakHashMap
 internal object CustomizerChat {
     /** The sender stands before the first ": " of a chat line: "[296] [MVP+] Name: hi", "Party > Name: hi", "From Name: hi". */
     private const val MAX_SENDER_LENGTH = 80
+    private const val NPC_TAG = "[NPC] "
     // Only Guild chat can put a bracketed rank between the sender and the colon.
     private const val SENDER_NAME = """(?<![A-Za-z0-9_])([A-Za-z0-9_]{1,16})"""
     private val SENDER = Regex("""$SENDER_NAME\s*$""")
@@ -59,6 +61,16 @@ internal object CustomizerChat {
         val decorated = decorateChatOf(line, animate = false)
         if (decorated !== line && movesInChat(line)) animatedMessages[decorated] = AnimatedMessage(line)
         decorated
+    }
+
+    /** Use the live chat rules without registering the preview as a message in chat history. */
+    internal fun previewChat(line: Component): Component = safe(line) { decorateChatOf(line, animate = true) }
+
+    internal fun previewMenu(line: Component, name: String): Component {
+        val data = DataManager.sboData
+        if (!data.customizerReplaceEverywhere || blacklist.hidesOutsideChat(name) || wantedNames()?.invoke(name) != true) return line
+        val player = byName[name.lowercase()] ?: return line
+        return SboCustomizer.previewMention(player, line, name, 0, animate = name.lowercase() in movingEverywhere, everywhere = true)
     }
 
     /** Whether a name the chat line decorates has moving colors or chars that the viewer lets move in chat. */
@@ -97,10 +109,13 @@ internal object CustomizerChat {
     /** By the objects themselves (weak, by identity), gone once the chat drops the message; [animatedLines] the same. */
     private val animatedMessages: MutableMap<Component, AnimatedMessage> = MapMaker().weakKeys().makeMap()
     private val animatedLines: MutableMap<FormattedCharSequence, AnimatedLine> = MapMaker().weakKeys().makeMap()
+    // The font hook sees wrapped chat and non-chat text alike, including lines with no sender.
+    private val chatLines: MutableMap<FormattedCharSequence, Boolean> = MapMaker().weakKeys().makeMap()
     private const val CHAT_FRAME_MS = 25L
 
     /** The chat split a message into lines; lines of a message with moving customizers are remembered. */
     fun splitChatLines(content: Component, width: Int, lines: List<FormattedCharSequence>) {
+        for (line in lines) chatLines[line] = true
         if (animatedMessages.isEmpty()) return
         val message = animatedMessages[content] ?: return
         lines.forEachIndexed { i, line -> animatedLines[line] = AnimatedLine(message, width, i, lines.size) }
@@ -134,18 +149,25 @@ internal object CustomizerChat {
         if (mentions != NAMES_OWN && !showInChat && team.isEmpty() && own() == null || byName.isEmpty() && chatTags.isEmpty()) return line
         val plain = plainOf(line) ?: return line
         if (LOGO in plain) return line
-        val colon = plain.indexOf(": ").takeIf { it in 1..MAX_SENDER_LENGTH }
-        val sender = colon?.let { end -> senderOf(plain.take(end)) }
-        val wanted = wantedNames()
         var out = line
-        if (wanted != null) {
-            MENTION.findAll(plain, colon?.plus(2) ?: 0).filter { wanted(it.value) }.toList().asReversed()
-                .forEach { out = decorateChatName(out, it.value, from = it.range.first, nameOnly = true, animate = animate) }
-        }
-        if (sender != null && shownInChat(sender.value)) {
-            out = decorateChatName(out, sender.value, from = sender.range.first, animate = animate)
+        forEachChatName(plain, blacklist, wantedNames()) { name, start, mention ->
+            if (mention || shownInChat(name)) out = decorateChatName(out, name, from = start, mention = mention, animate = animate)
         }
         return out
+    }
+
+    internal inline fun forEachChatName(
+        plain: String, rules: CustomizerBlacklist, noinline wanted: ((String) -> Boolean)?,
+        visit: (name: String, start: Int, mention: Boolean) -> Unit
+    ) {
+        val colon = plain.indexOf(": ").takeIf { it in 1..MAX_SENDER_LENGTH }
+        if (wanted != null) {
+            val mentions = MENTION.findAll(plain, colon?.plus(2) ?: 0)
+                .filter { wanted(it.value) && !rules.hidesMention(it.value) }
+            for (match in mentions.toList().asReversed()) visit(match.value, match.range.first, true)
+        }
+        val sender = colon?.let { end -> senderOf(plain.take(end)) } ?: return
+        if (!rules.hidesSender(sender.value)) visit(sender.value, sender.range.first, false)
     }
 
     /**
@@ -159,6 +181,7 @@ internal object CustomizerChat {
     }
 
     internal fun senderOf(beforeColon: String): MatchGroup? {
+        if (NPC_TAG in beforeColon) return null
         val pattern = if (beforeColon.startsWith("Guild > ")) GUILD_SENDER else SENDER
         return pattern.find(beforeColon)?.groups?.get(1)
     }
@@ -179,16 +202,16 @@ internal object CustomizerChat {
     /** Your own name while you have a customizer or a team tag in chat. */
     private fun ownName(): String? = own()?.name ?: team[ownUuid()]?.name?.takeIf { it.lowercase() in chatTags }
 
-    /** [name] in [line]; with [nameOnly] (a name inside the message) level and rank stay as they are, no logo, the tag only while the viewer wants it. */
-    private fun decorateChatName(line: Component, name: String, from: Int = 0, nameOnly: Boolean = false, animate: Boolean = false): Component {
+    /** Mentions can have a rank and team tag. Only senders get the logo. */
+    private fun decorateChatName(line: Component, name: String, from: Int, mention: Boolean, animate: Boolean): Component {
         val customizer = byName[name.lowercase()]
         val moving = animate && animatesInChat(name)
         return recolor(
             line, name, customizer, TeamTagPlace.CHAT,
-            tag = chatTags[name.lowercase()]?.takeIf { !nameOnly || DataManager.sboData.customizerNamesTag },
-            afterName = customizer?.takeIf { !nameOnly && it.shows(CustomizerPart.LOGO, TeamTagPlace.CHAT) }?.let { Component.literal(" ").append(logo()) },
+            tag = chatTags[name.lowercase()]?.takeIf { !mention || DataManager.sboData.customizerNamesTag },
+            afterName = customizer?.takeIf { !mention && it.shows(CustomizerPart.LOGO, TeamTagPlace.CHAT) }?.let { Component.literal(" ").append(logo()) },
             from = from,
-            nameOnly = nameOnly,
+            mention = mention,
             animate = moving && colorsMove(name),
             moveChars = moving,
         )
@@ -230,6 +253,7 @@ internal object CustomizerChat {
             if (known.found.isEmpty()) return null
             known.still?.let { return it }
         }
+        val chat = text in chatLines
         val found = known?.found ?: run {
             val own = when (mode) {
                 NAMES_ALL -> null
@@ -237,7 +261,13 @@ internal object CustomizerChat {
                 else -> return null
             }
             val index = nameIndex?.takeIf { it.source === list } ?: NameIndex(list).also { nameIndex = it }
-            index.scan(text, own, inChat)
+            val matches = index.scan(text, own, inChat)
+            if (matches.isEmpty()) return@run matches
+            val plain = StringBuilder()
+            text.accept { _, _, codePoint -> plain.appendCodePoint(codePoint); plain.length < MAX_SENDER_LENGTH + 2 }
+            val start = nameScanStart(plain)
+            val hidden = if (chat) blacklist::hidesMention else blacklist::hidesOutsideChat
+            matches.filterNot { it.start < start || hidden(it.entry.player.name) }
         }
         if (found.isEmpty() || isPlainNameTag(text)) {
             synchronized(scans) { scans[text] = Scan(list, mode, inChat, emptyList(), null) }
@@ -266,12 +296,20 @@ internal object CustomizerChat {
             if (animate) still = false
             out = recolor(
                 out, name.entry.player.name, name.entry.player, TeamTagPlace.CHAT,
-                animate = animate, from = name.start, forceRank = true, keepWidth = true,
+                animate = animate, from = name.start, mention = chat, forceRank = !chat, keepWidth = true,
             )
         }
         val result = out.visualOrderText
         synchronized(scans) { scans[text] = Scan(list, mode, inChat, found, result.takeIf { still }) }
         return result
+    }
+
+    // Replace Everywhere also sees chat lines. Skip the NPC label and speaker, keeping mentions in the dialogue.
+    internal fun nameScanStart(plain: CharSequence): Int {
+        val tag = plain.indexOf(NPC_TAG)
+        if (tag < 0) return 0
+        val colon = plain.indexOf(": ")
+        return if (colon in tag + NPC_TAG.length..MAX_SENDER_LENGTH) colon + 2 else 0
     }
 
     @Volatile private var nameIndex: NameIndex? = null

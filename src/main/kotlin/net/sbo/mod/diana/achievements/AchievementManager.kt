@@ -9,9 +9,11 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.CustomData
 import net.sbo.mod.diana.RareMob
+import net.sbo.mod.diana.tracker.ArchfiendHelmet
 import net.sbo.mod.SBO.logger
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.guis.ConfirmGui
+import net.sbo.mod.overlays.ArchfiendTracker
 import net.sbo.mod.overlays.CrownOfAvarice
 import net.sbo.mod.overlays.DianaLoot.totalProfit
 import net.sbo.mod.utils.TextUtil.removeFormatting
@@ -31,6 +33,7 @@ import net.sbo.mod.utils.events.impl.entity.EntityHitEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.events.impl.guis.GuiOpenEvent
 import net.sbo.mod.utils.game.ItemLookup
+import net.sbo.mod.utils.game.ItemPrices
 import net.sbo.mod.utils.game.isCrownOfAvarice
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +77,10 @@ object AchievementManager {
         addAllAchievements()
 
         kingSoul()
+        Register.onTick(60) {
+            // Existing totals and new drops can qualify once the price lists finish loading.
+            trackArchfiend()
+        }
 
         // Every three seconds
         Register.onTick(60) { trackCrownOfAvarice() }
@@ -201,6 +208,7 @@ object AchievementManager {
         }
 
         if (itemsData.MINOS_RELIC >= 1) unlockAchievement(16)
+        if (itemsData.MINOS_RELIC >= 9) unlockAchievement(136)
 
         when {
             daedalusStickCount >= 7 -> unlockAchievement(8)
@@ -260,13 +268,16 @@ object AchievementManager {
 
         val eventProfit = totalProfit(dianaTrackerMayorData) + CrownOfAvarice.getProfit(dianaTrackerMayorData).toLong()
         if (eventProfit >= 1_000_000_000L) unlockAchievement(84)
+
+        if (totalBraided >= 1) unlockAchievement(134)
+        if (totalBraided >= 2) unlockAchievement(135)
     }
 
     fun trackSince() {
         if (!isOnHypixel) return
 
         when {
-            dianaStatsData.mobsSinceInq >= 1000 -> unlockAchievement(33)
+            dianaStatsData.mobsSinceInq >= 750 -> unlockAchievement(33)
             dianaStatsData.mobsSinceInq >= 500 -> unlockAchievement(32)
             dianaStatsData.mobsSinceInq >= 250 -> unlockAchievement(31)
         }
@@ -281,8 +292,8 @@ object AchievementManager {
         if (dianaStatsData.minotaursSinceStick >= 200) unlockAchievement(29)
 
         when {
-            dianaStatsData.champsSinceRelic >= 3000 -> unlockAchievement(65)
-            dianaStatsData.champsSinceRelic >= 1000 -> unlockAchievement(30)
+            dianaStatsData.champsSinceRelic >= 1500 -> unlockAchievement(65)
+            dianaStatsData.champsSinceRelic >= 500 -> unlockAchievement(30)
         }
     }
 
@@ -368,6 +379,24 @@ object AchievementManager {
                 unlockAchievement(120)
             }
         }
+    }
+
+    private fun needsArchfiendCheck(): Boolean {
+        val total = DataManager.archfiendHelmetData.total
+        if (total.doubled.isEmpty() && total.deleted.isEmpty()) return false
+        val unlocked = achievementsData.totalAchievements
+        return unlocked.getOrDefault(137, 0) == 0 || unlocked.getOrDefault(138, 0) == 0
+    }
+
+    internal fun archfiendAchievement(profit: Long): Int? = when {
+        profit >= 1_000_000_000L -> 137
+        profit <= -1_000_000_000L -> 138
+        else -> null
+    }
+
+    internal fun trackArchfiend() {
+        if (!isOnHypixel || !ArchfiendHelmet.needsPrices() || !needsArchfiendCheck() || !ItemPrices.archfiendPricesReady()) return
+        archfiendAchievement(ArchfiendTracker.totalProfit())?.let(::unlockAchievement)
     }
 
     private fun trackCrownOfAvarice() {
@@ -457,7 +486,7 @@ object AchievementManager {
     }
 
     private fun addAllAchievements() {
-        // Last added achievement id: 133
+        // Last added achievement id: 142
 
         // inquisitor
         addAchievement(1, "Back-to-Back Chimera", "Get 2 Chimera in a row", AchievementRarity.MYTHIC)
@@ -481,12 +510,13 @@ object AchievementManager {
         addAchievement(14, "First Stick", "Get your first Stick", AchievementRarity.UNCOMMON, repeatable = false)
         addAchievement(8, "Can i make a ladder now?", "Get 7 Sticks in one event", AchievementRarity.EPIC, 14)
         addAchievement(3, "Back-to-Back Stick", "Get 2 Sticks in a row", AchievementRarity.DIVINE)
-        addAchievement(15, "1/6250", "Lootshare a Stick (1/6250)", AchievementRarity.IMPOSSIBLE, hidden = true)
+        addAchievement(15, "1/1250", "Lootshare a Stick (1/1250)", AchievementRarity.IMPOSSIBLE, hidden = true)
 
         // Champion
         addAchievement(16, "First Relic", "Get your first Relic", AchievementRarity.EPIC, repeatable = false)
-        addAchievement(17, "1/25000", "Lootshare a Relic (1/25000)", AchievementRarity.IMPOSSIBLE, hidden = true)
+        addAchievement(17, "1/3333", "Lootshare a Relic (1/3333)", AchievementRarity.IMPOSSIBLE, hidden = true)
         addAchievement(5, "Back-to-Back Relic", "Get 2 Relics in a row", AchievementRarity.IMPOSSIBLE)
+        addAchievement(136, "Hephaestus Relic", "Get 9 Relics in an event", AchievementRarity.CELESTIAL)
 
         // Sphinx
         addAchievement(115, "What do i click?", "Get your first Sphinx", AchievementRarity.UNCOMMON, repeatable = false)
@@ -520,6 +550,9 @@ object AchievementManager {
         addAchievement(131, "Very greedy I see", "Get 10 Crown of Greeds in 1 event", AchievementRarity.LEGENDARY)
 //        addAchievement(88, "Let your party cope!", "Die to your Minos King", AchievementRarity.RARE) // TODO
 
+        // Gaia Construct
+        addAchievement(142, "It was runic I swear 🤓", "Die to a Runic Gaia Construct", AchievementRarity.EPIC)
+
         // Burrows
         addAchievement(18, "Where the grind begins", "Get 5k burrows in one event", AchievementRarity.COMMON)
         addAchievement(19, "Touch some grass", "Get 10k burrows in one event", AchievementRarity.UNCOMMON, 18)
@@ -536,12 +569,12 @@ object AchievementManager {
 
         // Since
         addAchievement(29, "lf Stick", "200 Minotaur since Stick", AchievementRarity.COMMON)
-        addAchievement(30, "lf Relic", "1000 Champions since Relic", AchievementRarity.UNCOMMON)
-        addAchievement(65, "Where is my Relic?", "3000 champions since Relic", AchievementRarity.MYTHIC, 30)
+        addAchievement(30, "lf Relic", "500 Champions since Relic", AchievementRarity.UNCOMMON)
+        addAchievement(65, "Where is my Relic?", "1500 champions since Relic", AchievementRarity.MYTHIC, 30)
 
         addAchievement(31, "lf Inquisitor", "250 mobs since Inquisitor", AchievementRarity.COMMON)
         addAchievement(32, "You have legi Griffin right?", "500 mobs since Inquisitor", AchievementRarity.RARE, 31)
-        addAchievement(33, "Why do you still play?", "1000 mobs since Inquisitor", AchievementRarity.LEGENDARY, 32)
+        addAchievement(33, "Why do you still play?", "750 mobs since Inquisitor", AchievementRarity.LEGENDARY, 32)
 
         addAchievement(34, "lf Chimera", "15 Inquisitors since Chimera", AchievementRarity.COMMON)
         addAchievement(35, "So where is my Chimera?", "30 inquisitors since Chimera", AchievementRarity.EPIC, 34)
@@ -598,6 +631,19 @@ object AchievementManager {
         addAchievement(71, "Burrow Maniac", "Get 900 burrows/hour (5h playtime)", AchievementRarity.DIVINE, 70)
         addAchievement(72, "Nice macro!", "Get 1000 burrows/hour (5h playtime)", AchievementRarity.IMPOSSIBLE, 71, hidden = true)
 
+        // Braided
+        addAchievement(134, "That's not a regular feather?", "Get a braided feather", AchievementRarity.RARE)
+        addAchievement(135, "2 feathers? Surely I can fly with this", "Get 2 braided feather in an event", AchievementRarity.MYTHIC)
+
+        // Archfiend Helmet
+        addAchievement(137, "Sounds like a W!", "Reach 1b net profit with the Archfiend Helmet", AchievementRarity.DIVINE, repeatable = false)
+        addAchievement(138, "Yeah.. Maybe the helmet is not for you", "Reach 1b net loss with the Archfiend Helmet", AchievementRarity.CELESTIAL, repeatable = false)
+
+        // Cocoons
+        addAchievement(139, "One more for ya", "Cocoon a rare mob", AchievementRarity.EPIC)
+        addAchievement(140, "Surely I'm gonna get that rare drop", "Cocoon the rare mob that hatched from your cocoon", AchievementRarity.CELESTIAL, 139)
+        addAchievement(141, "That's what I bought bloodshot for!", "Get a rare drop from a rare mob that hatched from your cocoon", AchievementRarity.DIVINE)
+
         // Other
         addAchievement(73, "Can I craft a Chimera sword now?", "Get 1 stick & 2 chimeras in 1 event", AchievementRarity.EPIC)
         addAchievement(74, "Can I craft a Relic sword now?", "Get 1 stick & 2 relics in 1 event", AchievementRarity.LEGENDARY)
@@ -615,7 +661,7 @@ object AchievementManager {
         addAchievement(128, "Got 'Em All", "Get every diana drop in 1 event", AchievementRarity.CELESTIAL)
 
         addAchievement(92, "Why am I not getting a wool???", "Hit a king with a shear", AchievementRarity.UNCOMMON, hidden = true, repeatable = false)
-        addAchievement(93, "Why are you doing this?", "Hit a Manticore with 'core' in item name", AchievementRarity.UNCOMMON, hidden = true, repeatable = false)
+        addAchievement(93, "Why are you doing this?", "Hit a Manticore with 'core' in the item name", AchievementRarity.UNCOMMON, hidden = true, repeatable = false)
         addAchievement(118, "No wool? Sell his soul to the devil!", "Get a King's soul", AchievementRarity.EPIC, hidden = true, repeatable = false)
 
         addAchievement(119, "Knowledge is Power", "Get Myth the Fish from answering Sphinx question correct", AchievementRarity.MYTHIC, hidden = true)

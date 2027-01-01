@@ -15,13 +15,19 @@ import kotlin.math.roundToInt
 
 internal data class TextSizes(val tag: Float, val name: Float)
 
-internal data class SupportersProps(val textSizes: TextSizes, val onTextSizes: (TextSizes) -> Unit, val onChanged: () -> Unit)
+internal data class SupportersProps(
+    val textSizes: TextSizes,
+    val onTextSizes: (TextSizes) -> Unit,
+    val onChanged: () -> Unit,
+    val hoverPlayer: (String, Boolean) -> Unit,
+)
 
-internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (textSizes, onTextSizes, onChanged) ->
+internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (textSizes, onTextSizes, onChanged, hoverPlayer) ->
     val data = DataManager.sboData
     var inTab by useState(data.customizerInTab)
     var inChat by useState(data.customizerInChat)
     var namesInChat by useState(data.customizerNamesInChat)
+    var namesRank by useState(data.customizerNamesRank)
     var namesTag by useState(data.customizerNamesTag)
     var everywhere by useState(data.customizerReplaceEverywhere)
     var colors by useState(data.customizerAnimationsOfOthers)
@@ -57,6 +63,10 @@ internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (
             saved(relook = true)
         }) { +if (allOff) "Turn everything on" else "Turn everything off" }
     }
+    BlacklistPanel(BlacklistProps(data.customizerBlacklist, hoverPlayer) {
+        data.customizerBlacklist = it
+        saved(relook = true)
+    })
     section("Above heads", "The line and name tag over their head.")
     row("Colors and effects above heads", "Off removes the logo and all colors, effects and symbols above their head. Their stat line stays in plain white.") {
         switch(checked = headColors, onChange = { headColors = it.checked; data.customizerPlainHeads = !it.checked; saved(relook = true) })
@@ -93,6 +103,9 @@ internal val Supporters = component<SupportersProps>("CustomizerSupporters") { (
         }
     }
     if (namesInChat != SboCustomizer.NAMES_OFF) {
+        row("Ranks in messages", "Style ranks like [MVP+] before these names in chat, lobby joins and party invites. Uses each player's chat rank style.") {
+            switch(checked = namesRank, onChange = { namesRank = it.checked; data.customizerNamesRank = it.checked; saved(relook = true) })
+        }
         row("Tags on them", "Show their tag in front of those names.") {
             switch(checked = namesTag, onChange = { namesTag = it.checked; data.customizerNamesTag = it.checked; saved() })
         }

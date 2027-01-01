@@ -50,7 +50,8 @@ object CrownOfAvarice {
 
     private const val MAXED_MESSAGE = "§6[SBO] §aYour CoA just reached 1B coins! §7Put on your next CoA and SBO tracks it on its own. §b[Click]"
 
-    private const val NOT_WORN = "No CoA worn. Put on a CoA to track it. Another CoA takes over the tracking on its own."
+    private const val NOT_WORN = "No CoA worn. Put on a CoA to track it."
+    private const val AUTO_SWITCH = "Another CoA takes over the tracking on its own."
 
     // Both looks share one name, so they share the saved position; only the chosen one is shown
     private const val OVERLAY_NAME = "Diana Crown Of Avarice"
@@ -340,8 +341,31 @@ object CrownOfAvarice {
         val lookNotice: Boolean
     )
 
+    internal class Stats(val coins: Long, val earned: Long, val profit: Double, timeMs: Long) {
+        private val hours = timeMs / 3_600_000.0
+        val earnedPerHour = if (hours > 0) earned / hours else 0.0
+        val profitPerHour = if (hours > 0) profit / hours else 0.0
+        val maxedIn = when {
+            coins >= MAX_COINS -> "Maxed!"
+            earnedPerHour <= 0 -> "-"
+            else -> TimeUtil.formatTime(((MAX_COINS - coins.coerceAtLeast(0L)) / earnedPerHour * 3_600_000).toLong())
+        }
+    }
+
+    private fun stats(coins: Long, data: DianaTracker?) =
+        Stats(coins, data?.items?.COA_COINS ?: 0L, getProfit(data), data?.items?.coaTime ?: 0L)
+
+    // The overlay can show a previous crown. Party replies only describe the currently equipped one.
+    internal fun wornStats(): Stats? {
+        val stack = mc.player?.inventory?.getItem(39) ?: return null
+        val coins = getCurrentCoins(stack)
+        if (coins < 0 || alphaBlocked) return null
+        return stats(coins, DataManager.dianaTrackerMayorData)
+    }
+
     private fun currentView(): View {
         val coins = shownCoins()
+        val stats = stats(coins, tracker)
         val percentTenths = if (coins >= 0L) {
             val cappedCoins = coins.coerceAtMost(MAX_COINS)
             ((cappedCoins * 1_000L + MAX_COINS / 2) / MAX_COINS)
@@ -360,11 +384,11 @@ object CrownOfAvarice {
             percent = if (coins >= 0L) "$percent%" else "-",
             maxed = coins >= MAX_COINS,
             coins = if (coins >= 0L) formatNumber(coins) else "-",
-            earned = formatNumber(getTotalCoins()),
-            earnedPerHour = "${formatNumber(getCoinsPerHour())}/h",
-            profit = formatNumber(getProfit()),
-            profitPerHour = "${formatNumber(getProfitPerHour())}/h",
-            maxedIn = maxedInText(coins),
+            earned = formatNumber(stats.earned),
+            earnedPerHour = "${formatNumber(stats.earnedPerHour)}/h",
+            profit = formatNumber(stats.profit),
+            profitPerHour = "${formatNumber(stats.profitPerHour)}/h",
+            maxedIn = stats.maxedIn,
             maxedCount = (tracker?.items?.COA_MAXED ?: 0).toString(),
             notEquipped = cachedCoaCoins == -1L,
             alpha = alphaBlocked,
@@ -390,7 +414,10 @@ object CrownOfAvarice {
             OverlayTextLine("§7 - §aCoAs Maxed: §b${view.maxedCount}")
         )
         if (view.alpha) lines += OverlayTextLine("§7 - §cNot tracked on Alpha (Separate Alpha Data off)")
-        else if (view.notEquipped) lines += OverlayTextLine("§7 - §c$NOT_WORN")
+        else if (view.notEquipped) {
+            lines += OverlayTextLine("§7 - §c$NOT_WORN")
+            lines += OverlayTextLine("   §c$AUTO_SWITCH")
+        }
         if (view.inventory) lines.add(0, changeView)
         return lines
     }
@@ -417,7 +444,10 @@ object CrownOfAvarice {
             row("Maxed in", view.maxedIn)
             row("CoAs maxed", view.maxedCount)
             if (view.alpha) div(className = "coa-warn") { +"Not tracked on Alpha (Separate Alpha Data off)" }
-            else if (view.notEquipped) div(className = "coa-warn") { +NOT_WORN }
+            else if (view.notEquipped) {
+                div(className = "coa-warn") { +NOT_WORN }
+                div(className = "coa-warn") { +AUTO_SWITCH }
+            }
             if (view.inventory) div(className = "coa-hint") { +"Click the view to change it" }
             if (view.lookNotice) lookNotice("coa")
         }
@@ -435,13 +465,6 @@ object CrownOfAvarice {
     private fun shownCoins(): Long {
         if (cachedCoaCoins != -1L) return cachedCoaCoins
         return tracker?.items?.CURRENT_COA_START_COINS ?: -1L
-    }
-
-    private fun maxedInText(coins: Long): String {
-        if (coins >= MAX_COINS) return "Maxed!"
-        val hours = maxedIn(coins)
-        // No estimate until something was earned in this view
-        return if (hours.isFinite()) TimeUtil.formatTime((hours * 3_600_000).toLong()) else "-"
     }
 
     /** Profit/h = total CoA profit / hours played */
@@ -470,12 +493,6 @@ object CrownOfAvarice {
         return (maxCOAPrice - cleanCOAPrice).toDouble() * coins / MAX_COINS
     }
 
-    /** Total coins made from leveling COAs with this tracker */
-    private fun getTotalCoins(): Long = tracker?.items?.COA_COINS ?: 0L
-
-    // Infinite while nothing was earned yet
-    private fun maxedIn(coins: Long): Double = (MAX_COINS - coins.coerceAtLeast(0L)) / getCoinsPerHour()
-
     /** True while a CoA that is not maxed is worn. It consumes the coins you get, so the loot tracker does not count them as coins. */
     fun consumesCoins(): Boolean = getCurrentCoins() in 0L until MAX_COINS
 
@@ -488,13 +505,6 @@ object CrownOfAvarice {
             .find { it.contains("Coins Consumed: ") } // Grab the Coins Consumed line
             ?.split(": ")?.lastOrNull() // Grab the number
             ?.replace(",", "")?.toLongOrNull() ?: 0L // Format it
-    }
-
-    private fun getCoinsPerHour(): Double {
-        val ms = tracker?.items?.coaTime ?: 0L
-        if (ms <= 0L) return 0.0
-
-        return getTotalCoins() / (ms / 3_600_000.0)
     }
 
     private fun updateCoaPrice() {
