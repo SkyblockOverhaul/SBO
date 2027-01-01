@@ -486,7 +486,7 @@ object AchievementManager {
     }
 
     private fun addAllAchievements() {
-        // Last added achievement id: 141
+        // Last added achievement id: 142
 
         // inquisitor
         addAchievement(1, "Back-to-Back Chimera", "Get 2 Chimera in a row", AchievementRarity.MYTHIC)
@@ -549,6 +549,9 @@ object AchievementManager {
         addAchievement(82, "Back-to-Back Lootshare Wool", "Lootshare 2 Wools in a row", AchievementRarity.IMPOSSIBLE)
         addAchievement(131, "Very greedy I see", "Get 10 Crown of Greeds in 1 event", AchievementRarity.LEGENDARY)
 //        addAchievement(88, "Let your party cope!", "Die to your Minos King", AchievementRarity.RARE) // TODO
+
+        // Gaia Construct
+        addAchievement(142, "It was runic I swear 🤓", "Die to a Runic Gaia Construct", AchievementRarity.EPIC)
 
         // Burrows
         addAchievement(18, "Where the grind begins", "Get 5k burrows in one event", AchievementRarity.COMMON)

@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.diana.achievements.AchievementManager
 import net.sbo.mod.diana.achievements.CocoonAchievements
+import net.sbo.mod.diana.achievements.RunicGaiaDeath
 import net.sbo.mod.diana.tracker.Tracker
 import net.sbo.mod.partyfinder.PartyFinderManager
 import net.sbo.mod.settings.categories.RareMobs
@@ -128,6 +129,7 @@ object DianaMobDetect {
     // A personal CAUGHT! can also come from a mob someone else dug up. Keep its ownership separate.
     private val otherCocoons = mutableListOf<OwnSpawn>()
     internal val cocoons = CocoonAchievements(AchievementManager::unlockAchievement)
+    private val gaiaDeath = RunicGaiaDeath()
     private val ownStandUuids = mutableSetOf<UUID>()
     private val pendingPartyShares = mutableListOf<ReceivedPartyShare>()
     private val partySharesByStand = mutableMapOf<UUID, PartyShares>()
@@ -235,11 +237,11 @@ object DianaMobDetect {
 
     private fun shouldAlertForMob() = RareMobs.lowHpAlert && (RareMobs.hpAlert > 0.0 || RareMobs.soundHpAlert > 0.0)
 
-    fun Entity.toDebugString(): String {
+    fun Entity.toDebugString(runic: Boolean?): String {
         val livingEntity = this as? LivingEntity
 
         val health = livingEntity?.let {
-            " with health ${it.health}/${it.maxHealth}"
+            ", isRunic=${runic ?: "unknown"} with health ${it.health}/${it.maxHealth}"
         }.orEmpty()
 
         val dead = livingEntity?.dead
@@ -281,8 +283,16 @@ object DianaMobDetect {
         Register.command("sbodebugentities") {
             val level = mc.level ?: return@command
 
-            level.entitiesForRendering().forEach { entity ->
-                Chat.chat("§6[SBO] §e${entity.toDebugString()}")
+            val entities = level.entitiesForRendering()
+            val runic = RunicMobs.detect(entities)
+            entities.forEach { entity ->
+                Chat.chat("§6[SBO] §e${entity.toDebugString(runic[entity.id])}")
+            }
+        }
+
+        Register.onChatMessage(gaiaDeath.deathMessage, noFormatting = true) { _, match ->
+            if (World.isInHub() && gaiaDeath.wasRunic(match, SboPlayer.accountName(), System.nanoTime())) {
+                AchievementManager.unlockAchievement(142)
             }
         }
 
@@ -416,6 +426,10 @@ object DianaMobDetect {
                     }
                 }
 
+                if (mob.rareMob == null && id !in defeated) {
+                    gaiaDeath.observe(name, player.distanceToSqr(armorStand), now)
+                }
+
                 val result = checkStarlessMob(
                     armorStand,
                     name,
@@ -451,6 +465,7 @@ object DianaMobDetect {
         pendingOwnSpawns.clear()
         otherCocoons.clear()
         cocoons.clear()
+        gaiaDeath.clear()
         ownStandUuids.clear()
         partySharesByStand.clear()
         pendingPartyShares.clear()
