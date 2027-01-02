@@ -1,5 +1,6 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.editor
 
+import net.sbo.mod.customizer.gui.stage.CharPart
 import net.sbo.weaveui.core.event.MouseEvent
 
 /**

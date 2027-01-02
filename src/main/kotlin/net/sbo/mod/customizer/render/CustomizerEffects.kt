@@ -1,11 +1,15 @@
-package net.sbo.mod.customizer
+package net.sbo.mod.customizer.render
 
-import net.minecraft.network.chat.FontDescription
-import net.minecraft.network.chat.Style
-import net.minecraft.resources.Identifier
 import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.cos
+import net.minecraft.network.chat.FontDescription
+import net.minecraft.network.chat.Style
+import net.minecraft.resources.Identifier
+import net.sbo.mod.customizer.data.CustomizerEffect
+import net.sbo.mod.customizer.data.CustomizerMotion
+import net.sbo.mod.customizer.data.PartColor
+import net.sbo.mod.customizer.data.TeamTagPlace
 
 /** Customizer colors and motion over time: effects, chains of parts and the chars moving through the shift fonts. */
 object CustomizerEffects {

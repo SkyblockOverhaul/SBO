@@ -1,8 +1,8 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.stage
 
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
-import net.sbo.mod.customizer.CustomizerPart
+import net.sbo.mod.customizer.data.CustomizerPart
 import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
 
 /** What a char of a preview line belongs to. [letter] is its place in the name, null for every other part and for a [symbol]. */

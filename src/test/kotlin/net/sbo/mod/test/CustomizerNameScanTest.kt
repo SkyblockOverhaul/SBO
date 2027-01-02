@@ -3,8 +3,8 @@ package net.sbo.mod.test
 import kotlin.random.Random
 import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
-import net.sbo.mod.customizer.CustomizerChat
-import net.sbo.mod.customizer.PlayerCustomizer
+import net.sbo.mod.customizer.render.CustomizerChat
+import net.sbo.mod.customizer.data.PlayerCustomizer
 import net.sbo.mod.customizer.SboCustomizer.LOGO
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test

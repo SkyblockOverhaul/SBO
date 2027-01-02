@@ -1,7 +1,7 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.editor
 
-import net.sbo.mod.customizer.CharLook
-import net.sbo.mod.customizer.PartColor
+import net.sbo.mod.customizer.data.CharLook
+import net.sbo.mod.customizer.data.PartColor
 
 /** The text styles a part or a single letter can have. */
 internal enum class TextStyle(val label: String) {

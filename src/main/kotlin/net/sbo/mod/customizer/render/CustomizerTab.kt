@@ -1,9 +1,11 @@
-package net.sbo.mod.customizer
+package net.sbo.mod.customizer.render
 
+import java.util.WeakHashMap
+import java.util.function.Supplier
 import net.minecraft.ChatFormatting
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.network.chat.Component
-import net.sbo.mod.customizer.CustomizerRecolor.recolored
+import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.customizer.SboCustomizer.byName
 import net.sbo.mod.customizer.SboCustomizer.byUuid
 import net.sbo.mod.customizer.SboCustomizer.logo
@@ -14,8 +16,9 @@ import net.sbo.mod.customizer.SboCustomizer.shown
 import net.sbo.mod.customizer.SboCustomizer.tabTags
 import net.sbo.mod.customizer.SboCustomizer.team
 import net.sbo.mod.customizer.SboCustomizer.version
-import java.util.WeakHashMap
-import java.util.function.Supplier
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.render.CustomizerRecolor.recolored
 
 /** Customizers in the tab list: ours, Skyblocker, Skysoft Better TAB and the compact ones of SkyHanni and SkyblockAddons. */
 internal object CustomizerTab {

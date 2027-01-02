@@ -1,15 +1,27 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.stage
 
+import java.util.Locale
+import kotlin.math.roundToInt
 import net.minecraft.network.chat.Component
-import net.sbo.mod.customizer.CustomizerColors
-import net.sbo.mod.customizer.CustomizerEffects
-import net.sbo.mod.customizer.CustomizerPart
-import net.sbo.mod.customizer.CustomizerPlaces
-import net.sbo.mod.customizer.CustomizerSettings
-import net.sbo.mod.customizer.OwnCustomizerResponse
-import net.sbo.mod.customizer.PlayerCustomizer
 import net.sbo.mod.customizer.SboCustomizer
-import net.sbo.mod.customizer.TeamTagPlace
+import net.sbo.mod.customizer.data.CustomizerColors
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.data.CustomizerPlaces
+import net.sbo.mod.customizer.data.CustomizerSettings
+import net.sbo.mod.customizer.data.OwnCustomizerResponse
+import net.sbo.mod.customizer.data.PlayerCustomizer
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.gui.ALL_PARTS
+import net.sbo.mod.customizer.gui.GameClicks
+import net.sbo.mod.customizer.gui.PART_LABELS
+import net.sbo.mod.customizer.gui.PLACES
+import net.sbo.mod.customizer.gui.editor.PartPick
+import net.sbo.mod.customizer.gui.game
+import net.sbo.mod.customizer.gui.hasTag
+import net.sbo.mod.customizer.gui.legacyText
+import net.sbo.mod.customizer.gui.supporters.TextSizes
+import net.sbo.mod.customizer.gui.textSize
+import net.sbo.mod.customizer.render.CustomizerEffects
 import net.sbo.mod.diana.DianaColors
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
@@ -21,8 +33,6 @@ import net.sbo.weaveui.core.dsl.entity
 import net.sbo.weaveui.core.dsl.segmented
 import net.sbo.weaveui.core.dsl.span
 import net.sbo.weaveui.fabric.entity.FakePlayer
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /** The preview's rank, the own Hypixel rank is not known. */
 internal const val SAMPLE_RANK = "§b[MVP§c+§b] "

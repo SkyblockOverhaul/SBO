@@ -1,8 +1,8 @@
 package net.sbo.mod.test
 
 import kotlinx.serialization.json.Json
-import net.sbo.mod.customizer.CustomizerPlaces
-import net.sbo.mod.customizer.PlayerCustomizer
+import net.sbo.mod.customizer.data.CustomizerPlaces
+import net.sbo.mod.customizer.data.PlayerCustomizer
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue

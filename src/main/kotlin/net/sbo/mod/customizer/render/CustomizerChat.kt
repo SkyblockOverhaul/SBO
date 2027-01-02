@@ -1,7 +1,8 @@
-package net.sbo.mod.customizer
+package net.sbo.mod.customizer.render
 
 import com.google.common.collect.MapMaker
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
+import java.util.WeakHashMap
 import net.minecraft.ChatFormatting
 import net.minecraft.client.gui.components.ComponentRenderUtils
 import net.minecraft.network.chat.Component
@@ -9,11 +10,7 @@ import net.minecraft.network.chat.Style
 import net.minecraft.util.FormattedCharSequence
 import net.minecraft.util.FormattedCharSink
 import net.sbo.mod.SBO.mc
-import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
-import net.sbo.mod.customizer.CustomizerEffects.changesAt
-import net.sbo.mod.customizer.CustomizerRecolor.colorsMove
-import net.sbo.mod.customizer.CustomizerRecolor.isNameChar
-import net.sbo.mod.customizer.CustomizerRecolor.recolor
+import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.customizer.SboCustomizer.LOGO
 import net.sbo.mod.customizer.SboCustomizer.NAMES_ALL
 import net.sbo.mod.customizer.SboCustomizer.NAMES_OFF
@@ -31,9 +28,17 @@ import net.sbo.mod.customizer.SboCustomizer.showInChat
 import net.sbo.mod.customizer.SboCustomizer.shown
 import net.sbo.mod.customizer.SboCustomizer.team
 import net.sbo.mod.customizer.SboCustomizer.uuidOf
+import net.sbo.mod.customizer.data.CustomizerBlacklist
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.data.PlayerCustomizer
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.render.CustomizerEffects.animationTimeMillis
+import net.sbo.mod.customizer.render.CustomizerEffects.changesAt
+import net.sbo.mod.customizer.render.CustomizerRecolor.colorsMove
+import net.sbo.mod.customizer.render.CustomizerRecolor.isNameChar
+import net.sbo.mod.customizer.render.CustomizerRecolor.recolor
 import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
 import net.sbo.mod.utils.data.DataManager
-import java.util.WeakHashMap
 
 /** Customizers in chat (sender and names inside messages, moving ones built again every frame) and in any other drawn text. */
 internal object CustomizerChat {

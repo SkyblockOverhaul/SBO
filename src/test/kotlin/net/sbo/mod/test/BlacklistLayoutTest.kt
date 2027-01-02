@@ -1,7 +1,7 @@
 package net.sbo.mod.test
 
-import net.sbo.mod.customizer.gui.BlacklistPanel
-import net.sbo.mod.customizer.gui.BlacklistProps
+import net.sbo.mod.customizer.gui.supporters.BlacklistPanel
+import net.sbo.mod.customizer.gui.supporters.BlacklistProps
 import net.sbo.mod.utils.data.configs.sbo.CustomizerScope
 import net.sbo.weaveui.core.UiRoot
 import net.sbo.weaveui.core.css.Origin

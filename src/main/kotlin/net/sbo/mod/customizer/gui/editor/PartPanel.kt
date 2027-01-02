@@ -1,5 +1,29 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.editor
 
+import net.sbo.mod.customizer.data.CharLook
+import net.sbo.mod.customizer.data.CustomizerEffect
+import net.sbo.mod.customizer.data.CustomizerMotion
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.data.CustomizerSettings
+import net.sbo.mod.customizer.data.OwnCustomizerResponse
+import net.sbo.mod.customizer.data.PartColor
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.gui.ALL_PARTS
+import net.sbo.mod.customizer.gui.EFFECT_HINTS
+import net.sbo.mod.customizer.gui.EFFECT_LABELS
+import net.sbo.mod.customizer.gui.LINE
+import net.sbo.mod.customizer.gui.MOTION_HINTS
+import net.sbo.mod.customizer.gui.MOTION_LABELS
+import net.sbo.mod.customizer.gui.PART_LABELS
+import net.sbo.mod.customizer.gui.PLACES
+import net.sbo.mod.customizer.gui.argb
+import net.sbo.mod.customizer.gui.bracketOf
+import net.sbo.mod.customizer.gui.fold
+import net.sbo.mod.customizer.gui.hex
+import net.sbo.mod.customizer.gui.palette
+import net.sbo.mod.customizer.gui.row
+import net.sbo.mod.customizer.gui.title
+import net.sbo.mod.customizer.render.CustomizerEffects
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.button
@@ -10,15 +34,6 @@ import net.sbo.weaveui.core.dsl.div
 import net.sbo.weaveui.core.dsl.select
 import net.sbo.weaveui.core.dsl.span
 import net.sbo.weaveui.core.dsl.switch
-import net.sbo.mod.customizer.CharLook
-import net.sbo.mod.customizer.CustomizerEffect
-import net.sbo.mod.customizer.CustomizerEffects
-import net.sbo.mod.customizer.CustomizerMotion
-import net.sbo.mod.customizer.CustomizerPart
-import net.sbo.mod.customizer.CustomizerSettings
-import net.sbo.mod.customizer.OwnCustomizerResponse
-import net.sbo.mod.customizer.PartColor
-import net.sbo.mod.customizer.TeamTagPlace
 
 private const val DEFAULT_GRADIENT_END = "#FFD966"
 

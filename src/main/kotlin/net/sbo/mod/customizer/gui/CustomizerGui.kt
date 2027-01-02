@@ -1,5 +1,40 @@
 package net.sbo.mod.customizer.gui
 
+import net.sbo.mod.SBO.mc
+import net.sbo.mod.customizer.SboCustomizer
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.data.CustomizerPresets
+import net.sbo.mod.customizer.data.CustomizerSettings
+import net.sbo.mod.customizer.data.OwnCustomizerResponse
+import net.sbo.mod.customizer.data.PartColor
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.gui.editor.EditHistory
+import net.sbo.mod.customizer.gui.editor.LetterPicker
+import net.sbo.mod.customizer.gui.editor.PartPanel
+import net.sbo.mod.customizer.gui.editor.PartPanelProps
+import net.sbo.mod.customizer.gui.editor.PartPick
+import net.sbo.mod.customizer.gui.editor.SYMBOLS
+import net.sbo.mod.customizer.gui.editor.letterPanel
+import net.sbo.mod.customizer.gui.editor.playerPanel
+import net.sbo.mod.customizer.gui.sidebar.PresetPicker
+import net.sbo.mod.customizer.gui.sidebar.PresetPickerProps
+import net.sbo.mod.customizer.gui.sidebar.SectionList
+import net.sbo.mod.customizer.gui.sidebar.SectionListProps
+import net.sbo.mod.customizer.gui.stage.CharPart
+import net.sbo.mod.customizer.gui.stage.Stage
+import net.sbo.mod.customizer.gui.stage.StageProps
+import net.sbo.mod.customizer.gui.supporters.Supporters
+import net.sbo.mod.customizer.gui.supporters.SupportersProps
+import net.sbo.mod.customizer.gui.supporters.SupportersStage
+import net.sbo.mod.customizer.gui.supporters.SupportersStageProps
+import net.sbo.mod.customizer.gui.supporters.TextSizes
+import net.sbo.mod.guis.ScreenBack
+import net.sbo.mod.guis.look.SboLook
+import net.sbo.mod.guis.look.closeButton
+import net.sbo.mod.guis.look.useFullscreen
+import net.sbo.mod.guis.look.useSboTheme
+import net.sbo.mod.utils.data.SboFolder
+import net.sbo.mod.utils.http.SboApi
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.button
@@ -14,21 +49,6 @@ import net.sbo.weaveui.core.dsl.useToast
 import net.sbo.weaveui.core.event.KeyboardEvent
 import net.sbo.weaveui.core.event.MouseEvent
 import net.sbo.weaveui.fabric.WeaveUI
-import net.sbo.mod.SBO.mc
-import net.sbo.mod.customizer.SboCustomizer
-import net.sbo.mod.guis.look.SboLook
-import net.sbo.mod.guis.look.useFullscreen
-import net.sbo.mod.guis.look.useSboTheme
-import net.sbo.mod.customizer.CustomizerPart
-import net.sbo.mod.customizer.CustomizerPresets
-import net.sbo.mod.customizer.CustomizerSettings
-import net.sbo.mod.customizer.OwnCustomizerResponse
-import net.sbo.mod.customizer.PartColor
-import net.sbo.mod.customizer.TeamTagPlace
-import net.sbo.mod.utils.data.SboFolder
-import net.sbo.mod.utils.http.SboApi
-import net.sbo.mod.guis.look.closeButton
-import net.sbo.mod.guis.ScreenBack
 
 /**
  * SBO Customizer (/sbocustomizer): your customizer, the look of your name and your player size. Covers the whole screen.

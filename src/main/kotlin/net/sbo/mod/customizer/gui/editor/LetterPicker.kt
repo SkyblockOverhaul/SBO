@@ -1,4 +1,4 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.editor
 
 /** Which letters a press or a drag picks. Ctrl adds or removes one, Shift picks up to the last pressed one. */
 internal class LetterPicker {

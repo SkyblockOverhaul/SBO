@@ -12,7 +12,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.API_URL
-import net.sbo.mod.customizer.CustomizerSettings
+import net.sbo.mod.customizer.data.CustomizerSettings
 import net.sbo.mod.utils.data.CloudUploadRequest
 import net.sbo.mod.utils.MojangAuth
 import net.sbo.mod.utils.Player

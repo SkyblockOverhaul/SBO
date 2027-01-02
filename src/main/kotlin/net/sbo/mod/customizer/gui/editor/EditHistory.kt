@@ -1,6 +1,6 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.editor
 
-import net.sbo.mod.customizer.CustomizerSettings
+import net.sbo.mod.customizer.data.CustomizerSettings
 
 /** The looks before and after the one in the editor, for Undo and Redo. */
 internal class EditHistory {

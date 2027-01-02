@@ -1,23 +1,28 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.supporters
 
 import com.mojang.authlib.GameProfile
+import java.util.UUID
 import net.minecraft.network.chat.Component
+import net.sbo.mod.customizer.SboCustomizer
+import net.sbo.mod.customizer.data.CustomizerColors
+import net.sbo.mod.customizer.data.CustomizerEffect
+import net.sbo.mod.customizer.data.CustomizerLook
+import net.sbo.mod.customizer.data.CustomizerMotion
+import net.sbo.mod.customizer.data.CustomizerPlaces
+import net.sbo.mod.customizer.data.PartColor
+import net.sbo.mod.customizer.data.PlayerCustomizer
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.gui.game
+import net.sbo.mod.customizer.gui.stage.FRAME_MS
+import net.sbo.mod.customizer.gui.stage.modelStyle
+import net.sbo.mod.customizer.gui.stage.placeSwitch
+import net.sbo.mod.customizer.gui.textSize
+import net.sbo.mod.customizer.render.CustomizerEffects.animationTimeMillis
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.div
 import net.sbo.weaveui.core.dsl.entity
 import net.sbo.weaveui.fabric.entity.FakePlayer
-import net.sbo.mod.customizer.SboCustomizer
-import net.sbo.mod.customizer.CustomizerColors
-import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
-import net.sbo.mod.customizer.CustomizerEffect
-import net.sbo.mod.customizer.CustomizerLook
-import net.sbo.mod.customizer.CustomizerMotion
-import net.sbo.mod.customizer.CustomizerPlaces
-import net.sbo.mod.customizer.PartColor
-import net.sbo.mod.customizer.PlayerCustomizer
-import net.sbo.mod.customizer.TeamTagPlace
-import java.util.UUID
 
 /** [changes] only makes the stage draw again after a setting changed. [player] is a picked name from the blacklist. */
 internal data class SupportersStageProps(

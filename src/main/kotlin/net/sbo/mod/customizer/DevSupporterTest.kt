@@ -1,14 +1,23 @@
 package net.sbo.mod.customizer
 
 import com.mojang.authlib.GameProfile
+import java.util.UUID
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.player.RemotePlayer
 import net.minecraft.world.entity.Entity
 import net.sbo.mod.SBO.mc
+import net.sbo.mod.customizer.data.CustomizerColors
+import net.sbo.mod.customizer.data.CustomizerEffect
+import net.sbo.mod.customizer.data.CustomizerListResponse
+import net.sbo.mod.customizer.data.CustomizerLook
+import net.sbo.mod.customizer.data.CustomizerMotion
+import net.sbo.mod.customizer.data.CustomizerPlaces
+import net.sbo.mod.customizer.data.PartColor
+import net.sbo.mod.customizer.data.PlayerCustomizer
+import net.sbo.mod.customizer.data.TeamTagPlace
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.chat.Chat
 import net.sbo.mod.utils.events.Register
-import java.util.UUID
 import net.sbo.mod.utils.events.annotations.SboModule
 
 /**

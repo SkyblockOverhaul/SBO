@@ -1,9 +1,11 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.supporters
 
 import net.minecraft.network.chat.Component
-import net.sbo.mod.customizer.CustomizerChat
 import net.sbo.mod.customizer.SboCustomizer
-import net.sbo.mod.customizer.TeamTagPlace
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.gui.legacyText
+import net.sbo.mod.customizer.gui.stage.SAMPLE_RANK
+import net.sbo.mod.customizer.render.CustomizerChat
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.sbo.CustomizerScope
 import net.sbo.mod.utils.data.configs.sbo.SboData

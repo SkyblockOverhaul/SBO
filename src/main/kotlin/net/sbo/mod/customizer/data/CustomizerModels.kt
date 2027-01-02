@@ -1,4 +1,4 @@
-package net.sbo.mod.customizer
+package net.sbo.mod.customizer.data
 
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi

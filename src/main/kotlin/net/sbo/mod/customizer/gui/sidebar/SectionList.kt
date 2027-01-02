@@ -1,9 +1,21 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.sidebar
 
-import net.sbo.mod.customizer.CustomizerEffects
-import net.sbo.mod.customizer.CustomizerPart
-import net.sbo.mod.customizer.CustomizerSettings
-import net.sbo.mod.customizer.OwnCustomizerResponse
+import java.util.Locale
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.data.CustomizerSettings
+import net.sbo.mod.customizer.data.OwnCustomizerResponse
+import net.sbo.mod.customizer.gui.ALL_PARTS
+import net.sbo.mod.customizer.gui.LOGO
+import net.sbo.mod.customizer.gui.PART_LABELS
+import net.sbo.mod.customizer.gui.PLAYER
+import net.sbo.mod.customizer.gui.SUPPORTERS
+import net.sbo.mod.customizer.gui.game
+import net.sbo.mod.customizer.gui.hasTag
+import net.sbo.mod.customizer.gui.stage.SAMPLE_FRAME_MS
+import net.sbo.mod.customizer.gui.stage.componentOf
+import net.sbo.mod.customizer.gui.stage.sampleChars
+import net.sbo.mod.customizer.gui.stage.useAnimationFrame
+import net.sbo.mod.customizer.render.CustomizerEffects
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.button
@@ -11,7 +23,6 @@ import net.sbo.weaveui.core.dsl.classNames
 import net.sbo.weaveui.core.dsl.div
 import net.sbo.weaveui.core.dsl.img
 import net.sbo.weaveui.core.dsl.span
-import java.util.Locale
 
 /** [customizer] and [settings] are null without access. Then only Other Supporters can be opened. */
 internal data class SectionListProps(

@@ -1,17 +1,11 @@
-package net.sbo.mod.customizer
+package net.sbo.mod.customizer.render
 
+import java.util.regex.Pattern
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.MutableComponent
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
-import net.sbo.mod.customizer.CustomizerEffects.Paint
-import net.sbo.mod.customizer.CustomizerEffects.Segment
-import net.sbo.mod.customizer.CustomizerEffects.animationTimeMillis
-import net.sbo.mod.customizer.CustomizerEffects.isStill
-import net.sbo.mod.customizer.CustomizerEffects.moved
-import net.sbo.mod.customizer.CustomizerEffects.paints
-import net.sbo.mod.customizer.CustomizerEffects.parseHex
 import net.sbo.mod.customizer.SboCustomizer.animates
 import net.sbo.mod.customizer.SboCustomizer.byName
 import net.sbo.mod.customizer.SboCustomizer.isOwn
@@ -19,10 +13,22 @@ import net.sbo.mod.customizer.SboCustomizer.movingAtHead
 import net.sbo.mod.customizer.SboCustomizer.movingInTab
 import net.sbo.mod.customizer.SboCustomizer.ranks
 import net.sbo.mod.customizer.SboCustomizer.uuidOf
+import net.sbo.mod.customizer.data.CharLook
+import net.sbo.mod.customizer.data.CustomizerEffect
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.data.PartColor
+import net.sbo.mod.customizer.data.PlayerCustomizer
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.render.CustomizerEffects.Paint
+import net.sbo.mod.customizer.render.CustomizerEffects.Segment
+import net.sbo.mod.customizer.render.CustomizerEffects.animationTimeMillis
+import net.sbo.mod.customizer.render.CustomizerEffects.isStill
+import net.sbo.mod.customizer.render.CustomizerEffects.moved
+import net.sbo.mod.customizer.render.CustomizerEffects.paints
+import net.sbo.mod.customizer.render.CustomizerEffects.parseHex
 import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.configs.sbo.SboData
-import java.util.regex.Pattern
 
 /** A team tag: the rank gives its text, the member's customizer its colors (the rank's while their customizer is off). */
 internal class TagLook(val rank: String, val color: PartColor?, val animated: Boolean)

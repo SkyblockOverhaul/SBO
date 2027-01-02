@@ -2,13 +2,13 @@ package net.sbo.mod.test
 
 import com.google.gson.Gson
 import net.minecraft.network.chat.Component
-import net.sbo.mod.customizer.CustomizerBlacklist
-import net.sbo.mod.customizer.CustomizerChat
-import net.sbo.mod.customizer.CustomizerPlaces
-import net.sbo.mod.customizer.CustomizerRecolor
-import net.sbo.mod.customizer.PlayerCustomizer
-import net.sbo.mod.customizer.TeamTagPlace
-import net.sbo.mod.customizer.gui.SampleVisibility
+import net.sbo.mod.customizer.data.CustomizerBlacklist
+import net.sbo.mod.customizer.render.CustomizerChat
+import net.sbo.mod.customizer.data.CustomizerPlaces
+import net.sbo.mod.customizer.render.CustomizerRecolor
+import net.sbo.mod.customizer.data.PlayerCustomizer
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.gui.supporters.SampleVisibility
 import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
 import net.sbo.mod.utils.data.configs.sbo.CustomizerScope
 import net.sbo.mod.utils.data.configs.sbo.SboData

@@ -1,9 +1,21 @@
 package net.sbo.mod.customizer.gui
 
+import java.util.Locale
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
 import net.minecraft.network.chat.TextColor
+import net.sbo.mod.customizer.SboCustomizer
+import net.sbo.mod.customizer.data.CustomizerEffect
+import net.sbo.mod.customizer.data.CustomizerMotion
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.data.PartColor
+import net.sbo.mod.customizer.data.TeamTagPlace
+import net.sbo.mod.customizer.gui.editor.PartPick
+import net.sbo.mod.customizer.gui.stage.CharPart
+import net.sbo.mod.customizer.gui.stage.StyledChar
+import net.sbo.mod.customizer.gui.stage.charsOf
+import net.sbo.mod.customizer.render.CustomizerEffects
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.classNames
 import net.sbo.weaveui.core.dsl.details
@@ -12,14 +24,6 @@ import net.sbo.weaveui.core.dsl.img
 import net.sbo.weaveui.core.dsl.span
 import net.sbo.weaveui.core.event.MouseEvent
 import net.sbo.weaveui.fabric.text
-import net.sbo.mod.customizer.CustomizerEffects
-import net.sbo.mod.customizer.SboCustomizer
-import net.sbo.mod.customizer.CustomizerEffect
-import net.sbo.mod.customizer.CustomizerMotion
-import net.sbo.mod.customizer.CustomizerPart
-import net.sbo.mod.customizer.PartColor
-import net.sbo.mod.customizer.TeamTagPlace
-import java.util.Locale
 
 /** § codes as real styles, the gui draws literal text as it is. */
 internal fun legacyText(text: String): Component {

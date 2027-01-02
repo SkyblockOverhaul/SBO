@@ -1,17 +1,19 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.editor
 
+import java.util.Locale
+import kotlin.math.roundToInt
+import net.sbo.mod.customizer.data.CustomizerLook
+import net.sbo.mod.customizer.data.CustomizerSettings
+import net.sbo.mod.customizer.data.OwnCustomizerResponse
+import net.sbo.mod.customizer.gui.row
+import net.sbo.mod.customizer.gui.title
+import net.sbo.mod.utils.data.DataManager
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.button
 import net.sbo.weaveui.core.dsl.div
 import net.sbo.weaveui.core.dsl.slider
 import net.sbo.weaveui.core.dsl.switch
-import net.sbo.mod.customizer.CustomizerLook
-import net.sbo.mod.customizer.CustomizerSettings
-import net.sbo.mod.utils.data.DataManager
-import net.sbo.mod.customizer.OwnCustomizerResponse
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /** Your player. The size snaps to the backend's steps; 1 is the normal size and is not saved. */
 internal fun NodeBuilder.playerPanel(

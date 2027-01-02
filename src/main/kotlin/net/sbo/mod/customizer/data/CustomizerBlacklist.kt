@@ -1,4 +1,4 @@
-package net.sbo.mod.customizer
+package net.sbo.mod.customizer.data
 
 import net.sbo.mod.utils.data.configs.sbo.CustomizerScope
 

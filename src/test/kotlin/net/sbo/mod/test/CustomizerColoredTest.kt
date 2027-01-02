@@ -1,9 +1,9 @@
 package net.sbo.mod.test
 
-import net.sbo.mod.customizer.CustomizerEffect
-import net.sbo.mod.customizer.CustomizerPart
-import net.sbo.mod.customizer.CustomizerRecolor
-import net.sbo.mod.customizer.PartColor
+import net.sbo.mod.customizer.data.CustomizerEffect
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.render.CustomizerRecolor
+import net.sbo.mod.customizer.data.PartColor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 

@@ -1,5 +1,7 @@
 package net.sbo.mod.customizer
 
+import java.util.UUID
+import java.util.function.Supplier
 import net.azureaaron.hmapi.events.HypixelPacketEvents
 import net.minecraft.client.multiplayer.PlayerInfo
 import net.minecraft.network.chat.Component
@@ -10,28 +12,42 @@ import net.minecraft.resources.Identifier
 import net.minecraft.util.FormattedCharSequence
 import net.sbo.mod.SBO
 import net.sbo.mod.SBO.mc
-import net.sbo.mod.customizer.CustomizerEffects.changesAt
-import net.sbo.mod.customizer.CustomizerEffects.movesAt
-import net.sbo.mod.customizer.CustomizerRecolor.colored
-import net.sbo.mod.customizer.CustomizerRecolor.recolor
-import net.sbo.mod.customizer.CustomizerRecolor.recolored
-import net.sbo.mod.customizer.CustomizerRecolor.stylesShown
-import net.sbo.mod.customizer.CustomizerRecolor.symbolsOf
-import net.sbo.mod.customizer.CustomizerRecolor.tagOf
+import net.sbo.mod.customizer.data.CustomizerBlacklist
+import net.sbo.mod.customizer.data.CustomizerColors
+import net.sbo.mod.customizer.data.CustomizerListResponse
+import net.sbo.mod.customizer.data.CustomizerPart
+import net.sbo.mod.customizer.data.CustomizerPlaces
+import net.sbo.mod.customizer.data.CustomizerPresets
+import net.sbo.mod.customizer.data.CustomizerRank
+import net.sbo.mod.customizer.data.OwnCustomizerResponse
+import net.sbo.mod.customizer.data.PartColor
+import net.sbo.mod.customizer.data.PlayerCustomizer
+import net.sbo.mod.customizer.data.TeamMember
+import net.sbo.mod.customizer.data.TeamTagPlace
 import net.sbo.mod.customizer.gui.CustomizerGui
+import net.sbo.mod.customizer.render.CustomizerChat
+import net.sbo.mod.customizer.render.CustomizerEffects.changesAt
+import net.sbo.mod.customizer.render.CustomizerEffects.movesAt
+import net.sbo.mod.customizer.render.CustomizerRecolor
+import net.sbo.mod.customizer.render.CustomizerRecolor.colored
+import net.sbo.mod.customizer.render.CustomizerRecolor.recolor
+import net.sbo.mod.customizer.render.CustomizerRecolor.recolored
+import net.sbo.mod.customizer.render.CustomizerRecolor.stylesShown
+import net.sbo.mod.customizer.render.CustomizerRecolor.symbolsOf
+import net.sbo.mod.customizer.render.CustomizerRecolor.tagOf
+import net.sbo.mod.customizer.render.CustomizerTab
+import net.sbo.mod.customizer.render.TagLook
 import net.sbo.mod.utils.HypixelModApi
 import net.sbo.mod.utils.Player
 import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.events.Register
 import net.sbo.mod.utils.events.annotations.SboEvent
+import net.sbo.mod.utils.events.annotations.SboModule
 import net.sbo.mod.utils.events.impl.game.DisconnectEvent
 import net.sbo.mod.utils.events.impl.game.WorldChangeEvent
 import net.sbo.mod.utils.game.World
 import net.sbo.mod.utils.http.SboApi
-import java.util.UUID
-import java.util.function.Supplier
-import net.sbo.mod.utils.events.annotations.SboModule
 
 /**
  * SBO customizers and team tags: the list from the backend, the line above heads, sizes and the entry points the mixins call.

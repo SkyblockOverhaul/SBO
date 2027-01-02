@@ -1,5 +1,9 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.sidebar
 
+import net.sbo.mod.customizer.data.CustomizerPresets
+import net.sbo.mod.customizer.data.CustomizerSettings
+import net.sbo.mod.customizer.data.OwnCustomizerResponse
+import net.sbo.mod.customizer.data.PresetClipboard
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.button
@@ -12,10 +16,6 @@ import net.sbo.weaveui.core.dsl.select
 import net.sbo.weaveui.core.dsl.useClipboard
 import net.sbo.weaveui.core.dsl.useEscapeBack
 import net.sbo.weaveui.core.dsl.useToast
-import net.sbo.mod.customizer.CustomizerPresets
-import net.sbo.mod.customizer.CustomizerSettings
-import net.sbo.mod.customizer.OwnCustomizerResponse
-import net.sbo.mod.customizer.PresetClipboard
 
 internal data class PresetPickerProps(
     val book: CustomizerPresets,

@@ -1,4 +1,4 @@
-package net.sbo.mod.customizer.gui
+package net.sbo.mod.customizer.gui.supporters
 
 import net.sbo.mod.guis.look.closeButton
 import net.sbo.mod.utils.data.configs.sbo.CustomizerScope
