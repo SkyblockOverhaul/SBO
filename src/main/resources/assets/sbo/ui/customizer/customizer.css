@@ -219,7 +219,9 @@ body { display: flex; align-items: center; justify-content: center; }
 /* Right: only the picked part */
 .cz-side { width: 28%; min-width: 178px; max-width: 250px; flex-shrink: 0; padding: 7px 7px 10px 7px; background-color: var(--panel); border-left: 1px solid var(--border); }
 /* One height for every control, so they line up next to and below each other */
-.cz-side button, .cz-side select, .cz-side input, .cz-side .weaveui-chip { height: 16px; padding-top: 0; padding-bottom: 0; }
+.cz-side button, .cz-side select, .cz-side .weaveui-chip { height: 16px; padding-top: 0; padding-bottom: 0; }
+/* An input does not center its text, so the padding makes up the same height */
+.cz-side input { padding-top: 2px; padding-bottom: 2px; }
 .cz-section { padding: 0 4px 1px 4px; font-size: 9px; font-weight: bold; color: var(--text-strong); }
 .cz-center { display: flex; justify-content: center; padding: 16px 0; color: var(--subtle); }
 .cz-block { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
