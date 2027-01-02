@@ -17,21 +17,19 @@ import kotlin.math.roundToInt
 internal fun NodeBuilder.playerPanel(
     customizer: OwnCustomizerResponse,
     settings: CustomizerSettings,
-    symbolPart: String,
-    onSymbolPart: (String) -> Unit,
-    onChange: (CustomizerSettings) -> Unit,
+    onEdit: (CustomizerSettings, String?) -> Unit,
 ) {
     val sizes = customizer.sizes
     val look = settings.look ?: CustomizerLook()
-    symbolsRow(customizer, settings, symbolPart, onSymbolPart, onChange)
+    title("Player", "Only your model changes, never your hitbox.")
     if (sizes != null) {
-        row("Size", "How big others with SBO see you. Only your model changes, never your hitbox.") {
+        row("Size", "How big others with SBO see you.") {
             div(className = "cz-inline") {
                 slider(
                     value = look.scale,
                     onChange = { v ->
                         val size = ((v / sizes.step).roundToInt() * sizes.step * 100f).roundToInt() / 100f
-                        onChange(settings.copy(look = look.copy(size = size.coerceIn(sizes.min, sizes.max).takeUnless { it == 1f })))
+                        onEdit(settings.copy(look = look.copy(size = size.coerceIn(sizes.min, sizes.max).takeUnless { it == 1f })), "size")
                     },
                     min = sizes.min,
                     max = sizes.max,
@@ -40,19 +38,19 @@ internal fun NodeBuilder.playerPanel(
                     format = { "%.2fx".format(Locale.ROOT, it) },
                     className = "cz-slider",
                 )
-                button(disabled = look.size == null, title = "Normal size", onClick = { onChange(settings.copy(look = look.copy(size = null))) }) { +"Reset" }
+                button(disabled = look.size == null, title = "Normal size", onClick = { onEdit(settings.copy(look = look.copy(size = null)), null) }) { +"Reset" }
             }
         }
     } else {
         div(className = "cz-hint cz-note") { +"The SBO server does not support player sizes yet." }
     }
-    OwnView()
+    div(className = "cz-block") { OwnView() }
 }
 
 /** Only on this PC, so it changes right away without saving. */
 private val OwnView = component("CustomizerOwnView") {
     var inF5 by useState(DataManager.sboData.customizerOwnInF5)
-    row("Show me in F5", "See your own name tag and customizer in third person.") {
+    row("Show me in F5", "See your own name tag and customizer in third person. Only on this PC, changes right away.") {
         switch(checked = inF5, onChange = {
             inF5 = it.checked
             DataManager.sboData.customizerOwnInF5 = it.checked

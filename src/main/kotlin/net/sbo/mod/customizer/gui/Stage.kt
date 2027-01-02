@@ -1,85 +1,157 @@
 package net.sbo.mod.customizer.gui
 
 import net.minecraft.network.chat.Component
-import net.sbo.weaveui.core.dom.component
-import net.sbo.weaveui.core.dsl.div
-import net.sbo.weaveui.core.dsl.entity
-import net.sbo.weaveui.fabric.entity.FakePlayer
-import net.sbo.mod.customizer.CustomizerEffects
-import net.sbo.mod.utils.Player
 import net.sbo.mod.customizer.CustomizerColors
+import net.sbo.mod.customizer.CustomizerEffects
 import net.sbo.mod.customizer.CustomizerPart
 import net.sbo.mod.customizer.CustomizerPlaces
 import net.sbo.mod.customizer.CustomizerSettings
-import net.sbo.mod.utils.data.DataManager
 import net.sbo.mod.customizer.OwnCustomizerResponse
 import net.sbo.mod.customizer.PlayerCustomizer
-import net.sbo.mod.customizer.TeamTagPlace
 import net.sbo.mod.customizer.SboCustomizer
+import net.sbo.mod.customizer.TeamTagPlace
 import net.sbo.mod.diana.DianaColors
+import net.sbo.mod.utils.Player
+import net.sbo.mod.utils.data.DataManager
+import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.ComponentScope
+import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.entity
+import net.sbo.weaveui.core.dsl.segmented
+import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.fabric.entity.FakePlayer
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /** The preview's rank, the own Hypixel rank is not known. */
 internal const val SAMPLE_RANK = "§b[MVP§c+§b] "
 internal const val FRAME_MS = 20L
-/** Height of the model at the largest size; smaller sizes shrink from there, so the size shows as it is. */
-internal const val MODEL_HEIGHT = 150f
-internal const val MODEL_MAX_SIZE = 1f
+/** The small samples in the section list and the letter tiles move less often than the preview. */
+internal const val SAMPLE_FRAME_MS = 50L
+/** Everything above and below the model at the largest size: header, name tag, place switch and the lines under it. */
+private const val STAGE_REST = 176f
+private const val MIN_MODEL_HEIGHT = 80f
 
-internal data class StageProps(val customizer: OwnCustomizerResponse?, val settings: CustomizerSettings?, val textSizes: TextSizes)
+/** [windowHeight] sets the height of the model. [place] is the one shown in large under the player. */
+internal data class StageProps(
+    val customizer: OwnCustomizerResponse?,
+    val settings: CustomizerSettings?,
+    val textSizes: TextSizes,
+    val windowHeight: Float,
+    val place: String,
+    val onPlace: (String) -> Unit,
+    val pick: PartPick,
+)
+
+/** Draws the component again every [ms] while [moving]. The colors read the time themselves. */
+internal fun ComponentScope.useAnimationFrame(ms: Long, moving: Boolean) {
+    val frame = useState(-1L)
+    useInterval(ms) { if (moving) frame.value = CustomizerEffects.animationTimeMillis() / ms }
+}
+
+/** The height for a player [size]. Smaller sizes shrink from the largest one, so the size shows as it is. */
+internal fun modelStyle(windowHeight: Float, size: Float): String {
+    val height = ((windowHeight - STAGE_REST).coerceAtLeast(MIN_MODEL_HEIGHT) * size).roundToInt().coerceAtLeast(4)
+    return "height: ${height}px; width: ${height * 2 / 3}px"
+}
+
+/** Head, Tab and Chat with the status line next to it. */
+internal fun NodeBuilder.placeSwitch(place: String, onPlace: (String) -> Unit, status: String) {
+    div(className = "cz-places") {
+        segmented(value = place, onChange = onPlace, className = "cz-place-switch") { PLACES.forEach { (id, label) -> option(id, label) } }
+        span(className = "cz-hint cz-status", title = status) { +status }
+    }
+}
 
 /**
  * Its own component, so moving colors only draw the stage again. The text sizes come from Supporters, the name size
  * only for players with a customizer, as in game.
  */
-internal val Stage = component<StageProps>("CustomizerStage") { (customizer, settings, textSizes) ->
+internal val Stage = component<StageProps>("CustomizerStage") { (customizer, settings, textSizes, windowHeight, place, onPlace, pick) ->
     val model = useMemo { FakePlayer.ofLocalPlayer() }
-    /** A new frame number draws the stage again; the colors read the time themselves. */
-    val frame = useState(-1L)
-    val moving = settings != null && ALL_PARTS.any { CustomizerEffects.moves(settings.colorOf(it), it) }
-    useInterval(FRAME_MS) { if (moving) frame.value = CustomizerEffects.animationTimeMillis() / FRAME_MS }
+    var hovered by useState<String?>(null)
+    useAnimationFrame(FRAME_MS, settings != null && ALL_PARTS.any { CustomizerEffects.moves(settings.colorOf(it), it) })
 
     val preview = if (customizer != null && settings != null) previewOf(customizer, settings) else null
     val name = Player.accountName()
+    val tag = customizer?.takeIf(::hasTag)?.rankInfo?.tag
     val size = settings?.look?.scale ?: 1f
-    val prefix = customizer?.level?.let { "§8[${DianaColors.matchLvlToColor(it)}§8] " }.orEmpty() + SAMPLE_RANK
-    fun base(after: String) = legacyText("$prefix§b$name$after")
+    fun base(after: String) = baseLine(customizer, after)
     fun shown(place: String, after: String = ""): Component =
         preview?.let { SboCustomizer.previewLine(it.customizer, base(after), place, it.tagAt(place), it.animates(place)) } ?: base(after)
+
+    fun NodeBuilder.clickable(line: Component) = game(line, GameClicks({ partsOf(it, name, tag) }, pick, hovered) { hovered = it })
 
     div(className = "cz-stage") {
         div(className = "cz-scene") {
             div(className = "cz-figure") {
                 if (preview != null && SboCustomizer.hasHeadLine(preview.customizer)) {
-                    div(className = "cz-nametag", style = textSize(textSizes.tag)) { game(SboCustomizer.line(preview.customizer, animate = true)) }
+                    div(className = "cz-nametag", style = textSize(textSizes.tag)) {
+                        game(SboCustomizer.line(preview.customizer, animate = true), GameClicks(::statParts, pick, hovered) { hovered = it })
+                    }
                 }
-                div(className = "cz-nametag", style = textSize(if (preview != null) textSizes.name else 1f)) { game(shown(TeamTagPlace.HEAD)) }
-                if (model != null) {
-                    entity(
-                        model,
-                        className = "cz-model",
-                        style = "height: ${(MODEL_HEIGHT * size / MODEL_MAX_SIZE).roundToInt().coerceAtLeast(4)}px",
-                        followMouse = true,
-                    )
-                }
+                div(className = "cz-nametag", style = textSize(if (preview != null) textSizes.name else 1f)) { clickable(shown(TeamTagPlace.HEAD)) }
+                if (model != null) entity(model, className = "cz-model", style = modelStyle(windowHeight, size), followMouse = true)
             }
             div(className = "cz-ground")
         }
-        div(className = "cz-lines") {
-            div(className = "cz-line cz-line-tab") { game(shown(TeamTagPlace.TAB)) }
-            div(className = "cz-line cz-line-chat") { game(shown(TeamTagPlace.CHAT, "§f: Hello!")) }
-        }
-        div(className = "cz-hint cz-status") {
-            +when {
-                customizer == null -> ""
-                customizer.hiddenByServer -> "Hidden by the SBO server, nobody sees it right now."
-                settings?.enabled == false -> "Nothing shows anywhere, nobody sees your customizer."
-                size != 1f -> "Size %.2fx".format(Locale.ROOT, size)
-                else -> "This is how others with SBO see you."
+        placeSwitch(place, onPlace, when {
+            customizer == null -> ""
+            customizer.hiddenByServer -> "Hidden by the SBO server, nobody sees it right now."
+            settings?.enabled == false -> "Nothing shows anywhere, nobody sees your customizer."
+            settings != null && isOffAt(settings, pick.section, place) -> "${PART_LABELS[pick.section]} is off here. Turn it on under Shows In."
+            size != 1f -> "Size %.2fx".format(Locale.ROOT, size)
+            else -> "This is how others with SBO see you."
+        })
+        div(className = "cz-strip cz-strip-$place") {
+            when (place) {
+                TeamTagPlace.TAB -> {
+                    div(className = "cz-line cz-line-tab") { game(legacyText("§8[§a412§8] §aAspect_Dragon")) }
+                    div(className = "cz-line cz-line-tab") { clickable(shown(TeamTagPlace.TAB)) }
+                    div(className = "cz-line cz-line-tab") { game(legacyText("§8[§f128§8] §7burrowbuddy")) }
+                }
+                TeamTagPlace.CHAT -> {
+                    div(className = "cz-line cz-line-chat") { game(legacyText("§eYou dug out a Griffin Burrow! §7(3/4)")) }
+                    div(className = "cz-line cz-line-chat") { clickable(shown(TeamTagPlace.CHAT, "§f: Hello!")) }
+                    div(className = "cz-line cz-line-chat") { game(mention(preview, name)) }
+                }
+                else -> div(className = "cz-line cz-line-head") { clickable(shown(TeamTagPlace.HEAD)) }
             }
         }
     }
+}
+
+private fun statParts(chars: List<StyledChar>): Map<Int, CharPart> = chars.indices.associateWith { CharPart(CustomizerPart.STAT) }
+
+/** Whether the open part does not show at [place]. The stat is never in this list, it only shows above the head. */
+private fun isOffAt(settings: CustomizerSettings, part: String, place: String): Boolean = when (part) {
+    CustomizerPart.TAG -> place !in settings.teamTagPlaces
+    in CustomizerPart.CHAINS -> place !in settings.placesOf(part)
+    else -> false
+}
+
+/** Another player writes the own name, in its look while the viewer colors names in messages. */
+private fun mention(preview: Preview?, name: String): Component {
+    val sender = "§7Steve§f: gg "
+    val line = legacyText("$sender$name!")
+    if (preview == null || DataManager.sboData.customizerNamesInChat == SboCustomizer.NAMES_OFF) return line
+    return SboCustomizer.previewMention(preview.customizer, line, name, "Steve: gg ".length, preview.animates(TeamTagPlace.CHAT))
+}
+
+/** The own line as Hypixel sends it, with [after] behind the name. */
+private fun baseLine(customizer: OwnCustomizerResponse?, after: String): Component {
+    val level = customizer?.level?.let { "§8[${DianaColors.matchLvlToColor(it)}§8] " }.orEmpty()
+    return legacyText("$level$SAMPLE_RANK§b${Player.accountName()}$after")
+}
+
+/** The chars of tag, level, rank and name in their look, also where a part shows nowhere. */
+internal fun sampleChars(response: OwnCustomizerResponse, settings: CustomizerSettings): Map<String, List<StyledChar>> {
+    val everywhere = TeamTagPlace.ALL.toList()
+    val customizer = customizerOf(response, settings).copy(places = CustomizerPlaces(everywhere, everywhere, everywhere, everywhere))
+    val line = SboCustomizer.previewLine(customizer, baseLine(response, ""), TeamTagPlace.HEAD, response.rank?.takeIf { hasTag(response) }, animate = true)
+    val chars = charsOf(line)
+    return partsOf(chars, Player.accountName(), response.rankInfo?.tag).entries.sortedBy { it.key }.groupBy({ it.value.part }, { chars[it.key] })
 }
 
 /** The draft as a customizer from the list, so the stage is built like in game. */
@@ -91,12 +163,14 @@ private class Preview(val customizer: PlayerCustomizer, private val response: Ow
 }
 
 /** Null while others with SBO wouldn't get the customizer: it shows nowhere or the server hides it. */
-private fun previewOf(response: OwnCustomizerResponse, settings: CustomizerSettings): Preview? {
-    if (!settings.enabled || response.hiddenByServer) return null
+private fun previewOf(response: OwnCustomizerResponse, settings: CustomizerSettings): Preview? =
+    if (!settings.enabled || response.hiddenByServer) null else Preview(customizerOf(response, settings), response, settings)
+
+private fun customizerOf(response: OwnCustomizerResponse, settings: CustomizerSettings): PlayerCustomizer {
     val stat = response.stats.firstOrNull { it.id == settings.stat }?.takeIf { it.id != "none" }
     val value = response.values[settings.stat] ?: response.preview?.value?.takeIf { settings.stat == response.settings?.stat }
     fun places(part: String) = TeamTagPlace.ALL.filter { it in settings.placesOf(part) }
-    val customizer = PlayerCustomizer(
+    return PlayerCustomizer(
         uuid = Player.accountUuid(),
         name = Player.accountName(),
         rank = response.rank ?: "supporter",
@@ -112,5 +186,4 @@ private fun previewOf(response: OwnCustomizerResponse, settings: CustomizerSetti
         ),
         look = settings.look,
     )
-    return Preview(customizer, response, settings)
 }

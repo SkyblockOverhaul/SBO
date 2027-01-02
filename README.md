@@ -208,7 +208,7 @@ Open it with `/sbopf`. Its settings are inside the party finder window.
 
 ### SBO Customizer
 
-`/sbocustomizer` changes your name look, logo, colors and player size for supporters, maintainers and moderators. Other SBO users see it in chat, the tab list and above your head.
+`/sbocustomizer` changes your name look down to single letters, your logo, colors and player size for supporters, maintainers and moderators. Other SBO users see it in chat, the tab list and above your head.
 
 ### General QOL Features
 

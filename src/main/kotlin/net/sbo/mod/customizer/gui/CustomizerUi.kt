@@ -3,10 +3,14 @@ package net.sbo.mod.customizer.gui
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
+import net.minecraft.network.chat.TextColor
 import net.sbo.weaveui.core.dsl.NodeBuilder
+import net.sbo.weaveui.core.dsl.classNames
+import net.sbo.weaveui.core.dsl.details
 import net.sbo.weaveui.core.dsl.div
 import net.sbo.weaveui.core.dsl.img
 import net.sbo.weaveui.core.dsl.span
+import net.sbo.weaveui.core.event.MouseEvent
 import net.sbo.weaveui.fabric.text
 import net.sbo.mod.customizer.CustomizerEffects
 import net.sbo.mod.customizer.SboCustomizer
@@ -14,7 +18,7 @@ import net.sbo.mod.customizer.CustomizerEffect
 import net.sbo.mod.customizer.CustomizerMotion
 import net.sbo.mod.customizer.CustomizerPart
 import net.sbo.mod.customizer.PartColor
-import net.sbo.mod.utils.chat.ChatUtils.forEachStyledPart
+import net.sbo.mod.customizer.TeamTagPlace
 import java.util.Locale
 
 /** § codes as real styles, the gui draws literal text as it is. */
@@ -43,6 +47,19 @@ internal fun legacyText(text: String): Component {
 }
 
 internal val ALL_PARTS = listOf(CustomizerPart.STAT, CustomizerPart.TAG, CustomizerPart.LEVEL, CustomizerPart.RANK, CustomizerPart.NAME)
+
+internal val PART_LABELS = mapOf(
+    CustomizerPart.STAT to "Logo & Stat",
+    CustomizerPart.TAG to "Tag",
+    CustomizerPart.LEVEL to "Level",
+    CustomizerPart.RANK to "Rank",
+    CustomizerPart.NAME to "Name",
+)
+
+internal val PLACES = listOf(TeamTagPlace.HEAD to "Head", TeamTagPlace.TAB to "Tab", TeamTagPlace.CHAT to "Chat")
+
+/** The colors of the § codes, to pick one with a click. */
+private val PALETTE = ChatFormatting.entries.mapNotNull { format -> TextColor.fromLegacyFormat(format)?.let { hex(it.value) } }
 
 internal val MOTION_LABELS = mapOf(
     CustomizerMotion.NONE to "None",
@@ -121,18 +138,28 @@ internal fun textSize(size: Float): String? = if (size == 1f) null else "font-si
  * lower in game are left out by the window's text too, so those chars are drawn the same pixels lower here.
  * A transform only moves where it is drawn, the line and its box stay. It needs a box of its own, so every char is an
  * inline block, also while it doesn't move, and the layout is the same in every frame. Spaces never move and stay plain
- * text, an inline block holding only a space would collapse.
+ * text, an inline block holding only a space would collapse. With [clicks] the chars of a part can be picked.
  */
-internal fun NodeBuilder.game(line: Component) {
+internal fun NodeBuilder.game(line: Component, clicks: GameClicks? = null) {
+    val chars = charsOf(line)
+    val parts = clicks?.partsOf?.invoke(chars).orEmpty()
     div(className = "cz-game") {
-        var index = 0
-        line.forEachStyledPart { style, s ->
-            for (char in s) {
-                if (char.toString() == SboCustomizer.LOGO) img(LOGO, className = "cz-inline-logo", key = "c${index++}")
-                else if (char == ' ') text(Component.literal(" ").withStyle(style), key = "c${index++}")
-                else {
+        chars.forEachIndexed { i, (char, style) ->
+            val key = "c$i"
+            when (char.toString()) {
+                SboCustomizer.LOGO -> img(LOGO, className = "cz-inline-logo", key = key)
+                " " -> text(Component.literal(" ").withStyle(style), key = key)
+                else -> {
                     val drop = CustomizerEffects.dropOf(style)
-                    span(className = "cz-ch", style = if (drop > 0) "transform: translateY(${drop}px)" else null, key = "c${index++}") {
+                    val part = parts[i]
+                    span(
+                        className = if (clicks == null || part == null) "cz-ch" else clicks.classOf(part),
+                        style = if (drop > 0) "transform: translateY(${drop}px)" else null,
+                        key = key,
+                        onMouseDown = if (part == null) null else clicks?.press(part),
+                        onMouseEnter = if (part == null) null else clicks?.enter(part),
+                        onMouseLeave = if (part == null) null else clicks?.leave,
+                    ) {
                         text(Component.literal(char.toString()).withStyle(style))
                     }
                 }
@@ -141,14 +168,56 @@ internal fun NodeBuilder.game(line: Component) {
     }
 }
 
-internal fun NodeBuilder.heading(text: String) {
-    div(className = "cz-heading") { +text }
+/** Makes the chars of a [game] line clickable. [partsOf] finds the part of every char, [hovered] is the part under the mouse. */
+internal class GameClicks(
+    val partsOf: (List<StyledChar>) -> Map<Int, CharPart>,
+    private val pick: PartPick,
+    private val hovered: String?,
+    private val onHover: (String?) -> Unit,
+) {
+    val leave: (MouseEvent) -> Unit = { onHover(null) }
+
+    fun press(part: CharPart): (MouseEvent) -> Unit = { pick.press(part, it) }
+
+    fun enter(part: CharPart): (MouseEvent) -> Unit = {
+        onHover(part.part)
+        pick.enter(part)
+    }
+
+    fun classOf(part: CharPart): String = classNames(
+        "cz-ch cz-hit",
+        "cz-hit-hover" to (part.part == hovered),
+        "cz-hit-on" to (part.part == pick.section && pick.letters.isEmpty()),
+        "cz-hit-letter" to (part.letter != null && part.part == pick.section && part.letter in pick.letters),
+    )
 }
 
-/** A heading with one short line under it that says what the settings below change. */
-internal fun NodeBuilder.section(title: String, hint: String) {
-    heading(title)
-    div(className = "cz-hint cz-section-hint") { +hint }
+/** The name of the open section and one line about it. [content] goes between the two. */
+internal fun NodeBuilder.title(text: String, hint: String, content: NodeBuilder.() -> Unit = {}) {
+    div(className = "cz-section") { +text }
+    content()
+    div(className = "cz-hint cz-note") { +hint }
+}
+
+/** A group that folds away. [summary] shows next to its name, [opened] holds the names of the open ones. */
+internal fun NodeBuilder.fold(title: String, summary: String, opened: Set<String>, onToggle: (String) -> Unit, children: NodeBuilder.() -> Unit) {
+    details(
+        summary = {
+            span(className = "cz-fold-title") { +title }
+            span(className = "cz-hint cz-fold-summary") { +summary }
+        },
+        open = title in opened,
+        onToggle = { onToggle(title) },
+        className = "cz-fold",
+        key = "fold-$title",
+        children = children,
+    )
+}
+
+internal fun NodeBuilder.palette(onPick: (String) -> Unit) {
+    div(className = "cz-palette") {
+        PALETTE.forEach { color -> div(className = "cz-palette-color", style = "background-color: $color", title = color, key = color, onClick = { onPick(color) }) }
+    }
 }
 
 /**

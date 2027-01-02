@@ -60,6 +60,22 @@ object CustomizerPart {
     val HYPIXEL = setOf(LEVEL, RANK, NAME)
 }
 
+/** Own look of one letter of the name. A style that is null comes from the name. False turns off one the name has. */
+@Serializable
+data class CharLook(
+    val color: String? = null,
+    val bold: Boolean? = null,
+    val italic: Boolean? = null,
+    val underline: Boolean? = null,
+    val strike: Boolean? = null,
+) {
+    companion object {
+        val NONE = CharLook()
+        /** Longest Minecraft name. */
+        const val MAX_LETTERS = 16
+    }
+}
+
 @Serializable
 data class PartColor(
     val color: String,
@@ -94,15 +110,27 @@ data class PartColor(
     /** Symbols in front of and behind the part; null is none. */
     val before: String? = null,
     val after: String? = null,
+    /** Name: own looks of its letters by position. Null when no letter has one. */
+    val chars: List<CharLook>? = null,
 ) {
-    /** The part's text styles on top of [style]; [keepWidth] leaves out bold, which draws wider. */
-    fun styled(style: Style, keepWidth: Boolean = false): Style {
+    /** The part's text styles on top of [style]; [keepWidth] leaves out bold, which draws wider. [letter] wins over the part. */
+    fun styled(style: Style, keepWidth: Boolean = false, letter: CharLook? = null): Style {
         var out = style
-        if (bold == true && !keepWidth) out = out.withBold(true)
-        if (italic == true) out = out.withItalic(true)
-        if (underline == true) out = out.withUnderlined(true)
-        if (strike == true) out = out.withStrikethrough(true)
+        if (letter?.bold ?: bold == true && !keepWidth) out = out.withBold(true)
+        if (letter?.italic ?: italic == true) out = out.withItalic(true)
+        if (letter?.underline ?: underline == true) out = out.withUnderlined(true)
+        if (letter?.strike ?: strike == true) out = out.withStrikethrough(true)
         return out
+    }
+
+    /** Changes the looks of the letters at [picked]. Letters without an own look at the end are left out. */
+    fun withLetters(picked: Set<Int>, update: (CharLook) -> CharLook): PartColor {
+        val size = maxOf(chars.orEmpty().size, (picked.maxOrNull() ?: -1) + 1)
+        val looks = List(size) { i ->
+            val look = chars?.getOrNull(i) ?: CharLook.NONE
+            if (i in picked) update(look) else look
+        }
+        return copy(chars = looks.dropLastWhile { it == CharLook.NONE }.takeIf { it.isNotEmpty() })
     }
 
     /** Every color of the part in order: [color], the ones in between and [to]; only [color] without a gradient. */
@@ -343,9 +371,14 @@ data class CustomizerSettings(
 
     fun withColor(part: String, color: PartColor): CustomizerSettings = withStyle(styledPlaces(), styledColors().with(part, color))
 
-    /** A missing group in a POST can keep the previous look. Send the effective values for the whole slot. */
+    /**
+     * A missing group in a POST can keep the previous look. Send the effective values for the whole slot.
+     * The backend keeps the saved letters when they are missing, so a name without own letters sends an empty list.
+     */
     internal fun forPublishing(account: OwnCustomizerResponse): CustomizerSettings = copy(
-        places = styledPlaces(), colors = styledColors(), teamTagIn = teamTagPlaces.toList(),
+        places = styledPlaces(),
+        colors = styledColors().let { colors -> colors.copy(name = colors.name?.let { it.copy(chars = it.chars.orEmpty()) }) },
+        teamTagIn = teamTagPlaces.toList(),
         look = if (account.sizes != null) (look ?: CustomizerLook()).copy(size = look?.scale ?: 1f) else look,
     )
 

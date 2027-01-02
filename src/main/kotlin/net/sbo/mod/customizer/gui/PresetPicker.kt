@@ -1,12 +1,16 @@
 package net.sbo.mod.customizer.gui
 
 import net.sbo.weaveui.core.dom.component
+import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.classNames
 import net.sbo.weaveui.core.dsl.div
+import net.sbo.weaveui.core.dsl.img
 import net.sbo.weaveui.core.dsl.input
 import net.sbo.weaveui.core.dsl.modal
 import net.sbo.weaveui.core.dsl.select
 import net.sbo.weaveui.core.dsl.useClipboard
+import net.sbo.weaveui.core.dsl.useEscapeBack
 import net.sbo.weaveui.core.dsl.useToast
 import net.sbo.mod.customizer.CustomizerPresets
 import net.sbo.mod.customizer.CustomizerSettings
@@ -35,6 +39,10 @@ internal val PresetPicker = component<PresetPickerProps>("CustomizerPresets") { 
     var dialog by useState<PresetDialog?>(null)
     var name by useState("")
     var source by useState(0)
+    var menu by useState(false)
+    val menuRef = useElementRef()
+    useEscapeBack(menu) { menu = false }
+    useDocumentEvent("mousedown") { if (menu && menuRef.current?.contains(it.target) != true) menu = false }
     val active = book.active
     val edited = active.settings?.let { it != draft } ?: (draft != CustomizerPresets.plain(account))
     fun label(number: Int): String {
@@ -42,6 +50,10 @@ internal val PresetPicker = component<PresetPickerProps>("CustomizerPresets") { 
         val label = if (slot.name == "Preset $number") slot.name else "#$number  ${slot.name}"
         val isDefault = slot.settings == null || slot.settings == CustomizerPresets.plain(account)
         return if (isDefault) "$label (unused)" else label
+    }
+
+    fun NodeBuilder.entry(label: String, enabled: Boolean = !saving, action: () -> Unit) {
+        button(className = "cz-menu-entry", disabled = !enabled, onClick = { menu = false; action() }) { +label }
     }
 
     div(className = "cz-presets") {
@@ -61,23 +73,31 @@ internal val PresetPicker = component<PresetPickerProps>("CustomizerPresets") { 
         }) {
             book.presets.indices.forEach { option((it + 1).toString(), label(it + 1)) }
         }
-        button(disabled = saving, onClick = { name = active.name; dialog = PresetDialog.Rename }) { +"Rename" }
-        button(disabled = saving, onClick = {
-            try {
-                dialog = PresetDialog.Import(PresetClipboard.decode(clipboard.get(), account))
-            } catch (e: Exception) {
-                toast.error(e.message ?: "Could not read the clipboard.", title = "Import failed")
+        div(className = "cz-menu-anchor", ref = menuRef) {
+            button(className = classNames("cz-icon-button", "cz-on" to menu), title = "Preset options", onClick = { menu = !menu }) {
+                img("sbo:ui/customizer/more.svg", className = "cz-icon")
             }
-        }) { +"Import" }
-        button(onClick = {
-            try {
-                clipboard.set(PresetClipboard.encode(draft))
-                toast.success("Copied ${active.name} to the clipboard.")
-            } catch (e: Exception) {
-                toast.error(e.message ?: "Could not write to the clipboard.", title = "Export failed")
+            if (menu) div(className = "cz-menu") {
+                entry("Rename") { name = active.name; dialog = PresetDialog.Rename }
+                entry("Import from Clipboard") {
+                    try {
+                        dialog = PresetDialog.Import(PresetClipboard.decode(clipboard.get(), account))
+                    } catch (e: Exception) {
+                        toast.error(e.message ?: "Could not read the clipboard.", title = "Import failed")
+                    }
+                }
+                entry("Export to Clipboard", enabled = true) {
+                    try {
+                        clipboard.set(PresetClipboard.encode(draft))
+                        toast.success("Copied ${active.name} to the clipboard.")
+                    } catch (e: Exception) {
+                        toast.error(e.message ?: "Could not write to the clipboard.", title = "Export failed")
+                    }
+                }
+                entry("Restore Saved Preset", enabled = !saving && edited) { replaceDraft(book.effectiveSettings(book.selectedPreset, account)) }
+                entry("Reset to Default Look") { dialog = PresetDialog.Reset }
             }
-        }) { +"Export" }
-        button(disabled = saving, title = "Restore the default appearance", onClick = { dialog = PresetDialog.Reset }) { +"Reset" }
+        }
     }
     val current = dialog
     modal(
@@ -108,7 +128,7 @@ internal val PresetPicker = component<PresetPickerProps>("CustomizerPresets") { 
                     }
                 }
             }
-            PresetDialog.Reset -> div(className = "cz-modal-text") { +"Set every look setting of this preset back to the default? Nothing changes until you save, Undo brings it back." }
+            PresetDialog.Reset -> div(className = "cz-modal-text") { +"Set every look setting of this preset back to the default, single letters too? Nothing changes until you save, Undo brings it back." }
             PresetDialog.Rename -> input(value = name, maxLength = CustomizerPresets.NAME_LIMIT, onInput = { name = it.value })
             is PresetDialog.Import -> div(className = "cz-modal-text") { +"Replace this slot's appearance with the preset from your clipboard?" }
             null -> Unit

@@ -90,25 +90,26 @@ body {
 
 body { display: flex; align-items: center; justify-content: center; }
 
-/* Natural size, no scrolling: the window scales down as a whole on small screens */
+/* Covers the whole screen */
 .cz-window {
+    width: 100vw;
+    height: 100vh;
     display: flex;
     flex-direction: column;
-    width: 560px;
     flex-shrink: 0;
     background-color: var(--bg);
-    border: 1px solid var(--border);
-    border-radius: 6px;
     overflow: hidden;
     animation: cz-fade 150ms ease-out;
 }
-@keyframes cz-fade { from { opacity: 0; transform: translateY(6px); } }
+@keyframes cz-fade { from { opacity: 0; } }
 
 .cz-header {
     display: flex;
     align-items: center;
     gap: 5px;
-    padding: 3px 4px 3px 8px;
+    height: 24px;
+    flex-shrink: 0;
+    padding: 0 4px 0 8px;
     background-color: var(--panel);
     border-bottom: 1px solid var(--border);
 }
@@ -116,92 +117,164 @@ body { display: flex; align-items: center; justify-content: center; }
 .cz-title { font-weight: bold; color: var(--title); white-space: nowrap; }
 .cz-rank { padding: 1px 5px; border-radius: 3px; font-size: 7px; font-weight: bold; color: #1e1f22; }
 .cz-spacer { flex-grow: 1; }
-.cz-icon { padding: 1px 5px; background-color: transparent; border-color: transparent; }
+.cz-icon-button { width: 16px; height: 16px; padding: 0; flex-shrink: 0; }
+.cz-header .cz-icon-button { background-color: transparent; border-color: transparent; }
+.cz-header .cz-icon-button:hover { background-color: var(--control-hover); }
+/* As wide as its longest text, so Undo and Redo stay in place */
+.cz-save-state { width: 62px; flex-shrink: 0; text-align: center; white-space: nowrap; }
+.cz-icon { width: 10px; height: 10px; }
 .cz-primary { background-color: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 .cz-primary:hover { background-color: var(--accent-hover); }
 .cz-danger { background-color: var(--danger); border-color: var(--danger); color: #ffffff; }
 .cz-danger:hover { background-color: var(--menu-danger); }
 
-.cz-body { display: flex; align-items: stretch; gap: 8px; padding: 6px; }
+.cz-body { display: flex; align-items: stretch; flex-grow: 1; min-height: 0; }
 
-/* Left: the player as others see them */
-.cz-stage { width: 210px; flex-shrink: 0; display: flex; flex-direction: column; gap: 3px; }
+/* Left: presets and sections. No overflow here, the preset menu is wider than the column */
+.cz-nav {
+    position: relative;
+    z-index: 2;
+    width: 104px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 4px;
+    background-color: var(--panel);
+    border-right: 1px solid var(--border);
+}
+.cz-caption { padding: 0 5px 3px 5px; color: var(--muted); font-size: 7px; }
+.cz-presets { position: relative; display: flex; align-items: center; gap: 2px; padding-bottom: 6px; margin-bottom: 5px; border-bottom: 1px solid var(--border); }
+.cz-preset-select { flex-grow: 1; flex-basis: 0; min-width: 0; overflow: hidden; }
+.cz-menu {
+    position: absolute;
+    left: 0;
+    top: 19px;
+    width: 112px;
+    display: flex;
+    flex-direction: column;
+    padding: 2px;
+    background-color: var(--popup);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    box-shadow: 0 4px 10px var(--shadow);
+}
+.cz-menu-entry { justify-content: flex-start; padding: 4px 5px; background-color: transparent; border-color: transparent; }
+.cz-nav-entry { justify-content: space-between; gap: 4px; height: 18px; flex-shrink: 0; padding: 0 5px; background-color: transparent; border-color: transparent; color: var(--text-soft); overflow: hidden; }
+.cz-nav-entry:hover { background-color: var(--control); }
+.cz-nav-on, .cz-nav-on:hover { background-color: var(--accent-soft); color: var(--text-strong); }
+.cz-nav-label { flex-shrink: 0; }
+.cz-nav-sample { min-width: 0; overflow: hidden; font-size: 6px; }
+.cz-nav-others { display: flex; flex-direction: column; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); }
+
+/* Middle: the player as others see them */
+.cz-stage { flex-grow: 1; flex-basis: 0; min-width: 0; display: flex; flex-direction: column; }
 .cz-scene {
     position: relative;
-    height: 200px;
+    flex-grow: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
     background: linear-gradient(180deg, #2c4a6b, #7fa3c8);
-    border: 1px solid var(--border);
-    border-radius: 4px;
     overflow: hidden;
 }
-/* Name tag right above the head: the column stands on the ground, so it moves with the model's size */
-.cz-figure { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-bottom: 0; }
+/* Name tag right above the head: the column stands on the ground, so it moves with the size of the model */
+.cz-figure { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; }
 .cz-nametag { padding: 1px 3px; background-color: rgba(0, 0, 0, 0.25); white-space: nowrap; }
-.cz-model { width: 100px; transition: height 120ms ease-out; }
+.cz-model { transition: height 120ms ease-out; }
 /* Block, not flex: flex items lose the spaces at their edges */
 .cz-game { white-space: pre; }
 .cz-ch { display: inline-block; }
+/* A click picks the part, on the name a second one the letter */
+.cz-hit { position: relative; cursor: pointer; user-select: none; }
+.cz-hit-hover::after, .cz-hit-on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background-color: rgba(255, 255, 255, 0.5); }
+.cz-hit-on::after { background-color: #ffffff; }
+.cz-hit-letter { background-color: var(--accent); }
 /* In em, so it follows the text size of its line (1em is 8px) */
 .cz-inline-logo { width: 1em; height: 1em; vertical-align: middle; }
-.cz-ground { height: 10px; flex-shrink: 0; background: linear-gradient(180deg, #4f7a3a, #3b5e2b); }
-.cz-lines { display: flex; flex-direction: column; gap: 2px; }
-.cz-line { padding: 1px 3px; white-space: nowrap; overflow: hidden; }
-.cz-line-tab { background-color: rgba(0, 0, 0, 0.55); }
-.cz-line-chat { background-color: rgba(0, 0, 0, 0.35); }
-.cz-status { height: 9px; text-align: center; white-space: nowrap; overflow: hidden; }
+.cz-ground { height: 16px; flex-shrink: 0; background: linear-gradient(180deg, #4f7a3a, #3b5e2b); }
+.cz-places { display: flex; align-items: center; gap: 6px; height: 22px; flex-shrink: 0; padding: 0 5px; background-color: var(--panel); border-top: 1px solid var(--border); }
+.cz-place-switch { flex-shrink: 0; }
+.cz-status { flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cz-strip { height: 70px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; background-color: #33475c; overflow: hidden; }
+.cz-strip-head { align-items: center; }
+.cz-strip-tab { align-items: center; }
+.cz-strip-tab .cz-line { width: 90%; }
+.cz-strip-chat { justify-content: flex-end; padding-bottom: 3px; }
+/* Six chat lines of a supporter fit without growing the strip */
+.cz-strip-chat.cz-strip-lines { gap: 0; font-size: 7px; }
+.cz-strip-chat.cz-strip-lines .cz-line { height: 10px; padding-top: 0; padding-bottom: 0; }
+.cz-line { padding: 1px 4px; white-space: nowrap; overflow: hidden; }
+.cz-line-head { font-size: 12px; }
+.cz-line-tab { background-color: rgba(0, 0, 0, 0.5); }
+.cz-line-chat { background-color: rgba(0, 0, 0, 0.45); }
 
-/* Right: one part at a time */
-.cz-editor { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.cz-nav { align-self: stretch; }
-.cz-presets { display: flex; align-items: center; gap: 4px; }
-.cz-preset-select { flex-grow: 1; min-width: 0; }
-.cz-panel { height: 226px; }
-.cz-panel-tall { height: 252px; }
+/* Right: only the picked part */
+.cz-side { width: 28%; min-width: 178px; max-width: 250px; flex-shrink: 0; padding: 7px 7px 10px 7px; background-color: var(--panel); border-left: 1px solid var(--border); }
+.cz-section { padding: 0 4px 1px 4px; font-size: 9px; font-weight: bold; color: var(--text-strong); }
 .cz-center { display: flex; justify-content: center; padding: 16px 0; color: var(--subtle); }
+.cz-block { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+
+.cz-letters { display: grid; gap: 2px; padding: 2px 4px; }
+.cz-letter { position: relative; display: flex; align-items: center; justify-content: center; min-width: 0; height: 20px; font-size: 10px; background-color: var(--popup); border: 1px solid var(--control-border); border-radius: 3px; cursor: pointer; user-select: none; }
+.cz-letter:hover { border-color: var(--dim); }
+.cz-letter-on, .cz-letter-on:hover { background-color: var(--accent-soft); border-color: var(--text-strong); }
+.cz-letter-own { position: absolute; right: 2px; top: 2px; width: 3px; height: 3px; background-color: var(--title); }
+.cz-who { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 16px; padding: 0 4px; }
 
 .cz-row { display: flex; align-items: center; min-height: 18px; border-radius: 3px; }
 .cz-row:hover { background-color: var(--card); }
 /* The name covers the row up to the control, padding included, so its hint shows anywhere but over the control */
-.cz-label { flex-grow: 1; flex-shrink: 0; flex-basis: 70px; align-self: stretch; display: flex; align-items: center; padding: 2px 8px 2px 4px; color: var(--text-strong); }
-.cz-control { flex-grow: 0; flex-shrink: 1; min-width: 0; display: flex; justify-content: flex-end; padding: 2px 4px 2px 0; }
+.cz-label { flex-grow: 1; flex-shrink: 1; flex-basis: 0; min-width: 0; align-self: stretch; display: flex; align-items: center; padding: 2px 4px; color: var(--text-strong); }
+.cz-control { flex-grow: 0; flex-shrink: 0; min-width: 0; display: flex; justify-content: flex-end; padding: 2px 4px 2px 0; }
 .cz-inline { display: flex; align-items: center; gap: 3px; }
-/* A gradient: its colors as a bar, a swatch per color at its place along it */
-.cz-strip { display: flex; align-items: center; justify-content: space-between; width: 110px; padding: 2px; border: 1px solid var(--border); border-radius: 3px; }
-.cz-stop { padding: 1px; gap: 0; }
-.cz-stop .weaveui-color-hex { display: none; }
-.cz-select { min-width: 96px; }
-.cz-bl-row { padding: 2px 4px; }
-.cz-blacklist-input { flex-grow: 1; min-width: 0; }
-.cz-bl-row .cz-label { padding-left: 5px; }
-.cz-blacklist-scope { width: 106px; }
-.cz-bl-action { width: 50px; flex-shrink: 0; padding: 3px 4px; }
-.cz-row.cz-bl-row:hover { background-color: var(--accent-soft); }
-.cz-bl-row:hover .cz-label { color: var(--title); }
-/* Fit the extra hover examples without moving the blacklist under the pointer. */
-.cz-supporters-stage { min-height: 269px; }
-.cz-bl-scene { height: 158px; }
-.cz-supporter-lines { font-size: 7px; }
-.cz-supporter-lines .cz-line { height: 12px; }
-.cz-symbol { min-width: 44px; }
-.cz-symbol-part { min-width: 64px; }
-.cz-slider { width: 130px; }
-.cz-chips { justify-content: flex-end; }
+.cz-select { width: 84px; min-width: 0; overflow: hidden; }
+.cz-symbol { width: 52px; }
+.cz-slider { width: 56px; }
+.cz-chips { justify-content: flex-end; flex-wrap: nowrap; gap: 2px; }
+.cz-chips .weaveui-chip { padding: 2px 3px; border-radius: 3px; }
+.cz-chips .weaveui-chip.selected .weaveui-chip-check { display: none; }
 .cz-toggle { padding: 1px 4px; }
 .cz-on { background-color: var(--accent-soft); border-color: var(--accent); }
-.cz-muted { color: var(--muted); }
+
+/* A swatch per color, the picker opens on a click. The palette changes the marked one */
+.cz-swatches { display: flex; align-items: center; gap: 3px; padding: 2px 4px; }
+.cz-swatch-box { display: flex; flex-grow: 1; flex-basis: 0; min-width: 0; border: 1px solid transparent; border-radius: 4px; }
+.cz-swatch-on { border-color: var(--text-strong); }
+.cz-swatch { flex-grow: 1; padding: 1px; gap: 0; }
+.cz-swatch .weaveui-color-hex, .cz-swatch-small .weaveui-color-hex { display: none; }
+.cz-swatch .weaveui-color-swatch { flex-grow: 1; height: 12px; }
+.cz-swatch-small { padding: 1px; gap: 0; }
+.cz-step { width: 14px; height: 16px; padding: 0; flex-shrink: 0; }
+.cz-bar { height: 4px; margin: 1px 4px 3px 4px; border-radius: 1px; }
+.cz-palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 2px 4px 4px 4px; }
+.cz-palette-color { height: 9px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 2px; cursor: pointer; }
+.cz-palette-color:hover { border-color: #ffffff; }
+
+.cz-fold { margin-top: 4px; }
+.cz-fold .weaveui-details-content { padding: 2px 2px 4px 2px; }
+.cz-fold-title { color: var(--text-strong); }
+.cz-fold-summary { margin-left: auto; }
+.cz-fold .weaveui-details-title { flex-grow: 1; display: flex; align-items: center; gap: 4px; }
+
+.cz-bl-row { padding: 2px; }
+.cz-blacklist-input { flex-grow: 1; flex-basis: 0; min-width: 0; }
+.cz-bl-row .cz-label { padding: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cz-blacklist-scope { width: 76px; min-width: 0; overflow: hidden; }
+.cz-bl-row .cz-bl-action { width: 20px; height: 16px; flex-shrink: 0; padding: 0; }
+.cz-bl-row .cz-label { cursor: pointer; }
+.cz-row.cz-bl-row.cz-bl-on { background-color: var(--accent-soft); }
+.cz-bl-on .cz-label { color: var(--title); }
+
 .cz-hint { color: var(--muted); font-size: 7px; }
 .cz-note { margin: 0 4px 3px 4px; }
-.cz-section-hint { margin: 0 4px 2px 4px; }
-.cz-heading { margin: 5px 4px 1px 4px; color: var(--title); font-weight: bold; font-size: 7px; }
-.cz-footer { display: flex; justify-content: flex-end; padding: 4px 4px 0 4px; }
-.cz-error { margin: 4px; color: var(--bad); }
+.cz-footer { display: flex; justify-content: flex-end; gap: 3px; padding: 5px 4px 0 4px; }
+.cz-error { margin: 0 4px 6px 4px; color: var(--bad); overflow-wrap: anywhere; }
 
-.cz-steps { margin: 0 4px 4px 4px; padding: 5px 6px; background-color: var(--banner-bg); border: 1px solid var(--banner-border); border-radius: 4px; }
+.cz-steps { margin: 0 4px 7px 4px; padding: 5px 6px; background-color: var(--banner-bg); border: 1px solid var(--banner-border); border-radius: 4px; }
 .cz-steps-title { color: var(--banner-text); margin-bottom: 2px; }
-.cz-step { margin-top: 2px; color: var(--text-soft); }
+.cz-step-text { margin-top: 2px; color: var(--text-soft); }
 
 /* Asks before leaving unsaved changes */
 .cz-modal { width: min(90vw, 240px); padding: 8px; background-color: var(--bg); border: 1px solid var(--border); border-radius: 6px; }

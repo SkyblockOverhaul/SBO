@@ -1,9 +1,11 @@
 package net.sbo.mod.customizer.gui
 
+import net.sbo.mod.guis.look.closeButton
 import net.sbo.mod.utils.data.configs.sbo.CustomizerScope
 import net.sbo.weaveui.core.dom.component
 import net.sbo.weaveui.core.dsl.NodeBuilder
 import net.sbo.weaveui.core.dsl.button
+import net.sbo.weaveui.core.dsl.classNames
 import net.sbo.weaveui.core.dsl.div
 import net.sbo.weaveui.core.dsl.input
 import net.sbo.weaveui.core.dsl.select
@@ -11,13 +13,15 @@ import net.sbo.weaveui.core.dsl.span
 
 private val USERNAME = Regex("[A-Za-z0-9_]{1,16}")
 
+/** [picked] is the player the preview shows, null for the sample supporter. */
 internal data class BlacklistProps(
     val entries: Map<String, CustomizerScope>,
-    val hoverPlayer: (String, Boolean) -> Unit,
+    val picked: String?,
+    val onPick: (String?) -> Unit,
     val save: (Map<String, CustomizerScope>) -> Unit,
 )
 
-internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") { (entries, hoverPlayer, save) ->
+internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") { (entries, picked, onPick, save) ->
     var draft by useState("")
     var scope by useState(CustomizerScope.EVERYWHERE)
     val name = draft.trim()
@@ -32,10 +36,11 @@ internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") {
     fun add() {
         if (!canAdd) return
         save(entries + (name to scope))
+        onPick(name)
         draft = ""
     }
 
-    section("Name blacklist", "Hover over a player to preview their rule on the left. Changes stay on this PC.")
+    div(className = "cz-hint cz-note") { +"Click a player to preview their rule, click again to go back." }
     div(className = "cz-inline cz-bl-row") {
         input(value = draft, placeholder = "Username", className = "cz-blacklist-input",
             onInput = { draft = it.value }, onKeyDown = { if (it.key == "Enter") add() })
@@ -45,17 +50,18 @@ internal val BlacklistPanel = component<BlacklistProps>("CustomizerBlacklist") {
     if (error != null) div(className = "cz-hint cz-note") { +error }
     for ((player, rule) in entries) {
         div(
-            className = "cz-row cz-inline cz-bl-row",
+            className = classNames("cz-row cz-inline cz-bl-row", "cz-bl-on" to (player == picked)),
             key = player,
-            onMouseEnter = { hoverPlayer(player, true) },
-            onMouseLeave = { hoverPlayer(player, false) },
         ) {
-            span(className = "cz-label", title = rule.description) { +player }
-            scopePicker(rule) { save(entries + (player to it)) }
-            button(className = "cz-bl-action", title = "Remove $player from the blacklist", onClick = {
-                hoverPlayer(player, false)
+            span(className = "cz-label", onClick = { onPick(player.takeUnless { it == picked }) }) { +player }
+            scopePicker(rule) {
+                save(entries + (player to it))
+                onPick(player)
+            }
+            closeButton("cz-bl-action", title = "Remove $player from the blacklist") {
+                if (player == picked) onPick(null)
                 save(entries - player)
-            }) { +"Remove" }
+            }
         }
     }
 }

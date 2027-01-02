@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.serializer
+import net.sbo.mod.SBO
 import net.sbo.mod.utils.data.SboFolder
 import java.io.IOException
 import java.io.StringReader
@@ -79,10 +80,21 @@ internal data class CustomizerPresets(val selectedPreset: Int, val presets: List
     fun effectiveSettings(number: Int, account: OwnCustomizerResponse): CustomizerSettings =
         presets[number - 1].settings ?: plain(account)
 
+    /**
+     * Writes the presets to [file] and the own looks of single letters to a file of their own next to it. Versions
+     * before the letters refuse a preset file with fields they do not know.
+     */
     fun write(file: Path) {
+        val letters = presets.map { it.settings?.colors?.name?.chars.orEmpty() }
+        val lettersFile = lettersOf(file)
+        if (letters.any { it.isNotEmpty() } || Files.exists(lettersFile)) replace(lettersFile, json.encodeToString(letters))
+        replace(file, json.encodeToString(copy(presets = presets.map { it.withLetters(null) })))
+    }
+
+    private fun replace(file: Path, text: String) {
         val tmp = Files.createTempFile(file.parent, ".sbocustomizer-", ".tmp")
         try {
-            Files.writeString(tmp, json.encodeToString(this))
+            Files.writeString(tmp, text)
             try {
                 Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
             } catch (_: AtomicMoveNotSupportedException) {
@@ -103,9 +115,28 @@ internal data class CustomizerPresets(val selectedPreset: Int, val presets: List
 
         /** The presets in [file]. Without the file the first preset starts with the [live] look from the server. */
         fun load(file: Path, live: CustomizerSettings): CustomizerPresets {
-            if (Files.exists(file)) return json.decodeFromString<CustomizerPresets>(Files.readString(file))
+            if (Files.exists(file)) return json.decodeFromString<CustomizerPresets>(Files.readString(file)).withLettersFrom(lettersOf(file))
             val slots = (1..COUNT).map { CustomizerPreset("Preset $it", if (it == 1) live else null) }
             return CustomizerPresets(1, slots).apply { write(file) }
+        }
+
+        private fun lettersOf(file: Path): Path = file.resolveSibling(SboFolder.CUSTOMIZER_LETTERS)
+
+        /** A broken letters file only costs the letters, the presets still open. */
+        private fun CustomizerPresets.withLettersFrom(file: Path): CustomizerPresets {
+            if (!Files.exists(file)) return this
+            val letters = try {
+                json.decodeFromString<List<List<CharLook>>>(Files.readString(file))
+            } catch (e: Exception) {
+                SBO.logger.warn("[SboCustomizer] Could not read ${file.fileName}", e)
+                return this
+            }
+            return copy(presets = presets.mapIndexed { i, preset -> preset.withLetters(letters.getOrNull(i)?.takeIf { it.isNotEmpty() }) })
+        }
+
+        private fun CustomizerPreset.withLetters(letters: List<CharLook>?): CustomizerPreset {
+            val name = settings?.colors?.name ?: return this
+            return copy(settings = settings.copy(colors = settings.colors.copy(name = name.copy(chars = letters))))
         }
 
         fun plain(account: OwnCustomizerResponse) = CustomizerSettings(
@@ -194,6 +225,9 @@ internal object PresetClipboard {
             require(part in CustomizerPart.BRACKETS || color.open == null && color.close == null) { "Invalid bracket colors for $part." }
             require(part == CustomizerPart.RANK || color.plus == null) { "Only the rank has a plus color." }
             require(part in CustomizerPart.CHAINS || color.chain != true) { "Invalid chained effect for $part." }
+            val letters = color.chars ?: continue
+            require(part == CustomizerPart.NAME && letters.size <= CharLook.MAX_LETTERS) { "Invalid letters for $part." }
+            require(letters.mapNotNull { it.color }.all(hex::matches)) { "Invalid hex color." }
         }
         val parts = listOfNotNull(PartColor(settings.color, settings.colorTo), colors?.stat, colors?.name,
             colors?.level, colors?.rank, colors?.tag)

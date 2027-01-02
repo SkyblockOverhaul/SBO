@@ -28,7 +28,7 @@ class BlacklistLayoutTest {
         for (width in listOf(300, 328, 360)) {
             val root = UiRoot(font, sheets)
             val panel = component("Panel") {
-                div(style = "width: ${width}px") { BlacklistPanel(BlacklistProps(entries, { _, _ -> }, {})) }
+                div(style = "width: ${width}px") { BlacklistPanel(BlacklistProps(entries, null, {}, {})) }
             }
             root.render(VComponent(panel, Unit, null))
             root.frame(1000f, 1000f)

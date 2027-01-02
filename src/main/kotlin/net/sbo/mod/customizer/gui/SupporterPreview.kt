@@ -26,7 +26,8 @@ internal class SupporterPreview(player: String?) {
         example != null -> "$name · ${scope.label} (sample style)"
         else -> "$name · ${scope.label}"
     }
-    val size = uuid?.let(SboCustomizer::sizeOf) ?: if (data.customizerSizesOfOthers) SAMPLE_SIZE else 1f
+    /** The same for every player, so the model stays in place while picking names. It only follows Player Sizes. */
+    val size = if (data.customizerSizesOfOthers) SAMPLE_SIZE else 1f
     val moving = scope != CustomizerScope.EVERYWHERE && (data.customizerAnimationsOfOthers ||
         data.customizerMotionOfOthers || uuid == SboCustomizer.ownUuid())
 

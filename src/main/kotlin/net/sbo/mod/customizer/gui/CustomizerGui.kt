@@ -8,31 +8,32 @@ import net.sbo.weaveui.core.dsl.header
 import net.sbo.weaveui.core.dsl.img
 import net.sbo.weaveui.core.dsl.modal
 import net.sbo.weaveui.core.dsl.scroll
-import net.sbo.weaveui.core.dsl.segmented
 import net.sbo.weaveui.core.dsl.span
 import net.sbo.weaveui.core.dsl.useEscapeBack
 import net.sbo.weaveui.core.dsl.useToast
+import net.sbo.weaveui.core.event.KeyboardEvent
+import net.sbo.weaveui.core.event.MouseEvent
 import net.sbo.weaveui.fabric.WeaveUI
 import net.sbo.mod.SBO.mc
 import net.sbo.mod.customizer.SboCustomizer
 import net.sbo.mod.guis.look.SboLook
-import net.sbo.mod.guis.look.useFitScale
-import net.sbo.mod.guis.look.useSboScale
+import net.sbo.mod.guis.look.useFullscreen
 import net.sbo.mod.guis.look.useSboTheme
 import net.sbo.mod.customizer.CustomizerPart
 import net.sbo.mod.customizer.CustomizerPresets
 import net.sbo.mod.customizer.CustomizerSettings
 import net.sbo.mod.customizer.OwnCustomizerResponse
 import net.sbo.mod.customizer.PartColor
+import net.sbo.mod.customizer.TeamTagPlace
 import net.sbo.mod.utils.data.SboFolder
 import net.sbo.mod.utils.http.SboApi
 import net.sbo.mod.guis.look.closeButton
 import net.sbo.mod.guis.ScreenBack
 
 /**
- * SBO Customizer (/sbocustomizer): your customizer, the look of your name and your player size.
- * Left the real player model with the name tag, tab line and chat line as others see them, built by the same code
- * as in game; right everything of one part in one place.
+ * SBO Customizer (/sbocustomizer): your customizer, the look of your name and your player size. Covers the whole screen.
+ * Left the presets and the parts, in the middle the real player model as others see it, built by the same code as in
+ * game, right everything of the picked part or of single letters of the name.
  */
 object CustomizerGui {
     fun open() {
@@ -44,10 +45,14 @@ private val STYLES = listOf("sbo:ui/customizer/customizer.css", SboLook.STYLE)
 internal const val LOGO = "sbo:textures/font/customizer.png"
 
 /** Sections of the editor after the parts: your player, then how other supporters look to you ([SUPPORTERS]). */
-private const val PLAYER = "player"
-private const val SUPPORTERS = "supporters"
+internal const val PLAYER = "player"
+internal const val SUPPORTERS = "supporters"
 /** Not a part of its own: tag, level, rank and name while they share one look. */
 internal const val LINE = "line"
+
+/** Smaller screens use a smaller GUI scale, so the window always has at least this size. */
+private const val MIN_WIDTH = 560f
+private const val MIN_HEIGHT = 300f
 
 private sealed interface Load {
     data object Loading : Load
@@ -67,14 +72,17 @@ private val App = component("Customizer") {
     var saving by useState(false)
     var leaving by useState(false)
     var section by useState(CustomizerPart.NAME)
-    /** The part the symbols row in Player changes. */
-    var symbolPart by useState(CustomizerPart.NAME)
+    var letters by useState(emptySet<Int>())
+    val picker = useMemo { LetterPicker() }
+    val history = useMemo { EditHistory() }
+    var place by useState(TeamTagPlace.HEAD)
+    var opened by useState(emptySet<String>())
     /** Here and not in Supporters, so the stage shows the text sizes while the sliders move. */
     var textSizes by useState(TextSizes(SboCustomizer.lineSize(), SboCustomizer.nameSize()))
     /** Counts the changes on Supporters, so the sample supporter draws again with them. */
     var supportersChanges by useState(0)
-    var hoveredPlayer by useState<String?>(null)
-    useSboScale()
+    var previewedPlayer by useState<String?>(null)
+    val height = useFullscreen(MIN_WIDTH, MIN_HEIGHT)
     useSboTheme("customizer")
 
     fun sameAccount() = owner == SboFolder.uuid && SboFolder.sameAccount()
@@ -92,6 +100,8 @@ private val App = component("Customizer") {
         }
         if (next.selectedPreset != presets?.selectedPreset) {
             presets?.let { gradients.remove(it.selectedPreset) }
+            history.clear()
+            letters = emptySet()
             draft = next.active.settings ?: (load as? Load.Ready)?.customizer?.let(CustomizerPresets::plain)
         }
         presets = next
@@ -170,6 +180,43 @@ private val App = component("Customizer") {
     val settings = draft
     val unpublished = ready != null && settings != ready.customizer.settings
     val edited = book != null && ready != null && settings != book.effectiveSettings(book.selectedPreset, ready.customizer)
+
+    fun edit(next: CustomizerSettings, key: String? = null) {
+        val old = draft ?: return
+        if (next == old) return
+        history.push(old, key)
+        draft = next
+    }
+
+    fun undo() { draft?.let(history::undo)?.let { draft = it } }
+
+    fun redo() { draft?.let(history::redo)?.let { draft = it } }
+
+    fun openSection(id: String) {
+        previewedPlayer = null
+        letters = emptySet()
+        section = id
+    }
+
+    fun press(part: CharPart, event: MouseEvent) {
+        val letter = part.letter
+        if (event.button != 0) return
+        if (part.part != section || letter == null) return openSection(part.part)
+        letters = picker.press(letters, letter, event.ctrlKey, event.shiftKey)
+    }
+
+    val pick = PartPick(section, letters, ::press, { part -> part.letter?.let(picker::enter)?.let { letters = it } }) { letters = emptySet() }
+    useDocumentEvent("mouseup") { picker.release() }
+    useDocumentEvent("keydown") { event ->
+        if (event !is KeyboardEvent || !event.ctrlKey || saving || leaving || event.target.tagName == "input") return@useDocumentEvent
+        when (event.key.lowercase()) {
+            "z" -> if (event.shiftKey) redo() else undo()
+            "y" -> redo()
+            else -> return@useDocumentEvent
+        }
+        event.preventDefault()
+    }
+
     fun close() {
         when {
             !sameAccount() -> WeaveUI.close()
@@ -178,10 +225,9 @@ private val App = component("Customizer") {
             else -> WeaveUI.close()
         }
     }
-    useEscapeBack(unpublished || edited || saving) { close() }
-    val fit = useFitScale("customizer")
+    useEscapeBack(letters.isNotEmpty() || unpublished || edited || saving) { if (letters.isNotEmpty()) letters = emptySet() else close() }
 
-    div(className = "cz-window", ref = fit.ref, style = fit.style) {
+    div(className = "cz-window") {
         header(className = "cz-header") {
             img(LOGO, className = "cz-logo")
             span(className = "cz-title") { +"SBO Customizer" }
@@ -190,15 +236,13 @@ private val App = component("Customizer") {
             }
             div(className = "cz-spacer")
             if (ready != null && book != null && settings != null) {
-                span(className = "cz-hint") { +when {
+                iconButton("undo", "Undo (Ctrl+Z)", !saving && history.canUndo) { undo() }
+                iconButton("redo", "Redo (Ctrl+Y)", !saving && history.canRedo) { redo() }
+                div(className = "cz-hint cz-save-state") { +when {
                     edited -> "Unsaved changes"
                     unpublished -> "Saved locally"
                     else -> "Published"
                 } }
-                button(disabled = saving || !edited, title = "Restore the saved preset", onClick = {
-                    gradients.remove(book.selectedPreset)
-                    draft = book.effectiveSettings(book.selectedPreset, ready.customizer)
-                }) { +"Undo" }
                 button(className = "cz-primary", disabled = saving || !(edited || unpublished), onClick = { save(settings, ready.customizer) }) {
                     +if (saving) "Saving..." else "Save"
                 }
@@ -206,44 +250,40 @@ private val App = component("Customizer") {
             closeButton("cz-close") { close() }
         }
         div(className = "cz-body") {
-            val supportersProps = SupportersProps(textSizes, { textSizes = it }, { supportersChanges++ }) { player, inside ->
-                if (inside) hoveredPlayer = player else if (hoveredPlayer == player) hoveredPlayer = null
+            val supportersProps = SupportersProps(textSizes, { textSizes = it }, { supportersChanges++ }, previewedPlayer) { previewedPlayer = it }
+            val failure = load as? Load.Failed
+            val shownSection = if (failure != null) SUPPORTERS else section
+            div(className = "cz-nav") {
+                if (ready != null && book != null && settings != null) {
+                    div(className = "cz-caption") { +"Preset" }
+                    PresetPicker(PresetPickerProps(book, ready.customizer, saving, ::commit, settings) {
+                        gradients.remove(book.selectedPreset)
+                        letters = emptySet()
+                        edit(it)
+                    })
+                }
+                SectionList(SectionListProps(ready?.customizer, settings, shownSection, ::openSection))
             }
-            if (load is Load.Failed || ready != null && section == SUPPORTERS) {
-                SupportersStage(SupportersStageProps(textSizes, supportersChanges, hoveredPlayer))
+            if (shownSection == SUPPORTERS) {
+                SupportersStage(SupportersStageProps(textSizes, supportersChanges, previewedPlayer, height, place) { place = it })
             } else {
-                Stage(StageProps(ready?.customizer, settings, textSizes))
+                Stage(StageProps(ready?.customizer, settings, textSizes, height, place, { place = it }, pick))
             }
-            div(className = "cz-editor") {
-                when (val state = load) {
-                    Load.Loading -> {
-                        div(className = "cz-center") { +"Loading..." }
-                    }
-                    is Load.Failed -> scroll(className = "cz-panel cz-panel-tall weaveui-autohide") {
-                        failed(state)
-                        heading("How supporters look")
+            val panel = "panel:${book?.selectedPreset}:$shownSection:${letters.isEmpty()}"
+            scroll(className = "cz-side weaveui-autohide", key = panel) {
+                when {
+                    load == Load.Loading -> div(className = "cz-center") { +"Loading..." }
+                    shownSection == SUPPORTERS -> {
+                        failure?.let { failed(it) }
                         Supporters(supportersProps)
                     }
-                    is Load.Ready -> if (book != null && settings != null) {
-                        val customizer = state.customizer
-                        PresetPicker(PresetPickerProps(book, customizer, saving, ::commit, settings) {
-                            gradients.remove(book.selectedPreset)
-                            draft = it
-                        })
-                        nav(customizer, section) {
-                            hoveredPlayer = null
-                            section = it
-                        }
-                        scroll(className = "cz-panel weaveui-autohide", key = "panel:${book.selectedPreset}:$section") {
-                            when (section) {
-                                PLAYER -> playerPanel(customizer, settings, symbolPart, { symbolPart = it }) { draft = it }
-                                SUPPORTERS -> Supporters(supportersProps)
-                                else -> partPanel(customizer, settings, section, gradients.getOrPut(book.selectedPreset) { mutableMapOf() }) {
-                                    draft = it
-                                }
-                            }
-                        }
-                    }
+                    ready == null || book == null || settings == null -> Unit
+                    section == PLAYER -> playerPanel(ready.customizer, settings, ::edit)
+                    letters.isNotEmpty() -> letterPanel(ready.customizer, settings, pick, ::edit)
+                    else -> PartPanel(PartPanelProps(
+                        ready.customizer, settings, pick, gradients.getOrPut(book.selectedPreset) { mutableMapOf() },
+                        opened, { opened = if (it in opened) opened - it else opened + it }, ::edit,
+                    ))
                 }
             }
         }
@@ -270,15 +310,9 @@ private val App = component("Customizer") {
     }
 }
 
-private fun NodeBuilder.nav(customizer: OwnCustomizerResponse, section: String, onSection: (String) -> Unit) {
-    segmented(value = section, onChange = onSection, className = "cz-nav") {
-        option(CustomizerPart.STAT, "Logo & Stat")
-        if (hasTag(customizer)) option(CustomizerPart.TAG, "Tag")
-        option(CustomizerPart.LEVEL, "Level")
-        option(CustomizerPart.RANK, "Rank")
-        option(CustomizerPart.NAME, "Name")
-        option(PLAYER, "Player")
-        option(SUPPORTERS, "Supporters")
+private fun NodeBuilder.iconButton(icon: String, title: String, enabled: Boolean, onClick: () -> Unit) {
+    button(className = "cz-icon-button", title = title, disabled = !enabled, onClick = { onClick() }) {
+        img("sbo:ui/customizer/$icon.svg", className = "cz-icon")
     }
 }
 
@@ -291,8 +325,8 @@ private fun NodeBuilder.failed(state: Load.Failed) {
     }
     div(className = "cz-steps") {
         div(className = "cz-steps-title") { +"For SBO supporters (Patreon or Ko-fi)." }
-        div(className = "cz-step") { +"1. Link your Minecraft account: /link followed by your Minecraft name on the SBO Discord." }
-        div(className = "cz-step") { +"2. Use the Discord account with the supporter role." }
-        div(className = "cz-step") { +"3. Open this again with /${SboCustomizer.COMMAND}. New roles can take a few minutes." }
+        div(className = "cz-step-text") { +"1. Link your Minecraft account: /link followed by your Minecraft name on the SBO Discord." }
+        div(className = "cz-step-text") { +"2. Use the Discord account with the supporter role." }
+        div(className = "cz-step-text") { +"3. Open this again with /${SboCustomizer.COMMAND}. New roles can take a few minutes." }
     }
 }

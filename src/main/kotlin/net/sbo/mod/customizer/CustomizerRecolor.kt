@@ -163,6 +163,8 @@ internal object CustomizerRecolor {
      * tag flows in a line with the parts next to it. A part that keeps the Hypixel colors paints every char from the
      * color it came with. Brackets and plus can keep them on their own. A wave then leaves them standing still.
      *
+     * A letter of the name with an own color keeps it while the effect runs over the others. Motion moves it like the rest.
+     *
      * @param from the name is looked for from this char on
      * @param mention leaves the level alone and follows the viewer's Ranks in messages setting
      * @param forceRank the rank takes its color even where the customizer doesn't show it (names recolored everywhere)
@@ -279,6 +281,10 @@ internal object CustomizerRecolor {
             }
         }
 
+        val letters = nameColor?.chars?.takeUnless { foreign }
+        val firstLetter = if (letters == null) 0 else name.first + symbolsOf(customizer, CustomizerPart.NAME, showSymbols).first.length
+        fun letterAt(i: Int): CharLook? = letters?.getOrNull(i - firstLetter)?.takeIf { i - firstLetter < playerName.length }
+
         val now = animationTimeMillis()
 
         fun colorOf(k: Int, i: Int, char: Char, base: Style): Int {
@@ -316,8 +322,9 @@ internal object CustomizerRecolor {
             val baseStyle = if (inTag) Style.EMPTY else baseStyles[sourceIndex]
             while (segmentIndex < segments.size && i > segments[segmentIndex].range.last) segmentIndex++
             val k = segmentIndex.takeIf { it < segments.size && i in segments[it].range } ?: -1
-            val painted = if (k < 0) baseStyle else baseStyle.withColor(colorOf(k, i, char, baseStyle))
-            val colored = if (k >= 0 && styles) segments[k].color.styled(painted, keepWidth) else painted
+            val letter = letterAt(i)
+            val painted = if (k < 0) baseStyle else baseStyle.withColor(letter?.color?.let(::parseHex) ?: colorOf(k, i, char, baseStyle))
+            val colored = if (k >= 0 && styles) segments[k].color.styled(painted, keepWidth, letter) else painted
             val style = if (k < 0 || !moveChars) colored else paints[k].moved(colored, i, char, true, now)
             if (style != runStyle) {
                 flush()

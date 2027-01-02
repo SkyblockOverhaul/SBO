@@ -29,6 +29,7 @@ import java.util.zip.ZipOutputStream
  *   sounds/              custom sound files, shared by all accounts on this PC
  *   config.jsonc         settings (/sbo config), the same for every account on this game, see Settings
  *   sbocustomizer.json   the five shared SBO Customizer presets and the selected slot
+ *   .sbocustomizer-letters.json   the own looks of single letters of these presets
  *   themes/              own themes, the same for every account, see SboThemes
  *   chunk-cache/         saved chunks of the Chunk Cache, one folder per server, see ChunkCacheDisk
  *   migration-backups/   files SBO moved out of config/sbo, one folder per move, see tidy
@@ -109,6 +110,8 @@ object SboFolder {
     /** The setting presets, see Config.saveAs. */
     private const val PRESETS = "configs"
     const val CUSTOMIZER_PRESETS = "sbocustomizer.json"
+    /** Hidden, because versions before it move every file they do not know out of this folder. They leave hidden ones alone. */
+    const val CUSTOMIZER_LETTERS = ".sbocustomizer-letters.json"
     private const val THEMES = "themes"
     private const val CHUNK_CACHE = "chunk-cache"
     /** One folder per move of files out of config/sbo, each with the files as a zip and a README on getting them back. */
