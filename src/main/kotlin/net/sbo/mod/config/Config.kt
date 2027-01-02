@@ -26,6 +26,7 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.nio.file.StandardOpenOption
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import kotlin.reflect.KProperty0
 
 open class Category(val id: String) : EntriesBuilder() {
@@ -223,7 +224,14 @@ open class Config(val file: String) : Category(file) {
         private set
     private var skipBackup = false
 
-    /** Saves run on the render thread. After a denial they try once without waiting until access returns. */
+    private class Snapshot(val path: Path, val text: String, val preset: Path?)
+
+    private val writer = Executors.newSingleThreadExecutor { Thread(it, "SBO config saves").apply { isDaemon = true } }
+
+    @Volatile
+    private var latest: Snapshot? = null
+
+    /** After a denial saves try once without waiting until access returns. This keeps [flush] short. */
     private var saveDenied = false
     private var autosaveDenied = false
 
@@ -231,6 +239,7 @@ open class Config(val file: String) : Category(file) {
         this.configDir = configDir
         linkRequirements()
         writesBlocked = true
+        flush()
         skipBackup = false
         saveDenied = false
         autosaveDenied = false
@@ -303,25 +312,54 @@ open class Config(val file: String) : Category(file) {
     /** The name of the saved config that every change also goes to, null for none. */
     var autosaveTo: () -> String? = { null }
 
+    /**
+     * Takes the settings as they are now and writes them on a background thread. Call [flush] before anything else
+     * touches the files. After [close] the calling thread writes.
+     */
+    @Synchronized
     fun save(autosave: Boolean = true) {
         if (writesBlocked) return
+        val preset = if (autosave) autosaveTo()?.let { savedDir.resolve(savedFileName(it)) } else null
+        val snapshot = Snapshot(path, toJsonc(), preset)
+        latest = snapshot
+        if (writer.isShutdown) write(snapshot)
+        else writer.execute { if (!isReplaced(snapshot)) write(snapshot) }
+    }
+
+    /** Waits until every save so far is on disk. */
+    fun flush() {
+        if (!writer.isShutdown) writer.submit(Runnable {}).get()
+    }
+
+    /** Blocks until every queued save is on disk. For when the game closes. */
+    @Synchronized
+    fun close() = writer.close()
+
+    /** A newer save to another preset does not replace this one. The old preset would miss its last change. */
+    private fun isReplaced(snapshot: Snapshot): Boolean {
+        val newest = latest ?: return false
+        return newest !== snapshot && newest.path == snapshot.path && newest.preset == snapshot.preset
+    }
+
+    private fun write(snapshot: Snapshot) {
         try {
-            if (saveDenied) saveSettings(autosave) else retryFileAccess { saveSettings(autosave) }
+            if (saveDenied) saveSettings(snapshot) else retryFileAccess { saveSettings(snapshot) }
             saveDenied = false
         } catch (e: AccessDeniedException) {
             saveDenied = true
-            FileAccessWarnings.shared.report(path, e)
+            FileAccessWarnings.shared.report(snapshot.path, e)
         } catch (e: IOException) {
-            logger.error("Could not save $path", e)
+            logger.error("Could not save ${snapshot.path}", e)
         }
     }
 
-    private fun saveSettings(autosave: Boolean) {
+    private fun saveSettings(snapshot: Snapshot) {
+        val path = snapshot.path
         Files.createDirectories(path.parent)
         val temp = path.resolveSibling("${path.fileName}.tmp")
         // On disk before the rename, otherwise a power cut can leave an empty config.jsonc behind
         FileChannel.open(temp, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING).use {
-            it.write(ByteBuffer.wrap(toJsonc().toByteArray(Charsets.UTF_8)))
+            it.write(ByteBuffer.wrap(snapshot.text.toByteArray(Charsets.UTF_8)))
             it.force(true)
         }
         // The last good file, loaded when config.jsonc can't be read
@@ -330,16 +368,14 @@ open class Config(val file: String) : Category(file) {
         }
         Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         skipBackup = false
-        if (autosave) autosave()
+        snapshot.preset?.let { autosave(it, snapshot.text) }
     }
 
     // Only into a config that is still there, a deleted one isn't made again
-    private fun autosave() {
+    private fun autosave(file: Path, text: String) {
         runCatching {
-            val name = autosaveTo() ?: return
-            val file = savedDir.resolve(savedFileName(name))
             try {
-                if (autosaveDenied) writeAutosave(file) else retryFileAccess { writeAutosave(file) }
+                if (autosaveDenied) writeAutosave(file, text) else retryFileAccess { writeAutosave(file, text) }
                 autosaveDenied = false
             } catch (e: AccessDeniedException) {
                 autosaveDenied = true
@@ -348,24 +384,25 @@ open class Config(val file: String) : Category(file) {
         }.onFailure { logger.error("Could not autosave the config", it) }
     }
 
-    private fun writeAutosave(file: Path) {
-        if (!Files.notExists(file)) writePreset(file)
+    private fun writeAutosave(file: Path, text: String) {
+        if (!Files.notExists(file)) writePreset(file, text)
     }
 
     private val savedDir: Path get() = path.resolveSibling("configs")
 
     /** Writes the settings like config.jsonc to configs/<name>.jsonc next to it, the file of that name is replaced. */
     fun saveAs(name: String) {
+        flush()
         retryFileAccess {
             Files.createDirectories(savedDir)
-            writePreset(savedDir.resolve(savedFileName(name)))
+            writePreset(savedDir.resolve(savedFileName(name)), toJsonc())
         }
     }
 
-    private fun writePreset(file: Path) {
+    private fun writePreset(file: Path, text: String) {
         if (!Files.notExists(file)) preserveIfBroken(file)
         val temp = file.resolveSibling("${file.fileName}.tmp")
-        Files.writeString(temp, toJsonc())
+        Files.writeString(temp, text)
         Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
@@ -390,17 +427,20 @@ open class Config(val file: String) : Category(file) {
 
     /** What [loadSaved] with [name] would change, in the order of the settings screen. Fails like [loadSaved]. */
     fun diffWithSaved(name: String): List<SettingChange> {
+        flush()
         val json = checkNotNull(read(savedDir.resolve(savedFileName(name)))) { "the file is missing or broken" }
         upgrade(json)
         return diff(json)
     }
 
     fun deleteSaved(name: String) {
+        flush()
         Files.deleteIfExists(savedDir.resolve(savedFileName(name)))
     }
 
     /** Fails when a config named [to] is already there. */
     fun renameSaved(from: String, to: String) {
+        flush()
         Files.move(savedDir.resolve(savedFileName(from)), savedDir.resolve(savedFileName(to)))
     }
 
@@ -466,6 +506,7 @@ open class Config(val file: String) : Category(file) {
 
     /** Replaces every setting with the config saved as [name] and saves that as the current one. */
     fun loadSaved(name: String) {
+        flush()
         val json = checkNotNull(read(savedDir.resolve(savedFileName(name)))) { "the file is missing or broken" }
         resetAll()
         load(json)

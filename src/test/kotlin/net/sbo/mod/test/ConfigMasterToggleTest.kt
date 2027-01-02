@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
@@ -20,6 +21,12 @@ import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 
 class ConfigMasterToggleTest {
+    private val loaded = mutableListOf<Config>()
+
+    /** The temp folder can only be deleted once no save is running. */
+    @AfterEach
+    fun waitForSaves() = loaded.forEach(Config::close)
+
     @Test
     fun settingsCodesCarryOnlyChangedValues() {
         val config = TestConfig()
@@ -36,7 +43,7 @@ class ConfigMasterToggleTest {
 
     @Test
     fun schemaCodesRoundTripAllTypesAndPartialDefaults(@TempDir tempDir: Path) {
-        val source = SchemaTestConfig()
+        val source = SchemaTestConfig().also(loaded::add)
         source.load(tempDir.resolve("source"))
         source.features.hubChunkCache = false
         source.features.renderHubIsland = false
@@ -79,7 +86,7 @@ class ConfigMasterToggleTest {
         assertTrue(features.get("extraFlag").asBoolean)
         assertEquals(listOf("Features"), features.getAsJsonArray(Category.DISABLED_SUBS_KEY).map { it.asString })
 
-        val target = SchemaTestConfig()
+        val target = SchemaTestConfig().also(loaded::add)
         target.load(tempDir.resolve("target"))
         target.features.cacheHubIsland = false
         target.features.renderHubIsland = true
@@ -109,12 +116,12 @@ class ConfigMasterToggleTest {
 
     @Test
     fun partialSbo2WithZeroChangesResetsIncludedPartsAndPreservesOthers(@TempDir tempDir: Path) {
-        val source = SchemaTestConfig()
+        val source = SchemaTestConfig().also(loaded::add)
         source.load(tempDir.resolve("source"))
         val picked = source.parts().filter { it.sub != null }
         val code = source.exportCode(picked)
 
-        val target = SchemaTestConfig()
+        val target = SchemaTestConfig().also(loaded::add)
         target.load(tempDir.resolve("target"))
         target.features.hubChunkCache = false
         target.features.count = 77
@@ -142,7 +149,7 @@ class ConfigMasterToggleTest {
         }
         val wholeCode = "  " + encodeLegacySbo1(wholeJson) + "\n"
 
-        val wholeTarget = SchemaTestConfig()
+        val wholeTarget = SchemaTestConfig().also(loaded::add)
         wholeTarget.load(tempDir.resolve("whole"))
         wholeTarget.features.hubChunkCache = false
         wholeTarget.features.renderHubIsland = false
@@ -166,7 +173,7 @@ class ConfigMasterToggleTest {
         }
         val partialCode = encodeLegacySbo1(partialJson)
 
-        val partialTarget = SchemaTestConfig()
+        val partialTarget = SchemaTestConfig().also(loaded::add)
         partialTarget.load(tempDir.resolve("partial"))
         partialTarget.features.count = 99
         partialTarget.features.renderHubIsland = false

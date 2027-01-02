@@ -166,6 +166,7 @@ object DataManager {
     @SboEvent(SboEvent.Priority.LOW)
     fun onGameClose(event: GameCloseEvent) {
         ProfileWrites.shared.close()
+        SBO.settings.close()
         saveAndBackupAllDataThreadedBlocking(dataDir)
     }
 

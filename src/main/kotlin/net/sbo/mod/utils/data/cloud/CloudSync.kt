@@ -1035,6 +1035,7 @@ object CloudSync {
             }
         }
         try {
+            SBO.settings.flush()
             if (config.exists()) config.copyTo(backup, overwrite = true)
             config.writeText(files.getValue(CloudDiff.CONFIG))
             SBO.settings.reload()

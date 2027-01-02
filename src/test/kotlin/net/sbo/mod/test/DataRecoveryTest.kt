@@ -177,7 +177,7 @@ class DataRecoveryTest {
         val file = root.resolve("test.jsonc")
         file.writeText("{")
         root.resolve("test.jsonc.bak").writeText("""{"good":true}""")
-        Config("test").load(root)
+        Config("test").apply { load(root) }.flush()
         assertEquals("{", root.resolve("test.jsonc.corrupted").readText())
         assertEquals("""{"good":true}""", root.resolve("test.jsonc.bak").readText())
         assertTrue(Config.parse(file.readText()).has(Config.VERSION_KEY))
@@ -243,6 +243,7 @@ class DataRecoveryTest {
             val enabled by boolean(false)
         }
         config.load(root)
+        config.flush()
         assertTrue(config.enabled)
         assertEquals(original, root.resolve("test.jsonc.corrupted").readText())
     }
@@ -255,8 +256,10 @@ class DataRecoveryTest {
         assertTrue(config.writesBlocked)
         Files.delete(file)
         config.save()
+        config.flush()
         assertFalse(file.exists())
         config.reload()
+        config.flush()
         assertFalse(config.writesBlocked)
         assertTrue(file.exists())
     }
