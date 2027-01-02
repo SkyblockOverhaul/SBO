@@ -307,6 +307,10 @@ body {
 .cfg-tile.locked .cfg-tile-name { color: var(--muted); }
 .cfg-tile.locked .cfg-row-control { opacity: 0.5; }
 .cfg-tile .cfg-row-control { max-width: 60%; }
+/* A button goes below the name when both do not fit next to each other, for example on a large GUI scale */
+.cfg-tile.action { flex-wrap: wrap; }
+.cfg-tile.action .cfg-tile-text { flex-basis: 40px; }
+.cfg-tile.action .cfg-row-control { max-width: 100%; }
 /*
  * A tile is too narrow for the swatch and the hex code, the name ran under the field. Tiles show the swatch only,
  * the picker that opens on a click shows the hex code.

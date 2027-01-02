@@ -624,6 +624,7 @@ private val Tile = component<TileProps>("ConfigTile") { (element, _, highlighted
         "highlighted".takeIf { highlighted },
         "locked".takeIf { locked },
         "wide".takeIf { wide },
+        "action".takeIf { element is Button },
         "color".takeIf { element is ColorEntry },
     ).joinToString(" ")
     div(
