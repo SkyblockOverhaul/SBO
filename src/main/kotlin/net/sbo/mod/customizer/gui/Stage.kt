@@ -30,7 +30,7 @@ internal const val FRAME_MS = 20L
 /** The small samples in the section list and the letter tiles move less often than the preview. */
 internal const val SAMPLE_FRAME_MS = 50L
 /** Everything above and below the model at the largest size: header, name tag, place switch and the lines under it. */
-private const val STAGE_REST = 176f
+private const val STAGE_REST = 183f
 private const val MIN_MODEL_HEIGHT = 80f
 
 /** [windowHeight] sets the height of the model. [place] is the one shown in large under the player. */
@@ -81,14 +81,15 @@ internal val Stage = component<StageProps>("CustomizerStage") { (customizer, set
     fun shown(place: String, after: String = ""): Component =
         preview?.let { SboCustomizer.previewLine(it.customizer, base(after), place, it.tagAt(place), it.animates(place)) } ?: base(after)
 
-    fun NodeBuilder.clickable(line: Component) = game(line, GameClicks({ partsOf(it, name, tag) }, pick, hovered) { hovered = it })
+    fun symbolsOf(part: String) = settings?.colorOf(part).let { it?.before to it?.after }
+    fun NodeBuilder.clickable(line: Component) = game(line, GameClicks({ partsOf(it, name, tag, ::symbolsOf) }, pick, hovered) { hovered = it })
 
     div(className = "cz-stage") {
         div(className = "cz-scene") {
             div(className = "cz-figure") {
                 if (preview != null && SboCustomizer.hasHeadLine(preview.customizer)) {
                     div(className = "cz-nametag", style = textSize(textSizes.tag)) {
-                        game(SboCustomizer.line(preview.customizer, animate = true), GameClicks(::statParts, pick, hovered) { hovered = it })
+                        game(SboCustomizer.line(preview.customizer, animate = true), GameClicks({ statParts(it, symbolsOf(CustomizerPart.STAT)) }, pick, hovered) { hovered = it })
                     }
                 }
                 div(className = "cz-nametag", style = textSize(if (preview != null) textSizes.name else 1f)) { clickable(shown(TeamTagPlace.HEAD)) }
@@ -122,7 +123,8 @@ internal val Stage = component<StageProps>("CustomizerStage") { (customizer, set
     }
 }
 
-private fun statParts(chars: List<StyledChar>): Map<Int, CharPart> = chars.indices.associateWith { CharPart(CustomizerPart.STAT) }
+private fun statParts(chars: List<StyledChar>, symbols: Pair<String?, String?>): Map<Int, CharPart> =
+    chars.indices.associateWith { CharPart(CustomizerPart.STAT, symbol = chars[it].char.toString() in symbols.toList()) }
 
 /** Whether the open part does not show at [place]. The stat is never in this list, it only shows above the head. */
 private fun isOffAt(settings: CustomizerSettings, part: String, place: String): Boolean = when (part) {

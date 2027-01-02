@@ -104,6 +104,15 @@ class CustomizerLettersTest {
     }
 
     @Test
+    fun symbolsBelongToThePartNextToThem() {
+        val text = "[350] ♥ [MVP+] ★ ★ Swift ♥: Hello!"
+        val symbols = mapOf(CustomizerPart.LEVEL to (null to "♥"), CustomizerPart.RANK to (null to "★"), CustomizerPart.NAME to ("★" to "♥"))
+        val parts = partsOf(charsOf(Component.literal(text)), "Swift", null) { symbols[it] ?: null to null }
+        val found = parts.asSequence().filter { it.value.symbol }.map { it.key to it.value.part }.sortedBy { it.first }.toList()
+        assertEquals(listOf(6 to CustomizerPart.LEVEL, 15 to CustomizerPart.RANK, 17 to CustomizerPart.NAME, 25 to CustomizerPart.NAME), found)
+    }
+
+    @Test
     fun everyPartOfThePreviewLineIsFound() {
         val text = "[SBO Owner] [350] [MVP+] ★ Swift ★"
         val parts = partsOf(charsOf(Component.literal(text)), "Swift", "SBO Owner")

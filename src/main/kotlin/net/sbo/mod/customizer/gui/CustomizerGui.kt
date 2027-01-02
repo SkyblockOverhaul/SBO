@@ -201,7 +201,11 @@ private val App = component("Customizer") {
     fun press(part: CharPart, event: MouseEvent) {
         val letter = part.letter
         if (event.button != 0) return
-        if (part.part != section || letter == null) return openSection(part.part)
+        if (part.part != section || letter == null) {
+            openSection(part.part)
+            if (part.symbol) opened = opened + SYMBOLS
+            return
+        }
         letters = picker.press(letters, letter, event.ctrlKey, event.shiftKey)
     }
 

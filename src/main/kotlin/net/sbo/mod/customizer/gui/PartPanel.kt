@@ -256,7 +256,7 @@ internal val PartPanel = component<PartPanelProps>("CustomizerPart") { (customiz
             }
         }
     }
-    fold("Symbols", listOfNotNull(color.before, color.after).joinToString(" ").ifEmpty { "None" }, opened, onToggle) {
+    fold(SYMBOLS, listOfNotNull(color.before, color.after).joinToString(" ").ifEmpty { "None" }, opened, onToggle) {
         symbolRows(customizer, part, color) { onChange(settings.withColor(part, it)) }
     }
     if (part in CustomizerPart.BRACKETS && target != LINE) {
@@ -347,6 +347,7 @@ private fun NodeBuilder.defaultButton(
     val to = rank.to.takeIf { customizer.gradient }
     if (color.color == rank.color && color.to == to && color.mid == null) return
     button(
+        className = "cz-toggle",
         title = "Back to the colors of your rank",
         onClick = { onChange(settings.withColor(part, color.copy(color = rank.color, to = to, mid = null))) },
         key = "default-$part",
@@ -377,6 +378,8 @@ private val COLOR_HINTS = mapOf(
 )
 
 private const val NO_SYMBOL = "none"
+/** The group with the symbols of a part. A click on a symbol in the preview opens it. */
+internal const val SYMBOLS = "Symbols"
 
 /** A symbol in front of and behind the part. Every part keeps its own. */
 private fun NodeBuilder.symbolRows(customizer: OwnCustomizerResponse, part: String, color: PartColor, onChange: (PartColor) -> Unit) {

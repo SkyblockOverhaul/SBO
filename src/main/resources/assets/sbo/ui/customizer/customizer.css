@@ -90,10 +90,13 @@ body {
 
 body { display: flex; align-items: center; justify-content: center; }
 
-/* Covers the whole screen */
+/* Covers the whole screen. The extra pixel closes the gap at the edges of screens the GUI scale does not divide evenly */
 .cz-window {
-    width: 100vw;
-    height: 100vh;
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: calc(100vw + 1px);
+    height: calc(100vh + 1px);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -144,12 +147,15 @@ body { display: flex; align-items: center; justify-content: center; }
     border-right: 1px solid var(--border);
 }
 .cz-caption { padding: 0 5px 3px 5px; color: var(--muted); font-size: 7px; }
-.cz-presets { position: relative; display: flex; align-items: center; gap: 2px; padding-bottom: 6px; margin-bottom: 5px; border-bottom: 1px solid var(--border); }
+.cz-presets { position: relative; display: flex; align-items: stretch; gap: 2px; padding-bottom: 6px; margin-bottom: 5px; border-bottom: 1px solid var(--border); }
+/* As high as the select next to it */
+.cz-menu-anchor { display: flex; flex-shrink: 0; }
+.cz-menu-anchor .cz-icon-button { width: 18px; height: auto; }
 .cz-preset-select { flex-grow: 1; flex-basis: 0; min-width: 0; overflow: hidden; }
 .cz-menu {
     position: absolute;
     left: 0;
-    top: 19px;
+    top: 20px;
     width: 112px;
     display: flex;
     flex-direction: column;
@@ -194,7 +200,7 @@ body { display: flex; align-items: center; justify-content: center; }
 /* In em, so it follows the text size of its line (1em is 8px) */
 .cz-inline-logo { width: 1em; height: 1em; vertical-align: middle; }
 .cz-ground { height: 16px; flex-shrink: 0; background: linear-gradient(180deg, #4f7a3a, #3b5e2b); }
-.cz-places { display: flex; align-items: center; gap: 6px; height: 22px; flex-shrink: 0; padding: 0 5px; background-color: var(--panel); border-top: 1px solid var(--border); }
+.cz-places { display: flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 4px; background-color: var(--panel); border-top: 1px solid var(--border); }
 .cz-place-switch { flex-shrink: 0; }
 .cz-status { flex-grow: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cz-strip { height: 70px; flex-shrink: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; background-color: #33475c; overflow: hidden; }
@@ -212,6 +218,8 @@ body { display: flex; align-items: center; justify-content: center; }
 
 /* Right: only the picked part */
 .cz-side { width: 28%; min-width: 178px; max-width: 250px; flex-shrink: 0; padding: 7px 7px 10px 7px; background-color: var(--panel); border-left: 1px solid var(--border); }
+/* One height for every control, so they line up next to and below each other */
+.cz-side button, .cz-side select, .cz-side input, .cz-side .weaveui-chip { height: 16px; padding-top: 0; padding-bottom: 0; }
 .cz-section { padding: 0 4px 1px 4px; font-size: 9px; font-weight: bold; color: var(--text-strong); }
 .cz-center { display: flex; justify-content: center; padding: 16px 0; color: var(--subtle); }
 .cz-block { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
@@ -252,7 +260,8 @@ body { display: flex; align-items: center; justify-content: center; }
 .cz-palette-color { height: 9px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 2px; cursor: pointer; }
 .cz-palette-color:hover { border-color: #ffffff; }
 
-.cz-fold { margin-top: 4px; }
+/* The edges of the box line up with the controls above it */
+.cz-fold { margin: 4px 4px 0 4px; }
 .cz-fold .weaveui-details-content { padding: 2px 2px 4px 2px; }
 .cz-fold-title { color: var(--text-strong); }
 .cz-fold-summary { margin-left: auto; }
